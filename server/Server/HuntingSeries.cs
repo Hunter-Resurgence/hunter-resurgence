@@ -8,9 +8,10 @@ namespace Resurgence.Server;
 public sealed record StatsDay(DateOnly Day, bool Hidden, bool Partial, double? Hours = null, int? Hunters = null, int? Hunts = null, int? Harvests = null,
     double? BasePerHour = null, double? PaidPerHour = null, double? BasePerHarvest = null, double? PaidPerHarvest = null,
     double? MedianBasePerHour = null, double? MedianPaidPerHour = null, double? HarvestsPerHour = null, double? Base = null, double? Paid = null);
-public sealed record StatsMarker(DateTimeOffset At, DateTimeOffset? End, string Kind, string Title, double? Multiplier = null, long? Species = null, long? Reserve = null, long? Issue = null);
+public sealed record StatsMarker(DateTimeOffset At, DateTimeOffset? End, string Kind, string Title, double? Multiplier = null, long? Species = null, long? Reserve = null, long? Issue = null, long? Id = null);
 public sealed record StatsDaily(DateOnly From, DateOnly To, DateOnly Since, IReadOnlyList<StatsDay> Days, IReadOnlyList<StatsMarker> Markers);
-public sealed record StatsNowRow(long Id, string Name, bool Hidden, double? BasePerHour, double? Before, IReadOnlyList<double?> Line);
+public sealed record StatsTotal(double? BasePerHour, double? BasePerHarvest, double? HarvestsPerHour, double Hours, int Hunters);
+public sealed record StatsNowRow(long Id, string Name, bool Hidden, double? BasePerHour, double? Before, IReadOnlyList<double?> Line, StatsTotal? Since = null);
 public sealed record StatsPair(long Species, long Reserve, double BasePerHour);
 public sealed record StatsNow(DateOnly From, DateOnly To, StatsNowRow Server, IReadOnlyList<StatsNowRow> Reserves, IReadOnlyList<StatsNowRow> Species, IReadOnlyList<StatsPair> Pairs);
 public sealed record StatsShare(long Species, IReadOnlyList<double?> Share);
@@ -92,8 +93,8 @@ public sealed partial class State
 {
     const int DaySeconds = 86400;
 
-    /// <summary>The days of the last week, of the week before and of the line of <see cref="HuntingLastWeek"/>, and of <see cref="HuntingMoreViews"/>.</summary>
-    const int WeekDays = 7, LineDays = 30;
+    /// <summary>The days of the last week, of the week before and of the line of <see cref="HuntingLastWeek"/>, of <see cref="HuntingMoreViews"/>, and of its hours of the week (whole weeks, so every weekday counts as often).</summary>
+    const int WeekDays = 7, LineDays = 30, HeatDays = 4 * WeekDays;
 
     static readonly DateOnly Epoch = new(1970, 1, 1);
 
@@ -107,12 +108,13 @@ public sealed partial class State
         public double Paid, Base;
     }
 
-    /// <summary>One day's hunting, account by account: the playtime and the hunts on each reserve, the harvests by reserve and species, and the playtime in each UTC hour. Not changed after <see cref="KeptSeries"/> hands it out.</summary>
+    /// <summary>One day's hunting, account by account: the playtime and the hunts on each reserve, the harvests by reserve and species, and the playtime in each UTC hour (only on the <see cref="HeatDays"/> full days before today).
+    /// Not changed after <see cref="KeptSeries"/> hands it out.</summary>
     sealed class DayFacts
     {
-        public readonly Dictionary<(long Account, long Reserve), (double Seconds, int Hunts)> Time = [];
-        public readonly Dictionary<(long Account, long Reserve, long Species), SeriesHarvests> Kills = [];
-        public readonly Dictionary<long, double[]> Clock = [];
+        public Dictionary<(long Account, long Reserve), (double Seconds, int Hunts)> Time { get; init; } = [];
+        public Dictionary<(long Account, long Reserve, long Species), SeriesHarvests> Kills { get; init; } = [];
+        public Dictionary<long, double[]> Clock { get; init; } = [];
     }
 
     /// <summary>What one hunter has in a group (a day, a filter): the figures of a group are the sums, its hunters the count.</summary>
@@ -122,7 +124,12 @@ public sealed partial class State
         public int Hunts, Harvests;
     }
 
-    sealed record Series(double At, long Today, long FinalBefore, double Since, HashSet<long> Accounts, HashSet<long> Banned, Dictionary<long, DayFacts> Days);
+    sealed record Series(double At, long Today, long FinalBefore, double Since, HashSet<long> Accounts, HashSet<long> Banned, Dictionary<long, DayFacts> Days)
+    {
+        /// <summary>The answers of <see cref="HuntingLastWeek"/> and <see cref="HuntingMoreViews"/> over these days, each worked out once, when first asked for.</summary>
+        public Lazy<StatsNow> LastWeek = null!;
+        public Lazy<StatsMore> More = null!;
+    }
 
     readonly object seriesGate = new();
     Series? series;
@@ -144,20 +151,25 @@ public sealed partial class State
                 accounts = [.. con.Rows("SELECT id FROM accounts WHERE banned = 0 AND id IS NOT ?", LocalAccount).Select(r => (long)r[0])];
                 banned = [.. con.Rows("SELECT id FROM accounts WHERE banned <> 0").Select(r => (long)r[0])];
             }
-            var full = series is null || series.Since != since || !series.Banned.SetEquals(banned) || !series.Accounts.IsSubsetOf(accounts);
+            var full = series is null || series.Since != since || series.Today > today || !series.Banned.SetEquals(banned) || !series.Accounts.IsSubsetOf(accounts);
             var from = full ? UtcDayOf(since) : series!.FinalBefore;
-            var days = full ? [] : series!.Days.Where(d => d.Key < from).ToDictionary();
+            var clockFrom = today - HeatDays;
+            var days = full ? [] : series!.Days.Where(d => d.Key < from).ToDictionary(d => d.Key,
+                d => d.Key >= clockFrom || d.Value.Clock.Count == 0 ? d.Value : new DayFacts { Time = d.Value.Time, Kills = d.Value.Kills });
             foreach (var account in accounts)
             {
                 using var con = Con(account);
-                CollectDays(con, account, from, days);
+                CollectDays(con, account, from, today, days);
             }
-            return series = new Series(now, today, UtcDayOf(now - HuntingTtl.TotalSeconds), since, accounts, banned, days);
+            var computed = new Series(now, today, UtcDayOf(now - HuntingTtl.TotalSeconds), since, accounts, banned, days);
+            computed.LastWeek = new(() => LastWeek(computed));
+            computed.More = new(() => MoreViews(computed));
+            return series = computed;
         }
     }
 
     /// <summary>Adds the account's hunting of the days from <paramref name="from"/> on: a hunt's seconds are split over the UTC days (and hours) it covered, a harvest counts on the day of its kill.</summary>
-    void CollectDays(Db con, long account, long from, Dictionary<long, DayFacts> days)
+    void CollectDays(Db con, long account, long from, long today, Dictionary<long, DayFacts> days)
     {
         // a day of slack: a harvest the heartbeat brought after its hunt had closed
         var hunts = ServerHunts(con, endingFrom: (from - 1) * DaySeconds).Where(h => h.Reserve is not null).ToDictionary(h => h.Id);
@@ -179,8 +191,11 @@ public sealed partial class State
                 var (seconds, count) = on.Time.GetValueOrDefault(key);
                 on.Time[key] = (seconds + next - at, counted == day ? count : count + 1);
                 counted = day;
-                if (!on.Clock.TryGetValue(account, out var clock)) on.Clock[account] = clock = new double[24];
-                clock[hour] += next - at;
+                if (day >= today - HeatDays && day < today)
+                {
+                    if (!on.Clock.TryGetValue(account, out var clock)) on.Clock[account] = clock = new double[24];
+                    clock[hour] += next - at;
+                }
                 at = next;
             }
         }
@@ -299,7 +314,7 @@ public sealed partial class State
         using (var con = Store.Open())
         {
             markers.AddRange(StatsMarkers.Read(con, start, end).Where(m => (species is null || m.Species is null || m.Species == species) && (reserve is null || m.Reserve is null || m.Reserve == reserve))
-                .Select(m => new StatsMarker(At(m.Ts), null, m.Kind, m.Title, null, m.Species, m.Reserve, m.Issue)));
+                .Select(m => new StatsMarker(At(m.Ts), null, m.Kind, m.Title, null, m.Species, m.Reserve, m.Issue, m.Id)));
             markers.AddRange(con.Rows("SELECT name, start_ts, end_ts, multiplier FROM events_log WHERE end_ts > ? AND start_ts < ?", start, end)
                 .Select(r => new StatsMarker(At((long)r[1]), At((long)r[2]), "bonus", (string)r[0], r[3] as double?)));
         }
@@ -308,47 +323,86 @@ public sealed partial class State
         return [.. markers.OrderBy(m => m.At).ThenBy(m => m.Title, StringComparer.Ordinal)];
     }
 
+    /// <summary>Whether the catalogue knows the id, for what the operator types (`admin stats-marker add`).</summary>
+    public bool CataloguesSpecies(long id) => species.ContainsKey(id);
+
+    /// <summary>As <see cref="CataloguesSpecies"/>, for a reserve.</summary>
+    public bool CataloguesReserve(long id) => reserves.ContainsKey(id);
+
     /// <summary>Base gm$ per hour of the last <see cref="WeekDays"/> full days against the <see cref="WeekDays"/> before, for the server, each reserve and each species, with a line of the last <see cref="LineDays"/> full days;
-    /// and each species in a reserve over the last week. A row for every reserve and species with hunts or a marker, so ids resolve to names; a figure with fewer than <see cref="HuntingMinPlayers"/> hunters is null.</summary>
+    /// each species in a reserve over the last week; and each species' figures since the server opened. A row for every reserve and species with hunts or a marker, so ids resolve to names; a figure with fewer than
+    /// <see cref="HuntingMinPlayers"/> hunters is null.</summary>
     public StatsNow HuntingLastWeek()
     {
-        var kept = KeptSeries();
+        var answer = KeptSeries().LastWeek.Value;
+        // not part of the kept answer: the species or reserve of a marker set since then resolves to its name at once
+        List<StatsMarkerRow> marked;
+        using (var con = Store.Open()) marked = StatsMarkers.Read(con, 0, (long)Clock() + 1);
+        var reserveRows = WithMarked(answer.Reserves, marked.Select(m => m.Reserve), id => ReserveName(JsonValue.Create(id)));
+        var speciesRows = WithMarked(answer.Species, marked.Select(m => m.Species), id => BoardName(JsonValue.Create(id)));
+        return reserveRows == answer.Reserves && speciesRows == answer.Species ? answer : answer with { Reserves = reserveRows, Species = speciesRows };
+    }
+
+    /// <summary>The rows, with an empty one for each marked id that has no hunts.</summary>
+    static IReadOnlyList<StatsNowRow> WithMarked(IReadOnlyList<StatsNowRow> rows, IEnumerable<long?> marked, Func<long, string> name)
+    {
+        var missing = marked.OfType<long>().Distinct().Where(id => rows.All(r => r.Id != id)).ToList();
+        return missing.Count == 0 ? rows : [.. rows.Concat(missing.Select(id => new StatsNowRow(id, name(id), true, null, null, new double?[LineDays]))).OrderBy(r => r.Name, StringComparer.Ordinal)];
+    }
+
+    StatsNow LastWeek(Series kept)
+    {
         var first = kept.Today - LineDays;
         var lines = new Dictionary<(long, long), double?[]>();
         var week = new Dictionary<(long, long), Dictionary<long, Tallied>>();
         var before = new Dictionary<(long, long), Dictionary<long, Tallied>>();
-        for (var i = 0; i < LineDays; i++)
+        var opened = new Dictionary<(long, long), Dictionary<long, Tallied>>();  // the species, over every day, today included
+        foreach (var (number, facts) in kept.Days)
         {
-            if (!kept.Days.TryGetValue(first + i, out var facts)) continue;
+            var i = (int)(number - first);  // on the line: 0 to LineDays - 1
             var day = new Dictionary<(long Species, long Reserve), Dictionary<long, Tallied>>();
             Tally(facts, (s, r) => day.TryGetValue((s, r), out var group) ? group : day[(s, r)] = []);
             foreach (var (key, group) in day)
             {
+                if (key.Species >= 0 && key.Reserve < 0) AddUp(opened, key, group);
+                if (i is < 0 or >= LineDays) continue;
                 if (key.Species < 0 || key.Reserve < 0)
                     (lines.TryGetValue(key, out var line) ? line : lines[key] = new double?[LineDays])[i] = BasePerHour(group);
-                var window = i >= LineDays - WeekDays ? week : i >= LineDays - 2 * WeekDays ? before : null;
-                if (window is null) continue;
-                if (!window.TryGetValue(key, out var sum)) window[key] = sum = [];
-                foreach (var (account, own) in group)
-                {
-                    if (!sum.TryGetValue(account, out var total)) sum[account] = total = new Tallied();
-                    total.Seconds += own.Seconds;
-                    total.Base += own.Base;
-                }
+                if (i >= LineDays - 2 * WeekDays) AddUp(i >= LineDays - WeekDays ? week : before, key, group);
             }
+        }
+
+        static void AddUp(Dictionary<(long, long), Dictionary<long, Tallied>> into, (long, long) key, Dictionary<long, Tallied> group)
+        {
+            if (!into.TryGetValue(key, out var sum)) into[key] = sum = [];
+            foreach (var (account, own) in group)
+            {
+                if (!sum.TryGetValue(account, out var total)) sum[account] = total = new Tallied();
+                total.Seconds += own.Seconds;
+                total.Base += own.Base;
+                total.Harvests += own.Harvests;
+            }
+        }
+
+        // the same hours as the week's and the line's: those of the days the hunter harvested the species
+        static StatsTotal? SinceOpening(Dictionary<long, Tallied>? group)
+        {
+            if (group is null || group.Count < HuntingMinPlayers) return null;
+            var (seconds, baseGm, harvests) = (0.0, 0.0, 0);
+            foreach (var o in group.Values) (seconds, baseGm, harvests) = (seconds + o.Seconds, baseGm + o.Base, harvests + o.Harvests);
+            return new(Rate(baseGm * 3600, seconds), Rate(baseGm, harvests), Rate(harvests * 3600.0, seconds), Math.Round(seconds / 3600, 2), group.Count);
         }
 
         StatsNowRow Row(long id, string name, (long, long) key)
         {
             var group = week.GetValueOrDefault(key);
             var hidden = group is null || group.Count < HuntingMinPlayers;
-            return new(id, name, hidden, BasePerHour(group), hidden ? null : BasePerHour(before.GetValueOrDefault(key)), lines.GetValueOrDefault(key) ?? new double?[LineDays]);
+            return new(id, name, hidden, BasePerHour(group), hidden ? null : BasePerHour(before.GetValueOrDefault(key)), lines.GetValueOrDefault(key) ?? new double?[LineDays],
+                SinceOpening(opened.GetValueOrDefault(key)));
         }
 
-        List<StatsMarkerRow> marked;
-        using (var con = Store.Open()) marked = StatsMarkers.Read(con, 0, (long)Clock() + 1);
-        var reserveIds = kept.Days.Values.SelectMany(d => d.Time.Keys.Select(k => k.Reserve).Concat(d.Kills.Keys.Select(k => k.Reserve))).Concat(marked.Where(m => m.Reserve is not null).Select(m => m.Reserve!.Value)).ToHashSet();
-        var speciesIds = kept.Days.Values.SelectMany(d => d.Kills.Keys.Select(k => k.Species)).Concat(marked.Where(m => m.Species is not null).Select(m => m.Species!.Value)).ToHashSet();
+        var reserveIds = kept.Days.Values.SelectMany(d => d.Time.Keys.Select(k => k.Reserve).Concat(d.Kills.Keys.Select(k => k.Reserve))).ToHashSet();
+        var speciesIds = kept.Days.Values.SelectMany(d => d.Kills.Keys.Select(k => k.Species)).ToHashSet();
         var pairs = week.Where(g => g.Key.Item1 >= 0 && g.Key.Item2 >= 0)
             .Select(g => (g.Key, Rate: BasePerHour(g.Value))).Where(p => p.Rate is not null)
             .Select(p => new StatsPair(p.Key.Item1, p.Key.Item2, p.Rate!.Value)).OrderBy(p => p.Species).ThenBy(p => p.Reserve);
@@ -358,11 +412,13 @@ public sealed partial class State
             [.. pairs]);
     }
 
-    /// <summary>The other views, over the last <see cref="LineDays"/> days with today: playtime by hour of the week, the share of the six most harvested species per day, rare fur coats and top-score trophies per week
-    /// (the weeks that touch those days, each whole) and new and returning hunters per day. Every figure needs <see cref="HuntingMinPlayers"/> hunters.</summary>
-    public StatsMore HuntingMoreViews()
+    /// <summary>The other views: playtime by hour of the week over the last <see cref="HeatDays"/> full days; over the last <see cref="LineDays"/> days with today, the share of the six most harvested species per day, rare fur coats
+    /// and top-score trophies per week (the weeks that touch those days, each whole) and new and returning hunters per day. A cell of hours, a species' share of a day, a week's row and a day's hunters each need
+    /// <see cref="HuntingMinPlayers"/> hunters.</summary>
+    public StatsMore HuntingMoreViews() => KeptSeries().More.Value;
+
+    StatsMore MoreViews(Series kept)
     {
-        var kept = KeptSeries();
         var first = kept.Today - (LineDays - 1);
         IEnumerable<(long Day, DayFacts Facts)> Days(long from)
         {
@@ -373,7 +429,7 @@ public sealed partial class State
 
         var hours = new double[7 * 24];
         var inCell = Enumerable.Range(0, hours.Length).Select(_ => new HashSet<long>()).ToArray();
-        foreach (var (day, facts) in Days(first))
+        foreach (var (day, facts) in kept.Days)  // only the days of the hours of the week have a clock
         {
             var offset = (int)(day - Monday(day)) * 24;
             foreach (var (account, clock) in facts.Clock)

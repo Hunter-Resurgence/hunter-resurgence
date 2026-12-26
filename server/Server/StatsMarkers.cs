@@ -22,17 +22,20 @@ public static class StatsMarkers
         Usage: admin stats-marker add <YYYY-MM-DD[THH:MM]> <kind> "<title>" [--species <id>] [--reserve <id>] [--issue <number>]
                admin stats-marker list
                admin stats-marker remove <id>
-        A marker on the hunting statistics' timeline for a change that alters what a hunt pays. The time is UTC (no time: 00:00). <kind>: {string.Join(", ", Kinds)}.
+        A marker on the hunting statistics' timeline for a change that alters what a hunt pays. The time is UTC (no time: 00:00; with another time the day itself counts neither before nor after the change).
+        <kind>: {string.Join(", ", Kinds)} (payout also covers base rewards and a new reward source).
         The title (English, up to {MaxTitle} characters) is shown to players as written. --species and --reserve limit it to that species or reserve. A running server shows it at once.
         """;
 
-    /// <summary>The markers with a time in [<paramref name="from"/>, <paramref name="to"/>), oldest first.</summary>
+    /// <summary>The markers with a time in [<paramref name="from"/>, <paramref name="to"/>), oldest first; none in a database from before the table (`admin hunting daily` reads an older copy).</summary>
     public static List<StatsMarkerRow> Read(Db con, long from, long to) =>
-        [.. con.Rows("SELECT id, ts, kind, title, species, reserve, issue FROM stats_markers WHERE ts >= ? AND ts < ? ORDER BY ts, id", from, to)
+        con.Scalar("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'stats_markers'") is null ? []
+        : [.. con.Rows("SELECT id, ts, kind, title, species, reserve, issue FROM stats_markers WHERE ts >= ? AND ts < ? ORDER BY ts, id", from, to)
             .Select(r => new StatsMarkerRow((long)r[0], (long)r[1], (string)r[2], (string)r[3], r[4] as long?, r[5] as long?, r[6] as long?))];
 
-    /// <summary>Runs the command (the words after `admin stats-marker`); 0 when it did what was asked. <paramref name="open"/> is called only once the words are accepted, so a usage error never opens the database.</summary>
-    public static int Run(string[] a, Func<Store> open, TextWriter output, TextWriter error)
+    /// <summary>Runs the command (the words after `admin stats-marker`); 0 when it did what was asked. <paramref name="open"/> is called only once the words are accepted, so a usage error never opens the database;
+    /// <paramref name="catalogue"/> only for a species or reserve id.</summary>
+    public static int Run(string[] a, Func<Store> open, Func<State> catalogue, TextWriter output, TextWriter error)
     {
         int Fail(string message)
         {
@@ -72,6 +75,13 @@ public static class StatsMarkers
                     else if (options[i] == "--reserve" && reserve is null) reserve = n;
                     else if (options[i] == "--issue" && issue is null) issue = n;
                     else return Fail(Usage);
+                }
+                if (issue > int.MaxValue) return Fail($"--issue {issue}: an issue number is at most {int.MaxValue}");
+                if (species is not null || reserve is not null)
+                {
+                    var state = catalogue();
+                    if (species is { } sp && !state.CataloguesSpecies(sp)) return Fail($"--species {sp}: the server's catalogue has no species with this id");
+                    if (reserve is { } rv && !state.CataloguesReserve(rv)) return Fail($"--reserve {rv}: the server's catalogue has no reserve with this id");
                 }
                 using var con = open().Open();
                 var ts = new DateTimeOffset(time, TimeSpan.Zero).ToUnixTimeSeconds();

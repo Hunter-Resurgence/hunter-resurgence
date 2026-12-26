@@ -47,7 +47,7 @@ public class HuntingSeriesTests : StateTestBase
     string Marker(params string[] words)
     {
         var (output, error) = (new StringWriter(), new StringWriter());
-        var code = StatsMarkers.Run(words, () => state.Store, output, error);
+        var code = StatsMarkers.Run(words, () => state.Store, () => state, output, error);
         return code == 0 ? output.ToString() : "error: " + error;
     }
 
@@ -136,6 +136,7 @@ public class HuntingSeriesTests : StateTestBase
         Assert.Equal(["Test sale/sale", "Weekend/bonus", "For everyone/other", "Deer pay more/payout", "Bigger flocks/behaviour"], markers.Select(m => $"{m.Title}/{m.Kind}"));
         Assert.Equal((DateTimeOffset.FromUnixTimeSeconds((long)On(4, 0)), DateTimeOffset.FromUnixTimeSeconds((long)On(2, 0)), 2.0), (markers[1].At, markers[1].End, markers[1].Multiplier));
         Assert.Equal((1L, 7L, (long?)null), (markers[3].Species, markers[3].Issue, markers[3].Reserve));
+        Assert.Equal([null, null, 3L, 1L, 2L], markers.Select(m => m.Id));
         string[] Titles(long? reserve, long? species) => [.. state.HuntingDays(new(Reserve: reserve, Species: species)).Markers.Where(m => m.Kind is not ("sale" or "bonus")).Select(m => m.Title)];
         Assert.Equal(["For everyone", "Bigger flocks"], Titles(null, 3));
         Assert.Equal(["For everyone", "Deer pay more"], Titles(0, null));
@@ -171,6 +172,65 @@ public class HuntingSeriesTests : StateTestBase
         // nine harvests' base over the nine hours of the last week, the four hunters' among them: the server row has five hunters
         Assert.Equal(511.11, last.Server.BasePerHour);
         Assert.Equal(30, last.Server.Line.Count);
+    }
+
+    [Fact]
+    public void AMarkerForAnUnknownSpeciesOrReserveOrAnImpossibleIssueIsRefused()
+    {
+        Assert.Empty(state.HuntingLastWeek().Species);
+        Assert.Contains("--species 3: the server's catalogue has no species with this id", Marker("add", "2026-12-20", "payout", "Odd", "--species", "3"));
+        Assert.Contains("--reserve 9: the server's catalogue has no reserve with this id", Marker("add", "2026-12-20", "payout", "Odd", "--reserve", "9"));
+        Assert.Contains("--issue 2147483648: an issue number is at most 2147483647", Marker("add", "2026-12-20", "payout", "Odd", "--issue", "2147483648"));
+        Assert.StartsWith("no markers", Marker("list"));
+
+        Assert.StartsWith("marker 1 added", Marker("add", "2026-12-20", "payout", "Rabbits", "--species", "17", "--issue", "2147483647"));
+        // the answer of the last week is kept, its row for the newly marked species is not missing from it
+        var row = Assert.Single(state.HuntingLastWeek().Species);
+        Assert.Equal((17L, "Test Rabbit", true), (row.Id, row.Name, row.Hidden));
+    }
+
+    [Fact]
+    public void TheHoursOfTheWeekAreOfTwentyEightFullDaysSoEveryWeekdayCountsAsOften()
+    {
+        Players(5);
+        for (var i = 0; i < 5; i++)
+            for (var daysAgo = -1; daysAgo < 36; daysAgo++)
+                Hunt(First + i, 0, On(daysAgo, 10), 1);
+        void EveryWeekdayAlike()
+        {
+            var hours = state.HuntingMoreViews().HoursByWeekHour;
+            Assert.Equal(Enumerable.Repeat(20.0, 7), Enumerable.Range(0, 7).Select(day => hours[day * 24 + 10]));
+            Assert.Equal(140.0, hours.Sum());
+        }
+        EveryWeekdayAlike();
+        now += Day;  // the kept days move on: the oldest leaves, yesterday joins
+        EveryWeekdayAlike();
+    }
+
+    [Fact]
+    public void ASpeciesSinceTheOpeningCountsTheSameHoursAsItsDays()
+    {
+        Players(5);
+        for (var i = 0; i < 5; i++)
+            for (var daysAgo = 1; daysAgo <= 7; daysAgo++)
+            {
+                var hunt = Hunt(First + i, 0, On(daysAgo, 10), 1);
+                if (daysAgo == 1) Harvest(First + i, hunt, 1, On(1, 10.5), 100);
+            }
+        var deer = state.HuntingLastWeek().Species.Single();
+        Assert.Equal(new StatsTotal(100, 100, 1, 5, 5), deer.Since);
+        Assert.Equal((100.0, 100.0), (deer.BasePerHour, deer.Line[^1]));
+    }
+
+    [Fact]
+    public void TheDaysAreReadFromADatabaseFromBeforeTheMarkers()
+    {
+        Players(1);
+        using (var con = state.Store.Open())
+            con.Exec("DROP TABLE stats_markers");
+        var output = new StringWriter();
+        Assert.Equal(0, HuntingExport.Parse(["--csv", "-"], out _)!.Write(state, output, TextWriter.Null));
+        Assert.StartsWith("day,partial,hours,", output.ToString());
     }
 
     [Fact]

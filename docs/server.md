@@ -1319,8 +1319,9 @@ The hunterscore and the achievements keep using the statistics' `duration`, not 
 Signed-in players also see the figures per UTC day, the last week against the week before, and a few more views (playtime by hour of the week, species shares, rare trophies, new and returning hunters). The routes are in [HuntingSeries.cs](../server/Server/HuntingSeries.cs).
 
 - **A hunt across midnight** has its hours split between the two days. A harvest counts on the day of its kill.
-- **Privacy.** A figure built from fewer than 5 different hunters (under the reserve and species asked for) is not sent: the day shows as hidden.
-- **A species' hours** of a day are those of the hunters who harvested it that day, on the reserves where they did; its gm$ per hour is over those hours.
+- **Privacy.** A figure built from fewer than 5 different hunters (under the reserve and species asked for) is not sent: the day shows as hidden. The floor counts the day's hunters, not those of each figure, so a day's harvest figures (harvests, their gm$, gm$ per harvest) can come from fewer of them.
+- **A species' hours** of a day are those of the hunters who harvested it that day, on the reserves where they did; its gm$ per hour is over those hours. The page's figures of a species since the server opened add up the same days, so they differ from `GET /stats/hunting`, which counts all of those hunters' hours on the reserves where they ever harvested it.
+- **Playtime by hour of the week** covers the last 28 full days, so every weekday counts four times.
 - **Cache.** A day that is over is computed once and kept in memory; today is computed again at most once an hour. A ban or a removed account counts everything again. gm$ paid later for an old harvest (`admin rescore`) shows after the server restarts.
 - **The operator** reads the daily figures without the floor at `GET /admin/hunting/daily`, or writes them to a file for a spreadsheet: `admin hunting daily --csv <file>` (`--help` lists the filters).
 
@@ -1332,7 +1333,7 @@ admin stats-marker list
 admin stats-marker remove <id>
 ```
 
-The kind is `payout`, `behaviour`, `missions`, `store` or `other`, the time is UTC, and players read the title as written (English). A marker for one species or reserve is left out when a player looks at another one. A running server shows a change at once.
+The kind is `payout` (a species' reward, the base rewards, a new reward source), `behaviour`, `missions`, `store` or `other`, and players read the title as written (English). The time is UTC; with a time other than 00:00 the 7 days after the change start on the next day, and the day itself counts on neither side. `--species` and `--reserve` take ids of the server's catalogue. A marker for one species or reserve is left out when a player looks at another one. A running server shows a change at once.
 
 ## Achievements
 

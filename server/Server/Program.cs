@@ -434,11 +434,22 @@ void Admin(string[] a)
         if (code != 0) CliHooks.Exit(code);
         return;
     }
+    // a state that only reads (nothing is created, migrated or written). The start-up's diagnostics go to stderr, so stdout holds the command's own output alone
+    State ReadState(bool olderCopy = false)
+    {
+        State? loaded;
+        var output = Console.Out;
+        Console.SetOut(Console.Error);
+        try { loaded = CommandState(readOnly: true, olderCopy: olderCopy); }
+        finally { Console.SetOut(output); }
+        if (loaded == null) Die("no connect sample in the install: nothing to seed the player state from");
+        return loaded!;
+    }
     if (a.Length > 0 && a[0] == "stats-marker")
     {
         var path = Path.Combine(settings.DataDir, "state.db");
         if (!File.Exists(path)) Die($"no database at {path}: the server has not run here yet");
-        var code = StatsMarkers.Run(a[1..], () => CommandStore(), Console.Out, Console.Error);
+        var code = StatsMarkers.Run(a[1..], () => CommandStore(), () => ReadState(), Console.Out, Console.Error);
         if (code != 0) CliHooks.Exit(code);
         return;
     }
@@ -446,13 +457,7 @@ void Admin(string[] a)
     {
         if (a is not ["hunting", "daily", .. var options]) { Die(HuntingExport.Usage); return; }
         if (HuntingExport.Parse(options, out var problem) is not { } export) { Die(problem); return; }
-        State? loaded;
-        var output = Console.Out;
-        Console.SetOut(Console.Error);  // the start-up's diagnostics go to stderr: with `--csv -` stdout is the file
-        try { loaded = CommandState(readOnly: true, olderCopy: true); }  // nothing is created, migrated or written
-        finally { Console.SetOut(output); }
-        if (loaded == null) { Die("no connect sample in the install: nothing to seed the player state from"); return; }
-        if (export.Write(loaded, output, Console.Error) != 0) CliHooks.Exit(1);
+        if (export.Write(ReadState(olderCopy: true), Console.Out, Console.Error) != 0) CliHooks.Exit(1);  // with `--csv -` stdout is the file
         return;
     }
     if (a.Length > 0 && a[0] == "evidence")
