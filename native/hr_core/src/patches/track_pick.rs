@@ -8,7 +8,7 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// Angles are compared as chords of the unit circle, which the routine has without a trigonometric function. Their order holds up to 180 degrees (behind the player); the fixed amounts taken off are worth more degrees the farther from the middle a track lies (10 degrees are about 15 at a right angle), which only matters between tracks nobody looks at. A second write lets a track without a red hint go on to the game's outline and blink, which it left out before; and
 /// the old choice's blink mark is cleared on a change, or the game would leave that track outlined.
 /// The routine runs in the clue update only (one thread), writes the manager's choice and that mark, keeps its values on the stack and in a page it only reads.
-/// That rule is for a hunter on foot (#2579): from a tree stand a track under it, out of the picture, lit the HunterMate and was taken for a call. While the local player sits in or stands on something (a tree stand, a tripod, a blind or another seat the game records as entered, or the tower mark of a hunting tower), the jump goes on into the game's own loop and the HunterMate asks the game's view test again, so it is the original choice. The outline's jump stays.
+/// That rule is for a hunter on foot (#2579): from a tree stand a track under it, out of the picture, lit the HunterMate and was taken for a call. While the local player sits in or stands on something (a tree stand, a climbing stand, a tripod or a blind, which the game records as entered, or the tower mark of a hunting tower; a rifle rest and a shooting mat are entered too, but on the ground, and count as on foot), the jump goes on into the game's own loop and the HunterMate asks the game's view test again, so it is the original choice. The outline's jump stays.
 /// Every value is checked before anything is written. The order of the writes keeps every first part harmless: the page, then the outline's jump, then the jump to the routine, then the HunterMate's question: the game's own choice can be a clue with nothing drawn, which its view test alone keeps from the HunterMate.
 #[derive(Debug, Clone, Copy)]
 pub struct TrackPick {
@@ -25,11 +25,15 @@ pub struct TrackPick {
 const CODE: u32 = 64;
 /// Behind the routine, from its start: the jump's entry, the HunterMate's question and the look whether the hunter is seated.
 const GATE: u32 = 726;
-const MATE: u32 = GATE + 32;
+const MATE: u32 = GATE + 40;
 const SEAT: u32 = MATE + 22;
 /// The game's view test and the loop's end, where the routine and the game's loop both go on.
 const VIEW_TEST: u32 = 2513120;
 const AFTER: u32 = 2679504;
+/// The game's look for an entered thing's item (its number on the stack, its owner's in edi), and the class tables of the two entered things that lie on the ground.
+const ITEM: u32 = 1169776;
+const SHOOTING_MAT: u32 = 10826228;
+const RIFLE_REST: u32 = 10825252;
 
 impl TrackPick {
     pub const KNOWN: Self = Self {
@@ -50,6 +54,13 @@ impl TrackPick {
             // a player's entered seat (offset 6792, minus one for none) and tower mark (offset 4824, bit 2)
             (1884384, "8B 88 88 1A 00 00 57 8B B8 8C 1A 00 00 51"),
             (1874875, "8B 91 D8 12 00 00 D1 EA"),
+            // the look for an entered thing's item, and the class tables a shooting mat and a rifle rest get
+            (
+                1169776,
+                "8B 15 @16311816 85 D2 75 0D 68 @10762532 E8 1C 22 37 00 83 C4 04 E8 74 65 21 00 8B 00 85 C0 74 2B 8B 80 F4 15 00 00 85 C0 74 21 8B 80 44 04 00 00 85 C0 74 17 8B 88 E0 01 00 00 85 C9 74 0D 8B 01 8B 54 24 04 8B 40 30 52 FF D0 C3 33 C0 C3",
+            ),
+            (944944, "C7 06 @10826228"),
+            (1021808, "C7 06 @10825252"),
             // where the routine jumps back: ecx the old choice, edx the manager, xmm0 1.0
             (
                 2679504,
@@ -123,7 +134,7 @@ impl TrackPick {
     };
 
     /// The size of the page: the numbers and the routine.
-    pub const SIZE: usize = CODE as usize + SEAT as usize + 44;
+    pub const SIZE: usize = CODE as usize + SEAT as usize + 98;
 
     /// The page at `page` for an image loaded at `image`: the numbers, then the routine.
     pub fn page(&self, image: u32, page: u32) -> Vec<u8> {
@@ -149,8 +160,9 @@ impl TrackPick {
         bytes
     }
 
-    /// The jump's entry: on foot the routine; else the replaced jump of an empty list and on into the game's loop, with every register as it was. Then the HunterMate's question (the clue in edi, the answer in al): on foot whether
-    /// it is still spawned, else the game's view test. Last, the look both use: not zero when the first player of the game's list, the local one, has entered a seat or carries the tower mark; it uses eax and ecx.
+    /// The jump's entry: on foot the routine; else the replaced jump of an empty list and on into the game's loop, with every register as it was and xmm0 its 1.0 again. Then the HunterMate's question (the clue in edi, the answer
+    /// in al): on foot whether it is still spawned, else the game's view test. Last, the look both use: not zero when the first player of the game's list, the local one, has entered something that is not a shooting mat or a
+    /// rifle rest, or carries the tower mark; it uses eax, ecx and, inside, saves edx and edi.
     fn seated(&self, image: u32, page: u32) -> Vec<u8> {
         let start = page.wrapping_add(CODE);
         let from = |n: u32, len: u32, target: u32| rel(start.wrapping_add(n), len, target);
@@ -161,17 +173,28 @@ impl TrackPick {
             &from(GATE + 2, 5, seat),
             &h("59 58 0F 84"),
             &from(GATE + 9, 6, start),
+            &h("F3 0F 10 05"),
+            &d(of(10666088)),
             &h("3B BA 0C 01 00 00 0F 84"),
-            &from(GATE + 21, 6, of(AFTER)),
+            &from(GATE + 29, 6, of(AFTER)),
             &h("E9"),
-            &from(GATE + 27, 5, of(self.site + 6)),
+            &from(GATE + 35, 5, of(self.site + 6)),
             &h("E8"),
             &from(MATE, 5, seat),
             &h("74 07 8B C7 E9"),
             &from(MATE + 9, 5, of(VIEW_TEST)),
             &h("F6 47 08 04 0F 95 C0 C3 8B 0D"),
             &d(of(16311816)),
-            &h("85 C9 74 1F 8B 41 58 3B 41 5C 74 17 8B 00 85 C0 74 11 83 B8 88 1A 00 00 FF 75 07 F6 80 D8 12 00 00 02 C3 31 C0 C3"),
+            // no list or no player: on foot; nothing entered: the tower mark decides
+            &h("85 C9 74 55 8B 41 58 3B 41 5C 74 4D 8B 00 85 C0 74 47 83 B8 88 1A 00 00 FF 74 36"),
+            // the entered thing's item, of the owner in edi; none found: seated
+            &h("50 57 52 8B B8 8C 1A 00 00 FF B0 88 1A 00 00 E8"),
+            &from(SEAT + 48, 5, of(ITEM)),
+            &h("83 C4 04 8B C8 5A 5F 58 85 C9 74 12 8B 09 81 F9"),
+            &d(of(SHOOTING_MAT)),
+            &h("74 0C 81 F9"),
+            &d(of(RIFLE_REST)),
+            &h("74 04 83 C8 01 C3 F6 80 D8 12 00 00 02 C3 31 C0 C3"),
         ]
         .concat()
     }
@@ -358,9 +381,9 @@ mod tests {
                 }
             }
         }
-        // the ground's height and back after the loop: no view test on foot; then the seated ways: the loop's end, the game's loop and its view test
+        // the ground's height and back after the loop: no view test on foot; then the seated ways: the loop's end, the game's loop, its view test and the look for the entered item
         assert_eq!(
-            vec![5355808, AFTER, AFTER, KNOWN.site + 6, VIEW_TEST],
+            vec![5355808, AFTER, AFTER, KNOWN.site + 6, VIEW_TEST, ITEM],
             outside
         );
     }
@@ -466,6 +489,38 @@ mod tests {
         const ANIMAL_WORDS: usize = 0x1238 / 4;
         const PLAYER_WORDS: usize = 0x1A90 / 4;
 
+        /// Puts the game's look for an entered item into the image: it answers with the word at 0x2008 and spoils what a call may.
+        fn item_lookup(image: &Pages) {
+            image.put(
+                ITEM,
+                &[
+                    &h("A1")[..],
+                    &d(image.address() + 0x2008),
+                    &h("31 C9 31 D2 0F 57 C0 C3"),
+                ]
+                .concat(),
+            );
+        }
+
+        /// What the player has entered: nothing, a stand, a rifle rest, a shooting mat, or a thing without an item; and whether that is a seat.
+        fn entered(image: &Pages, items: &[[u32; 1]; 3], what: u32) -> (u32, bool) {
+            let item = match what {
+                1..=3 => address(&items[what as usize - 1]),
+                _ => 0,
+            };
+            image.put(0x2008, &d(item));
+            (if what == 0 { u32::MAX } else { 7 }, what == 1 || what == 4)
+        }
+
+        fn items(image: &Pages) -> [[u32; 1]; 3] {
+            // a stand's class table is any other one
+            [
+                [image.address() + 0x3000],
+                [image.address() + RIFLE_REST],
+                [image.address() + SHOOTING_MAT],
+            ]
+        }
+
         #[test]
         fn the_huntermate_is_answered_by_the_record_on_foot_and_by_the_view_test_when_seated() {
             let image = Pages::new(SPAN);
@@ -473,6 +528,8 @@ mod tests {
             page.put(0, &KNOWN.page(image.address(), page.address()));
             // the view test: answers by the low bit of the record's first byte
             image.put(VIEW_TEST, &h("8A 00 24 01 C3"));
+            item_lookup(&image);
+            let items = items(&image);
             // (record): the question as the HunterMate's call finds it, the record in edi
             let thunk = [
                 &h("57 8B 7C 24 08 B8")[..],
@@ -491,15 +548,16 @@ mod tests {
             characters[0x58 / 4] = address(&players);
             characters[0x5C / 4] = address(&players) + 4;
             image.put(16311816, &d(address(&characters)));
-            // on foot, in a seat, under the tower mark
-            for (seat, mark) in [(u32::MAX, !2u32), (7, 0), (u32::MAX, 2)] {
-                player[0x1A88 / 4] = seat;
+            // each thing entered, without and with the tower mark
+            for (what, mark) in (0..5).flat_map(|what| [(what, !2u32), (what, 2)]) {
+                let (number, seat) = entered(&image, &items, what);
+                player[0x1A88 / 4] = number;
                 player[0x12D8 / 4] = mark;
-                let seated = seat != u32::MAX || mark & 2 != 0;
+                let seated = seat || mark & 2 != 0;
                 for (drawn, spawned) in [(0u32, 0u32), (0, 4), (1, 0), (1, 4)] {
                     let record = [drawn, 0, spawned];
                     let want = if seated { drawn } else { spawned / 4 };
-                    assert_eq!(want, u32::from(ask(record.as_ptr()) != 0), "{seat} {mark}");
+                    assert_eq!(want, u32::from(ask(record.as_ptr()) != 0), "{what} {mark}");
                 }
             }
         }
@@ -521,6 +579,9 @@ mod tests {
                 .concat(),
             );
             image.put(2679504, &h("C3"));
+            item_lookup(&image);
+            let items = items(&image);
+            image.put(10666088, &1.0f32.to_le_bytes());
             // the game's own loop: notes that it was reached and returns
             image.put(
                 KNOWN.site + 6,
@@ -608,11 +669,17 @@ mod tests {
                 );
                 players[0] = if gone == 1 { 0 } else { address(&player) };
                 let has_player = has_player && gone > 1;
-                // a seat entered, the tower mark, or neither; the mark's other bits are anything
-                let posture = dice.below(8);
-                player[0x1A88 / 4] = if posture == 0 { 7 } else { u32::MAX };
-                player[0x12D8 / 4] = (dice.below(1 << 16) & !2) | if posture == 1 { 2 } else { 0 };
-                let seated = posture < 2 && has_player;
+                // something entered or nothing, with or without the tower mark; the mark's other bits are anything
+                let what = if dice.below(4) == 0 {
+                    1 + dice.below(4)
+                } else {
+                    0
+                };
+                let (number, seat) = entered(&image, &items, what);
+                let marked = dice.below(8) == 0;
+                player[0x1A88 / 4] = number;
+                player[0x12D8 / 4] = (dice.below(1 << 16) & !2) | if marked { 2 } else { 0 };
+                let seated = (seat || marked) && has_player;
                 unsafe { image.0.add(0x2004).cast::<u32>().write(0) };
 
                 let broken = dice.below(12);
@@ -762,6 +829,7 @@ mod tests {
                     // the game's loop, or its end with an empty list: the choice and its mark untouched
                     let looped = unsafe { image.0.add(0x2004).cast::<u32>().read() };
                     assert_eq!(u32::from(count != 0), looped, "view {view}");
+                    assert_eq!([old, address(&manager), 1.0f32.to_bits()], out);
                     assert_eq!(old, manager[0x120 / 4]);
                     assert_eq!(flags, old_at.map_or(0, |i| records[i][2]));
                     sat += 1;
