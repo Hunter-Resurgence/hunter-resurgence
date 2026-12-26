@@ -67,7 +67,7 @@ public static class EmptyReplies
         Own("Challenge/get_user_challenges", "{}"),
         Own("Leaderboard/personal", """{"status": "done", "data": []}"""),
         Own("Leaderboard/current_personal", "[]"),
-        Own("Competition/join", "false"),  // competitions are the operator's to decide: none yet
+        Own("Competition/join", "false"),  // the in-game competition pages stay empty; the operator's competitions (setting `competitions`) run on the website and launcher
         Own("Page_content/(competition_states|list_competitions|leaderboards_all)", "[]"),
         Own("Page_content/competitions_new", """{"info": [], "entrants_total": 0, "entrants": [], "competitions": [], "competitions_total": 0}"""),
         Own("Page_content/hunterscores", """{"total": 0, "records": []}"""),

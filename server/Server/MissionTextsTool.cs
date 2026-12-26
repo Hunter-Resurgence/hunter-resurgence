@@ -9,6 +9,7 @@ namespace Resurgence.Server;
 
 public static class MissionTextsTool
 {
+    // Run `build` again whenever the archived original replies or the catalogue change: en.json, todo/ and names/ come from them, and an old en.json lets `check` pass texts that no longer exist.
     public const string Usage = """
         Usage (repo root): dotnet run --project server/Server -- mission-texts <folder> build <english catalogue.json> <folder of app-<locale>.json>
                            dotnet run --project server/Server -- mission-texts <folder> todo
@@ -185,6 +186,7 @@ public static class MissionTextsTool
 
     // ---- todo
 
+    // A text the original left identical to the English is listed too, as the original may or may not have meant it: the translator decides, and the same text in `<lang>.mt.json` settles it.
     internal static void Todo(string dir, TextWriter output)
     {
         var english = MissionTexts.ReadFile(Path.Combine(dir, English));
@@ -234,7 +236,9 @@ public static class MissionTextsTool
 
     // ---- check
 
-    /// <summary>Every problem of the <c>&lt;lang&gt;.mt.json</c> files: a key the English texts lack, an empty text, a protected name that is not kept.</summary>
+    /// <summary>Every problem of the <c>&lt;lang&gt;.mt.json</c> files: a key the English texts lack, an empty text, a protected name that is not kept.
+    /// The hand-written `&lt;lang&gt;.fix.json` (ours wins over the original's translation) is neither written nor checked, so a wrong key or a lost name there goes unreported.
+    /// The original's own texts are not held to the protected names, because it transliterates some of them.</summary>
     public static List<string> Check(string dir)
     {
         var english = MissionTexts.ReadFile(Path.Combine(dir, English));

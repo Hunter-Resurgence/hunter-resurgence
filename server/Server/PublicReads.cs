@@ -73,7 +73,9 @@ public sealed partial class State
     bool HuntAlive(Db con) =>
         con.Scalar("SELECT 1 FROM expeditions WHERE account_id = $a AND end_ts IS NULL AND COALESCE(last_seen, start_ts) >= ?", SilenceCut(Clock(), HEARTBEAT_TIMEOUT)) is not null;
 
-    /// <summary>Why the player cannot rename himself now (#1268): `banned`, `hunt` (a hunt of his is open and had a heartbeat lately: the game holds the handle) or `claim` (his archive claim, or a backup zip he sent, waits for the operator: the decision may give him another name); null when nothing blocks it.</summary>
+    /// <summary>Why the player cannot rename himself now (#1268): `banned`, `hunt` (a hunt of his is open and had a heartbeat lately: the game holds the handle) or `claim` (his archive claim, or a backup zip he sent, waits for the operator: the decision may give him another name); null when nothing blocks it.
+    /// A rename waits for the end of a hunt because the game was started with the old name and shows it until its next connect. Outside a hunt it is allowed with the game open: tokens name the account by id, so the running game
+    /// carries on, and the lodge needs no block.</summary>
     public string? RenameBlock(long account)
     {
         using var con = Store.Open(account);
@@ -366,7 +368,7 @@ public sealed partial class State
         static double N(JsonNode? o, string key) => o is JsonObject x && x[key] is { } n && Py.IsNum(n) ? Py.D(n) : 0;  // a restored backup is the player's: any member can be of another type
         static int Count(double d) => (int)Math.Clamp(d, 0, int.MaxValue);  // and a counter any size: the website holds ints
         static JsonNode? Key(string id) => long.TryParse(id, out var n) ? JsonValue.Create(n) : null;  // the catalogues are keyed by number
-        string Weapon(string id) => Py.Str(Lookup(items, Key(id))?["name"] ?? id);
+        string Weapon(string id) => Lookup(items, Key(id)) is var item && ItemTexts.ShownName(item as JsonObject) is { } shown ? shown : Py.Str(item?["name"] ?? id);
         var weapons = new List<JsonNode?>();
         foreach (var (w, ammo) in total["data"]!["weapon"] as JsonObject ?? [])
         {
@@ -429,7 +431,7 @@ public sealed partial class State
                 return (JsonNode?)new JsonObject
                 {
                     ["species"] = BoardName(Py.L(r["specie"])), ["score"] = Num(s["score"]), ["range"] = Num(s["distance"]) / 1000,
-                    ["weapon"] = Lookup(items, s["weapon_id"])?["name"] is { } w && Py.IsStr(w) ? C(w) : "", ["ts"] = (long)Num(s["confirm_ts"]), ["kill"] = (long)Num(s["animal_id"]),
+                    ["weapon"] = ItemTexts.ShownName(Lookup(items, s["weapon_id"]) as JsonObject) ?? "", ["ts"] = (long)Num(s["confirm_ts"]), ["kill"] = (long)Num(s["animal_id"]),
                 };
             })]),
         };
@@ -640,13 +642,13 @@ public sealed partial class State
         return C(MeOf(con, account)["avatar"]);
     }
 
-    volatile Tuple<(MissionTexts, ItemTexts, long, string, HashSet<long>), string>? catalogueVersion;
+    volatile Tuple<(MissionTexts, ItemTexts, long, string, HashSet<long>, Shelf), string>? catalogueVersion;
 
     /// <summary>A value that changes with <see cref="ClientApplicationReply"/> in any language: a hash of the English reply and of the loaded texts. Made again only for other texts,
-    /// another season, another running mission bonus or other hidden missions (an event's start or end).</summary>
+    /// another season, another running mission bonus, other hidden missions (an event's start or end) or another `store_items`.</summary>
     public string CatalogueVersion()
     {
-        var key = (Texts, ItemTexts, Online ? (long)Store.Seasons().Last().No : 0L, Boosted(1000, Clock()).Mark, HiddenMissions());
+        var key = (Texts, ItemTexts, Online ? (long)Store.Seasons().Last().No : 0L, Boosted(1000, Clock()).Mark, HiddenMissions(), Shop);
         if (catalogueVersion is { } made && made.Item1.Equals(key)) return made.Item2;
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         hash.AppendData(ClientApplicationReply());
@@ -658,13 +660,15 @@ public sealed partial class State
     }
 
     /// <summary>The in-game pages' catalogue: the keys they read of the application catalogue (species with the permitted ammo of
-    /// each, items, reserves, locations; the missions only when the catalogue has them, their texts in the language `lang` names).</summary>
+    /// each, items, reserves, locations; the missions only when the catalogue has them, their texts in the language `lang` names).
+    /// No bundles here, where an item's derived gm$ price is sent: the game's own store sells bundles for em$ only; the website and the launcher sell them for gm$ too.</summary>
     public byte[] ClientApplicationReply(string? lang = null)
     {
         lang = MissionTexts.Code(lang);  // the request's language, read once: each of the thousands of texts asks for it again
         var reply = new JsonObject();
         foreach (var key in (string[])["items", "locale", "locations", "mission_groups", "missions", "reserves", "season", "species"])
-            reply[key] = C(application[key]) ?? key switch { "locale" => JsonValue.Create("en_us"), "season" => JsonValue.Create(0), _ => new JsonArray() };
+            reply[key] = key == "items" ? new JsonArray([.. Shop.Rows.Select(C)])  // with `store_items`' prices
+                : C(application[key]) ?? key switch { "locale" => JsonValue.Create("en_us"), "season" => JsonValue.Create(0), _ => new JsonArray() };
         if (Online) reply["season"] = Store.Seasons().Last().No;  // the current leaderboard season, not the recorded one
         HideMissions(reply, HiddenMissions());
         foreach (var sp in reply["species"]!.AsArray().OfType<JsonObject>())  // the facts file's list, never the recorded catalogue's (#2247); empty for a species the harvest rule has none for

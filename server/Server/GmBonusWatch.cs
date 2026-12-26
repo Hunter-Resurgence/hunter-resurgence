@@ -12,7 +12,18 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
 {
     public static readonly TimeSpan Every = TimeSpan.FromSeconds(5);
 
-    /// <summary>The keys a running server cannot take (docs/server.md#settings-reload says why for each): a change is logged and the value of the start stays until a restart.</summary>
+    /// <summary>The keys a running server cannot take (docs/server.md#settings-reload): a change is logged and the value of the start stays until a restart. Why:</summary>
+    // Host names (`*_host`, `nat_host`, `game_direct_host`): the routing, the rewritten pages and the sign-in addresses are built from them at the start.
+    // `listeners`, `max_body_bytes`: sockets, certificates and request limits are opened at the start.
+    // `trusted_proxies`, `host_header`: whose forwarded headers are believed is set together with the listeners (and the IP bans spare those proxies).
+    // `data_dir`, `archive_db`: the open databases. `install_dir`, `mirror_dir`: the game's files are read into memory at the start.
+    // `offline_mode`: makes the server a local or a community one, which decides which services and start passes run.
+    // `spawn_named_animals`: the missions are loaded under it and the stamp of the start passes holds it.
+    // `photo_store`: moving the pictures has its own order, the switch first and the copy after, else pictures stored in between are lost.
+    // `sentry_*`: the error reports start once per process.
+    // Discord keys (client, role bot, guild, both roles, `discord_veteran_at`): the Linked Roles routes, the role bot and the bug bounty's Discord hook are set up at the start.
+    // `steam_web_api_key`, `steam_app_id`: the licence service and its memory are built at the start. `cloudflare_*`: so is the Cloudflare mirror of the IP bans.
+    // `attestation*`: the service's client, queue and routes are built at the start.
     public static readonly string[] RestartKeys = [.. Replay.HostKeys, "nat_host", "game_direct_host", "listeners", "trusted_proxies", "host_header", "max_body_bytes", "data_dir", "archive_db", "install_dir", "mirror_dir",
         "offline_mode", "spawn_named_animals", "photo_store", "photo_reads", "sentry_dsn", "sentry_environment", "discord_client_id", "discord_client_secret", "discord_role_bot_token", "discord_guild_id", "discord_role_verified", "discord_role_veteran",
         "discord_veteran_at", "steam_web_api_key", "steam_app_id", "cloudflare_api_token", "cloudflare_zone_id", "attestation", "attestation_service", "attestation_service_secret_file"];
@@ -24,12 +35,15 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
 
     public Action<string> Log { get; set; } = Console.WriteLine;
 
-    /// <summary>Told the alert of a refused file (<see cref="Alerts.Text"/>; Program.cs: the review webhook): the file stays on disk and stops the next start, so the operator must fix it at once.</summary>
+    /// <summary>Told the alert of a refused file (<see cref="Alerts.Text"/>; Program.cs: the review webhook): the file stays on disk and stops the next start, so also the next deploy and
+    /// the rollback of a deploy, which read the same file; the operator must fix it at once.</summary>
     public Action<string>? Alert { get; set; }
 
     (DateTime Time, long Length)? seen;  // none yet: the first look reads the file, so an edit made during the start is not missed
     Settings? start = loaded, inForce = loaded;  // the start's values of RestartKeys; the settings in force
     string? applied = loaded?.Cfg["harvest_gm_bonus"]?.ToJsonString(), appliedMissions = loaded?.Cfg["mission_reward_bonus"]?.ToJsonString(), appliedSales = loaded?.Cfg["store_sales"]?.ToJsonString(),
+        appliedStoreItems = loaded?.Cfg["store_items"]?.ToJsonString(),
+        appliedMarkers = loaded?.Cfg["stats_markers"]?.ToJsonString(),
         appliedReferral = loaded?.Cfg["referral"]?.ToJsonString(), appliedBounty = loaded?.Cfg["bug_bounty"]?.ToJsonString(), appliedDirect = state.GameDirect ? "true" : "false",
         appliedMinLauncher = state.GameDirectMinLauncher is { } min ? JsonValue.Create(min.ToString(3)).ToJsonString() : null,
         appliedMinHunt = state.MinLauncher is { } minHunt ? JsonValue.Create(minHunt.ToString(3)).ToJsonString() : null, appliedCompression = state.GameCompression ? "true" : "false", appliedDonation = state.Donation.ToJsonString(),
@@ -78,9 +92,13 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
                 appliedEvent = eventText;
                 foreach (var line in state.EventMissionLines()) Log(line);
             }
-            Apply("harvest_gm_bonus", "bonuses", cfg, state.LoadHarvestGmBonuses, ref applied);
-            Apply("mission_reward_bonus", "mission bonuses", cfg, state.LoadMissionBonuses, ref appliedMissions);
+            Apply("harvest_gm_bonus", "bonuses", cfg, n => { foreach (var line in state.LoadHarvestGmBonuses(n)) Log(line); }, ref applied);
+            Apply("mission_reward_bonus", "mission bonuses", cfg, n => { foreach (var line in state.LoadMissionBonuses(n)) Log(line); }, ref appliedMissions);
+            // before the sales and the rewards, which price what is in force
+            Apply("store_items", "store items", cfg, n => { foreach (var line in state.LoadStoreItems(n)) Log(line); }, ref appliedStoreItems,
+                n => $"store_items: {(n?["items"] as JsonObject)?.Count ?? 0} items and {(n?["bundles"] as JsonObject)?.Count ?? 0} bundles set, read from {file}");
             Apply("store_sales", "sales", cfg, n => { foreach (var line in state.LoadStoreSales(n)) Log(line); }, ref appliedSales);
+            Apply("stats_markers", "markers", cfg, state.LoadStatsMarkers, ref appliedMarkers);
             Apply("referral", "referral settings", cfg, state.LoadReferral, ref appliedReferral);
             Apply("bug_bounty", "bug bounty settings", cfg, state.LoadBugBounty, ref appliedBounty, n => $"bug_bounty: {(n is null ? "off" : "on")}, read from {file}");  // never the block: it holds the secret
             Apply("daily_links", "daily links", cfg, state.LoadDailyLinks, ref appliedLinks);

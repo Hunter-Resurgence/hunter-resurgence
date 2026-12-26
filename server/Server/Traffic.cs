@@ -11,6 +11,8 @@ public static class Traffic
     public const int DefaultDays = 7;
 
     /// <summary>A silence between two heartbeats of a hunt longer than this (seconds) is a gap: three of the client's usual intervals.</summary>
+    // Reading `heartbeat gaps`: a hunt silent for 120 s is closed by a check every 30 s, so `max_gap` mostly shows silences of about 60 to 150 s the game recovered from. A longer cut shows
+    // under `no disconnect`, and in `max_gap` only when a later heartbeat reopens the hunt: few gaps do not mean no cuts.
     public const int DefaultGapSeconds = 3 * State.HEARTBEAT_INTERVAL;
 
     public const string Usage = """
@@ -28,6 +30,7 @@ public static class Traffic
 
     /// <summary>The counts of the hunts that started at or after <paramref name="since"/>, one row per country (`-` for none), in country order. <paramref name="country"/>: only that one.
     /// ponytail: expeditions is a per-player table, so each account is read on its own connection (as <see cref="Store.GameBoard"/>); a SQL aggregate when the accounts grow into the tens of thousands.</summary>
+    // Measured: 19,351 hunts read in 0.25 s on a copy of the live database.
     public static List<Row> Count(Store store, long since, long now, string? country = null, int gapSeconds = DefaultGapSeconds)
     {
         var by = new SortedDictionary<string, long[]>(StringComparer.Ordinal);

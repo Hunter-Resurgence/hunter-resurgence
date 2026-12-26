@@ -299,7 +299,7 @@ public static class HrCore
         log?.LogInformation("hr_core answered after {Ms} ms", waited.ElapsedMilliseconds);
         bool Applied(string id) => lines.Any(l => l.Id == id && l.Kind == 'a');
         bool? redirected = lines.Any(l => l.Id == "crash_redirect") ? Applied("crash_redirect") : null;
-        // a game with a content folder to mount (the report has the folder patch applied or not, it is off without one) tells the server whether the content is mounted with the species fixes now: the game does not run its own code before `go`
+        // a game whose report does not say the content folder patch is off for want of a folder (applied; refused or skipped count as not applied) tells the server whether the content is mounted with the species fixes now: the game does not run its own code before `go`
         if (request.Launch?.SpeciesReport is { } report && lines.Any(l => l.Id == "content_folder" && l.Kind != 'o'))
         {
             switch (report(Applied("species_slots") && Applied("species_kin") && Applied("antler_location") && Applied("content_folder")))
@@ -391,6 +391,8 @@ public static class HrCore
         ["spawn_fuel"] = ("The game's spawn fuel patch is applied", "The game's spawn fuel patch is not applied, the game starts without it: {Why}"),
         ["lost_track"] = ("The game's lost track patch is applied", "The game's lost track patch is not applied, the game starts without it: {Why}"),
         ["track_jam"] = ("The game's track jam patch is applied", "The game's track jam patch is not applied, the game starts without it: {Why}"),
+        ["track_pick"] = ("The game's track pick patch is applied", "The game's track pick patch is not fully applied: {Why}"),
+        ["hint_places"] = ("The game's hint places patch is applied", "The game's hint places patch is not fully applied: {Why}"),
         ["migration_spot"] = ("The game's migration spot patch is applied", "The game's migration spot patch is not applied, the game starts without it: {Why}"),
         ["shot_scale"] = ("The game's screenshot size patch is applied", "The game's screenshot size patch is not applied, the game starts without it: {Why}"),
         ["animation_list"] = ("The game's animation list patch is applied", "The game's animation list patch is not fully applied: {Why}"),
@@ -401,7 +403,7 @@ public static class HrCore
         ["decoy_message"] = ("The game's decoy message patch is applied", "The game's decoy message patch is not fully applied: {Why}"),
         ["stand_pickup"] = ("The game's stand pick-up patch is applied", "The game's stand pick-up patch is not applied, the game starts without it: {Why}"),
         ["left_player"] = ("The game's left player patch is applied", "The game's left player patch is not applied, the game starts without it: {Why}"),
-        ["dead_birds"] = ("The game's dead bird patch is applied", "The game's dead bird patch is not applied, the game starts without it: {Why}"),
+        ["dead_bodies"] = ("The game's dead animal patch is applied", "The game's dead animal patch is not applied, the game starts without it: {Why}"),
         ["frameless_start"] = ("The game's frameless start patch is applied", "The game's frameless start patch is not applied, the window is made borderless after it opens: {Why}"),
         ["day_end"] = ("The game's end of day patch is applied", "The game's end of day patch is not applied: {Why}"),
         ["key_bindings"] = ("The game's key binding patch is applied", "The game's key binding patch is not applied, the game starts anyway (each template keeps its length, a template written calls the pages' callback object, one not written does nothing as before): {Why}"),
@@ -470,7 +472,7 @@ public static class HrCore
     /// The routine of the execute-read page at <paramref name="code"/>, written at <see cref="StubAt"/> in it (its texts at <see cref="LoadLibraryAt"/>, <see cref="ExitProcessAt"/>, <see cref="SleepAt"/> and <see cref="KernelAt"/>): loads the DLL through the game's import slots
     /// <paramref name="getModule"/> (<c>GetModuleHandleW</c> or <c>GetModuleHandleA</c>, the text at <see cref="KernelAt"/> in its width) and <paramref name="getProc"/> (<c>GetProcAddress</c>), calls its <c>init</c> (<paramref name="init"/> from the DLL's
     /// base) with the block at the start of the read-write page <paramref name="data"/> and jumps to the game's entry with every register as the game had it. When a step returns 0 it sets the status to <see cref="Status.LoadFailed"/>, sleeps
-    /// <see cref="EndAfterMs"/> ms (<c>Sleep</c>: the launcher ends the game meanwhile) and ends the game itself with <c>ExitProcess(1)</c>; when <c>kernel32.dll</c>, <c>ExitProcess</c> or <c>Sleep</c> cannot be found it spins. It uses absolute addresses only.
+    /// <see cref="EndAfterMs"/> ms (<c>Sleep</c>, not a loop: no CPU while the launcher ends the game) and ends the game itself with <c>ExitProcess(1)</c>; when <c>kernel32.dll</c>, <c>ExitProcess</c> or <c>Sleep</c> cannot be found it spins. It uses absolute addresses only.
     /// </summary>
     public static byte[] Stub(uint code, uint data, uint image, uint getModule, uint getProc, uint init, uint entry) => [
         // pushad; pushfd; GetModuleHandle("kernel32.dll"); 0: jz to the failure

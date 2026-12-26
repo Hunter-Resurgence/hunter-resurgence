@@ -7,6 +7,7 @@
     <!-- must not collide with any exe of the game -->
     <AssemblyName>resurgence-launcher</AssemblyName>
     <RootNamespace>Resurgence.Launcher</RootNamespace>
+    <!-- the icon has a light tile behind the paw: the website's dark paw would barely show on a dark taskbar -->
     <ApplicationIcon>wwwroot\favicon.ico</ApplicationIcon>
     <Version>0.0.0-dev</Version>
     <!-- our own Main (Program.cs) runs Velopack's hooks before WPF starts -->
@@ -54,7 +55,7 @@
   </ItemGroup>
 
   <!-- The Vulkan renderer (#1637, docs/launcher.md#vulkan-renderer-dxvk): a publish puts DXVK's 32-bit d3d9.dll and its licence (zlib) in the dxvk folder next to the exe. The file comes from the official release (the first publish
-       downloads it into obj/dxvk/<version>, which every later one reuses) and the publish fails unless its SHA-256 is DxvkSha256: the same value as Dxvk.Sha256 in Dxvk.cs (DxvkTests checks they are equal). The launcher copies the file
+       downloads it into obj/dxvk/<version>, which every later one reuses; 8.1 MB, not in the repository, which takes no file over 1 MB) and the publish fails unless its SHA-256 is DxvkSha256: the same value as Dxvk.Sha256 in Dxvk.cs (DxvkTests checks they are equal). The launcher copies the file
        into the game folder at each start and checks it against that value again. A build that is not a publish has no DLL: the launcher then starts the game native. -->
   <PropertyGroup>
     <DxvkVersion>3.2.1</DxvkVersion>

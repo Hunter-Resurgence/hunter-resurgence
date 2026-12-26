@@ -30,6 +30,7 @@ public partial class MainWindow : Window
         Content = NewBlazor();
         // a driver that cannot draw leaves the window black without any failure: no first successful navigation after the timeout is reported too (counted from the browser's start, NewBlazor: a window started minimized starts it once shown)
         // not over the close question (asking): that one is about a running game
+        // also the only catch when the browser environment cannot be created at all: no CoreWebView2InitializationCompleted comes then
         late.Tick += (_, _) => { late.Stop(); if (!pageLoaded && !gameWindow.Asking && !clean.Cleaning) ShowProblem(WebViewStart.Problem.NotLoaded, null); };
         Title += " v" + LauncherEnv.AppVersion;
         // dev aid: resurgence-launcher.exe --route=/store opens that route first

@@ -4,6 +4,7 @@ use crate::game::{Game, Outcome, check_all, d, h};
 /// The start of that check's loop body is pointed at a routine in a page of the game's memory, which goes on to the next animal when the candidate is the animal's own record and the animal's behaviour has the "aggressive on land" flag set;
 /// for every other candidate it runs the replaced code and goes on as the game does. The routine keeps every register but the one the replaced code loads, and the flags the game's next jump reads; its jumps are relative, so it is built for any base.
 /// Every place is checked before anything is written; on any other exe or any other value nothing is written.
+/// Only that bear both lists its own species and has the flag. Another polar bear within the predator entry's radius still counts, so the bear can flee then.
 #[derive(Debug, Clone, Copy)]
 pub struct PredatorSelf {
     pub site: u32,

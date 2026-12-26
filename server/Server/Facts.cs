@@ -1,5 +1,7 @@
 // The facts file (server/facts/facts.json): game facts the operator's install does not carry, in this project's own
 // format (docs/server.md#the-facts-file). Read once; the code asks it for its tables instead of keeping them.
+// The file is public: it holds names, numbers and positions of the game's world only, no id or handle of a person, no saved reply of a server, no host name.
+// Add to it only what no install file has: the install is the source of everything it already carries.
 using System.Globalization;
 using System.Text.Json.Nodes;
 
@@ -214,6 +216,9 @@ public sealed class Facts
     public const long CarcassSpecies = 38, CarcassCoat = 6;
     public const string CarcassTexture = "rocky_mountains_elk_tset6_dif.dds";
 
+    // Coat 112 is reserved for the doe carcass: female plus coat 112 alone tells its sighting, so no other animal may ever get that number, a new content package's included.
+    // Release order for a new kind of carcass: first the server that knows it, then the launcher, then `min_launcher`, then the content package that places it; in another order it is
+    // stored as a whitetail harvest, and `admin carcasses`, which corrects the elk only, repairs none.
     static readonly CarcassKind[] Carcasses =
     [
         new(CarcassTexture, CarcassCoat, CarcassSpecies, PopulationZero: true, MinGrams: 150_000),
@@ -269,10 +274,13 @@ public sealed class Facts
     readonly Dictionary<(long Species, long Coat), (string Plain, string? Female)> ContentCoats = [];
 
     /// <summary>The coats of `content_coats` that need a newer content than the first (`min_content_version`), with their event.</summary>
+    // Versions of the `community` content package: 11 is the first published (reindeer, moose and roe deer, coats 83 to 94), 13 brought coats 95 to 111, 14 was current when the version numbers came in.
+    // A new animal or coat must get the version that first carries it: an entry without a number is never held back.
     readonly Dictionary<(long Species, long Coat), (int Version, string Event)> CoatVersions = [];
 
     /// <summary>The lowest content version of a game that shows this species (a client-side species' own `min_content_version`) in this coat; 0 for what no later content package added. A coat of `content_coats` needs its own number
     /// and that of the client-side species of its base, which draw it (the lowest of them).</summary>
+    // Competitions are not checked against this on purpose: they give a player nothing to hunt and send his game nothing; without the animal he just has no harvest to rank.
     public int NeededVersion(long species, long? coat = null)
     {
         var own = ClientSpecies.GetValueOrDefault(species % 100)?.MinContentVersion ?? 0;
@@ -288,6 +296,8 @@ public sealed class Facts
         (coat is { } c && CoatMounts.TryGetValue((species, c), out var model) ? model : kin) is { } shown ? NeededVersion(shown) : 0);
 
     /// <summary>`rare_coats`: the coats of each species the trophy feed posts for (#2053): albino, melanistic, piebald, leucistic and dilute coats, the species' event coats (the Yule Cat's 14 too) and the coats of `content_coats` but the commonest ones (the reindeer's Midnight 83 and Nordic 84).</summary>
+    // Made from the server's harvests and restored trophies (#2053). A coat that is regular for its own species is not listed even where it is rare elsewhere (coat 2 of species 25),
+    // and the commonest event coats are left out because they would fill the Discord channel. Add the rare coats of every new species or event here, or the rare rule never posts them.
     readonly Dictionary<long, HashSet<long>> RareCoats = [];
 
     public bool IsRareCoat(long species, long coat) => RareCoats.TryGetValue(species, out var coats) && coats.Contains(coat);
@@ -341,6 +351,8 @@ public sealed class Facts
         // written into the trophy row when the mission completes, for good: a name the picture route does not answer is refused here
         if (ev["mission_trophy_image"] is { } image && !(Py.IsStr(image) && Competition.TrophyName.IsMatch(Py.Str(image))))
             throw new InvalidDataException($"{at}.mission_trophy_image: a picture name of lower-case letters, digits and _");
+        // the list must name every coat the campaign's reindeer spawn with (0 the common cow; 2, 5 and 16 the rare ones; 83 to 86 the winter coats; 90 Clarice; 95 to 97 the red-nosed bulls):
+        // the event has no `ethical` list to take the coats from, so a reindeer in an unlisted coat doesn't count. Add a new coat here too.
         if (ev["campaign"]?["coats"] is { } own && Ids(own, "campaign.coats", false).Length == 0)
             throw new InvalidDataException($"{at}.campaign.coats: empty");
         if (ev["presents"] is { } presents)
@@ -426,6 +438,7 @@ public sealed class Facts
 
     /// <summary>The permitted ammunition of each species (`species_rules`, by species id), which kills are judged by and the store shows; empty for a species that has no rule by design
     /// (`no_rule`: the dogs, ...). A species without an entry is one the file does not know.</summary>
+    // A kill of a species without a row is disqualified (it would score nothing anyway, with no family or variant here): look for the row first when a new species scores nothing.
     public readonly Dictionary<int, long[]> SpeciesAmmo = [];
 
     /// <summary><see cref="SpeciesAmmo"/> as a list per species id, empty where the species has no rule or no row: what the server judges by, and, without the add-ons' rows, the connect reply's `ethical`.</summary>
@@ -439,6 +452,8 @@ public sealed class Facts
     public readonly Dictionary<int, (double Lo, double Hi, double Mult)> Variants = [];
 
     /// <summary>Per collectable type id (`collectables`): `{cat, score: {min, max}}`, the score range of a pickup and the `cat` that picks the text of its score.</summary>
+    // Two ranges are estimates, not the game's numbers: 2055 (40.6 to 88.9) is the range of the original scores of restored single antlers, and the pancake items 1041 to 1045 (1 to 3)
+    // take the range of comparable seasonal items (pot of gold, valentine, rose), since the install lists no other item of their event. The pancakes have no `cat`: their text has no unit.
     public readonly Dictionary<long, JsonObject> Collectables = [];
 
     /// <summary>Per item `define` (`items`): the item's id and the non-text fields of its install definition that the server reads (<see cref="ItemNumbers"/>). The one item whose define names the game is under `#<id>`: the repository never holds that name.</summary>
@@ -505,6 +520,10 @@ public sealed class Facts
 
     /// <summary>A difficulty of the daily missions (`daily_missions.difficulties`): its id, names, the cooldown and colour the calendar shows, the id of its reward row and its gm$ reward in the first 16-day cycle.</summary>
     public sealed record DailyDifficulty(long Id, string Title, string Alias, long Cooldown, string Color, long RewardId, long Reward);
+    // Which daily numbers are the game's own and which this project made up (only the latter may be changed freely): the EASY templates 49, 113, 121, 154, 174, 196, 245, 273, 291, 324, 335
+    // and the MEDIUM ones 381 and 510 are the game's, with their givers, species, genders and objectives, and so is the MEDIUM difficulty row (cooldown 20, blue, reward row 131, 500 gm$).
+    // Made up: MEDIUM 301 to 303, the HARD templates, HARD's cooldown (10) and its reward row id (132).
+    // A daily mission has no list of reserves: a Christmas template names its reserve in the objective texts (not always one of the event's own `reserves`).
     /// <summary>A daily mission template (`daily_missions.templates`): its id (a sequence of its own), difficulty id, title, the giver's character id, alias, name (`name`, else made from the alias) and picture name (`image`, else the alias in lower case and `.jpg`), the English titles of its objectives `event` (the seasonal event it is offered in, null for a year-round template) and `needs_content` (it names a coat or species only a game with the event's content has: offered only to an account with such a game, <see cref="State.AccountHasSpeciesContent"/>).</summary>
     public sealed record DailyTemplate(long Id, long Difficulty, string Title, long Giver, string GiverAlias, string? GiverName, string GiverImage, string[] Objectives, string? Event, bool NeedsContent);
     /// <summary>The difficulty id of each day of the streak cycle (`daily_missions.cycle`); empty when the file has no daily missions.</summary>
@@ -531,6 +550,10 @@ public sealed class Facts
 
     /// <summary>What `own_limits` says of an item (its own entry in `items`, else its client type's in `client_types`): the most copies a player owns, 0 for no limit, null for the catalogue's own
     /// (`ownMultiple` and `ownLimit`; also an item and a type the table lacks).</summary>
+    // The client types of `client_types`: 1, 22 rifles, shotguns, handguns; 0, 4 binoculars, rangefinders, camera, callers, scents, baits, consumables; 43 Electronic Caller add-ons;
+    // 7 to 11, 34, 35, 36 clothing, glasses, scarves, backpacks; 15, 21, 39 upgrades, pouches, holster, lanyard; 31, 40, 24, 6 trophy-shot poses, styles, gun racks, avatars, minigame;
+    // 42 vehicles; 26, 27, 29, 30 dog collars, vests, GPS, dog backpacks; without a limit 2, 3, 25, 12, 32, 14, 28, 38: scopes, ammunition, dogs, placeables, lodges, bait refills,
+    // camping supplies, treats. In `items`: 619 is the Hunting Horn (limit 1) and 792 the Electronic Caller, a placeable without a limit; both differ from the rule of their client type.
     public long? OwnRule(long item, long clientType) => OwnByItem.TryGetValue(item, out var rule) || OwnByType.TryGetValue(clientType, out rule) ? rule : null;
 
     /// <summary>Whether `own_limits` leaves the client type to the catalogue (`"catalogue"`: binoculars, callers and the consumables among them).</summary>
@@ -566,6 +589,7 @@ public sealed class Facts
         new(Arr("reserves").Select(r => (JsonNode?)new JsonObject { ["id"] = r!["id"]!.DeepClone(), ["name"] = r["name"]!.DeepClone() }).ToArray());
 
     /// <summary>The world box the reserve's map picture covers (`reserves[].map`: world x and z of its left, top, right and bottom edges), or null when the file has none or an empty one.</summary>
+    // A box is square give or take a few units, as the game's map picture is.
     public double[]? Map(long reserve) =>
         Arr("reserves").FirstOrDefault(r => Py.L(r!["id"]) == reserve)?["map"] is JsonArray { Count: 4 } m && m.All(Py.IsNum) && Py.D(m[2]) > Py.D(m[0]) && Py.D(m[3]) > Py.D(m[1])
             ? [.. m.Select(Py.D)] : null;
@@ -599,6 +623,7 @@ public sealed class Facts
     /// <summary>What the event <paramref name="name"/> adds on the game's reserve number <paramref name="reserve"/> (`events.<name>.reserves.<reserve>`): the permitted ammo
     /// every species of the reserve lists in `species_ammo`, and populations as the client reads them (their `reserve` is the web's number, the game's + 1). Null for an event or a reserve
     /// the file has nothing for.</summary>
+    // The rows of the Halloween creatures are the original's (index, group sizes, random groups, radius): records, not numbers to tune. Only their time window is the server's own.
     public (long[] Ammo, JsonObject[] Populations)? Event(string name, int reserve)
     {
         if (Obj("events")[name]?["reserves"]?[reserve.ToString(CultureInfo.InvariantCulture)] is not JsonObject content) return null;
@@ -702,6 +727,11 @@ public sealed class Facts
     /// <summary>What an animal's species and coat (its sighting's `texture`) prove about a seasonal event: the name of the event when the species is one of its `creatures` or the coat is in the
     /// species' `possessed` list of its `coats`, "" when the coat is in the species' `normal` list there, null when they prove nothing (no entry, a coat in neither list, no coat). A non-typical
     /// species (100 and up) is its typical one. <paramref name="creature"/> is true when the species decided.</summary>
+    // Some animals have no proof by coat, on purpose: a coat seen on both normal and possessed animals is in neither list (the snowshoe hare's 73, the arctic fox's 72, all the feral hog's
+    // base coats, the axis deer's normal coats, which both sexes share), and the European rabbit keeps its normal coat in the event, so it has no entry. Those kills follow the hunt's event.
+    // Don't "complete" the lists: honest kills would be disqualified.
+    // The coyote (74, 76) and the blacktail deer (75) are in `possessed` although the game has no event animal file of their own for them: only silver to the heart, the head or both lungs
+    // kills them for sure, and the original's list also gave them only silver. Judged as normal (server-1.47.0 until #1201), the silver the event asks for was disqualified.
     public string? Proves(JsonNode? sp, JsonNode? coat, out bool creature)
     {
         creature = false;
@@ -763,6 +793,8 @@ public sealed class Facts
         return new JsonObject
         {
             ["key"] = $"facts-{index}", ["index"] = index, ["animal"] = p["animal"]!.DeepClone(),
+            // `density` borrows another animal's map: the game ships no werewolf density map for reserve 9 (Whiterime Ridge), so the werewolf and the wendigo there use the snowshoe hare's, as the original's rows do
+            // a row with `reserve` -1 stands for the rows every reserve carries, the dogs (indexes 996, 998 and 999): not an error
             ["density_map"] = (p["density"] ?? p["animal"])!.DeepClone(), ["endangered"] = p["endangered"]!.DeepClone(),
             ["spawn_license"] = p["license"]!.DeepClone(), ["active_start"] = null, ["active_end"] = null,
             ["reserve"] = p["reserve"]?.DeepClone() ?? reserve, ["groups"] = groups, ["random_groups"] = random,
@@ -783,6 +815,7 @@ public sealed class Facts
         foreach (var d in definitions.OfType<JsonObject>())
         {
             // the 7- and 28-day licenses carry no text, only the `translation_id` of the 1-day license of the species: its name and description are theirs, the variant says the length
+            // (English only: translations are kept per item id, so these two have none)
             var target = Py.IsNum(d["translation_id"]) ? byId.GetValueOrDefault(Py.L(d["translation_id"])) : null;
             JsonNode? Text(string key) => (d[key] ?? target?[key])?.DeepClone();
             var type = types[(string?)d["type"] ?? ""] as JsonObject;
@@ -824,6 +857,8 @@ public sealed class Facts
         (Obj("types")[type ?? ""]?["slots"] as JsonArray ?? []).Select(Py.L).FirstOrDefault(s => s > 1 && !taken.Contains(s));
 
     /// <summary>The item ids and the wallet of a new account.</summary>
+    // The items must include a T-shirt, the basic pants and the basic boots: the in-game inventory page fills an empty body, legs or feet slot with that slot's default clothing,
+    // looks it up among the account's own items, and fails when it is not there. They look like junk in the list, but removing one breaks the page of every new player.
     public (long[] Items, JsonObject Wallet) Start()
     {
         var start = Obj("start");
@@ -831,6 +866,8 @@ public sealed class Facts
     }
 
     /// <summary><c>start.version</c> (1 when absent): raised when items are added to the kit, so accounts with an older kit get the new ones once.</summary>
+    // What the versions hold: 1 the original's free start; 2 added the original's free Steam extra equipment and further items; 3 the sawed-off shotgun and silver slugs
+    // (the ammunition allowed for the werewolf and the wendigo); 4 the Bust Through minigame (item 65).
     public long StartVersion() => Obj("start")["version"] is { } v ? Py.L(v) : 1;
 
     /// <summary><c>start.stored</c>: start items given in the inventory (slot 0), never equipped.</summary>

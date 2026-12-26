@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Myy</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Myydäänkö {0} takaisin kauppaan hintaan {1} {2}? Esine poistetaan varastostasi. Tätä ei voi perua.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Esinettä ei voitu myydä takaisin. Yritä uudelleen.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Hinta on muuttunut. Tarkista uusi summa ja myy uudelleen.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Olet metsästyksessä: mitään ei voi myydä takaisin ennen kuin poistut siitä, koska peli pitää varastosi hallussaan. Poistu metsästyksestä ja lataa sivu uudelleen.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Kirjaudu ulos</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>HunterScoresi</value></data>
@@ -674,15 +675,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>Sinun on suoritettava seuraavat tehtävät avataksesi tehtävän {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Alueet</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Palkinnot</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Passiivinen</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Suoritettu</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Aktiivinen</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Jatkaa viimeksi katkennutta putkeasi.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Jatkaa katkennutta putkeasi.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Sinulla on: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Ei jatkettavaa</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>AKTIVOI</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Putkesi on katkennut. Aloita uusi painamalla AKTIVOI tai jatka edellistä putkeasi valitsemalla OSTA tai KÄYTÄ (”Jatka putkea”).</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Päivittäistehtävät pysyvät passiivisina, kunnes päätät aktivoida tai jatkaa putkea.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Putkesi katkesi, ja uusi on jo käynnissä. Voit jatkaa vanhaa päivän {0} loppuun asti (UTC).</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Aktivointi valmis!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Nauti palvelustasi!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Aktivoi kaikki</value></data>
@@ -865,6 +864,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Osto suoritettu!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Nauti tuotteesta: {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Hupsista.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Hinta on muuttunut. Tarkista uusi hinta ja osta uudelleen.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Tätä esinettä ei enää myydä.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Sulje</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Säästät</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Lompakkoni</value></data>
@@ -1481,7 +1482,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Joka päivä jokainen pelaaja saa uuden päivittäistehtävän suoritettavaksi. Eri pelaajat saavat eri päivittäistehtäviä.</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Päivittäistehtävän suorittaminen kasvattaa päivittäistehtäväputkeasi yhdellä. {0}Putki{1} tarkoittaa peräkkäin suoritettujen päivittäistehtävien sarjaa.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Päivittäistehtävän ohittaminen tai suorittamatta jättäminen ”katkaisee putkesi” ja palauttaa sinut päivään yksi.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Jos katkaiset putkesi, päivittäistehtävät muuttuvat passiivisiksi, kunnes joko aktivoit ne aloittaaksesi uuden putken tai jatkat edellistä putkeasi. Katkenneen putken voi palauttaa kaupan {0}Jatka putkea{1} -palvelulla, jolloin jatkat viimeksi suorittamastasi päivittäistehtävästä.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Jos katkaiset putkesi, uusi alkaa itsestään. Katkenneen putken voit vielä 14 päivän ajan palauttaa kaupan {0}Jatka putkea{1} -palvelulla: se jatkuu viimeksi suorittamastasi päivittäistehtävästä, ja uuden putken päivät lisätään siihen.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Putken suoja</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>Kerran 14 päivässä yksi väliin jäänyt päivittäistehtävä ei katkaise putkeasi: päivä lasketaan suojatuksi, siitä ei makseta palkkiota eikä sitä lasketa suoritetuksi, ja putkesi jatkuu seuraavalla päivällä. Kaksi väliin jäänyttä päivää peräkkäin tai toinen väliin jäänyt päivä 14 päivän sisällä suojatusta päivästä katkaisee putkesi edellä kuvatulla tavalla. Päivittäistehtävät-sivu näyttää, onko suojasi valmis, ja jos ei, mistä päivästä alkaen.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Vaikeustasot</value></data>
@@ -1534,9 +1535,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Ainutlaatuinen trofeo ({0} vaikeaa päivittäistehtävää)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Ainutlaatuinen trofeo (1 vuosi)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Kuten nimi kertoo, tämä palvelu antaa sinun jatkaa päivittäistehtäväputkeasi. Jos esimerkiksi sinulla on pitkä putki suoritettuja päivittäistehtäviä ja sitten jätät yhden suorittamatta tai epäonnistut siinä, voit käyttää tätä palvelua putkesi jatkamiseen viimeksi suorittamastasi päivittäistehtävästä.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Hyvä puoli on, että putken katkeamisesta kuluneella ajalla ei ole väliä: voit aina jatkaa sitä, vaikka katkaisit sen vaikkapa vuosi sitten.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Aikaa on 14 päivää uuden putken alkamispäivästä, se päivä mukaan lukien; sen jälkeen katkennut putki on menetetty. Jos uusikin putki katkeaa sinä aikana, voit jatkaa näistä kahdesta katkenneesta pidempää.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Palvelun voi ostaa etukäteen ja aktivoida tarvittaessa. Ostettavien tai omistettavien korttien määrää ei ole rajoitettu.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Voit ostaa palvelun suoraan päivittäistehtäväsivulta: heti kun katkaiset putkesi, ”Päivä 1” -päivittäistehtävän vasemmalle puolelle ilmestyy painike, joka kehottaa ostamaan sen (tai käyttämään, jos omistat jo vähintään yhden).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Voit ostaa palvelun suoraan päivittäistehtäväsivulta: rivin ensimmäisen päivittäistehtävän vasemmalla puolella oleva painike kehottaa ostamaan sen (tai käyttämään, jos omistat jo vähintään yhden).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Vaihtoehtoisesti voit ostaa sen {0}kaupasta{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Oston jälkeen voit käyttää palvelua suoraan päivittäistehtäväsivulla:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Näin pelaat Hunter Resurgencessa</value></data>
@@ -1643,11 +1644,13 @@
   <data name="Restore.Next.claimRejected" xml:space="preserve"><value>Voit lunastaa vain yhden profiilin. Jos sinulla on varmuuskopio-zip, lähetä se sen sijaan.</value></data>
   <data name="Restore.Next.empty" xml:space="preserve"><value>Valitse varmuuskopio-zip ja lähetä se.</value></data>
   <data name="Restore.Delete.Title" xml:space="preserve"><value>Poista tietoni</value></data>
-  <data name="Restore.Delete.Text" xml:space="preserve"><value>Tämä poistaa tilisi tältä palvelimelta ja kaiken siihen tallennetun: nimesi, pelitietosi, säilytetyt varmuuskopio-zipit ja valokuvasi. Vain Steam-tunnuksesi ja poistamisen ajankohta säilyvät 24 tuntia, jotta uusi tili ei voi heti lunastaa vanhaa profiilia; jos ylläpitäjä pitää Steam-tunnuksestasi turvallisuustallennetta (esto, seuranta tai lukitus), myös tallenne säilyy. Sinut kirjataan ulos, eikä käynnistäjän sisäänkirjautuminen enää toimi. Tätä ei voi perua.</value></data>
-  <data name="Restore.Delete.Discord" xml:space="preserve"><value>Jos yhdistit Discordin, yksi asia vielä jää: Discord-tunnuksesi avaimellinen tiiviste ilman tiliä, nimeä tai päivämäärää, jotta yhdistämisen palkintoa ei makseta koskaan kahdesti. Discord-tunnuksesi ja tokenit poistetaan.</value></data>
-  <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Ymmärrän, poista kaikki</value></data>
+  <data name="Restore.Delete.Text" xml:space="preserve"><value>Tämä poistaa tilisi tältä palvelimelta: nimesi, pelitietosi, varmuuskopio-zipit ja kuvasi.</value></data>
+  <data name="Restore.Delete.SignedOut" xml:space="preserve"><value>Sinut kirjataan ulos. Tätä ei voi perua.</value></data>
+  <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Ymmärrän, poista tietoni</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Poista tietoni</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Tietoja ei voitu poistaa. Yritä uudelleen.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Tilisi on suljettu</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Tietojasi poistetaan. Kun se on valmis, voit rekisteröityä uudelleen.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Tilisi ja kaikki, mitä olet tehnyt tällä palvelimella (metsästykset, trofeet, erämajat, rahat, kuvat), poistetaan pysyvästi.&#10;Sitä ei voi perua.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Lunasta vanha profiilisi</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Vanha metsästäjänimesi</value></data>
@@ -1668,21 +1671,31 @@
   <data name="Claim.State.rejected" xml:space="preserve"><value>Pyyntösi ({0}, tehty {1}) hylättiin.</value></data>
   <data name="Claim.Result.restored" xml:space="preserve"><value>Vanha profiilisi on palautettu.</value></data>
   <data name="Claim.Result.review" xml:space="preserve"><value>Operaattori tarkistaa pyynnön; saat viestin saapuneisiin.</value></data>
+  <data name="Page.Updated" xml:space="preserve"><value>Päivitetty viimeksi: {0}</value></data>
   <data name="Data.Title" xml:space="preserve"><value>Tietosi</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>Mitä tämä palvelin säilyttää sinusta ja miten pääset niistä eroon.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Mitä tallennetaan</value></data>
-  <data name="Data.Stored.Text" xml:space="preserve"><value>Tilisi ja pelitietosi (metsästykset, pisteet, viestit), kuvasi (ja niistä jakolinkkejä varten tehdyt kopiot saalikortillasi, jotka poistetaan tallennustilastamme kuvan mukana; muiden sivustojen välimuistiin tallentamat esikatselut vanhenevat siellä itsestään), lähettämäsi varmuuskopio-zipit ja ongelmaraportit, Discord-tunnuksesi jos yhdistät sen, sekä verkkoyhteyden tiedot. Muut metsästäjät näkevät nimimerkkisi, metsästyksesi, pisteesi ja kuvasi.</value></data>
-  <data name="Data.Stored.Hang" xml:space="preserve"><value>Jos peli jumiutuu, ongelmaraportti voi sisältää myös pienen teknisen tallenteen: peliin ladatut ohjelmatiedostot (nimi, versio, koko, tarkistussumma, aikaleima, paikka muistissa sekä symbolitiedoston nimi ja tunniste), pelin säikeet ja missä kohdassa ohjelmaa kukin niistä oli, suorittimesi ja Windows-versiosi sekä joitakin lukuja pelin muistista. Se on tehty jättämään tekstisi, nimet ja salasanat pois. Ongelmaraportit poistetaan 30 päivän kuluttua; kun tili on estetty tai seurannassa (hold), sen raportit säilytetään pidempään.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>Steam-tunnuksesi, metsästäjänimesi, pelitietosi (metsästykset, pisteet, viestit, ystävät), kuvasi, lähettämäsi varmuuskopio-zipit ja ongelmaraportit sekä Discord-tunnuksesi, jos yhdistät sen. Lisäksi verkkoyhteyden tiedot: IP-osoitteesi, maasi sekä selain tai tietokone, jolla kirjaudut.</value></data>
+  <data name="Data.Stored.Others" xml:space="preserve"><value>Muut kirjautuneet metsästäjät näkevät nimesi, metsästyksesi, pisteesi ja kuvasi. Kuka tahansa voi avata avatarisi ja linkillä jakamasi kuvat. Erikoiset trofeet julkaistaan Discord-palvelimellamme; voit kytkeä tämän pois saalikorttisi asetuksista. Moninpelimetsästyksessä pelaajien pelit voivat nähdä toistensa IP-osoitteet.</value></data>
+  <data name="Data.Stored.Report" xml:space="preserve"><value>Ongelmaraportti sisältää lokeja ja tietoja tietokoneestasi. Kaatumisen jälkeen se voi sisältää myös osan pelin muistista, jossa voi olla yksityisiä tietoja, kuten kirjautumisesi. Voit kytkeä automaattiset raportit pois käynnistäjässä. Peli lähettää meille myös omat kaatumisraporttinsa. Automaattisten raporttien kytkin ei pysäytä niitä. Raportit poistetaan 30 päivän kuluttua; kun tili on estetty tai seurannassa, niitä säilytetään pidempään.</value></data>
+  <data name="Data.Stored.Archive" xml:space="preserve"><value>Säilytämme myös alkuperäisen pelin julkisten profiilien arkistoa, jotta pelaajat voivat lunastaa vanhan profiilinsa.</value></data>
+  <data name="Data.Stored.Cookies" xml:space="preserve"><value>Evästeet pitävät sinut kirjautuneena ja muistavat asetuksesi. Emme käytä niitä seurantaan.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Tietojesi poistaminen</value></data>
-  <data name="Data.Delete.Text" xml:space="preserve"><value>Kirjaudu sisään, avaa Palauta varmuuskopiosi ja käytä Poista tietoni. Se poistaa tilisi, pelitietosi, kuvasi ja zipit, ja kirjaa sinut ulos. Muutama tietue säilyy lyhyen aikaa tai turvallisuussyistä (esimerkiksi porttikielto), ja tietosi poistuvat varmuuskopioistamme, kun vanhat poistetaan.</value></data>
+  <data name="Data.Delete.Text" xml:space="preserve"><value>Kirjaudu sisään, avaa Palauta varmuuskopiosi ja käytä Poista tietoni.</value></data>
+  <data name="Data.Delete.Records" xml:space="preserve"><value>Joitakin tallenteita jää: Steam-tunnuksesi 24 tunniksi, tai pysyvästi, jos olet joskus syöttänyt kutsukoodin; merkinnät ilman nimeäsi, jotta samaa palkkiota ei makseta kahdesti; turvallisuustallenteet; palvelimen lokit, joissa on nimesi, enintään 30 päivän ajan; sekä Discordiin lähetetyt hälytykset, joissa on nimesi ja Steam-tunnuksesi, kunnes operaattori poistaa ne. Toisen pelaajan eläimestä ottamasi kuva jää kyseiselle pelaajalle ilman nimeäsi. Estetyn tai seurannassa olevan tilin tietoja voidaan säilyttää todisteina, vain operaattorin käyttöön. Varmuuskopioissa ja testikopioissa tietosi ovat yhä, kunnes ne korvataan tai poistetaan.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Käyttöehdot</value></data>
   <data name="Terms.Intro" xml:space="preserve"><value>Hunter Resurgence on ilmainen, epävirallinen fanien projekti. Se ei ole sidoksissa pelin julkaisijaan.</value></data>
   <data name="Terms.AsIs" xml:space="preserve"><value>Palvelu tarjotaan sellaisenaan ilman takuuta siitä, että se toimii, pysyy saatavilla tai säilyttää tietosi.</value></data>
-  <data name="Terms.Change" xml:space="preserve"><value>Palvelu ja sen tilit voivat muuttua tai loppua milloin tahansa.</value></data>
+  <data name="Terms.Change" xml:space="preserve"><value>Palvelu, sen tilit ja nämä ehdot voivat muuttua tai päättyä milloin tahansa. Ilmoitamme näiden ehtojen muutoksista uutisissa.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Käyttäytymissäännöt</value></data>
   <data name="Terms.Conduct.Text" xml:space="preserve"><value>Älä häiritse tai loukkaa muita metsästäjiä, älä käytä toisen henkilön tiliä äläkä anna muiden käyttää omaasi (tähän kuuluu kirjautumistietojesi, evästeidesi tai tokeneidesi jakaminen), älä lunasta toisen arkistoitua profiilia äläkä lähetä toisen varmuuskopiota, äläkä hyökkää palvelua vastaan tai kuormita sitä liikaa.</value></data>
-  <data name="Terms.Cheats" xml:space="preserve"><value>Älä käytä huijauksia, muistin muokkausta äläkä muokattuja pelitiedostoja.</value></data>
-  <data name="Terms.Suspend" xml:space="preserve"><value>Operaattori voi jäädyttää tai estää kaikki asiaan liittyvät tilit, kun näitä sääntöjä rikotaan.</value></data>
+  <data name="Terms.Cheats" xml:space="preserve"><value>Älä käytä huijauksia, muistin muokkausta äläkä muokattuja pelitiedostoja. Oman käynnistäjämme tekemät muutokset ovat sallittuja.</value></data>
+  <data name="Terms.Suspend" xml:space="preserve"><value>Operaattori voi jäädyttää tai estää kaikki asiaan liittyvät tilit, kun näitä sääntöjä rikotaan. Jos luulet, että kyseessä oli virhe, kirjoita meille Discordissa tai yhteysosoitteeseen.</value></data>
+  <data name="Terms.Trade" xml:space="preserve"><value>Älä myy tai osta tilejä tai pelirahaa.</value></data>
+  <data name="Terms.Abuse" xml:space="preserve"><value>Älä käytä hyväksi ohjelmavirheitä tai kutsupalkkioita. Ilmoita virheistä sen sijaan.</value></data>
+  <data name="Terms.Offensive" xml:space="preserve"><value>Älä käytä loukkaavia nimiä tai kuvia.</value></data>
+  <data name="Terms.Money" xml:space="preserve"><value>Em$ ja gm$ ovat pelirahaa. Niillä ei ole todellista arvoa, eikä niitä voi lunastaa rahaksi. Lahjoituksella ei saa mitään.</value></data>
+  <data name="Terms.Uploads" xml:space="preserve"><value>Lataamasi nimet ja kuvat pysyvät sinun. Saamme näyttää niitä verkkosivustolla, käynnistäjässä, pelissä ja Discord-palvelimellamme.</value></data>
   <data name="Terms.Game" xml:space="preserve"><value>Peli itse pysyy oman lisenssinsä alaisena; nämä ehdot eivät muuta sitä.</value></data>
   <data name="Terms.Data" xml:space="preserve"><value>Tietojesi käsittelystä kerrotaan sivulla {0}.</value></data>
   <data name="Data.Who.Title" xml:space="preserve"><value>Kuka palvelua pyörittää</value></data>
@@ -1690,12 +1703,9 @@
   <data name="Data.Why.Title" xml:space="preserve"><value>Miksi tiedot säilytetään</value></data>
   <data name="Data.Why.Text" xml:space="preserve"><value>Pelipalvelimen ja sivuston ylläpitoon ja niiden turvallisuuden varmistamiseen. Mitään ei myydä eikä käytetä mainontaan.</value></data>
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Ketkä auttavat meitä</value></data>
-  <data name="Data.Helpers.Text" xml:space="preserve"><value>Isännöinti-, verkko-, tallennus- ja virheenseurantapalveluidemme tarjoajat. Ne käsittelevät tietoja vain meitä varten.</value></data>
+  <data name="Data.Helpers.Text" xml:space="preserve"><value>Hosting-, verkko-, tallennus- ja virheenseurantapalvelujemme tarjoajat. Steam kirjaa sinut sisään. Discord saa sinne julkaistavat trofeet ja operaattorille lähetetyt hälytykset. Jos yhdistät Discordin, se saa myös metsästäjänimesi, HunterScoresi ja roolisi.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Kuinka kauan tiedot säilytetään</value></data>
-  <data name="Data.Keep.Text" xml:space="preserve"><value>Kunnes poistat ne. Verkkoyhteyden, turvallisuus- ja virhetiedot poistuvat automaattisesti muutaman viikon kuluttua, viimeistään kolmessa kuukaudessa, ellei niitä säilytetä turvallisuussyistä (esimerkiksi porttikielto).</value></data>
-  <data name="Data.Keep.Holds" xml:space="preserve"><value>Ylläpitäjä voi pitää Steam-tunnuksesta turvallisuustallennetta: esto tai seuranta (hold), jolla tiliä tarkkaillaan väärinkäytön varalta estämättä sitä. Seurantatallenne on Steam-tunnus, ajankohta, ylläpitäjän syy ja hänen päivätyt muistiinpanonsa; se säilyy, kunnes ylläpitäjä poistaa seurannan, ja säilyy myös tilin poistamisen jälkeen. Seurattavan tilin osalta ylläpitäjän yksityiseen hälytyskanavaan tulee rivi, jossa ovat tili ja sen nimi, jokaisesta kirjautumisesta, pelin käynnistyksestä ja profiilihausta (ajan ja IP-osoitteen kanssa), jokaisesta nimenvaihtopyynnöstä (uuden nimen kanssa), arkistoidun profiilin pyynnöstä, joka odottaa ylläpitäjää (mukana kyseisen profiilin nimi, tunnus ja pisteet, linkki Steam-profiiliin, tieto siitä, onko varmuuskopio palautettu, sekä aiemman, sittemmin poistetun eston päivämäärät), ja jokaisen metsästyksen jälkeen, sekä uudelleen, jos kyseinen metsästys jatkuu rivinsä jälkeen (mukana metsästysalue, metsästyksen numero, päättymisaika ja kesto, tapetut eläimet, niistä saaliiksi kaadetut, maksetut gm$, paras trofee ja vihjeet epätavallisista luvuista, jotka saadaan vertaamalla metsästystä muiden pelaajien metsästyksiin sekä siitä, mistä ja milloin ammuttiin). Jos seurattava tai estetty tili poistetaan tai sen poistaminen epäonnistuu, ylläpitäjän yksityiseen hälytyskanavaan tulee rivi, jossa on tilin numero. Yhtäkään näistä viesteistä ei tyhjennetä 14 tai 30 päivän jälkeen: ne säilyvät, kunnes ylläpitäjä poistaa ne. Toisin kuin edellä sanotaan, ylläpitäjä säilyttää tällaisen tilin tiedoista, sen kuvat, varmuuskopio-zipit ja linkitetty Discord-tunnus mukaan lukien, arkiston todisteena, kunnes ylläpitäjä poistaa sen, myös seurannan poistamisen jälkeen.</value></data>
-  <data name="Data.Keep.Bounty" xml:space="preserve"><value>Jos yksi virheilmoituksistasi palkittiin, säilytämme siitä sekoitetun merkin, jotta sitä ei voi palkita kahdesti. Merkki ei sisällä tiliä, nimeä eikä summaa, eikä sitä voi muuttaa takaisin ilmoitukseksi ilman palvelimen salaista avainta.</value></data>
-  <data name="Data.Keep.Terms" xml:space="preserve"><value>Käyttöehtojen rikkomuksen käsittelyyn tarvittavia tietoja voidaan säilyttää poistamisen jälkeen, vain ylläpitäjän käyttöön.</value></data>
+  <data name="Data.Keep.Text" xml:space="preserve"><value>Kunnes poistat ne. IP-osoitteet, kirjautumistiedot ja virhetiedot poistuvat automaattisesti, viimeistään kolmen kuukauden kuluttua viimeisestä käytöstä, ellei niitä säilytetä turvallisuussyistä (esimerkiksi esto). Operaattori poistaa hälytykset käsin.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Selaimesi on auki. Kirjaudu siellä Steamilla.</value></data>
   <data name="Signin.LinkCopy" xml:space="preserve"><value>Eikö selain avautunut? Kopioi tämä osoite selaimeesi.</value></data>
   <data name="Signin.LinkNotOpened" xml:space="preserve"><value>Selaintasi ei voitu avata: kopioi tämä osoite selaimeesi.</value></data>
@@ -1781,11 +1791,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Tämä Steam-tili on estetty, eikä sillä voi kirjautua sisään.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Tämä lomake ei ole tältä palvelimelta.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Tämä kirjautuminen on jo vahvistettu.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Tiliäsi poistetaan. Kun se on valmis, voit rekisteröityä uudelleen. Yritä myöhemmin uudelleen.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Tämä tili on lukittu. Ota meihin yhteyttä Discordissa.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Yhdistetty</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Discord-tilisi on yhdistetty metsästäjääsi ja sait 5000 gm$ ja 250 em$. Roolisi Discord-palvelimella määräytyvät HunterScoren mukaan.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Discord-tilisi on yhdistetty metsästäjääsi. Olet jo saanut 5000 gm$ ja 250 em$ yhdistämisestä, joten uutta palkintoa ei tule. Roolisi Discord-palvelimella määräytyvät HunterScoren mukaan.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Tämä Discord-tili on yhdistetty toiseen metsästäjään. Discord-tilin voi yhdistää vain yhteen metsästäjään.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Tämä Discord-tili on yhä yhdistetty tiliin, jota poistetaan. Yritä myöhemmin uudelleen.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Metsästäjäsi on jo yhdistetty toiseen Discord-tiliin. Metsästäjän voi yhdistää vain yhteen Discord-tiliin.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Yhdistäminen epäonnistui. Palaa Discordiin ja yritä uudelleen.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Roolisi Discordissa: {0}</value></data>
@@ -1817,11 +1829,12 @@
   <data name="Report.Offer" xml:space="preserve"><value>Meni jokin pieleen? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Lähetetäänkö ongelmaraportit?</value></data>
   <data name="Report.ConsentIntro" xml:space="preserve"><value>Jos peli ei käynnisty, launcher voi lähettää meille oman lokinsa, pelin lokit, pelin, launcherin ja WebView2:n Windows-kaatumistapahtumat sekä pelin viimeisimmän kaatumisvedoksen, jotta voimme korjata ongelman. Jos peli jumiutui, se voi lähettää myös pienen tallenteen pelin muistista.</value></data>
+  <data name="Report.Dump" xml:space="preserve"><value>Kaatumisvedos voi sisältää yksityisiä tietoja, kuten kirjautumisesi.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Näytä tiedostot</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Lähetä automaattisesti</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Kysy joka kerta</value></data>
   <data name="Report.NoticeTitle" xml:space="preserve"><value>Uutta automaattisissa ongelmaraporteissa</value></data>
-  <data name="Report.NoticeText" xml:space="preserve"><value>Olet antanut launcherin lähettää ongelmaraportit itsestään. Uutta: jos peli jumiutui, raportti sisältää nyt myös pienen muistivedoksen pelistä. Siitä näkyy muun muassa, mitkä pelin osat olivat käynnissä, ja siihen ladattujen ohjelmatiedostojen nimet. Se on tehty jättämään tekstisi, nimet ja salasanat pois. Sivu ”{0}” kertoo kaiken, mitä se sisältää ja kuinka kauan se säilytetään.</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Olet antanut launcherin lähettää ongelmaraportit itsestään. Uutta: jos peli jumiutui, raportti sisältää nyt myös pienen muistivedoksen pelistä. Siitä näkyy muun muassa, mitkä pelin osat olivat käynnissä, ja siihen ladattujen ohjelmatiedostojen nimet. Se on tehty jättämään tekstisi, nimet ja salasanat pois. Sivu ”{0}” kertoo, kuinka kauan raportteja säilytetään.</value></data>
   <data name="Report.NoticeWith" xml:space="preserve"><value>Lähetä myös se</value></data>
   <data name="Report.NoticeWithout" xml:space="preserve"><value>Lähetä raportit ilman sitä</value></data>
   <data name="Report.NoticeOff" xml:space="preserve"><value>Lopeta automaattiset raportit</value></data>
@@ -2098,6 +2111,7 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Täytä hintaan {0} em$ +{1} (osta {2} {3} hintaan {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Täytä hintaan {0} gm$ +{1} (osta {2} {3} hintaan {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Ruokintalaitetta ei voitu täyttää. Yritä uudelleen.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Hinta on muuttunut. Tarkista uusi hinta ja täytä uudelleen.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Aktiivinen</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Ei aktiivinen</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Rangaistus</value></data>

@@ -92,8 +92,9 @@ public sealed partial class State : ICampaignCount
     }
 
     /// <summary>The rule the rows of `event_counts` are made by (the table's fingerprint, <see cref="IAggregate.Fingerprint"/>): the event, its window, the campaign's animal and its possessed coats, and the version of the counting code (<see cref="CampaignCount"/>:
-    /// raise it when that changes), and the ammunition the rule permits on the animal: the event's list for its possessed coats and the species' own list (<see cref="Allowed"/>), which <see cref="Ethical"/> judges the hits by. A start under another rule refills the table,
-    /// so a moved window, another coat list, another ammunition list or a changed counting code reaches the table like a harvest does.</summary>
+    /// raise it when that changes), and the ammunition the rule permits on the animal: the event's list for its possessed coats and the species' own list (<see cref="Allowed"/>), which <see cref="Ethical"/> judges the hits by. A start, or a change of the `event` setting (<see cref="SetSeasonal"/>), under another rule refills the table,
+    /// so a moved window, another coat list, another ammunition list or a changed counting code reaches the table like a harvest does.
+    /// The refill applies the new ammunition list to the count only: a kill judged under the old one keeps its stored verdict until `admin ethics --apply`, which rebuilds the account's rows.</summary>
     string ICampaignCount.Rule => Seasonal is { } e && CampaignOf(e.Name) is { } c
         ? string.Join(';', "campaign-1", e.Name, e.Start.ToUnixTimeSeconds(), e.End.ToUnixTimeSeconds(), c.Species, string.Join(',', c.Coats.Order()),
                       AmmoOf(Allowed(c.Species, e.Name)), AmmoOf(Allowed(c.Species, null))) : "no campaign";
@@ -265,7 +266,11 @@ public sealed partial class State : ICampaignCount
     }
 
     /// <summary>`admin event-prizes [--apply]`: after the event's end, each account that plays events and made at least `qualify` of the campaign's animals gets the em$ of the highest tier the community reached
-    /// (not the lower tiers') and the lantern trophy of the same tier (a `Trophy/list` row, shown on the profile's trophies tab), once: `event_prizes` records what an account was given. Without `apply` it only lists them.</summary>
+    /// (not the lower tiers') and the lantern trophy of the same tier (a `Trophy/list` row, shown on the profile's trophies tab), once: `event_prizes` records what an account was given. Without `apply` it only lists them.
+    /// Until Halloween 2026 the prize was the sum of all tiers reached, so old rows of `event_prizes` hold more than one tier's em$.
+    /// Run it once, after the event's end. It reads `opt_out` too: keep `opt_out: false` in the settings until it has paid, or the players who had opted out drop off the list.
+    /// `event_prizes` is keyed by the event's name only: a later event that reuses a name finds the accounts already paid, so give it another name or clear the old rows.
+    /// A lantern the operator deleted by hand comes back at the next `--apply`, as a paid account without its marked trophy gets it again.</summary>
     public List<string> EventPrizes(bool apply)
     {
         if (Seasonal is not { } e || CampaignOf(e.Name) is not { } c)

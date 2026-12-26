@@ -83,6 +83,7 @@ public sealed class LauncherLog(string path) : ILoggerProvider
     /// <summary>
     /// Logs the exceptions that no thread handled, with their stack: any thread's (<c>AppDomain.UnhandledException</c>, after which the launcher closes) and a task's that nobody awaited
     /// (<c>TaskScheduler.UnobservedTaskException</c>). It only logs: the launcher closes or goes on as it would without. Started first thing in <c>Main</c>, so that a failure in the start-up is in the log too.
+    /// A fail-fast inside a Windows DLL (c0000602) runs neither handler; only Windows' Application Error event (events.txt of a problem report) shows it.
     /// </summary>
     /// <returns>Stops the logging (only a test does).</returns>
     public IDisposable WatchProcess()

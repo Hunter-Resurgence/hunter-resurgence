@@ -1,4 +1,5 @@
 // #2375: the game keeps a heartbeat's events until it is answered. When the server stored them and only the answer was lost, they come again, first and unchanged, before the newer ones (docs/server.md#a-heartbeat-sent-again).
+// Known limits: the lost answer's other updates (a new balance, for one) are not sent again, and the toasts it carried from earlier heartbeats are gone (toasts it queued for the next one still come).
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
@@ -10,7 +11,8 @@ public partial class State
     /// <summary>How many of the heartbeat's first events the account's heartbeat before stored: its whole list, when this one begins with exactly it and it holds an event that names an animal
     /// (`individual`), a shot (`shot_id`) or a picture (a photo request's `hash`), else 0. A list without one, like a lone item use, can be two real actions that look the same, so it is stored again. Replaces the account's mark
     /// (`heartbeat_marks`, the count and SHA-256 of the list) with this list's, so only the very next heartbeat is compared; call inside the transaction that stores the events.
-    /// <paramref name="bodies"/> are the events as stored, which have no newline.</summary>
+    /// <paramref name="bodies"/> are the events as stored, which have no newline.
+    /// Not caught, so stored twice (known): another game of the same account sends a heartbeat in between (the mark is the account's), or a first request is held up so long that the longer repeat is stored before it.</summary>
     static int MarkEvents(Db con, JsonArray events, string[] bodies)
     {
         if (bodies.Length == 0)

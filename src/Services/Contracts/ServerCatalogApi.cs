@@ -32,7 +32,7 @@ public static class ServerLaunchApi
     public const string Launch = "/auth/launch";
     /// <summary>After the game of a join has started with every lodge patch applied: <c>POST</c> with the cookie and <c>X-Requested-With</c> and a form of <c>session</c> (the join's token of the launch URL) and <c>ok</c> (1 or 0); 200 <c>{lodge_join}</c> (true when the report was taken: a joiner of a game whose current join the session is).</summary>
     public const string LodgeJoin = "/auth/lodge_join";
-    /// <summary>From every game that has a content folder to mount, after hr_core's patches and before the game runs its own code (so before its first connect): <c>POST</c> with the cookie and <c>X-Requested-With</c> and a form of <c>session</c> (the start's token of the launch URL) and <c>ok</c> (1: the content folder is mounted with the three species fixes applied; 0: any of them was refused, so the game runs without the content; nothing is sent by a game without a content folder), and, with <c>ok</c> 1, what is mounted: <c>content_version</c> (the permanent content package's version, from its files on disk; left out when not known) and <c>addons</c> (comma-separated ids of the add-ons that were on when the game was started and have everything they need mounted; left out when none); 200 <c>{species_content}</c> (true when the report was taken: the session is the account's current start's). Until it says 1, the connect of that start gets no species of the content folder.</summary>
+    /// <summary>From every game whose report does not say the content folder patch is off for want of a folder (applied; refused or skipped count as not applied), after hr_core's patches and before the game runs its own code (so before its first connect): <c>POST</c> with the cookie and <c>X-Requested-With</c> and a form of <c>session</c> (the start's token of the launch URL) and <c>ok</c> (1: the content folder is mounted with the three species fixes applied; 0: any of them was refused, so the game runs without the content; nothing is sent when the patch is off for want of a folder), and, with <c>ok</c> 1, what is mounted: <c>content_version</c> (the permanent content package's version, from its files on disk; left out when not known) and <c>addons</c> (comma-separated ids of the add-ons that were on when the game was started and have everything they need mounted; left out when none); 200 <c>{species_content}</c> (true when the report was taken: the session is the account's current start's). Until it says 1, the connect of that start gets no species of the content folder.</summary>
     public const string SpeciesContent = "/auth/species_content";
     /// <summary>The payload a launch names (<see cref="ServerLaunch.Payload"/>): <c>GET</c> this path plus its SHA-256 (lowercase hex) with the cookie; 200 the blob. Idempotent, so a failed fetch is retried.</summary>
     public const string Payload = "/auth/payload/";
@@ -43,7 +43,7 @@ public static class ServerLaunchApi
 public sealed record ServerLaunch(string Url, string? Seed = null, string? LaunchId = null, ServerPayload? Payload = null, [property: System.Text.Json.Serialization.JsonPropertyName("host_content")] bool? HostContent = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("day_end")] bool? DayEnd = null);
 
-/// <summary>The payload of a launch: its version and the SHA-256 of its blob (lowercase hex), which <see cref="ServerLaunchApi.Payload"/> serves.</summary>
+/// <summary>The payload of a launch: its version and the SHA-256 of its blob (lowercase hex), which <see cref="ServerLaunchApi.Payload"/> serves. Neither launcher nor DLL checks <c>Version</c>: the DLL compares the version inside the signed blob with its built-in minimum.</summary>
 public sealed record ServerPayload(int Version, string Sha256);
 
 public sealed record ServerRefusal(string? Error);
@@ -103,7 +103,7 @@ public sealed record ServerSale(string Name, int Percent, DateTimeOffset Until);
 /// <summary><see cref="Buyable"/>: the server sells it (a price of at least 1, only items of its catalogue). <see cref="Price"/> is today's price (a sale taken off), <see cref="Was"/> the price before the sale (null when not on sale), <see cref="Sale"/> the sale that applies (null without one).</summary>
 public sealed record ServerBundle(int Id, string Name, string Description, int Price, bool Buyable, ServerBundleItem[] Items, int? Was = null, ServerSale? Sale = null, int Gms = 0, int? Gwas = null);
 
-public sealed record ServerBundleItem(int Id, string Name);
+public sealed record ServerBundleItem(int Id, string Name, int? Ems = null, string? Variant = null, int Limit = 0);
 
 /// <summary>A bundle of <see cref="ServerAccountApi.Bundles"/>, as it costs the signed-in player now: <see cref="Price"/> is the em$ the server charges (the list price less the share of the items the player already owns up to their limit),
 /// <see cref="Owned"/> of its <see cref="Of"/> items are not given again, <see cref="Buyable"/> is false when the store does not sell it or it would give nothing.</summary>

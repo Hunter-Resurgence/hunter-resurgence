@@ -67,16 +67,20 @@ public class ServerInventoryServiceTests
     {
         var fake = new Fake(_ => (HttpStatusCode.OK, """{"status": "sold", "currency": "gm", "refund": 800, "balance": 15800}"""));
 
-        var result = await Make(fake).SellAsync(11);
+        var result = await Make(fake).SellAsync(11, 800);
 
         Assert.True(result.Ok);
-        Assert.Equal((HttpMethod.Post, "/account/sell", "guid=11", true), Assert.Single(fake.Seen));
+        Assert.Equal((HttpMethod.Post, "/account/sell", "guid=11&refund=800", true), Assert.Single(fake.Seen));
     }
+
+    [Fact]
+    public async Task ASaleRefusedForAChangedAmountSaysSo() =>
+        Assert.Equal(Result.Fail("Inv.PriceChanged"), await Make(new Fake(_ => (HttpStatusCode.Conflict, """{"status": "price_changed"}"""))).SellAsync(12, 40));
 
     [Fact]
     public async Task ARefusedSaleIsAFailureTheDialogCanShow()
     {
-        var result = await Make(new Fake(_ => (HttpStatusCode.Conflict, """{"status": "equipped"}"""))).SellAsync(12);
+        var result = await Make(new Fake(_ => (HttpStatusCode.Conflict, """{"status": "equipped"}"""))).SellAsync(12, 0);
 
         Assert.Equal(Result.Fail("Inv.SellFailed"), result);
     }

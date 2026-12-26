@@ -4,6 +4,7 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// Mostly that reads an empty list, but another thread can get the memory in that instant, and its data is followed as bird pointers. The same is in two places: birds landing near a player and birds moved to water or land farther away.
 /// The call that deletes the flock is pointed, in both places, at a routine in a page of the game's memory, which deletes it as the game does and then sets the number of birds wanted to the number already taken, so the loop's own next test leaves the loop, without reading the flock.
 /// Every place is checked before anything is written; on any other exe or any other value nothing is written.
+/// Guests do not run the landing, so only the host or a single player needs it. The flock number in the game's log line about the deleted flock can still be wrong.
 #[derive(Debug, Clone, Copy)]
 pub struct FlockLanding {
     /// The call that deletes the flock, landing near a player.

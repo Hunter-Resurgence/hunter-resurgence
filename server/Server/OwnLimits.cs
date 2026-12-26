@@ -1,6 +1,8 @@
 // How many copies of an item a player owns (docs/server.md#ownership-limits): the facts file's `own_limits` table, one function that applies it (<see cref="OwnLimit(long)"/>) to every path that
 // puts an item into an inventory (the store, Inventory/buy, bundles, restores and claims, the start kit, admin grants), the offer of a bundle to a player who owns some of its items, and the pass at start
 // that brings the inventories made before the rule down to it.
+// The rule behind the limits: a player owns as many copies as he can use at once: one of each weapon, piece of clothing, upgrade or pose; several of what he can use side by side (a scope for
+// each weapon, stands and blinds, consumables).
 using System.Text.Json.Nodes;
 
 namespace Resurgence.Server;
@@ -25,6 +27,9 @@ public sealed partial class State
     /// The game adds up a car's fuel from the fuel rows it holds (at most 100) and, with the service, keeps only the LODGE rows full: a car is refilled at a lodge from a lodge row alone, and the store no longer sells one (#1259);
     /// a car starts a hunt with the lodge's units, at most 100 (#1657), so an old 25 or 50 unit row alone would start it part full. A lodge row stays as it is, whatever its units; one elsewhere (backpack, vehicle slot) is not
     /// refilled, so it does not count. A pack whose definition has no units is never added (its row would count 0 and be added again at every connect). The pack is added once: with it the lodge holds 100 or more. Returns the rows to send.</summary>
+    // What the game does with `UNLIMITED_FUEL`: the gauge still falls (1 per 150 m driven) and is read from the fuel rows again each time the player is back inside a lodge or tent zone, which
+    // is the refill; the game never sends a use to the server, so no fuel row loses units here (checked in the game on a local server, #1259). It never sends a car's fuel level either, so no
+    // "last fuel level" can be saved; only the player's own cars start full, with the spawn fuel patch.
     JsonArray EnsureFuel(Db con, JsonArray rows)
     {
         if (!UnlimitedFuel || Box(FuelItems[^1]) is null || !rows.Any(r => IsVehicle(Py.L(r!["item_id"]))))
@@ -38,6 +43,7 @@ public sealed partial class State
 
     /// <summary>The most copies of the item a player owns, null for no limit: what the facts file's `own_limits` says of the item or of its `client_type` (a number, 0 for no limit, or the catalogue's own), then the catalogue's
     /// own `ownLimit` as a cap. The catalogue's own is its `ownMultiple` false, which is 1: an item with `units` (a one-use order or refill) is exempt from it, as the original store never showed one as owned.</summary>
+    // The refusal the game's store page shows for a limit is the original store's own state, `STORE_ITEM_STATE_OWNLIMIT_REACHED`.
     long? LimitOf(JsonObject? item)
     {
         if (item is null)
@@ -84,9 +90,7 @@ public sealed partial class State
     public List<string> EnforceOwnLimits()
     {
         var lines = new List<string>();
-        using (var shared = Store.Open())
-            if (shared.Scalar("SELECT 1 FROM own_limit_pass") is not null)
-                return lines;
+        if (OwnLimitsEnforced()) return lines;
         foreach (var account in Store.AccountIds())
         {
             using var con = Con(account);
@@ -107,12 +111,19 @@ public sealed partial class State
         return lines;
     }
 
+    /// <summary>The one-time pass of <see cref="EnforceOwnLimits"/> has finished.</summary>
+    public bool OwnLimitsEnforced()
+    {
+        using var shared = Store.Open();
+        return shared.Scalar("SELECT 1 FROM own_limit_pass") is not null;
+    }
+
     /// <summary>What a bundle gives an account and costs it now (<see cref="Offer"/>): the items it gives (each at most up to its limit, an item already owned up to its limit is skipped), the price, and how many of its
     /// <paramref name="Of"/> items are <paramref name="Owned"/> (skipped). A copy a bundle lists beyond the item's limit is neither: it is not given, not paid for, and not counted in <paramref name="Of"/>.</summary>
     sealed record BundleOffer(long[] Give, long Price, long GmPrice, int Owned, int Of);
 
     /// <summary>The bundle for this account, null when the store does not sell it at all (<see cref="BundleSale"/>). The items a bundle lists more often than their limit allows, and those the account owns up to their limit, are not given;
-    /// the price drops by their share: each item's own em$ list price (the catalogue's, whatever sale is on) over the sum of those of the bundle's items, `price × (1 − share)` rounded up to a whole em$, at least 1; `price` is the bundle's
+    /// the price drops by their share: each item's own em$ list price (whatever sale is on) over the sum of those of the bundle's items, `price × (1 − share)` rounded up to a whole em$, at least 1, worked out by the prices in force and by the catalogue's, the smaller reduction of the two; `price` is the bundle's
     /// price under a sale that lists it (<see cref="BundlePrice"/>), so the sale's percentage comes first and the share second.
     /// Nothing given (<c>Give</c> empty): not for sale, at its list price (the sale's, while one is on). Call inside a transaction.</summary>
     BundleOffer? Offer(Db con, JsonNode b)
@@ -122,12 +133,13 @@ public sealed partial class State
         var room = new Dictionary<long, long>();
         var listed = new Dictionary<long, long>();
         var give = new List<long>();
-        long total = 0, skipped = 0;
+        long total = 0, skipped = 0, catalogueTotal = 0, catalogueSkipped = 0;
         int owned = 0, of = 0;
         foreach (var id in ids)
         {
-            var value = Whole(items[id]["price"]);
+            var (value, catalogued) = (Whole(items[id]["price"]), Whole(catalogueShelf.Items[id]["price"]));
             total += value;
+            catalogueTotal += catalogued;
             var left = room.TryGetValue(id, out var r) ? r : Room(con, id);
             room[id] = left - 1;
             listed[id] = listed.GetValueOrDefault(id) + 1;
@@ -139,6 +151,7 @@ public sealed partial class State
             else
             {
                 skipped += value;
+                catalogueSkipped += catalogued;
                 if (OwnLimit(id) is not { } limit || listed[id] <= limit)  // the first copies up to the limit are the ones the player owns; a listed copy beyond it is only left out
                 {
                     owned++;
@@ -147,28 +160,31 @@ public sealed partial class State
             }
         }
         long price = BundlePrice(b), gmPrice = BundlePrice(b, true);  // the sale's percentage first, then the share of what the player owns
-        if (skipped > 0 && total > 0 && give.Count > 0)
+        if (give.Count > 0)
         {
-            price = Math.Max(1, (price * (total - skipped) + total - 1) / total);
-            gmPrice = Math.Max(1, (gmPrice * (total - skipped) + total - 1) / total);
+            // the smaller of the two reductions, by the prices in force and by the catalogue's: one item's price moved either way makes the rest of the bundle no cheaper
+            long Less(long full) => Math.Max(Reduced(full, total, skipped), Reduced(full, catalogueTotal, catalogueSkipped));
+            (price, gmPrice) = (Less(price), Less(gmPrice));
         }
         return new BundleOffer([.. give], price, gmPrice, owned, of);
     }
 
-    /// <summary>Whether the store leaves a bundle out instead of showing it as not for sale: one made only of ammunition while `unlimited_ammo` is on, or one that lists a fuel while `unlimited_fuel` is.</summary>
+    static long Reduced(long price, long total, long skipped) => skipped > 0 && total > 0 ? Math.Max(1, (price * (total - skipped) + total - 1) / total) : price;
+
+    /// <summary>Whether the store leaves a bundle out instead of showing it as not for sale: one `store_items` took out of the store, one made only of ammunition while `unlimited_ammo` is on, or one that lists a fuel while `unlimited_fuel` is.</summary>
     bool LeftOut(JsonNode b)
     {
         long[] ids = [.. Arr(b["items"]).Select(x => Py.L(x))];
-        return ids.Any(IsUnlimitedFuel) || UnlimitedAmmo && ids.Length > 0 && ids.All(i => items.GetValueOrDefault(i) is { } item && IsUnlimitedAmmo(item));
+        return Py.Truthy(b["hidden"]) || ids.Any(IsUnlimitedFuel) || UnlimitedAmmo && ids.Length > 0 && ids.All(i => items.GetValueOrDefault(i) is { } item && IsUnlimitedAmmo(item));
     }
 
-    /// <summary>`GET /account/bundles`: what each bundle <see cref="StoreCatalogue"/> lists costs this account now, `{bundles: [{id, price, owned, of, buyable}]}`: `price` is the server's own (<see cref="Offer"/>), `owned` of `of` items are
+    /// <summary>`GET /account/bundles`: what each bundle <see cref="StoreCatalogue"/> lists costs this account now, `{bundles: [{id, price, gms, owned, of, buyable}]}`: `price` (em$) and `gms` (gm$) are the server's own (<see cref="Offer"/>), `owned` of `of` items are
     /// not given again, `buyable` is false when the store does not sell it or it would give nothing.</summary>
     public JsonObject BundleOffers(long account)
     {
         using var con = Con(account);
         var bundles = new JsonArray();
-        foreach (var b in Arr(G(application, "bundles", null)).Where(x => !LeftOut(x!)))
+        foreach (var b in Shop.Bundles.Where(x => !LeftOut(x)))
         {
             var offer = Offer(con, b!);
             bundles.Add(new JsonObject

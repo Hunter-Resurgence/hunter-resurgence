@@ -79,6 +79,18 @@ public class ReferralTests : StateTestBase
         return id;
     }
 
+    [Fact]
+    public void AnAccountBeingDeletedIsNamedNeitherInItsRecruitsEntryNorInABanList()
+    {
+        var (a, b) = (Account("alice"), Account("bob"));
+        Recruit(b, a);
+        state.Store.BanFromGames(b, a);
+        Assert.Contains("alice", Status(b).ToJsonString());
+        Assert.True(state.Store.OrderDelete(a, (long)at));
+        Assert.DoesNotContain("alice", Status(b).ToJsonString());
+        Assert.Empty(state.Store.GameBansOf(b));
+    }
+
     void Ban(string handle) => state.Store.Ban($"steam-{handle}", "test", (long)at);
 
     JsonObject Status(long account) => state.ReferralStatus(account, Site);
@@ -1065,6 +1077,21 @@ public class ReferralTests : StateTestBase
         Assert.Equal(gm + 68, Gm(b));
     }
 
+    /// <summary>#2510: what a reward pays for a skipped item follows the regular price `store_items` sets, never a sale price.</summary>
+    [Fact]
+    public void ASkippedItemPaysTheRegularPriceInForceNeverASalePrice()
+    {
+        var plain = new Reward(0, 0, [(11, 1)]);
+        var bundled = state.ExpandBundles(new Reward(0, 0, [], null, [900]), "t");
+        void Items(string block) => state.LoadStoreItems(JsonNode.Parse(block));
+
+        Items("""{"items": {"11": {"em": 200, "gm": 1000}}, "bundles": {"900": {"em": 100}}}""");
+        Assert.Equal(1000, state.RewardValue(plain, 11));
+        Assert.Equal(388, state.RewardValue(bundled, 11));  // 1,700 gm$ x 200 of the pieces' 877 em$, rounded up
+        state.LoadStoreSales(JsonNode.Parse("""[{"name": "Most", "from": "2020-01-01T00:00:00Z", "until": "2100-01-01T00:00:00Z", "percent": 90, "currencies": ["gm"], "items": [11]}]"""));
+        Assert.Equal((1000, 388), (state.RewardValue(plain, 11), state.RewardValue(bundled, 11)));
+    }
+
     [Fact]
     public void AnItemOfABundleThatIsSkippedPaysItsShareOfTheBundlesGmListPriceRoundedUp()
     {
@@ -1075,7 +1102,7 @@ public class ReferralTests : StateTestBase
         Own(c, 11);
         Referral("""{"recruit_reward": {"bundles": [900]}}""");
         // 570 em$ x 17 = 9690 gm$ for pieces worth 273, 200, 200, 150 and 127 of 950: 2784.6, 2040, 2040, 1530 and 1295.4 rounded up per piece
-        Assert.Equal(new long[] { 2785, 2040, 2040, 1530, 1296 }, new[] { 11L, 12, 13, 14, 15 }.Select(i => state.ExpandBundles(new Reward(0, 0, [], null, [900]), "t").Shares!.Single(x => x.Id == i).Gm));
+        Assert.Equal(new long[] { 2785, 2040, 2040, 1530, 1296 }, new[] { 11L, 12, 13, 14, 15 }.Select(i => state.RewardValue(state.ExpandBundles(new Reward(0, 0, [], null, [900]), "t"), i)));
         var (gmB, gmC) = (Gm(b), Gm(c));
 
         var dry = state.PayWelcomeRewards(apply: false);

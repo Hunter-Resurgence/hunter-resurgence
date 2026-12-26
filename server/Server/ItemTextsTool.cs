@@ -7,6 +7,8 @@ namespace Resurgence.Server;
 
 public static partial class ItemTextsTool
 {
+    // What a translator keeps as it is: brand and model names, calibres and bullet designations, numbers, units and the figures of the `Characteristics` lines; translate the generic words
+    // and the labels. The tool checks only part of this.
     public const string Usage = """
         Usage (repo root): dotnet run --project server/Server -- item-texts <folder> build <english catalogue.json> <folder of app-<locale>.json> [install folder]
                            dotnet run --project server/Server -- item-texts <folder> todo
@@ -139,6 +141,16 @@ public static partial class ItemTextsTool
     {
         var english = MissionTexts.ReadFile(Path.Combine(dir, MissionTextsTool.English));
         List<string> problems = [];
+        try
+        {
+            foreach (var (key, text) in MissionTextsTool.ReadOrEmpty(Path.Combine(dir, "en.fix.json")))
+                if (!english.ContainsKey(key)) problems.Add($"en.fix {key}: no such text");
+                else if (MissionTextsTool.Blank(text)) problems.Add($"en.fix {key}: empty");
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            problems.Add($"en.fix: {e.Message}");  // the server would keep the catalogue's texts
+        }
         foreach (var lang in MissionTexts.Languages)
         {
             Dictionary<string, string> ours;

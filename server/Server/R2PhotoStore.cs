@@ -9,6 +9,7 @@ using System.Xml.Linq;
 namespace Resurgence.Server;
 
 /// <summary>The settings' `photo_store` and `backup_store` blocks. It is kept in <c>Settings.Cfg</c> as a JSON value that writes only its host and bucket, so a dump of the cfg never holds the keys; ToString never does either.</summary>
+// For a bucket made in Cloudflare's EU jurisdiction the endpoint is the jurisdiction's own, `https://<account>.eu.r2.cloudflarestorage.com`, for the pictures and for the backups.
 [JsonConverter(typeof(R2ConfigRedacted))]
 public sealed record R2Config(Uri Endpoint, string Bucket, string AccessKeyId, string SecretAccessKey)
 {
