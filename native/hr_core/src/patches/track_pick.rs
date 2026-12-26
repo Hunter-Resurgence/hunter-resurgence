@@ -2,8 +2,8 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 
 /// The HunterMate takes the track the clue update chose, and the game chose it by `cos(angle) / distance` on the ground: a track at the feet, often out of the picture, won over the one the player looked at, and the click then
 /// took another track or nothing (#2401). The HunterMate also refused a choice outside the picture, so a near track the player did not look at did nothing.
-/// This fix replaces the game's loop over the drawn tracks by a routine with another rule, and lets the HunterMate take the choice wherever it lies, as long as it is still spawned (the maintainer's rule: any near track that is drawn triggers it). A candidate is a drawn track within 3 m of the camera on the ground (the reach of the HunterMate)
-/// that is drawn: what the game's view test asks without the camera (spawned; for a model also not still spawning and with its parts; for marks at least one with a decal), so a bed with nothing to see never wins. In the picture or not, the lowest number wins: the angle from the middle of the picture to the nearest of its marks (none: where the game shows the clue, the water's surface for one in water, the clue's own height for a raised one, else the ground), 10 degrees off for a track of the
+/// This fix replaces the game's loop over the drawn tracks by a routine with another rule, and lets the HunterMate take the choice wherever it lies, as long as it is still spawned (the maintainer's rule: any near track that is drawn triggers it). A candidate is a track of the clue update's drawn list within 3 m of the camera on the ground (the reach of the HunterMate)
+/// that has something to see: what the game's view test asks without the camera (spawned; for a model also not still spawning and with its parts; for marks at least one with a decal), so a bed with nothing to see never wins. In the picture or not, the lowest number wins: the angle from the middle of the picture to the nearest of its marks (none: where the game shows the clue, the water's surface for one in water, the clue's own height for a raised one, else the ground), 10 degrees off for a track of the
 /// animal the player follows or of a wounded one as long as it is not collected since it was last drawn, 2 degrees off for the choice of the frame before (so that two equal tracks do not take turns). While a heard animal call waits in the player's HunterMate, only tracks within 15 degrees of the middle are candidates, so that a click elsewhere answers the call. The 2 degrees of the last choice count here too, so it leaves only past 17 degrees and the choice does not blink at the limit. No candidate: no choice.
 /// Angles are compared as chords of the unit circle, which the routine has without a trigonometric function. Their order holds up to 180 degrees (behind the player); the fixed amounts taken off are worth more degrees the farther from the middle a track lies (10 degrees are about 15 at a right angle), which only matters between tracks nobody looks at. A second write lets a track without a red hint go on to the game's outline and blink, which it left out before; and
 /// the old choice's blink mark is cleared on a change, or the game would leave that track outlined.
@@ -254,7 +254,7 @@ mod tests {
     }
 
     #[test]
-    fn on_the_expected_bytes_the_page_and_the_three_jumps_are_written_in_that_order() {
+    fn on_the_expected_bytes_the_page_the_two_jumps_and_the_huntermates_question_are_written_in_that_order() {
         let mut game = game();
         assert_eq!(Ok(()), KNOWN.apply(&mut game));
         assert_eq!(TrackPick::SIZE, game.allocated);
