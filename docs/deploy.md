@@ -217,7 +217,7 @@ It prints `announced: <time> UTC (in <n> min)`. Players in a hunt get an in-game
 
 The `deploy` run checks the tag, that its commit is on `main` and that `ci` of that commit passed (it waits up to 30 minutes for a running one); then it builds the images, copies `compose.yml`, `Caddyfile` and `rollout.sh` to `~/web/` and rolls out ([`rollout.sh`](../deploy/rollout.sh)). `is not on main`: merge first. `ci of <sha> on main is ..., not a success`: nothing was deployed; run the failed `ci` again (`gh run rerun <run id> --failed`) or fix it, then run the deploy again or tag the new commit.
 
-While the server is replaced, the game and the website are unanswered. A start **normally takes about 20 s**, longer when it fills tables again. Caddy holds requests for up to 50 s, so players see a slow reply; after that they get a 502. The roll-out waits **300 s** for a healthy server. A release whose first start needs longer (a long database change: measure it on a copy of the live data) must raise `bound` in `rollout.sh` and `start_period` of `server` in `compose.yml` to the same number before the tag, and `timeout-minutes` of `Roll out` in `deploy.yml` when both starts and the download can pass 25 minutes.
+While the server is replaced, the game and the website are unanswered. A start **normally takes about 20 s**; a release that adds species can take about 90 s, because the personal bests are filled again. Caddy holds requests for up to 50 s, so players see a slow reply; after that they get a 502. The roll-out waits **300 s** for a healthy server. A release whose first start needs longer (a long database change: measure it on a copy of the live data) must raise `bound` in `rollout.sh` and `start_period` of `server` in `compose.yml` to the same number before the tag, and `timeout-minutes` of `Roll out` in `deploy.yml` when both starts and the download can pass 25 minutes.
 
 ### Check after
 
@@ -316,7 +316,7 @@ docker compose run --rm --no-deps server admin ban-ip --list &&
 docker compose run --rm --no-deps server admin card-copies
 ```
 
-Then, with the picture bucket, [raise the counters](#picture-numbers) from the folder you just made (accounts made since the rollback have pictures under those numbers), do the [check of the IP bans](#restore-ip-bans) and `docker compose up -d`.
+Then [raise the counters](#picture-numbers) from the folder you just made (accounts made since the rollback have pictures under those numbers), do the [check of the IP bans](#restore-ip-bans) and `docker compose up -d`.
 
 
 ## The community server
@@ -884,7 +884,7 @@ docker compose run --rm --no-deps server admin card-copies
 
 `admin migrate` says `migrated to this server's schema`. An image from before that command needs none: leave the line out. `card-copies` draws the share cards again, because the picture bucket is not rolled back with the database. A copy from the bucket is restored the same way, with its name (`state-<yyyymmdd>-<HHmmss>.db`) in the `cp`; `the database is from a newer server`: the tags in `.env` are older than the copy. Write the commit of the last server tag deployed before the copy was made (`git rev-parse server-X.Y.Z^{commit}`) into `.env` ([By hand](#by-hand), without `up -d`), then run all of step 2 again.
 
-<a id="picture-numbers"></a>**With the picture bucket, before the start:** the account and picture numbers went back with the database, the bucket did not. A new player would get the number, and the pictures, of an account made after the copy, and a new picture whose name is taken is refused. Raise both counters to those of the database you kept (`<folder>`: the `post-...` folder of step 1 or of the rollback):
+<a id="picture-numbers"></a>**Before the start:** the account and picture numbers went back with the database, the pictures (in the bucket or in `/data/photos`) did not. A new player would get the number, and the pictures, of an account made after the copy, and a new picture whose name is taken is refused. Raise both counters to those of the database you kept (`<folder>`: the `post-...` folder of step 1 or of the rollback):
 
 ```
 docker run --rm --user 1654 -v web_serverdata:/data -v web_serverbackups:/backups:ro python:3.12-alpine python -c "import glob, shutil, sqlite3, tempfile; d = tempfile.mkdtemp(); [shutil.copy(f, d) for f in glob.glob('/backups/<folder>/state.db*')]; old = sqlite3.connect(d + '/state.db'); new = sqlite3.connect('/data/state.db'); [new.execute(f'UPDATE {t} SET last = max(last, ?)', old.execute(f'SELECT last FROM {t}').fetchone()) for t in ('id_counter', 'photo_counter')]; new.commit(); print(*[new.execute(f'SELECT last FROM {t}').fetchone()[0] for t in ('id_counter', 'photo_counter')])"
