@@ -464,7 +464,9 @@ Words of the in-game web pages that the original left in English are filled from
 
 A community server gives each player one mission a day (facts file, `daily_missions`), shown by the website and the launcher. Players with the same day and difficulty get the same one, except during an event or where their game's content cannot show a coat. Difficulty follows the streak day; the gm$ reward rises 10 % per completed 16-day cycle, up to 10 cycles.
 
-<a id="event-dailies"></a>**Event templates.** While a seasonal event runs (on whole UTC days), its templates replace the year-round ones for every player, also those who switched events off. A template with `needs_content` is offered only to an account that plays events and whose newest launch reported the event's content. Completing enough event days earns the event's daily trophy.
+<a id="event-dailies"></a>**Event templates.** While a seasonal event runs (on whole UTC days), its templates replace the year-round ones for every player, also those who switched events off. A template with `needs_content` is offered only to an account that plays events and whose newest launch reported the event's content. Completing enough event days earns the event's daily trophy. A `Christmas Red Fox` is a red fox in any of the event's coats.
+
+**A changed template** keeps its id: an account that has it open keeps the objectives it finished, and the rest are judged by the new text. A changed text needs its [translations](#mission-texts) uploaded with the server version that judges it.
 
 <a id="the-streak"></a>**The streak** starts by itself at the first read. A day ending without its mission done, or a date skipped, breaks a streak of at least one day, and a new one starts by itself.
 
