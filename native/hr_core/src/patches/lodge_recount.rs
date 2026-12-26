@@ -48,6 +48,7 @@ impl LodgeRecount {
     /// The size of the whole page.
     pub const SIZE: usize = 100;
     /// The wait in milliseconds.
+    /// The price: when a game of a player in a lodge answers after the wait, the next entry is judged once on a count that can forget the other lodges. Rare, as late answers come from loading games that name no lodge.
     pub const LIMIT: u32 = 5000;
 
     /// The routine and its stamp for an image loaded at `image`, written at `page`. The stamp starts at 0 (no refused request yet).

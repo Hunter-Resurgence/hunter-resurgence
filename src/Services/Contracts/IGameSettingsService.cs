@@ -7,7 +7,7 @@ public enum DisplayMode { Borderless, Fullscreen, Windowed }
 
 /// <summary>Quality values are the list positions of the dialog: Scene and Shadow 0 Low to 3 Very High, Texture 0 to 2, Msaa 0 Off to 3 8x, Aniso 0 Off to 4 16x. A null switch is not offered by the game's files and is not shown.
 /// In Borderless the resolution is the monitor's size. StartWithSteam is the launcher's box "Start the game using Steam",
-/// MinimizeLauncher its box "Minimize the launcher while the game runs" (on by default), Dxvk its box "Vulkan renderer (DXVK)" (on by default; #1637). While the game runs on DXVK Msaa is at most <see cref="MaxMsaaWithDxvk"/> (4x; #1679): the dialog does not offer 8x then.
+/// MinimizeLauncher its box "Minimize the launcher while the game runs" (on by default), Dxvk its box "Vulkan renderer (DXVK)" (off by default; #1637). While the game runs on DXVK Msaa is at most <see cref="MaxMsaaWithDxvk"/> (4x; #1679): the dialog does not offer 8x then.
 /// PageSize is the launcher's size of the game's in-game pages in percent, one of <see cref="PageSizes"/> (#1972).
 /// Every value is given (no defaults): a dialog that saves the options starts from the ones it read (<c>with</c>), so what it does not show keeps its value.</summary>
 public sealed record GameOptions(DisplayMode Display, bool Vsync, Resolution Resolution, int Scene, int Texture, int Shadow, int Msaa, int Aniso, bool? ContextualHelp, bool? ExtendedAudio, bool StartWithSteam, bool MinimizeLauncher, bool Dxvk, int PageSize)
@@ -18,7 +18,7 @@ public sealed record GameOptions(DisplayMode Display, bool Vsync, Resolution Res
     /// <summary><paramref name="percent"/> when it is one of <see cref="PageSizes"/>, else 100.</summary>
     public static int PageSizeOr100(int percent) => PageSizes.Contains(percent) ? percent : PageSizes[0];
 
-    /// <summary>The highest Msaa while the game runs on DXVK: 2, 4x. At 8x aiming without a scope over foliage costs about 1.3 ms a frame there (#1679).</summary>
+    /// <summary>The highest Msaa while the game runs on DXVK: 2, 4x. At 8x aiming without a scope over foliage costs about 1.3 ms a frame there (#1679). Measured only for that, on one NVIDIA card: not a general speed-up.</summary>
     public const int MaxMsaaWithDxvk = 2;
 }
 
@@ -30,7 +30,7 @@ public sealed record GameSettings(GameOptions Options, IReadOnlyList<Resolution>
 /// <summary>The Vulkan check's answer when it is no: <paramref name="Why"/> its text (the devices found, with their API versions), <paramref name="DriverTooOld"/> whether the PC has Vulkan but below 1.4, which a graphics driver update may fix.</summary>
 public sealed record RendererProblem(string Why, bool DriverTooOld);
 
-/// <summary>The 22 languages the game ships (its localization file), by the code the launcher sends as <c>lang</c> (the server writes the game's own spelling of three of them into the launch URL) and the language's own name; the server accepts the same codes (<c>GameTokens.GameLanguages</c>).</summary>
+/// <summary>The 22 languages the game ships (its localization file), by the code the launcher sends as <c>lang</c> (the server writes the game's own spelling of three of them into the launch URL) and the language's own name; the server accepts the same codes (<c>GameTokens.GameLanguages</c>). None of the game's settings files holds the chosen language: the game takes it from the launch URL and reads it once, at its start.</summary>
 public static class GameLanguages
 {
     public const string Default = "en_US";

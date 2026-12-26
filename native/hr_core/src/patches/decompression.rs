@@ -4,6 +4,8 @@ use crate::game::{Game, Outcome, d, h};
 /// that finds `WinHttpSetOption` through the game's imports of `GetModuleHandleA` and `GetProcAddress`, sets `WINHTTP_OPTION_DECOMPRESSION` to gzip and deflate on the new session and jumps to the session setup.
 /// WinHTTP then asks for compressed replies and hands the game the reply decompressed; a failure is ignored (before Windows 8.1 the option does not exist).
 /// Every value is checked before anything is written, the page is read back, and the call is written last.
+/// Safe only because each read returns exactly the announced count and 0 is announced only at the end: the game grows its reply by WinHTTP's "data available" count and never looks at how many bytes the read returned.
+/// It matters on a slow path (about 6 KB/s), where the uncompressed reply took 60 to 140 s, past the game's connect and receive time-outs of 30 and 60 s.
 #[derive(Debug, Clone, Copy)]
 pub struct Decompression {
     /// Offset of the call of the session setup (`call`, five bytes) after `WinHttpOpen`, pointed at the routine.

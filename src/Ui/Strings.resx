@@ -1917,6 +1917,7 @@ To fix it, open Windows Settings &gt; Time &amp; language &gt; Date &amp; time, 
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Start the game using Steam</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Minimize the launcher while the game runs</value></data>
   <data name="GameSettings.Dxvk" xml:space="preserve"><value>Performance renderer (beta)</value></data>
+  <!-- no video memory figure on purpose: the one measurement was the whole card's use, and the cost depends on the graphics settings -->
   <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Draws the game with Vulkan. On our test PC it gave about 20% more FPS, and the game runs out of memory less often.
 It uses more video memory than the normal renderer. Turn it off if the picture looks wrong or the game starts to stutter.</value></data>
   <data name="GameSettings.DxvkNo" xml:space="preserve"><value>This PC cannot run it, so the game starts without it. The check said: {0}</value></data>

@@ -4,6 +4,7 @@ use crate::game::{Game, Outcome, check_all, d, h};
 /// The two instructions that load the bird and its character are pointed at a routine in a page of the game's memory, which moves the bird as before when the dog has a bird and the bird has a character, and otherwise skips the move and goes on to the game's reset of the stuck timer.
 /// The routine keeps every register but the one the replaced instructions load, and the stack; its jumps are relative, so it is built for any base.
 /// Every place is checked before anything is written; on any other exe or any other value nothing is written.
+/// The step takes a dog as stuck when it got no closer for 3 s, moves it 10 m toward the player and gives it the bird; a confirm kill from any player's game can have cleared that bird.
 #[derive(Debug, Clone, Copy)]
 pub struct EmptyFetch {
     pub site: u32,
