@@ -299,7 +299,7 @@ public class SellBackTests : StateTestBase
         Assert.NotNull(state.WebBuy(ME, 7, false, 1));
     }
 
-    /// <summary>#2510: after `store_items` changed a price a bought copy still pays its share of what was paid, and a restored one the catalogue's gm$ price or a lower one in force, never a raised one, nor more than a copy costs.</summary>
+    /// <summary>#2510: after `store_items` changed a price a bought copy still pays its share of what was paid, and a restored one the catalogue's gm$ price or a lower one in force, never a raised one.</summary>
     [Fact]
     public void AChangedPriceLeavesABoughtCopysRefundAndOnlyEverLowersARestoredOnes()
     {
@@ -324,7 +324,7 @@ public class SellBackTests : StateTestBase
         Assert.Equal(400, Refund(Restored()));  // taken out of the store: an owned copy sells as before
         Items("{}");
         state.LoadStoreSales(JsonNode.Parse("""[{"name": "Most", "from": "2020-01-01T00:00:00Z", "until": "2100-01-01T00:00:00Z", "percent": 90, "currencies": ["gm"], "items": [9]}]"""));
-        Assert.Equal(100, Refund(Restored()));  // a copy costs 100 gm$ now
+        Assert.Equal(400, Refund(Restored()));  // a sale changes nothing, as before
     }
 
     [Fact]

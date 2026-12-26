@@ -62,7 +62,6 @@ public sealed partial class State
         public required JsonObject[] Bundles { get; init; }
         public Dictionary<long, StoreEntry> ItemEntries { get; init; } = [];
         public Dictionary<long, StoreEntry> BundleEntries { get; init; } = [];
-        public readonly ConcurrentDictionary<(SaleSet Sales, int Sale, long Start), Dictionary<long, double>> Picks = new();  // the sales' picks: they depend on the items (StoreSales.cs)
     }
 
     static readonly string[] StoreFields = ["price", "silver_price", "notbuyable", "hidden"];  // what an item's entry writes
@@ -167,7 +166,6 @@ public sealed partial class State
     }
 
     /// <summary>Whether `store_items` fits the catalogue: InvalidDataException names the key that does not. Nothing changes.</summary>
-    public void CheckStoreItems(JsonNode? setting) => Stock(setting);
 
     /// <summary>Puts `store_items` in force, the whole of it or nothing (InvalidDataException). Returns one line per item and bundle that is now different, with the old and the new values.</summary>
     public string[] LoadStoreItems(JsonNode? setting)
@@ -266,7 +264,4 @@ public sealed partial class State
         finally { pinned.Value = pin; }
     }
 
-    /// <summary><paramref name="worth"/> gm$ paid for a copy the player cannot get, or gives back, but never more than the store asks for one in gm$ at this moment (a sale included).</summary>
-    long AtMostStorePrice(long itemId, long worth) =>
-        items.GetValueOrDefault(itemId) is { } item && StoreSells(item, "silver_price") ? Math.Min(worth, Price(item, "silver_price")) : worth;
 }

@@ -344,6 +344,8 @@ public class ProgramCommandTests : IDisposable
         const string Wrong = """{"items": {"424242": {"em": 1}}}""";
         host.Config["store_items"] = JsonNode.Parse(Wrong);
         Assert.Equal("store_items.items.424242: the catalogue has no item 424242", Fails("admin", "store-items"));
+        // the server's start refuses the block alone and runs: any command that loads the state does
+        Assert.Contains("store_items: not applied, the catalogue's own prices are in force: store_items.items.424242: the catalogue has no item 424242", Ok("admin", "sales"));
 
         Assert.Equal(["item 500 \"Test Hat\": em$ 5 -> 9, gm$ 50 -> 50, for sale -> for sale (no gm given: gm$ stays 50, the catalogue's own)"],
             Ok("admin", "store-items", "--check", Candidate("""{"items": {"500": {"em": 9}}}""")));

@@ -1838,10 +1838,11 @@ The `store_items` block of `settings.json` sets an item's or a bundle's price an
 - The keys are ids. `buyable`, `em` and `gm` are each optional; what is left out stays as in the catalogue, and an entry taken out puts the original back. A bundle takes `buyable` and `em`: its gm$ price is 17 × its em$ price.
 - `buyable: true` also shows an item the catalogue hides or marks as not for sale. `buyable: false` takes it out of the store; copies players own stay as they are.
 - `em` without `gm`: the gm$ price is 17 × `em` only when the catalogue has no gm$ price either; otherwise the catalogue's stays.
-- Refused, and then the whole file is refused (what is in force stays; at start the server stops): an unknown item or bundle, a negative or fractional price, a price of 0 for something for sale, no em$ price for something newly for sale, a service or another kind the store cannot deliver, a bundle with an item the catalogue lacks.
+- A block of wrong form (not a JSON object, a negative or fractional price) refuses the whole file, as for other settings. The catalogue refuses the block alone: an unknown item or bundle, a price of 0 for something for sale, no em$ price for something newly for sale, a service or another kind the store cannot deliver, a bundle with an item the catalogue lacks. Then at start the catalogue's own prices apply, and at a reload the last good block stays; the log says the key and the reason.
 - `admin store-items [--check <file>]` prints the entries, in force or of a candidate settings file, with name, old and new values; exit 1 on an error.
 - A sale takes its percentage off the new price. A running game shows the old prices until it starts again; its purchase is refused when the price rose. `POST /account/buy` takes `price` (what the page showed; dearer now: 409 `price_changed`), a feeder refill `max_price`.
-- gm$ paid back for a restored copy or for something owned already (presents, rewards) is never more than a copy costs in the store.
+- A restored copy sells by the catalogue's gm$ price or a lower one in the block, never a raised one. Presents and rewards for something owned already follow the item's new regular price, never a sale price.
+- A [random sale](#store-sales) picks from the catalogue as it is: its picks stay when a price changes. An item made buyable here is not picked, and one taken out may be picked and then shows no sale.
 
 ## Store sales
 

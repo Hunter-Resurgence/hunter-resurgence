@@ -30,7 +30,7 @@ public sealed partial class State
         if (itemId == LoadoutItem) return (null, "service");  // delivering it made a loadout row the player may have filled: selling the item would leave that unlockable state behind
         if (itemId == MissionResetItem) return (null, "service");  // it is not delivered any more; a copy from before, or a restore's, is inert and sells for nothing
         if (reads.Purchase(guid, itemId) is not { } p) return (null, "no_proof");
-        var (currency, paid, refundMost) = (p.Currency, p.Paid, long.MaxValue);
+        var (currency, paid) = (p.Currency, p.Paid);
         if (p.Restored == 1)
         {
             // a start item sells only beyond the copies the kit gives: the player keeps the kit's count
@@ -40,10 +40,9 @@ public sealed partial class State
             var was = catalogueShelf.Items[itemId];
             if (Whole(G(was, "silver_price", null)) < 1 || !StoreSells(was, "silver_price")) return (null, "not_sold");
             paid = Math.Min(Whole(was["silver_price"]), Whole(item["silver_price"]));
-            refundMost = AtMostStorePrice(itemId, paid * SellBackPercent / 100);
         }
         if (!reads.HasWallet(currency)) return (null, "no_wallet");
-        var refund = Math.Min(paid * SellBackPercent / 100, refundMost);
+        var refund = paid * SellBackPercent / 100;
         return refund > 0 ? (new SellBackOffer(itemId, currency, refund), "") : (null, "too_cheap");
     }
 

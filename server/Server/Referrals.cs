@@ -179,9 +179,9 @@ public sealed partial class State
         return total > 0 ? (BundleGmList(bundle) * Whole(items[item]["price"]) + total - 1) / total : 0;
     }
 
-    /// <summary>The gm$ one copy of a reward's item pays when it is not given, now: its share of the bundle it came from (<see cref="BundleShare"/>), else its gm$ price (<see cref="ReferralPrice"/>); never more than the store asks for a copy (<see cref="AtMostStorePrice"/>).</summary>
+    /// <summary>The gm$ one copy of a reward's item pays when it is not given, by the regular prices in force: its share of the bundle it came from (<see cref="BundleShare"/>), else its gm$ price (<see cref="ReferralPrice"/>).</summary>
     internal long RewardValue(Reward reward, long id) =>
-        AtMostStorePrice(id, reward.FromBundles?.Where(x => x.Id == id).Select(x => (long?)BundleShare(x.Bundle, id)).FirstOrDefault() ?? ReferralPrice(id));
+        reward.FromBundles?.Where(x => x.Id == id).Select(x => (long?)BundleShare(x.Bundle, id)).FirstOrDefault() ?? ReferralPrice(id);
 
     /// <summary>A code as typed: letters and digits only, upper case (spaces and dashes are ignored).</summary>
     public static string NormalizeCode(string? raw) => new((raw ?? "").Where(char.IsAsciiLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
@@ -328,7 +328,7 @@ public sealed partial class State
     /// not given them and pays nothing for them.</summary>
     bool FreeForAll(long id) => IsUnlimitedFuel(id) || items.GetValueOrDefault(id) is { } item && (AllLicenses && IsLicense(item) || IsUnlimitedAmmo(item));
 
-    /// <summary>The gm$ a unit of the item is worth: its gm$ price in force, else 17 x its em$ price, whether or not the store sells it (a `notbuyable` item has its price), never a sale price (<see cref="RewardValue"/> takes a lower store price); 0 for a service and an item with no price.</summary>
+    /// <summary>The gm$ a unit of the item is worth: its gm$ price in force, else 17 x its em$ price, whether or not the store sells it (a `notbuyable` item has its price), never a sale price; 0 for a service and an item with no price.</summary>
     long ReferralPrice(long id) =>
         items.GetValueOrDefault(id) is not { } item || Is(G(item, "type", null), SERVICE) ? 0 : Whole(G(item, "silver_price", null)) is >= 1 and var gm ? gm : GmPerEm * Math.Max(0, Whole(G(item, "price", null)));
 

@@ -271,7 +271,7 @@ State? CommandState(bool readOnly = false, bool migrate = false, bool olderCopy 
     else if (!olderCopy) CommandStore();  // refused before anything is loaded: loading can write the missing bonus-period row
     try { return Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: readOnly, upkeep: false, migrate: migrate); }
     catch (RefillTakenOverException e) { Die($"{e.Message}: the command can simply be run again"); return null; }
-    catch (Exception e) when (e is InvalidOperationException or InvalidDataException) { Die(e.Message); return null; }
+    catch (InvalidOperationException e) { Die(e.Message); return null; }
 }
 
 // a command that migrates would make a new, empty database where there is none, or a schema in an empty file (the other opens refuse that themselves, Store.RequireCurrent)
@@ -742,7 +742,7 @@ void Admin(string[] a)
     }
     if (a is ["store-items"] or ["store-items", "--check", _])
     {
-        // the installed block is not loaded with the state: a wrong one must not stop the check of the file that replaces it
+        // the installed block is not loaded with the state: the report below says what is wrong with it, and nothing of it mixes into the check of another file
         var block = settings.Cfg["store_items"];
         settings.Cfg.Remove("store_items");
         if (a is [_, _, var file])
@@ -1596,9 +1596,7 @@ async Task Serve()
     start.Step("server lock");
     Console.WriteLine($"archives: {ArcList.ArchiveIndex((string)settings.Cfg["install_dir"]!).Count} entries");
     start.Step("archive index");
-    State? state;
-    try { state = Replay.LoadState(settings.Cfg, settings.DataDir, Console.Out, recount: false, start: start); }  // the recount is one of the start passes (StartPasses)
-    catch (InvalidDataException e) { Die(e.Message); return; }  // a block of settings.json or a data file the catalogue refuses
+    var state = Replay.LoadState(settings.Cfg, settings.DataDir, Console.Out, recount: false, start: start);  // the recount is one of the start passes (StartPasses)
     Console.WriteLine("player state: " + (state != null ? Path.Combine(settings.DataDir, "state.db") : "off (no connect sample in the install)"));
     if (state != null) Console.WriteLine(PhotoStores.StartLine(settings.Cfg, settings.DataDir));
     if (state is { Online: true })

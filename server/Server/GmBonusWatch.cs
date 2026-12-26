@@ -71,7 +71,6 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
                     else root.Remove(key);
                 }
             }
-            state.CheckStoreItems(cfg["store_items"]);  // before anything is applied: an entry the catalogue refuses refuses the whole file, so what was priced together stays together
             var directHost = (string?)start.Cfg["game_direct_host"];
             if (root["event"]?.ToJsonString() is var eventText && eventText != appliedEvent)
             {

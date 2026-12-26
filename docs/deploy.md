@@ -538,7 +538,7 @@ The `store_items` block of `settings.json` ([server.md](server.md#store-items)),
 1. Edit the block in a copy of `settings.json`.
 2. Check the copy: `docker compose exec server dotnet server.dll admin store-items --check <path of the copy>` prints each item's old and new values, or the wrong key and exits 1.
 3. Install the copy as `settings.json`.
-4. It worked when the log shows a `store_items:` line per changed item and the website's store shows the new prices.
+4. It worked when the log shows a `store_items:` line per changed item and the website's store shows the new prices (the website keeps the store up to 5 minutes).
 
 ### Data files of the community server
 

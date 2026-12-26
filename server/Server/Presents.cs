@@ -157,7 +157,7 @@ public sealed partial class State
 
     /// <summary>The gifts of the tiers the community has reached (each tier's `min` over `event_community_divisor`, rounded up, of pickups), of every event the account has had a hunt with presents in, not only the running one (a contributor who plays after the event
     /// was switched is given what it earned), given at the heartbeat of every account with at least `qualify` pickups of its own in that event that has not had them (`present_prizes`: one row per account, tier and item, so a second pass gives nothing):
-    /// each item lands in the lodge inventory like a mission's item (<see cref="Give"/>); one the account owns up to its limit pays <see cref="SellBackPercent"/> % of its gm$ list price instead, at most what a copy costs in the store (<see cref="AtMostStorePrice"/>; the item's row keeps that gm$). A tier with an item
+    /// each item lands in the lodge inventory like a mission's item (<see cref="Give"/>); one the account owns up to its limit pays <see cref="SellBackPercent"/> % of its gm$ list price instead (the item's row keeps that gm$). A tier with an item
     /// the catalogue lacks is given to nobody and recorded for nobody until it is there (one line in the log). A toast says what came. Live, as the tier is passed: every contributor is given theirs at their own next heartbeat, like a
     /// community mission's reward (<see cref="CommunityPay"/>).
     /// ponytail: per event with presents, one COUNT of the event's rows per heartbeat of a qualified account that still has a tier to wait for or to take.</summary>
@@ -201,7 +201,7 @@ public sealed partial class State
                     Give(con, [id]);
                     got.Add(lang => ItemName(lang, item, name));
                 }
-                else if (AtMostStorePrice(id, Listed(item, "silver_price") * SellBackPercent / 100) is > 0 and var refund && AddCurrency(con, "gm", refund, $"{p.Label} gift ({name})") is { } balance)
+                else if (Listed(item, "silver_price") * SellBackPercent / 100 is > 0 and var refund && AddCurrency(con, "gm", refund, $"{p.Label} gift ({name})") is { } balance)
                 {
                     Into(updates)(new JsonObject { ["amount"] = balance, ["type"] = "gm", ["update"] = 15 });
                     got.Add(lang => Texts.Say(lang, "toast.refund", "{0} gm$ for {1}, which you own already", $"{refund}", ItemName(lang, item, name)));

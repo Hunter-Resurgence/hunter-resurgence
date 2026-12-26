@@ -132,6 +132,7 @@ public sealed partial class State
     sealed class SaleSet(StoreSale[] sales)
     {
         public readonly StoreSale[] Sales = sales;
+        public readonly ConcurrentDictionary<(int Sale, long Start), Dictionary<long, double>> Picks = new();
         public readonly ConcurrentDictionary<(int Sale, long Start), bool> Recorded = new();
     }
 
@@ -197,9 +198,8 @@ public sealed partial class State
 
     Dictionary<long, double> PicksOf(SaleSet set, int sale, StoreSale.Period period)
     {
-        var shelf = Shop;  // a pick depends on the items' prices and sale flags too
-        if (!shelf.Picks.TryGetValue((set, sale, period.Start), out var picks))
-            shelf.Picks[(set, sale, period.Start)] = picks = Pick(set.Sales[sale], period.Start);
+        if (!set.Picks.TryGetValue((sale, period.Start), out var picks))
+            set.Picks[(sale, period.Start)] = picks = Pick(set.Sales[sale], period.Start);
         return picks;
     }
 
@@ -211,7 +211,8 @@ public sealed partial class State
         var r = sale.Random!;
         ulong Hash(long id, int salt) => BitConverter.ToUInt64(SHA256.HashData(Encoding.UTF8.GetBytes($"{sale.Name}|{start.ToString(CultureInfo.InvariantCulture)}|{id.ToString(CultureInfo.InvariantCulture)}|{salt}")));
         double lowest = Math.Ceiling(r.Min / 5) * 5, steps = Math.Floor(r.Max / 5) - Math.Ceiling(r.Min / 5) + 1;
-        return items.Values.Where(i => Matches(sale, r, i)).Select(i => Py.L(i["id"])).OrderBy(id => Hash(id, 0)).ThenBy(id => id).Take(r.Count)
+        // from the catalogue, not from `store_items`: a changed price does not change what a running sale has on sale, also after a restart
+        return catalogueShelf.Items.Values.Where(i => Matches(sale, r, i)).Select(i => Py.L(i["id"])).OrderBy(id => Hash(id, 0)).ThenBy(id => id).Take(r.Count)
             .ToDictionary(id => id, id => lowest + 5 * (Hash(id, 1) % (ulong)steps));
     }
 

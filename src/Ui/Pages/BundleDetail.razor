@@ -40,7 +40,8 @@
             </table>
             </div>
             <p class="total">@L["Store.BundlePrice"] <b>@bundle.Price em$</b></p>
-            @if (bundle.OwnedItems == 0) { <p class="total save">@L["Store.YouSave"] <b>@(bundle.Lines.Sum(l => l.Value) - bundle.Price) em$</b></p> }
+            @* `store_items` can price a bundle at its items' sum or above: nothing is saved then *@
+            @if (bundle.OwnedItems == 0 && bundle.Lines.Sum(l => l.Value) - bundle.Price is > 0 and var save) { <p class="total save">@L["Store.YouSave"] <b>@save em$</b></p> }
         </article>
     }
     else if (loaded) { <p class="text">@L["Store.None"]</p> }

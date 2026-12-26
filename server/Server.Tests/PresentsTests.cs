@@ -500,11 +500,11 @@ public class PresentsTests : StateTestBase
         Assert.Contains("Test present hediyesi 2: Test Beanie sende var: 400 gm$.", Toasts(ME));
     }
 
-    /// <summary>#2510: a gift owned already pays back 40 % of the gm$ price `store_items` set, and never more than a copy costs in the store.</summary>
+    /// <summary>#2510: a gift owned already pays back 40 % of the regular gm$ price `store_items` set, also while a sale runs.</summary>
     [Theory]
-    [InlineData(false, 200.0)]
-    [InlineData(true, 50.0)]  // a 90 % sale: a copy costs 50 gm$
-    public void TestAGiftOwnedAlreadyPaysBackByThePriceInForce(bool sale, double paid)
+    [InlineData(false)]
+    [InlineData(true)]  // a 90 % sale on it
+    public void TestAGiftOwnedAlreadyPaysBackByTheRegularPriceInForce(bool sale)
     {
         state = New();
         state.ConnectReply(ME);
@@ -515,7 +515,7 @@ public class PresentsTests : StateTestBase
 
         Hb(ME, Pickup(4, 1034), Pickup(5, 1034));  // the second tier: the beanie once more
 
-        Assert.Equal(paid, state.WalletPage(ME, "gm", 0).Single(r => (string)r!["summary"]! == "Test present gift (Test Beanie)")!["amount"]!.GetValue<double>());
+        Assert.Equal(200.0, state.WalletPage(ME, "gm", 0).Single(r => (string)r!["summary"]! == "Test present gift (Test Beanie)")!["amount"]!.GetValue<double>());
     }
 
     [Fact]

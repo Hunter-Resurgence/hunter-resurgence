@@ -147,6 +147,19 @@ public class StoreItemsTests : StateTestBase
     }
 
     [Fact]
+    public void ARunningRandomSaleKeepsItsItemsWhenPricesChange()
+    {
+        state.LoadStoreSales(Json("""[{"name": "Lucky", "from": "2020-01-01T00:00:00Z", "until": "2100-01-01T00:00:00Z", "random": {"count": 2, "percent": [20, 20], "min_price_em": 100}}]"""));
+        int[] OnSale() => [.. new[] { 9001, 9002, 9003, 9004, 9005 }.Where(id => Listed(id) is { } row && row["sale"] is not null)];
+        var picked = OnSale();
+        Assert.NotEmpty(picked);
+        // every price falls below the sale's lowest: a pick made from the new prices would be empty
+        Set("""{"items": {"9001": {"em": 50}, "9002": {"em": 50}, "9003": {"em": 50}, "9004": {"em": 50}, "9005": {"em": 50}}}""");
+        Assert.Equal(40, Prices(picked[0]).Ems);  // the new price, less the sale's 20 %
+        Assert.Equal(picked, OnSale());
+    }
+
+    [Fact]
     public void ASaleTakesItsPercentOffTheNewPrice()
     {
         Set("""{"items": {"9001": {"em": 80}}}""");
@@ -226,7 +239,7 @@ public class StoreItemsTests : StateTestBase
     }
 
     [Fact]
-    public void AReloadAppliesTheBlockAndAWrongOneRefusesTheWholeFile()
+    public void AReloadAppliesTheBlockAndKeepsTheLastGoodOneWhenTheCatalogueRefuses()
     {
         var log = new List<string>();
         void Write(string json)
@@ -242,8 +255,13 @@ public class StoreItemsTests : StateTestBase
 
         Write("""{"store_items": {"items": {"9001": {"em": 80}, "1": {"em": 1}}}, "store_sales": [{"name": "Half", "from": "2020-01-01T00:00:00Z", "until": "2100-01-01T00:00:00Z", "percent": 50, "items": [9002]}]}""");
         watch.Check();
-        Assert.Equal((90, 200), (Prices(9001).Ems, Prices(9002).Ems));  // neither the block nor the sale beside it
-        Assert.Contains(log, l => l.StartsWith("settings: not applied") && l.Contains("store_items.items.1: the catalogue has no item 1"));
+        Assert.Equal((90, 100), (Prices(9001).Ems, Prices(9002).Ems));  // the last good block stays; the sale beside the refused one is applied
+        Assert.Contains("store_items: not applied, the store items in force stay: store_items.items.1: the catalogue has no item 1", log);
+
+        Write("""{"store_items": {"items": {"9001": {"em": -1}}}}""");
+        watch.Check();
+        Assert.Equal((90, 100), (Prices(9001).Ems, Prices(9002).Ems));  // a wrong form refuses the file, the sale's removal too
+        Assert.Contains(log, l => l.StartsWith("settings: not applied") && l.Contains("store_items.items.9001.em"));
 
         Write("{}");
         watch.Check();
