@@ -1648,6 +1648,8 @@
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Entendo, excluir tudo</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Excluir meus dados</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Não foi possível excluir os dados. Tente novamente.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Sua conta foi encerrada</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Seus dados estão sendo excluídos. Quando terminar, você poderá se cadastrar de novo.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Sua conta e tudo o que você fez neste servidor (caçadas, troféus, cabanas, dinheiro, fotos) serão excluídos para sempre.&#10;Isso não pode ser desfeito.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Reivindique seu perfil antigo</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Seu antigo nome de caçador</value></data>
@@ -1781,11 +1783,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Esta conta Steam está banida e não pode entrar.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Este formulário não vem deste servidor.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Esta entrada já foi confirmada.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Sua conta está sendo excluída. Quando terminar, você poderá se cadastrar de novo. Tente mais tarde.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Esta conta está bloqueada. Fale com a gente no Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Vinculado</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Sua conta do Discord está vinculada ao seu caçador e você recebeu 5000 gm$ e 250 em$. Seus cargos no servidor do Discord seguem o seu HunterScore.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Sua conta do Discord está vinculada ao seu caçador. Você já recebeu os 5000 gm$ e 250 em$ pela vinculação, então não há nova recompensa. Seus cargos no servidor do Discord seguem o seu HunterScore.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Esta conta do Discord está vinculada a outro caçador. Uma conta do Discord só pode ser vinculada a um caçador.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Esta conta do Discord ainda está vinculada a uma conta que está sendo excluída. Tente mais tarde.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Seu caçador já está vinculado a outra conta do Discord. Um caçador só pode ser vinculado a uma conta do Discord.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>A vinculação não funcionou. Volte ao Discord e tente novamente.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Seu cargo no Discord: {0}</value></data>

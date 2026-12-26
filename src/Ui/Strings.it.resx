@@ -1648,6 +1648,8 @@
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Ho capito, elimina tutto</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Elimina i miei dati</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Impossibile eliminare i dati. Riprova.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Il tuo account è chiuso</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>I tuoi dati sono in fase di eliminazione. Al termine potrai registrarti di nuovo.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Il tuo account e tutto ciò che hai fatto su questo server (cacce, trofei, lodge, soldi, foto) vengono eliminati per sempre.&#10;Non si può annullare.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Rivendica il tuo vecchio profilo</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Il tuo vecchio nome da cacciatore</value></data>
@@ -1781,11 +1783,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Questo account Steam è bannato e non può accedere.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Questo modulo non proviene da questo server.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Questo accesso è già stato confermato.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Il tuo account è in fase di eliminazione. Al termine potrai registrarti di nuovo. Riprova più tardi.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Questo account è bloccato. Contattaci su Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Collegato</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Il tuo account Discord è collegato al tuo cacciatore e hai ricevuto 5000 gm$ e 250 em$. I tuoi ruoli sul server Discord seguono il tuo HunterScore.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Il tuo account Discord è collegato al tuo cacciatore. Hai già ricevuto i 5000 gm$ e 250 em$ per il collegamento, quindi non c'è una nuova ricompensa. I tuoi ruoli sul server Discord seguono il tuo HunterScore.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Questo account Discord è collegato a un altro cacciatore. Un account Discord può essere collegato a un solo cacciatore.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Questo account Discord è ancora collegato a un account in fase di eliminazione. Riprova più tardi.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Il tuo cacciatore è già collegato a un altro account Discord. Un cacciatore può essere collegato a un solo account Discord.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Il collegamento non è riuscito. Torna su Discord e riprova.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Il tuo ruolo su Discord: {0}</value></data>

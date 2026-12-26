@@ -960,6 +960,8 @@ A lock freezes an account (dispute, legal request, takeover): no sign-in or play
 
 `admin lock-account <account | Steam id> [reason]`, `admin unlock-account <...>`, `admin lock --list`
 
+`unlock-account` also opens an account that a start reports as `⚠️ Account closed with no delete order` ([Delete my data](server/restore.md#what-a-delete-keeps)).
+
 After an unlock, what was skipped is not paid by itself: `admin referral pay-qualified` and `pay-welcome`, and `admin bounty pay` for bounties the log shows skipped. A locked contributor gets no event prize: unlock before `admin event-prizes`, but never just for the prize of a taken-over account.
 
 ## Discord alerts

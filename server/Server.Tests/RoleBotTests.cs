@@ -52,8 +52,13 @@ public class RoleBotTests : StateTestBase, IAsyncLifetime
         Assert.Matches("result=(linked|rewarded)$", reply.Headers.Single(h => h.Name == "Location").Value);
     }
 
-    Task<Reply> Delete(long account) => server.SendAsync("POST", "web.test", "/account/delete",
-        [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "x"), ("Cookie", "hr_session=" + Session(account))], "confirm=delete"u8.ToArray());
+    async Task<Reply> Delete(long account)
+    {
+        var reply = await server.SendAsync("POST", "web.test", "/account/delete",
+            [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "x"), ("Cookie", "hr_session=" + Session(account))], "confirm=delete"u8.ToArray());
+        await server.FinishDeletes(state);
+        return reply;
+    }
 
     void SetHunterscore(long account, long score)
     {

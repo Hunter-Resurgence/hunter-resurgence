@@ -341,7 +341,7 @@ public sealed class Claims(State state, Archive archive, string dataDir)
     public sealed record Revocation(int Status, bool Applied, string Message, Dictionary<string, long> Counts);
 
     /// <summary>The operator's revoke of a wrong restore (an archive claim or a restored backup zip): the account starts over with the starting profile, and the archived profile (and the zip's user id) is free again;
-    /// or, with `delete`, the account is deleted as `POST /account/delete` does (`uploads`). Nothing is written without `apply`. Refused (409) without `force`: the account has played since its earliest restore (hunts, events, wallet changes),
+    /// or, with `delete`, the account is deleted at once (`uploads`). Nothing is written without `apply`. Refused (409) without `force`: the account has played since its earliest restore (hunts, events, wallet changes),
     /// or it restored a backup zip as well as a claim (the revoke takes both back; a claim over its own backup only filled what that left empty, so the two cannot be told apart).
     /// Without `delete`: the profile rows, the restored gallery and the account's friend edges (the restore's cannot be told from the others) go, the start kit, skills and, when a backup zip was restored, the wallet are written as for a new account
     /// (a claim never replaced the wallet: the account keeps its own), the restore records and `restored_ids` rows go, the claim row becomes `revoked` with the reason, the player gets the reason in the inbox, and a name the restore gave the account
@@ -354,6 +354,7 @@ public sealed class Claims(State state, Archive archive, string dataDir)
         using var one = state.RestoreLock(account).Enter();  // not `decide`: a delete and the files of a revoke call the picture store, and other players' claims must not wait for that
         {
             if (!Store.AccountExists(account)) return new(404, false, $"No account {account}.", new());
+            if (!delete && Store.DeletePending(account)) return new(409, false, "This account is being deleted.", new());
             OwnClaim? claim;
             List<(long Uid, long Ts)> ids;
             using (var con = Store.Open())

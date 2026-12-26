@@ -1648,6 +1648,8 @@
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Je comprends, tout supprimer</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Supprimer mes données</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Les données n’ont pas pu être supprimées. Réessayez.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Votre compte est fermé</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Vos données sont en cours de suppression. Une fois terminée, vous pourrez vous réinscrire.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Votre compte et tout ce que vous avez fait sur ce serveur (chasses, trophées, pavillons, argent, photos) sont supprimés pour toujours.&#10;Cette action est irréversible.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Récupérez votre ancien profil</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Votre ancien nom de chasseur</value></data>
@@ -1781,11 +1783,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Ce compte Steam est banni et ne peut pas se connecter.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Ce formulaire ne provient pas de ce serveur.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Cette connexion a déjà été confirmée.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Votre compte est en cours de suppression. Une fois terminée, vous pourrez vous réinscrire. Réessayez plus tard.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Ce compte est verrouillé. Contactez-nous sur Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Lié</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Votre compte Discord est lié à votre chasseur et vous avez reçu 5000 gm$ et 250 em$. Vos rôles sur le serveur Discord suivent votre HunterScore.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Votre compte Discord est lié à votre chasseur. Vous avez déjà reçu les 5000 gm$ et 250 em$ pour la liaison, il n'y a donc pas de nouvelle récompense. Vos rôles sur le serveur Discord suivent votre HunterScore.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Ce compte Discord est lié à un autre chasseur. Un compte Discord ne peut être lié qu'à un seul chasseur.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Ce compte Discord est encore lié à un compte en cours de suppression. Réessayez plus tard.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Votre chasseur est déjà lié à un autre compte Discord. Un chasseur ne peut être lié qu'à un seul compte Discord.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>La liaison a échoué. Retournez sur Discord et réessayez.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Votre rôle sur Discord : {0}</value></data>
