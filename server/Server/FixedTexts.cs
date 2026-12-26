@@ -1,6 +1,7 @@
 // The words the in-game pages' own scripts (`client.js`, the lodge editor's `main.js`) hold as fixed English, shown in the player's language (docs/server.md, "Page texts"). A page that is not in English
 // asks for the script with `lang=<its locale>`; each word is then the text the served locale script has under its key (the original's, or ours merged in by PageTexts). A word without one, the English
 // script and every script asked without `lang` stay as they are.
+// Not in this table: the loading screen's `Loading <reserve> ...`, which the game itself draws.
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;

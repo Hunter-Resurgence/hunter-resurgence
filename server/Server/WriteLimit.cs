@@ -8,7 +8,8 @@ public sealed partial class State
 {
     public enum Write { Heartbeat, Store, Mission, Reward }
 
-    /// <summary>The caps when `write_limits` leaves one out: far above the busiest real use (docs/server.md#harvest-checks has the numbers measured on a copy of the live database).</summary>
+    /// <summary>The caps when `write_limits` leaves one out: far above the busiest real use. Measured on a copy of the live database: the busiest hunt (192 harvests in 49 minutes) had 34 heartbeats with events in its busiest minute
+    /// and 687 in all; the busiest account day had 1,372; the busiest store writes were 50 a minute and 354 a day.</summary>
     static readonly Dictionary<Write, (int Minute, int Day)> WriteDefaults = new()
     {
         [Write.Heartbeat] = (300, 20_000), [Write.Store] = (300, 2_000), [Write.Mission] = (300, 5_000), [Write.Reward] = (60, 600),

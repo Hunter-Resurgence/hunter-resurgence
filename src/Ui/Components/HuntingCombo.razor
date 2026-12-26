@@ -1,0 +1,86 @@
+@* The species filter of a reserve: a box with a search and a list under it (ARIA combobox); empty means all species. *@
+<div class="combo">
+    <label class="vh" for="@id">@L["Stat.Species"]</label>
+    <input id="@id" role="combobox" aria-expanded="@(open ? "true" : "false")" aria-controls="@($"{id}-list")" aria-autocomplete="list" aria-activedescendant="@(open && act >= 0 ? $"{id}-{act}" : null)"
+           autocomplete="off" data-arrows="updown" placeholder="@L["Hs.AllSpecies"]" value="@(query ?? Name(Selected))" @onfocus="() => Open()" @onclick="() => Open()"
+           @oninput="Input" @onblur="Close" @onkeydown="Key" />
+    @if (open)
+    {
+        <ul id="@($"{id}-list")" role="listbox" aria-label="@L["Stat.Species"]" @onmousedown:preventDefault>
+            @for (var i = 0; i < shown.Count; i++)
+            {
+                var (at, value) = (i, shown[i]);
+                <li role="option" id="@($"{id}-{i}")" aria-selected="@(at == act ? "true" : "false")" @onclick="() => Take(value)">@(value is null ? L["Hs.AllSpecies"] : Name(value))</li>
+            }
+            @if (shown.Count == 0) { <li>@L["Hs.NoSpecies"]</li> }
+        </ul>
+    }
+</div>
+
+@code {
+    static int next;
+
+    [Parameter, EditorRequired] public IReadOnlyList<(int Id, string Name)> Options { get; set; } = [];
+    [Parameter] public int? Selected { get; set; }
+    [Parameter] public EventCallback<int?> OnPick { get; set; }
+
+    readonly string id = "hsp" + Interlocked.Increment(ref next);
+    bool open;
+    int act = -1;
+    string? query;
+    List<int?> shown = [];
+
+    string Name(int? id) => id is { } i ? Options.FirstOrDefault(o => o.Id == i).Name ?? "" : "";
+
+    void Open()
+    {
+        if (open) return;
+        open = true;
+        Filter("");
+    }
+
+    void Filter(string text)
+    {
+        shown = text.Length == 0 ? [null] : [];
+        shown.AddRange(Options.Where(o => o.Name.Contains(text, StringComparison.CurrentCultureIgnoreCase)).Select(o => (int?)o.Id));
+        act = text.Length > 0 && shown.Count > 0 ? 0 : -1;
+    }
+
+    void Input(ChangeEventArgs e)
+    {
+        query = (string?)e.Value ?? "";
+        open = true;
+        Filter(query.Trim());
+    }
+
+    async Task Take(int? value)
+    {
+        (open, query) = (false, null);
+        if (value != Selected) await OnPick.InvokeAsync(value);
+    }
+
+    /// <summary>A box left empty takes the filter away.</summary>
+    async Task Close()
+    {
+        var emptied = query is { } q && q.Trim().Length == 0 && Selected is not null;
+        (open, query) = (false, null);
+        if (emptied) await OnPick.InvokeAsync(null);
+    }
+
+    async Task Key(KeyboardEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case "ArrowDown" or "ArrowUp":
+                Open();
+                if (shown.Count > 0) act = (act + (e.Key == "ArrowDown" ? 1 : act < 0 ? 0 : -1) + shown.Count) % shown.Count;
+                break;
+            case "Enter" when open && act >= 0 && act < shown.Count:
+                await Take(shown[act]);
+                break;
+            case "Escape":
+                (open, query) = (false, null);
+                break;
+        }
+    }
+}

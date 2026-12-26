@@ -1,5 +1,7 @@
 // Error tracking for the server and the website: Sentry, or a service that takes its events (GlitchTip). Off unless a DSN is set, and then the SDK is never started.
 // Compiled into both apps (server/Server/Server.csproj and src/Web/Resurgence.Web.csproj link this file): what leaves either process is decided here.
+// Set outside the code, a promise to players: the provider's project keeps events at most 90 days and stores no IP address, because they are told error data goes after at most three months (`Data.Keep.Text`),
+// and `Data.Helpers.Text` names error-tracking providers only in general. A longer plan or another kind of provider breaks it.
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Net;

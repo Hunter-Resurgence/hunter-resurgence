@@ -1,4 +1,4 @@
-// Entry point: serve (default), admin, import, review, claim, coverage, backup, check-in, mission-texts. Every command but mission-texts reads settings.json: --settings <file>, else the
+// Entry point: serve (default), admin, import, review, claim, coverage, backup, check-in, mission-texts. Every command but mission-texts, item-texts and page-texts reads settings.json: --settings <file>, else the
 // SERVER_SETTINGS environment variable, else settings.json in the current folder (docs/server.md).
 using System.Globalization;
 using System.Security.Cryptography.X509Certificates;
@@ -23,6 +23,8 @@ const string AdminUsage = """
     admin traffic [--country <XX>] [--since <ISO time>] [--gap <seconds>] prints, per country of the hunts since then (default 7 days; `-`: no country recorded), the hunts, the ones that never connected, the ones whose connect got no heartbeat, the ones under 60 s, the ones that ended by silence, the ones with a silence between two heartbeats over --gap seconds (default 60) and the failed % (docs/server.md#network-logs); --country shows one.
     admin faces [--apply] makes every account's face a 3D face of its body's gender (dry run without --apply: prints the counts).
     admin body-fix [--apply] gives the archive-restored accounts that have the restore's old female body (gender 0 or none, the female default head, no listed avatar chosen since) the male body (dry run without --apply: prints the count). Run it once, with the server stopped, after `backup`; a second run changes nothing.
+    admin stats-marker add <YYYY-MM-DD[THH:MM]> <kind> "<title>" [--species <id>] [--reserve <id>] [--issue <number>] | admin stats-marker list | admin stats-marker remove <id> (#1779) writes the markers of the hunting statistics' timeline (docs/server.md#server-playtime-and-hunting-statistics): kinds payout, behaviour, missions, store, other; times are UTC; the title is shown to players. A running server shows a change at once.
+    admin hunting daily --csv <file, or - for the output> [--from <date>] [--to <date>] [--reserve <id>] [--species <id>] (#1779) writes the hunting figures per UTC day, without the 5-player floor, since the server's first day.
     admin event list | admin event add <name> <start> <end> [--kind seasonal] writes the events log (the periods that changed what a hunt paid or how it was played): a gm$ or mission bonus is written by the server when its setting starts, add a period without a money bonus (a seasonal event) with add;
     <start> and <end> are ISO times, no zone means UTC; list prints one line per event.
     admin event-prizes [--apply] after the end of the event of settings.json that has a campaign (docs/server.md#seasonal-events): every account that plays events and made at least the campaign's `qualify` of its animals gets the em$ of every tier the community reached and the lantern trophy of the highest one, once. It refuses before the end; without --apply it only lists the accounts, the em$ and the trophy.
@@ -324,7 +326,7 @@ void Admin(string[] a)
 {
     if (a.Contains("--help"))  // before anything is opened, as a usage error is
     {
-        Die(a[0] switch { "news" => NewsCommand.Usage, "maintenance" => Maintenance.Usage, "traffic" => Traffic.Usage, "evidence" => Evidence.Usage, _ => AdminUsage });
+        Die(a[0] switch { "news" => NewsCommand.Usage, "maintenance" => Maintenance.Usage, "stats-marker" => StatsMarkers.Usage, "traffic" => Traffic.Usage, "evidence" => Evidence.Usage, _ => AdminUsage });
         return;
     }
     if (a is ["migrate"])  // the schema step alone, for a database no server may start on yet (a restored copy before its IP bans are checked)
@@ -432,6 +434,32 @@ void Admin(string[] a)
         if (code != 0) CliHooks.Exit(code);
         return;
     }
+    // a state that only reads (nothing is created, migrated or written). The start-up's diagnostics go to stderr, so stdout holds the command's own output alone
+    State ReadState(bool olderCopy = false)
+    {
+        State? loaded;
+        var output = Console.Out;
+        Console.SetOut(Console.Error);
+        try { loaded = CommandState(readOnly: true, olderCopy: olderCopy); }
+        finally { Console.SetOut(output); }
+        if (loaded == null) Die("no connect sample in the install: nothing to seed the player state from");
+        return loaded!;
+    }
+    if (a.Length > 0 && a[0] == "stats-marker")
+    {
+        var path = Path.Combine(settings.DataDir, "state.db");
+        if (!File.Exists(path)) Die($"no database at {path}: the server has not run here yet");
+        var code = StatsMarkers.Run(a[1..], () => CommandStore(), () => ReadState(), Console.Out, Console.Error);
+        if (code != 0) CliHooks.Exit(code);
+        return;
+    }
+    if (a.Length > 0 && a[0] == "hunting")
+    {
+        if (a is not ["hunting", "daily", .. var options]) { Die(HuntingExport.Usage); return; }
+        if (HuntingExport.Parse(options, out var problem) is not { } export) { Die(problem); return; }
+        if (export.Write(ReadState(olderCopy: true), Console.Out, Console.Error) != 0) CliHooks.Exit(1);  // with `--csv -` stdout is the file
+        return;
+    }
     if (a.Length > 0 && a[0] == "evidence")
     {
         var code = Evidence.Run(a[1..], settings.DataDir, Console.Out, Console.Error);
@@ -530,6 +558,7 @@ void Admin(string[] a)
         if (different != 0) CliHooks.Exit(1);
         return;
     }
+    // Before `--apply`, compare the `disqualify` and `unscored` lines of the dry run with a reference list; the output depends only on the database, so two dry runs over the same data print the same lines.
     if (a.Length > 0 && a[0] == "ethics")
     {
         var list = a.Length > 1 && a[1] == "list";
@@ -658,6 +687,7 @@ void Admin(string[] a)
         return;
     }
     if (a is ["avatars", ..]) Die(AdminUsage);  // the usages of these are PictureCommand's
+    // A recruit whose unpaid entry a ban or `referral revoke` dropped is skipped by `pay-welcome` for good, also after an unban: pay him by hand (`admin item`, the wallet) if he should have it.
     if (a.Length > 0 && a[0] == "referral")
     {
         DateTimeOffset from = default;
@@ -771,6 +801,7 @@ void Admin(string[] a)
         Console.WriteLine(apply ? "applied" : "dry run: nothing written; add --apply to write");
         return;
     }
+    // Give the campaign prizes once, after the event's end: stop the server, `backup`, run the dry run and read its list, then `--apply`.
     if (a.Length > 0 && a[0] == "event-prizes")
     {
         if (a[1..].Any(x => x != "--apply")) Die(AdminUsage);
@@ -779,6 +810,7 @@ void Admin(string[] a)
         foreach (var line in loaded.EventPrizes(a.Contains("--apply"))) Console.WriteLine(line);
         return;
     }
+    // Pay before removing an ended competition from settings.json: removing it deletes its board, and with it who won.
     if (a.Length > 0 && a[0] == "competition-prizes")
     {
         if (a[1..].Any(x => x != "--apply")) Die(AdminUsage);
@@ -924,6 +956,7 @@ void Admin(string[] a)
         if (skipped > 0) CliHooks.Exit(1);  // some account or lodge was left alone: the run is not complete
         return;
     }
+    // The web server may stay up during `--apply` (a row changes only if it is still as listed), unlike most `--apply` commands; no start runs this.
     if (a.Length > 0 && a[0] == "shot-names")
     {
         var apply = a.Contains("--apply");
@@ -1035,6 +1068,7 @@ void Admin(string[] a)
         catch (InvalidOperationException e) { Die(e.Message); }
         return;
     }
+    // Read the dry run before `--apply`: it also lists an item an operator took back by hand before the restore, and copies counted as `restored` may be the very item returned with `admin mark-restored`.
     if (a.Length > 0 && a[0] == "restore-repair")
     {
         var apply = a.Contains("--apply");
@@ -1065,6 +1099,7 @@ void Admin(string[] a)
         foreach (var line in loaded.RepairRestores(apply, only, undo)) Console.WriteLine(line);
         return;
     }
+    // Before `--apply`, as for the other one-time data steps: rehearse on a copy of the live database (`admin migrate` on the copy, then the dry run) and read it; then stop the server, `backup`, apply. The step changes every account.
     if (a.Length > 0 && a[0] == "weapon-skills")
     {
         var apply = a.Contains("--apply");
@@ -1101,6 +1136,7 @@ void Admin(string[] a)
         foreach (var line in loaded.RestoreSkills(apply, only)) Console.WriteLine(line);
         return;
     }
+    // Run it and read it after a catalogue or install change: a new finish that joins no family has its own shooting skill, and nothing else says so.
     if (a.Length > 0 && a[0] == "weapon-families")
     {
         if (a.Length != 1) Die(AdminUsage);
@@ -1137,6 +1173,8 @@ void Admin(string[] a)
         }
         return;
     }
+    // Don't apply it blindly after a release that changes how objectives are judged: it reopens what the old rules finished and today's do not. Run it once more after a release that reads more titles, to judge the ones listed as kept because not understood.
+    // A reopened objective that needs a coat only a seasonal event gives can be finished again only while that event runs.
     if (a.Length > 0 && a[0] == "missions-rollback")
     {
         var apply = a.Contains("--apply");
@@ -1170,6 +1208,7 @@ void Admin(string[] a)
         foreach (var line in loaded.MoveMpHarvests(a.Contains("--apply"))) Console.WriteLine(line);
         return;
     }
+    // Writes nothing and does no start upkeep, so it is safe beside players on a database of this server's schema. Before a deploy that migrates, run it on a copy after `admin migrate` there.
     if (a.Length > 0 && a[0] == "missions-recheck")
     {
         if (a[1..] is not ([] or ["--account", _])) Die(AdminUsage);
@@ -1194,6 +1233,7 @@ void Admin(string[] a)
         foreach (var line in loaded.RecheckMissions(only, backfill: true, apply: apply)) Console.WriteLine(line);
         return;
     }
+    // Its `rule changed` lines name every objective whose printed rule line changed, not only the stricter ones. In the 24 hours after a back-fill with `finish_all` it may report `spike`; that is expected.
     if (a.Length > 0 && a[0] == "missions-audit")
     {
         var (hours, discord) = (24.0, false);
@@ -1233,6 +1273,7 @@ void Admin(string[] a)
         foreach (var line in loaded.StuckMissions(numbers["--days"], only, discord, (int)numbers["--min-candidates"], (int)numbers["--min-sample"], numbers["--min-share"])) Console.WriteLine(line);
         return;
     }
+    // No client can answer a server notice today (the game cannot send; the website and the launcher send to friends only), so `messages` lists no reply: a message that asks something must say where to answer (the Discord server).
     if (a.Length > 0 && a[0] == "message")
     {
         if (AdminMessages.ParseSend(a[1..]) is not var (whom, all, yes, text)) { Die(AdminUsage); return; }
@@ -1288,6 +1329,7 @@ void Admin(string[] a)
         Console.WriteLine($"spawn entry {spawner.Add(req).Id} added: the next hunt has it");
         return;
     }
+    // `revoke --delete` takes the claim row with the account, so its reason is kept nowhere and the player has no inbox: tell him the reason yourself.
     if (a is ["revoke", ..]) Die($"admin revoke: no account, an unknown or repeated option, or a reason of more than {AdminApi.MaxReason} characters.\n{AdminUsage}");
     if (a.Length > 0 && a[0] == "rename")
     {
@@ -1422,6 +1464,8 @@ void Admin(string[] a)
         if (bans.Count == 0) Console.WriteLine("no banned Steam id");
         return;
     }
+    // `--with-ips` bans every address of the account without a preview: list them first (`review diagnostics <account>`) and preview each with `ban-ip --list`.
+    // After a ban for a picture, purge its URL at Cloudflare: the server answers 404 at once, but a cached copy stays reachable for up to 4 hours.
     if (a.Length > 0 && a[0] == "ban")
     {
         if (a.Length < 2) Die(AdminUsage);
@@ -1440,6 +1484,8 @@ void Admin(string[] a)
         }
         return;
     }
+    // Read its accounts before an address ban: more than the player's own mean a shared address (mobile, CGNAT), which the server cannot tell from a home one. The ban cuts the running hunts of everyone on it at their next heartbeat:
+    // then ban the account alone, or a narrower range.
     if (a is ["ban-ip", "--list", var preview])  // read only, like the dry runs above: an existing database of this schema, nothing created, migrated or purged, no write lock
     {
         var loaded = CommandState(readOnly: true);
@@ -1525,6 +1571,7 @@ void Admin(string[] a)
     }
 }
 
+// `review shots`: an archive claim brings no single hunts, so a trophy shot of such a player fits no kill and can only go to the gallery (`approve --gallery`).
 void Review(string[] a)
 {
     if (a is ["reports", ..] or ["diagnostics", _])
@@ -1550,6 +1597,7 @@ async Task<FileStream> HoldServerLock()
 
 // The missions the catalogue defines and how many of their objectives the server understands (State.MissionCoverage), on the data files of data_dir. --rules adds every objective's rule in words, sorted
 // by mission and objective so two runs can be diffed; the warnings where a rule disagrees with its mission's own data end the report, with or without --rules.
+// Known limit: the scratch folder has no live named_animals.json, so it can miss that a reserve has no room left for a named animal.
 void Coverage(bool rules)
 {
     var scratch = Directory.CreateTempSubdirectory("coverage-missions").FullName;
@@ -1653,6 +1701,7 @@ async Task Serve()
                 try { StartPasses.RunIfChanged(state, settings.DataDir, settings.Cfg); }
                 catch (Exception e)
                 {
+                    // the deploy's health check only sees the port open: a pass that fails at every start stays green, and this log line is the only sign
                     Console.WriteLine($"start passes: stopped, they run again at the next start: {e}");  // the log review looks for this line
                     Resurgence.ErrorReports.Capture(e, "start passes");
                 }

@@ -8,11 +8,13 @@ using System.Text.Json.Nodes;
 namespace Resurgence.Server;
 
 /// <summary>One address and port to listen on. Cert and Key (PEM files) make it HTTPS; without them it is plain HTTP.
-/// Admin: the admin API, Swagger UI and the OpenAPI documents are served on this listener (loopback addresses only).</summary>
+/// Admin: the admin API, Swagger UI and the OpenAPI documents are served on this listener (loopback addresses only).
+/// Keep the listener a proxy connects to unmarked and give the admin API one of its own (such as 127.0.0.1:8081, reached through an SSH tunnel): a proxy on the same machine is a loopback peer too.</summary>
 public sealed record Listener(IPAddress Address, int Port, string? Cert, string? Key, bool Admin = false);
 
 public sealed class Settings
 {
+    // Keep this way in (and the forwarder's routes) although the current launcher starts the game only through the direct host: launchers older than the player kit's removal (#654) still use the kit.
     public const string DefaultHostHeader = "X-Game-Host";
     public const long DefaultMaxBodyBytes = 16L << 20;
 
@@ -25,10 +27,12 @@ public sealed class Settings
     public required IReadOnlyList<Listener> Listeners { get; init; }
     /// <summary>The address and port of every listener that serves the admin API.</summary>
     public IReadOnlyList<(IPAddress Address, int Port)> AdminListeners => [.. Listeners.Where(l => l.Admin).Select(l => (l.Address, l.Port))];
-    /// <summary>Peers whose HostHeader is believed: the proxies of this server.</summary>
+    /// <summary>Peers whose HostHeader is believed: the proxies of this server.
+    /// After adding one, run `admin ban-ip --list`: an address ban whose range holds it is no longer enforced at all. Ban the rest of the range apart and lift the old row.</summary>
     public IReadOnlyList<IPNetwork> TrustedProxies { get; init; } = [];
     /// <summary>The website's own addresses (`website_peers`): the peers a website session may be shown from on the data routes (<see cref="SessionGuard"/>); none: that rule is off.</summary>
     public IReadOnlyList<IPNetwork> WebsitePeers { get; init; } = [];
+    /// <summary>`host_header`: the game routes by host name, which a proxy hides, so a local forwarder in front of the proxy puts the name the client asked for in this header.</summary>
     public string HostHeader { get; init; } = DefaultHostHeader;
     public long MaxBodyBytes { get; init; } = DefaultMaxBodyBytes;
 
@@ -48,10 +52,15 @@ public sealed class Settings
         }
 
         var cfg = new JsonObject();
-        // web_host (our website: sign-in, account) and game_web_host (where the current build sends everything) are required; a name left out is a placeholder that no client can ask for
+        // web_host (our website: sign-in, account) and game_web_host (where the current build sends everything) are required; a name left out is a placeholder that no client can ask for.
+        // game_web_host is the game's own host name, not a domain of ours: a player's hosts file points it at his PC, and the request arrives with that name in host_header.
+        // map_host and static_host also name folders of the mirror (map tiles; organ, lodge and award pictures): without the name the server has none of those from its mirror.
+        // Set crash_host: a placeholder matches no request, so probably no crash report of the game is kept.
         foreach (var key in Replay.HostKeys)
             cfg[key] = Text(root, key) ?? (key is "web_host" or "game_web_host" ? throw new InvalidDataException($"{key}: missing") : key[..^"_host".Length] + ".invalid");
-        cfg["nat_host"] = Text(root, "nat_host");  // optional: the punch-through server's name (Install.PtServer)
+        // optional: the punch-through server's name (Install.PtServer). Where Cloudflare proxies the website's name, this must be a DNS-only name of this machine:
+        // punch-through is UDP, which the proxy does not carry, so multiplayer joins would fail with nothing in the server's log
+        cfg["nat_host"] = Text(root, "nat_host");
         cfg["game_direct_host"] = GameDirectHost(root, cfg);  // optional: the project's public name the patched game talks to (DirectHost.cs); unset: no such host
         cfg["game_direct"] = ParseGameDirect(root);  // whether GET /stats/game announces it, read again by GmBonusWatch
         cfg["game_direct_min_launcher"] = ParseLauncherVersion(root, "game_direct_min_launcher")?.ToString(3);  // the oldest launcher it is announced to, read again by GmBonusWatch; unset: every requester
@@ -91,7 +100,8 @@ public sealed class Settings
             JsonValue flag when flag.TryGetValue<bool>(out var unlimitedFuel) => unlimitedFuel,
             _ => throw new InvalidDataException("unlimited_fuel: true or false"),
         };
-        // true: a hunt's reply places the animals the player's missions name (docs/server.md#named-animals); off until the game is seen to accept them
+        // true: a hunt's reply places the animals the player's missions name (docs/server.md#missions). Off by default (#838): a `spawn` entry the game does not accept could stop a hunt from starting.
+        // Before switching it on: a placed animal's objective is then met only by an animal of its population, so the start's re-check finishes nothing from older harvests, and `missions-rollback` reopens what the old guess (any animal of the species within 1000 m) finished.
         cfg["spawn_named_animals"] = root["spawn_named_animals"] switch
         {
             null => false,
@@ -106,14 +116,15 @@ public sealed class Settings
         cfg["bug_bounty"] = ParseBugBounty(root["bug_bounty"]);  // the bug bounty's levels, repository, forum, closers and secret (docs/server.md#bug-bounty), read again by State.LoadBugBounty and when the file changes
         cfg["daily_links"] = ParseDailyLinks(root["daily_links"]);  // the operator's links with a daily reward (docs/server.md#daily-links), read again by State.LoadDailyLinks and when the file changes
         cfg["competitions"] = ParseCompetitions(root["competitions"]);  // the operator's competitions (docs/server.md#competitions), read again by State.LoadCompetitions and when the file changes
-        cfg["client_pages"] = ClientPages.ParseSetting(root["client_pages"]);  // the in-game pages answered with this server's own version (docs/server.md), read at each request
+        cfg["client_pages"] = ClientPages.ParseSetting(root["client_pages"]);  // the in-game pages answered with this server's own version, read at each request
         cfg["harvest_checks"] = HarvestRules.Normalize(root["harvest_checks"], root["harvest_bounds"]);  // the harvest checks and bounds (docs/server.md#harvest-checks), read again by GmBonusWatch
         cfg["write_limits"] = State.WriteLimitsOf(root["write_limits"]);  // the write routes' caps (docs/server.md#harvest-checks), read again by GmBonusWatch
         SeamSettings.Parse(root, cfg, baseDir);  // the anti-cheat service (docs/server.md#anti-cheat-service), read at the start only
         if ((string)cfg[SeamSettings.Mode]! == SeamSettings.Enforce && cfg["write_limits"]!["heartbeat"]!["minute"]!.GetValue<int>() == 0)
             throw new InvalidDataException("attestation: enforce needs write_limits.heartbeat.minute above 0");
         cfg["addons"] = ParseAddons(root["addons"]);  // the add-on animals on offer (docs/server.md#add-on-animals), read at each use
-        // true: the content packages are for signed-in players only (docs/server.md#content-packages), read at each request
+        // true: the content packages are for signed-in players only (docs/server.md#content-packages), read at each request.
+        // Switch it on only when nearly all launchers send a session: one that doesn't gets a 401, its player sees nothing, the game starts with the content it has, and a hunt with add-on animals can refuse him later.
         cfg["content_sign_in"] = root["content_sign_in"] switch
         {
             null => false,
@@ -178,7 +189,7 @@ public sealed class Settings
         cfg["cloudflare_zone_id"] = cloudflareZone;
         // error tracking (ErrorReports.cs, docs/server.md#error-tracking): the operator's DSN (never committed) and the environment its events are filed under. No DSN: the SDK is never started
         cfg["sentry_dsn"] = SentryDsn(root);
-        cfg["sentry_environment"] = Text(root, "sentry_environment");
+        cfg["sentry_environment"] = Text(root, "sentry_environment");  // the environment name on Sentry's events; unset: production
         // what the server stores for the operator (Uploads.cs): zips and bytes an account may have waiting or refused, bytes on the whole server, and the data disk's free bytes below which uploads stop
         cfg["upload_account_files"] = Whole(root, "upload_account_files", Uploads.AccountFilesDefault, 1);
         cfg["upload_account_bytes"] = Whole(root, "upload_account_bytes", Uploads.AccountBytesDefault, 1);
@@ -274,7 +285,9 @@ public sealed class Settings
     }
 
     /// <summary>`game_direct_min_launcher` and `min_launcher`: a launcher version of three numbers (`0.48.1`), the oldest launcher `GET /stats/game` names the direct host to, and the oldest allowed to start a hunt; absent: null, no minimum.
-    /// Read at the start and again by <see cref="GmBonusWatch"/>; InvalidDataException says what is wrong.</summary>
+    /// Read at the start and again by <see cref="GmBonusWatch"/>; InvalidDataException says what is wrong.
+    /// A direct-host minimum above a launcher that has no player kit (#654 and later) locks it out, each start fails with `Launch.NoDirect`; only older ones fall back to the kit.
+    /// Keep `min_launcher` at or below the version of the pinned Setup, or a new install cannot hunt.</summary>
     public static Version? ParseLauncherVersion(JsonObject root, string key) => root[key] switch
     {
         null => null,
@@ -282,7 +295,8 @@ public sealed class Settings
         _ => throw new InvalidDataException($"{key}: a launcher version of three numbers, such as \"0.48.1\""),
     };
 
-    /// <summary>`game_direct`: true or false (absent: false); true needs `game_direct_host`. Read at the start and again by <see cref="GmBonusWatch"/>; InvalidDataException says what is wrong.</summary>
+    /// <summary>`game_direct`: true or false (absent: false); true needs `game_direct_host`. Read at the start and again by <see cref="GmBonusWatch"/>; InvalidDataException says what is wrong.
+    /// false is an emergency stop: launchers without the player kit (#654 and later) cannot start the game at all (`Launch.NoDirect`); only older ones fall back to the kit.</summary>
     public static bool ParseGameDirect(JsonObject root) => root["game_direct"] switch
     {
         null => false,
@@ -318,7 +332,8 @@ public sealed class Settings
 
     /// <summary>`web_cookie_outside` (`revoke`, `refuse`, `alert` or `off`) and `session_rule_a`, `session_rule_c`, `session_rule_d`, `session_rule_e` (`revoke`, `alert` or `off`): what each rule of the session guard does when it fires; absent: `revoke`.
     /// `session_bind` (`observe` or `off`; absent: `observe`): whether the launcher's sessions are bound to its device key. All as one object (<see cref="SessionRules.Of"/>).
-    /// Read at the start and again by <see cref="GmBonusWatch"/>; InvalidDataException says what is wrong.</summary>
+    /// Read at the start and again by <see cref="GmBonusWatch"/>; InvalidDataException says what is wrong.
+    /// Every rule is stricter than a plain read: on a new server set them to `alert` by hand (the default is `revoke`) and watch a week of live use first, as a wrong rule signs real players out.</summary>
     public static JsonObject ParseSessionRules(JsonObject root)
     {
         var rules = new JsonObject();
@@ -478,10 +493,13 @@ public sealed class Settings
         })];
     }
 
-    /// <summary>`sentry_dsn`: a Sentry DSN, `https://&lt;key&gt;@&lt;host&gt;/&lt;project id&gt;` (https only: the reports name accounts); absent or empty: null. The error never quotes it.</summary>
+    /// <summary>`sentry_dsn`: a Sentry DSN, `https://&lt;key&gt;@&lt;host&gt;/&lt;project id&gt;` (https only: the reports name accounts); absent or empty: null. The error never quotes it.
+    /// The DSN may be of sentry.io or of any service that takes Sentry's events, such as GlitchTip.</summary>
     static string? SentryDsn(JsonObject o) => Text(o, "sentry_dsn") is { } s ? ErrorReports.CheckDsn("sentry_dsn", s) : null;
 
-    /// <summary>`avatar_uploads`: an https base URL (no query or fragment; a trailing `/` is dropped); absent: null.</summary>
+    /// <summary>`avatar_uploads`: an https base URL (no query or fragment; a trailing `/` is dropped); absent: null.
+    /// Set it on a community server: the default, the base of the game's avatar list, is often the dead website host, and restores then silently miss the players' own avatars.
+    /// Its host must be in `picture_link_hosts` too, or nothing is fetched.</summary>
     static string? AvatarUploads(JsonObject o) =>
         Text(o, "avatar_uploads") is not { } s ? null
         : Uri.TryCreate(s, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps && u.UserInfo.Length == 0 && u.Query.Length == 0 && u.Fragment.Length == 0 ? s.TrimEnd('/')

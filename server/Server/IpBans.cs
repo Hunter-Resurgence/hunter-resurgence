@@ -233,7 +233,8 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
     /// <summary>What a failed Cloudflare call says in the log and in the ban's row: our own text (a status and Cloudflare's numeric error code) or the kind of the failure; never a text a provider or the network wrote.</summary>
     static string Why(Exception e) => e is CloudflareError ? e.Message : e.GetType().Name;
 
-    /// <summary>Lifts the ban of the address or range as <see cref="BanAsync"/> reads it. The row stays, lifted, until the running server has removed its Cloudflare rule. Done false (with Error): it was not banned. Pending: the rule is still there, the server will remove it (see <see cref="List"/>).</summary>
+    /// <summary>Lifts the ban of the address or range as <see cref="BanAsync"/> reads it. The row stays, lifted, until the running server has removed its Cloudflare rule. Done false (with Error): it was not banned. Pending: the rule is still there, the server will remove it (see <see cref="List"/>).
+    /// Not everything is undone: website sessions the ban ended stay ended (the players sign in again), while game tokens work again.</summary>
     public async Task<(bool Done, bool Pending, string? Error)> UnbanAsync(string target)
     {
         if (IpRange.Parse(target) is not { } range) return (false, false, $"{target.Trim()} is not an IP address or a range");
@@ -250,7 +251,7 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
     /// <summary>What the loop does next: settle one range (Only), or a pass over the rows waiting (and the whole zone when it is due, or Force). Done gets the counts.</summary>
     sealed record Work(string? Only, bool Force, TaskCompletionSource<(int Created, int Removed, int Failed)> Done, bool Timed = false);
 
-    /// <summary>A full reconcile (the zone's rules of ours against the rows, the unmatched ones deleted) at least this often, and after `--sync`; and how long a pass that failed waits before the next one that nobody asked for.</summary>
+    /// <summary>A full reconcile (the zone's rules of ours against the rows, the unmatched ones deleted) at least this often, and after `--sync`; and how long a pass that failed waits before the next one that nobody asked for (so a wrong token is tried once a minute, not every 5 seconds).</summary>
     public const int ReconcileEverySeconds = 1800, BackoffSeconds = 60;
     Channel<Work>? work;
     long lastFull, nextTry, skippedTicks;
@@ -264,7 +265,8 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
     internal bool HasCloudflare => cloudflare is not null;
 
     /// <summary>The one owner of the mirror: the running server calls this once. A single task takes every piece of work in turn (the admin API's ban and unban, a timer's pass over the rows that wait, a forced one), so nothing else needs a lock; the command lines only write the rows
-    /// (`rev` goes up with each write; `synced` is the one the last settle read) and never call Cloudflare. A pass runs every <paramref name="every"/> (default 5 seconds, like the reload of the bans); when it fails the next one nobody asked for waits <see cref="BackoffSeconds"/>.</summary>
+    /// (`rev` goes up with each write; `synced` is the one the last settle read) and never call Cloudflare. A pass runs every <paramref name="every"/> (default 5 seconds, like the reload of the bans); when it fails the next one nobody asked for waits <see cref="BackoffSeconds"/>.
+    /// A lease row in the database that let any process take the work was tried: it raced at the lease's expiry and was given up.</summary>
     public void StartLoop(CancellationToken stop, TimeSpan? every = null)
     {
         var channel = work = Channel.CreateUnbounded<Work>(new UnboundedChannelOptions { SingleReader = true });
@@ -492,7 +494,8 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
     }
 }
 
-/// <summary>The Cloudflare IP Access Rules of the zone (`/zones/{zone}/firewall/access_rules/rules`, token scope Zone: Firewall Services Edit): one `block` rule per ban. The token is only ever in the request's header: it is in no log line, error or reply.</summary>
+/// <summary>The Cloudflare IP Access Rules of the zone (`/zones/{zone}/firewall/access_rules/rules`, token scope Zone: Firewall Services Edit): one `block` rule per ban. The token is only ever in the request's header: it is in no log line, error or reply.
+/// The tests use a fake, so the real API is untested: the code follows Cloudflare's documentation (`result_info`, target types, range sizes); check a change against the real zone.</summary>
 public sealed class CloudflareRules(HttpClient http, string token, string zone)
 {
     const string Api = "https://api.cloudflare.com/client/v4/zones/";

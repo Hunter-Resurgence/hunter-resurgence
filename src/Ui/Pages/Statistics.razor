@@ -1,0 +1,402 @@
+@page "/statistics"
+@* The hunting statistics (docs/website.md#hunting-statistics): where it is worth hunting now (reserves or species by gm$ per hour), the chosen one over time with the changes marked, and more views.
+   The address keeps what is open (?at=all|r<id>|s<id>, &with=<the other's id>, &change=<the marker's id>), so the back button leaves it. A server without the daily figures gets the old tables. *@
+@using Resurgence.Services
+@inject ILeaderboardsService Service
+@inject ISessionService Sessions
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@inject Branding Branding
+
+<PageTitle>@L["Board.Hunting"]</PageTitle>
+
+<div class="page-min stats" data-view="@(detailView ? "detail" : "list")" @ref="root">
+    @if (signedOut)
+    {
+        <h2 class="page-title">@L["Board.Hunting"]</h2>
+        <SignInRequired />
+    }
+    else if (failed)
+    {
+        <h2 class="page-title">@L["Board.Hunting"]</h2>
+        @if (waiting)
+        {
+            <p class="info" id="read-wait" role="status">@L["Prof.ReadWait"]</p>
+        }
+        else
+        {
+            <p class="norank" role="alert">@L["Board.LoadFailed"]</p>
+            <button type="button" class="btn btn-inverse" @onclick="OnParametersSetAsync">@L["Board.Retry"]</button>
+        }
+    }
+    else if (totals is null)
+    {
+        <h2 class="page-title">@L["Board.Hunting"]</h2>
+        <div class="skeleton wait"></div>
+    }
+    else if (totals is { Reserves.Count: 0, Species.Count: 0 })
+    {
+        <h2 class="page-title">@L["Board.Hunting"]</h2>
+        <p class="norank">@L["Board.HuntingEmpty"]</p>
+    }
+    else if (whole is null || now is null)
+    {
+        @* an older server: the totals since it opened, as the leaderboards showed them *@
+        <h2 class="page-title">@L["Board.Hunting"]</h2>
+        <section class="panel head info">
+            <p>@L["Board.HuntingInfo"]</p>
+        </section>
+        <HuntingBoard Stats="totals" />
+    }
+    else
+    {
+        <header class="site">
+            <h2 class="page-title">@L["Board.Hunting"]</h2>
+            @if (latest is { } l)
+            {
+                <p class="latest">@L.Frag(l.Key, Link("/statistics?at=all&change=" + l.Change.Marker.Id, l.Change.Marker.Title), l.Percent)</p>
+            }
+        </header>
+        <div class="ask">
+            <h3>@L["Hs.Ask"]</h3>
+            <div class="seg" role="group" aria-label="@L["Hs.ListOf"]">
+                <button type="button" aria-pressed="@(bySpecies ? "false" : "true")" @onclick="() => Mode(false)">@L["Mis.Reserves"]</button>
+                <button type="button" aria-pressed="@(bySpecies ? "true" : "false")" @onclick="() => Mode(true)">@L["Mis.Species"]</button>
+            </div>
+        </div>
+        <div class="two">
+            <section class="list @(bySpecies ? "long" : "")" aria-label="@L["Hs.Ranking"]">
+                <p class="unit">@L["Hs.Unit"]</p>
+                <div class="wholerow">
+                    <HuntingRow Whole="true" Href="/statistics?at=all" Id="all" Current="key.At is null" Name="@L["Hs.Whole"]" Value="@Rate(now.Server.BasePerHour)" Move="Moved(now.Server)" />
+                </div>
+                @if (bySpecies)
+                {
+                    <input class="find" type="search" placeholder="@L["Hs.Find"]" aria-label="@L["Hs.Find"]" autocomplete="off" value="@find" @oninput="e => find = (string?)e.Value ?? string.Empty" />
+                }
+                @{
+                    var ranked = Ranked();
+                    var best = ranked.Count == 0 ? 0 : ranked.Max(x => x.BasePerHour ?? 0);
+                    var found = !bySpecies || find.Trim().Length == 0 ? ranked : [.. ranked.Where(x => Named(x).Contains(find.Trim(), StringComparison.CurrentCultureIgnoreCase))];
+                }
+                <div class="scroller">
+                    <ol class="rows @(showAll || find.Trim().Length > 0 ? "all" : "")">
+                        @foreach (var x in found)
+                        {
+                            var at = (bySpecies ? "s" : "r") + x.Id;
+                            <li @key="at">
+                                <HuntingRow Href="@($"/statistics?at={at}")" Id="@at" Current="key.At == at" Name="@Named(x)" Value="@Rate(x.BasePerHour)"
+                                            Place="@(x.BasePerHour is { } v ? (1 + ranked.Count(y => y.BasePerHour > v)).ToString() : "")"
+                                            Share="best > 0 ? 100 * (x.BasePerHour ?? 0) / best : 0" Line="x.Line" Quiet="Quiet(x)" Move="Moved(x)" />
+                            </li>
+                        }
+                    </ol>
+                </div>
+                @if (!showAll && find.Trim().Length == 0 && found.Count > 12)
+                {
+                    <button type="button" class="morebtn" @onclick="() => showAll = true">@L["Hs.ShowAll", found.Count]</button>
+                }
+                @if (found.Count == 0)
+                {
+                    <div class="none" role="status">
+                        <p>@L["Hs.NoSpecies"]</p>
+                        <button type="button" @onclick='() => find = string.Empty'>@L["Hs.ShowAllSpecies"]</button>
+                    </div>
+                }
+            </section>
+            <HuntingDetail @key="EntryKey" Name="@entryName" Query="query" Days="Series(query)" Since="whole.Since" Series="Series" Changes="changes" Markers="whole.Markers" Compare="key.Change"
+                           Where="Where" Narrowed="Narrowed" Since0="facts" BestHeading="@bestHeading" Best="bestLinks" ReserveFilter="reserveFilter" SpeciesFilter="speciesFilter" With="key.With"
+                           TryHref="@tryHref" Source="@Branding.Link("source")" OnFilter="Filter" OnChange="Choose" OnLeave="Leave" OnBack="Back" />
+        </div>
+        <nav class="pn" aria-label="@L["Hs.PrevNext"]">
+            @if (previous is { } p)
+            {
+                <a href="@p.Href" @onclick:preventDefault @onclick="() => Nav.NavigateTo(p.Href, replace: true)"><small>‹ @L["Stat.Previous"]</small>@p.Name</a>
+            }
+            @if (next is { } n)
+            {
+                <a class="after" href="@n.Href" @onclick:preventDefault @onclick="() => Nav.NavigateTo(n.Href, replace: true)"><small>@L["Stat.Next"] ›</small>@n.Name</a>
+            }
+        </nav>
+        <HuntingExtras More="more" Totals="totals" Today="whole.To" Species="now.Species" SpeciesName="SpeciesName" Href="EntryHref" />
+    }
+</div>
+
+@code {
+    /// <summary>Since before any server: it clamps to its first day.</summary>
+    static readonly DateOnly Everything = new(2000, 1, 1);
+
+    [SupplyParameterFromQuery(Name = "at")] public string? At { get; set; }
+    [SupplyParameterFromQuery(Name = "with")] public int? With { get; set; }
+    /// <summary>The marker's id, not its number on the page: older markers added later renumber the changes.</summary>
+    [SupplyParameterFromQuery(Name = "change")] public long? Change { get; set; }
+
+    ElementReference root;
+    HuntingStats? totals;
+    HuntingDaily? whole;
+    HuntingNow? now;
+    HuntingMore? more;
+    readonly Dictionary<HuntingQuery, IReadOnlyList<HuntingDay>> series = [];
+    IReadOnlyList<HuntingChange> changes = [];
+    bool signedOut, failed, waiting, bySpecies, showAll, detailView;
+    string find = string.Empty;
+    int asked;
+
+    /// <summary>What the address opens, checked against the data: <see cref="At"/> null is the whole server.</summary>
+    (string? At, int? With, int? Change) key;
+    HuntingQuery query;
+    string entryName = "";
+    HuntingDetail.Figures facts = new(null, null, null, null, null);
+    string bestHeading = "";
+    IReadOnlyList<(string Name, string Href)> bestLinks = [];
+    IReadOnlyList<(int Id, string Name)>? reserveFilter, speciesFilter;
+    string? tryHref;
+    (string Name, string Href)? previous, next;
+    (string Key, HuntingChange Change, string Percent)? latest;
+
+    /// <summary>The browser's own back button leaves what was opened from here: the list, or the timeline.</summary>
+    bool fromList, fromTimeline;
+    (bool Detail, string? At, int? Change)? shown;
+    /// <summary>After the next render the page brings the result into view and focuses it.</summary>
+    (bool FromDetail, string Focus)? moved;
+
+    string EntryKey => key.At ?? "all";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var ask = ++asked;
+        failed = waiting = false;
+        if (signedOut = await Sessions.CurrentAsync() is null) return;
+        try
+        {
+            if (totals is null) await Load();
+            if (totals is null || whole is null || now is null) return;
+            var at = Valid(At);
+            var other = at is null ? null : With is { } w && (at[0] == 'r' ? now.Species : now.Reserves).Any(x => x.Id == w) ? With : null;
+            var entry = Query(at, other);
+            await Fetch([entry]);
+            if (ask != asked) return;
+            Show(at, other, entry);
+        }
+        catch (BoardUnavailableException e) { (failed, waiting) = (true, e.Paused); }
+    }
+
+    async Task Load()
+    {
+        var stats = Service.HuntingAsync();
+        var daily = Service.HuntingDailyAsync(Everything);
+        var nowRead = Service.HuntingNowAsync();
+        var moreRead = Service.HuntingMoreAsync();
+        await Task.WhenAll(stats, daily, nowRead, moreRead);
+        (whole, now, more) = (daily.Result, nowRead.Result, moreRead.Result);
+        series.Clear();
+        if (whole is not null)
+        {
+            series[default] = whole.Days;
+            changes = HuntingFigures.Changes(whole.Markers);
+            // a change for one species or reserve is measured on its own days
+            await Fetch([.. changes.Where(c => c.Marker.Species is not null || c.Marker.Reserve is not null).Select(c => new HuntingQuery(c.Marker.Reserve, c.Marker.Species))]);
+        }
+        totals = stats.Result;
+        if (now is not null) Latest();
+    }
+
+    async Task Fetch(IReadOnlyList<HuntingQuery> queries)
+    {
+        var missing = queries.Distinct().Where(q => !series.ContainsKey(q)).ToList();
+        if (missing.Count == 0) return;
+        var read = await Task.WhenAll(missing.Select(q => Service.HuntingDailyAsync(Everything, reserve: q.Reserve, species: q.Species)));
+        for (var i = 0; i < missing.Count; i++) series[missing[i]] = read[i]?.Days ?? [];
+    }
+
+    IReadOnlyList<HuntingDay> Series(HuntingQuery q) => series.GetValueOrDefault(q) ?? [];
+
+    /// <summary>The newest change that has both weeks, in gm$ per hour.</summary>
+    void Latest()
+    {
+        latest = null;
+        foreach (var c in changes.Reverse())
+        {
+            var own = new HuntingQuery(c.Marker.Reserve, c.Marker.Species);
+            var m = HuntingFigures.Measure(c, own, Series(own), HuntingFigure.GmHour);
+            if (m.Percent is not { } p) continue;
+            var way = HuntingFigures.Direction(p);
+            latest = (way > 0 ? "Hs.LatestUp" : way < 0 ? "Hs.LatestDown" : "Hs.LatestSteady", c, Fmt.Num(Math.Abs(p), "0"));
+            return;
+        }
+    }
+
+    string? Valid(string? at) => at is ['r' or 's', .. var digits] && int.TryParse(digits, out var id) && (at[0] == 'r' ? now!.Reserves : now!.Species).Any(x => x.Id == id) ? at : null;
+
+    static int Id(string at) => int.Parse(at.AsSpan(1));
+
+    static HuntingQuery Query(string? at, int? other) => at switch
+    {
+        ['r', ..] => new(Id(at), other),
+        ['s', ..] => new(other, Id(at)),
+        _ => default,
+    };
+
+    void Show(string? at, int? other, HuntingQuery entry)
+    {
+        var change = Change is { } id ? changes.FirstOrDefault(c => c.Marker.Id == id && entry.Concerns(c.Marker))?.Number : null;
+        var detail = At is not null || change is not null;
+        var was = shown;
+        shown = (detail, at, change);
+        if (was is { } w)
+        {
+            if (!w.Detail && detail) fromList = true;
+            if (change is null) fromTimeline = false;
+            else if (w.Change is null && w.At == at && w.Detail == detail) fromTimeline = true;
+            if (w != shown.Value)
+                moved = (w.Detail, detail ? "#hs-name" : $"[data-id=\"{w.At ?? "all"}\"]");
+        }
+        var entryChanged = was is not { } before || before.At != at;
+        (detailView, key, query) = (detail, (at, other, change), entry);
+        if (at is not null && entryChanged)
+        {
+            if (bySpecies != (at[0] == 's')) find = string.Empty;
+            bySpecies = at[0] == 's';
+        }
+        Entry();
+    }
+
+    /// <summary>What the entry shows besides its days: name, totals since opening, links and filters.</summary>
+    void Entry()
+    {
+        var at = key.At;
+        reserveFilter = speciesFilter = null;
+        bestLinks = [];
+        bestHeading = "";
+        if (at is null)
+        {
+            entryName = L["Hs.Whole"];
+            facts = WholeFacts();
+        }
+        else if (at[0] == 'r')
+        {
+            var row = now!.Reserves.First(x => x.Id == Id(at));
+            entryName = row.Name;
+            var t = totals!.Reserves.FirstOrDefault(x => x.Reserve == row.Name);
+            facts = t is null ? new(null, null, null, null, null) : new(t.ComparableGmPerHour, t.ComparableGmPerHarvest, t.HarvestsPerHour, t.Hours, t.Players);
+            speciesFilter = [.. now.Species.Select(x => (x.Id, Named(x, true))).OrderBy(x => x.Item2, StringComparer.CurrentCulture)];
+            bestHeading = L["Hs.PayBest"];
+            bestLinks = [.. now.Pairs.Where(p => p.Reserve == row.Id).OrderByDescending(p => p.BasePerHour).Take(3).Select(p => (SpeciesName(p.Species), $"/statistics?at=s{p.Species}"))];
+        }
+        else
+        {
+            var row = now!.Species.First(x => x.Id == Id(at));
+            entryName = L.Term(row.Name);
+            var t = totals!.Species.FirstOrDefault(x => x.Species == row.Name);
+            // not the totals' figures: those count all of a hunter's hours on a reserve, the ranking and the timeline only the days he harvested the species
+            facts = row.Since is { } opened ? new(opened.BasePerHour, opened.BasePerHarvest, opened.HarvestsPerHour, opened.Hours, opened.Hunters) : new(null, null, null, null, null);
+            reserveFilter = [.. now.Reserves.Select(x => (x.Id, x.Name)).OrderBy(x => x.Name, StringComparer.CurrentCulture)];
+            if (t is { BestReserve.Length: > 0 })
+            {
+                bestHeading = L["Board.HuntingBest"];
+                bestLinks = [(t.BestReserve, EntryHref(false, t.BestReserve) ?? "/statistics")];
+            }
+        }
+        tryHref = query is { Species: { } s, Reserve: not null } ? $"/statistics?at=s{s}" : null;
+
+        IReadOnlyList<(string? At, string Name)> all = [(null, L["Hs.Whole"]), .. Ranked().Select(x => ((string?)((bySpecies ? "s" : "r") + x.Id), Named(x)))];
+        var i = 0;
+        while (i < all.Count && all[i].At != at) i++;
+        previous = i > 0 && i < all.Count ? (all[i - 1].Name, $"/statistics?at={all[i - 1].At ?? "all"}") : null;
+        next = i + 1 < all.Count ? (all[i + 1].Name, $"/statistics?at={all[i + 1].At}") : null;
+    }
+
+    /// <summary>The reserves' totals added up, weighted by their hours; hunters are not added (one hunts in several).</summary>
+    HuntingDetail.Figures WholeFacts()
+    {
+        double hours = 0, gm = 0, harvests = 0;
+        foreach (var r in totals!.Reserves)
+            (hours, gm, harvests) = (hours + r.Hours, gm + r.ComparableGmPerHour * r.Hours, harvests + r.HarvestsPerHour * r.Hours);
+        return hours <= 0 ? new(null, null, null, null, null) : new(gm / hours, harvests > 0 ? gm / harvests : null, harvests / hours, hours, null);
+    }
+
+    IReadOnlyList<HuntingNowRow> Ranked() => [.. (bySpecies ? now!.Species : now!.Reserves).OrderByDescending(x => x.BasePerHour ?? -1).ThenBy(x => Named(x), StringComparer.CurrentCulture)];
+
+    void Mode(bool species)
+    {
+        if (bySpecies == species) return;
+        (bySpecies, showAll, find) = (species, false, string.Empty);
+        Entry();
+    }
+
+    /// <summary>Species names are translated, reserves' are not (as on the other pages).</summary>
+    string Named(HuntingNowRow x) => Named(x, bySpecies);
+    string Named(HuntingNowRow x, bool species) => species ? L.Term(x.Name) : x.Name;
+
+    string SpeciesName(int id) => now!.Species.FirstOrDefault(x => x.Id == id) is { } x ? L.Term(x.Name) : "";
+
+    string? EntryHref(bool species, string name) =>
+        (species ? now!.Species : now!.Reserves).FirstOrDefault(x => x.Name == name) is { } x ? $"/statistics?at={(species ? "s" : "r")}{x.Id}" : null;
+
+    static string Rate(double? v) => v is { } x ? Fmt.Num(x, "N0") : "–";
+
+    static bool Quiet(HuntingNowRow x) => HuntingFigures.Percent(x.BasePerHour, x.Before) is not { } p || HuntingFigures.Direction(p) == 0;
+
+    static RenderFragment Moved(HuntingNowRow x) => b =>
+    {
+        b.OpenComponent<HuntingMove>(0);
+        b.AddComponentParameter(1, nameof(HuntingMove.Percent), HuntingFigures.Percent(x.BasePerHour, x.Before));
+        b.CloseComponent();
+    };
+
+    static RenderFragment Link(string href, string text) => b =>
+    {
+        b.OpenElement(0, "a");
+        b.AddAttribute(1, "href", href);
+        b.AddContent(2, text);
+        b.CloseElement();
+    };
+
+    string Where(HuntingQuery q)
+    {
+        var reserve = q.Reserve is { } r ? now!.Reserves.FirstOrDefault(x => x.Id == r)?.Name : null;
+        var species = q.Species is { } s ? SpeciesName(s) : null;
+        return (species, reserve) switch
+        {
+            ({ } a, { } b) => L["Hs.SpeciesAt", a, b],
+            ({ } a, null) => a,
+            (null, { } b) => b,
+            _ => L["Hs.Whole"],
+        };
+    }
+
+    string Narrowed(HuntingQuery q) => q.Species is { } s
+        ? $"/statistics?at=s{s}" + (q.Reserve is { } r ? $"&with={r}" : "")
+        : q.Reserve is { } only ? $"/statistics?at=r{only}" : "/statistics?at=all";
+
+    string Address(int? other, int? change) =>
+        $"/statistics?at={key.At ?? "all"}" + (other is { } w ? $"&with={w}" : "") + (change is { } n ? $"&change={changes[n - 1].Marker.Id}" : "");
+
+    void Filter(int? other) => Nav.NavigateTo(Address(other, null), replace: true);
+
+    void Choose(int number)
+    {
+        if (key.Change != number) Nav.NavigateTo(Address(key.With, number), replace: key.Change is not null);
+        else moved = (detailView, "#hs-name");
+    }
+
+    async Task Leave()
+    {
+        if (fromTimeline) await JS.InvokeVoidAsync("history.back");
+        else Nav.NavigateTo(Address(key.With, null), replace: true);
+    }
+
+    async Task Back()
+    {
+        if (fromList) await JS.InvokeVoidAsync("history.back");
+        else Nav.NavigateTo("/statistics");
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await JS.ShellAsync(shell => shell.InvokeVoidAsync("statsInit", root));
+        if (moved is not { } m) return;
+        moved = null;
+        await JS.ShellAsync(shell => shell.InvokeVoidAsync("statsMoved", root, m.FromDetail, detailView, m.Focus));
+    }
+}

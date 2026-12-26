@@ -1,6 +1,6 @@
 // Named mission animals: the animal a title names is no animal the game marks, so the server places it. When a hunt starts, the reply's `spawn` gets one entry (one animal of the
 // objective's species, gender and coat, at its coordinates) for each open named-animal objective of the account's active missions in that reserve; the harvest or the spot of an animal
-// of that population meets the objective, whatever its distance (docs/server.md, "Named animals"). An operator's `spawn <n> <species> near (<x>, <z>) m` places a group the same way
+// of that population meets the objective, whatever its distance (docs/server.md#missions). An operator's `spawn <n> <species> near (<x>, <z>) m` places a group the same way
 // for a rule of any kind and judges nothing. Only with the setting `spawn_named_animals`.
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -21,6 +21,8 @@ public sealed partial class State
 
     readonly bool placesNamedAnimals;  // the setting `spawn_named_animals`
     readonly Dictionary<NamedAnimal, long> namedPopulations = [];  // each named animal's population id; objectives that name the same animal share it
+    // the populations only `spawn` rules ask for, with their rule's weights: a group takes them, and an event may draw it as its kind (<see cref="AddClientSpecies"/>)
+    readonly Dictionary<long, (long Min, long Max)> spawnGroups = [];
 
     /// <summary>The named animal an objective's rule asks for, or null when the server cannot place it and the 1000 m guess stays: not a harvest or a spot, no title place, no single species,
     /// a coat that is refused or that several coats could be, no single reserve (the rule's: the title's, else the mission's, <see cref="InReserves"/>), or a place the client reads as none or outside its map.
@@ -45,11 +47,13 @@ public sealed partial class State
     /// <summary>Give every objective that names an animal the server can place its population: the rule's named condition then holds for an animal of that population only. Called at the start,
     /// after the operator's rules are in. An animal takes the next free place of its reserve the first time it is placed and keeps it in `file` (`named_animals.json` in the data folder), so
     /// an id never moves when a rule or the catalogue changes: harvests already stored stay judged by it, and an animal that is no longer named still holds its place. A reserve has
-    /// <see cref="NamedSlots"/> places; an objective past them keeps the guess.</summary>
+    /// <see cref="NamedSlots"/> places; an objective past them keeps the guess.
+    /// Keep the file with the database, `backup` copies only state.db. Without it, or with a line deleted, ids are given again, and harvests already stored could then count for another animal.</summary>
     void PlaceNamedAnimals(string file, bool write = true)
     {
         var given = File.Exists(file) ? JsonSerializer.Deserialize<Dictionary<string, long>>(File.ReadAllText(file)) ?? [] : [];
         var changed = false;
+        HashSet<long> named = [];  // the populations a `named animal` rule asks for
         foreach (var m in missions.Values.OrderBy(m => m.Id))
             for (var i = 0; i < m.Objectives.Length; i++)
             {
@@ -69,8 +73,14 @@ public sealed partial class State
                     }
                     namedPopulations[animal] = population;
                 }
+                if (o.Rule.Tests!.FirstOrDefault(t => t.Check == Check.Spawn) is not { } spawn)
+                    named.Add(population);
+                else if (!spawnGroups.TryAdd(population, spawn.Kg) && spawnGroups[population] != spawn.Kg)
+                    throw new InvalidDataException($"mission_rules.json \"{m.Id}/{o.Id}\": the same group as an earlier entry's with other weights");
                 m.Objectives[i] = o with { Rule = o.Rule with { Tests = [.. o.Rule.Tests!.Select(t => t.Check == Check.Named ? t with { Ids = [population] } : t)] } };
             }
+        foreach (var population in named)
+            spawnGroups.Remove(population);
         if (changed && write)  // a dry run (`admin missions-recheck`) gives the same ids in memory and keeps the file as it is
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
@@ -80,9 +90,9 @@ public sealed partial class State
 
     /// <summary>The client's group record of an animal: `x` and `z` 0 mean no position, a `texture_id` of -1 and features of -1 a random one (a missing key reads as 0). A group of several
     /// animals spreads up to <see cref="GroupRadius"/> m from the point (the client puts the first on it, each other at a random distance up to `radius`; with 0 they would share the point). A real group is drawn to its own point for <see cref="InterestSeconds"/>.</summary>
-    static JsonObject NamedGroup(long males, long females, double x, double z, long coat) => new()
+    static JsonObject NamedGroup(long males, long females, double x, double z, long coat, (long Min, long Max) kg = default) => new()
     {
-        ["radius"] = males + females > 1 ? GroupRadius : 0, ["male_count"] = males, ["female_count"] = females, ["min_weight"] = 0, ["max_weight"] = 0, ["min_feature"] = -1, ["max_feature"] = -1,
+        ["radius"] = males + females > 1 ? GroupRadius : 0, ["male_count"] = males, ["female_count"] = females, ["min_weight"] = kg.Min, ["max_weight"] = kg.Max, ["min_feature"] = -1, ["max_feature"] = -1,
         ["x"] = (long)x, ["z"] = (long)z, ["interest_x"] = (long)x, ["interest_z"] = (long)z, ["interest_time"] = males + females > 0 ? InterestSeconds : 0, ["wounded_state"] = 0, ["texture_id"] = coat, ["active"] = 1,
     };
 
@@ -110,7 +120,8 @@ public sealed partial class State
     /// <summary>Add to the reply of a hunt in `reserve` (the catalogue's number) a `spawn` entry for each named animal of an open objective of the account's active missions there
     /// (<see cref="OpenNamedAnimals"/>). The entry is a new population of the reserve (its id is the objective's, <see cref="PlaceNamedAnimals"/>) of one
     /// animal after the client's dummy record 0 (it never applies that one); its species must live on the reserve (its population row names the density map the client loads), and
-    /// not be unlicensed (2). Nothing is added, and the reply stays as it was, when there is none.</summary>
+    /// not be unlicensed (2): the game drops a `spawn` entry of such a species. Nothing is added, and the reply stays as it was, when there is none.
+    /// The missions that place an animal are single-player ones, so a multiplayer harvest does not finish them (#2000).</summary>
     // In a multiplayer hunt a guest gets a mission's named animal only if the host has that mission open, because the host's game creates the animals.
     void AddNamedAnimals(long account, long reserve, JsonObject reply, int version)
     {
@@ -131,7 +142,8 @@ public sealed partial class State
             entries.Add(new JsonObject
             {
                 ["population_id"] = population, ["species"] = animal.Species, ["spawn_map_id"] = map,
-                ["group"] = new JsonArray(NamedGroup(0, 0, 0, 0, -1), NamedGroup(animal.Gender == 0 ? animal.Count : 0, animal.Gender == 1 ? animal.Count : 0, animal.X, animal.Z, animal.Coat ?? -1)),
+                ["group"] = new JsonArray(NamedGroup(0, 0, 0, 0, -1),
+                    NamedGroup(animal.Gender == 0 ? animal.Count : 0, animal.Gender == 1 ? animal.Count : 0, animal.X, animal.Z, animal.Coat ?? -1, spawnGroups.GetValueOrDefault(population))),
             });
         }
         if (entries.Count == 0)

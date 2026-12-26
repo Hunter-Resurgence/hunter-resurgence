@@ -29,6 +29,7 @@ public sealed partial class State
     /// <summary>The header pictures the account has unlocked, each file once, by category then trigger: a picture of the catalogue whose trigger every achievement of its category has reached (the thresholds,
     /// in order, of each achievement: its trigger-th one has an earn time; a category with no achievement unlocks nothing this way), and those the account was granted on the original, which a restore brought: its `/game/user/backgrounds` list and the header its restored profile shows (some show a picture whose thresholds the account no longer reaches). A picture stays unlocked
     /// once earned, as the earn times are kept.</summary>
+    // The events header picture is such a case (no achievement of its category can be earned here): a player who has it from a restore keeps it, and nobody else can get it.
     List<(string File, string Title)> UnlockedHeaders(long account)
     {
         using var con = Con(account);
