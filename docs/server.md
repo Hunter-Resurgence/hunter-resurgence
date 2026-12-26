@@ -642,7 +642,7 @@ A feeder loses 10 bait a day (at most 50), becomes active 4 hours after filling 
 
 ### Game management
 
-Settings, Game Management on the website and in the launcher changes a player's lodge names and locks and refills placed feeders, also buying the missing bait.
+Settings, Game Management on the website and in the launcher changes a player's lodge names and locks and refills placed feeders, also buying the missing bait. Each feeder has a small map of its reserve with its place marked, which opens big; its `x` and `y` (metres) are placed with the reserve's box of [the launch map](#the-launch-map).
 
 ## Lodges and trophy visibility
 

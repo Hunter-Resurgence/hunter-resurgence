@@ -1,0 +1,27 @@
+@inject ModalService Modal
+
+@* one feeder on its reserve's map, zoomed in on it, among the player's other feeders there (Game Management); Escape, the × and a click beside it close it *@
+<div class="feeder-map dialog-card" role="dialog" aria-modal="true" aria-labelledby="feeder-map-title" @onkeydown="Key">
+    <h4 id="feeder-map-title">@Title</h4>
+    @* the focus starts in the window, so Escape reaches it (shell.js takes the browser's own) *@
+    <button type="button" class="close" aria-label="@L["Alert.Close"]" autofocus data-ring @onclick="Modal.Close">&times;</button>
+    <MapPlaceholder Markers="Markers" Reserve="Reserve" Selected="Selected" StartScale="2" Centre="centre" />
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public int Reserve { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<MapMarker> Markers { get; set; } = [];
+    /// <summary>The marker of the feeder that was asked for.</summary>
+    [Parameter, EditorRequired] public int Selected { get; set; }
+
+    (double X, double Y) centre;
+
+    protected override void OnParametersSet()
+    {
+        var at = Markers.First(m => m.Id == Selected);
+        centre = (at.X, at.Y);
+    }
+
+    void Key(KeyboardEventArgs e) { if (e.Key == "Escape") Modal.Close(); }
+}

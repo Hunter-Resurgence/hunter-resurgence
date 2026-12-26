@@ -8,6 +8,11 @@
         <div class="frame @(Fit is null ? "" : "boxed")" style="@FrameStyle">
             @foreach (var m in Markers)
             {
+                if (Dots)
+                {
+                    <span class="dot @(m.Id == Selected ? "selected" : "")" style="left:@Pc(m.X)%;top:@Pc(m.Y)%"></span>
+                    continue;
+                }
                 var pickable = !m.Only && m.Kind is MarkerKind.Lodge or MarkerKind.Tent;
                 var slot = SlotOf(m, m.Id == Selected || m.Id == Hover);
                 <button type="button" class="marker k-@Name(m.Kind) @(slot is null ? "" : "pic") @(m.Id == Selected ? "selected" : "") @(m.Id == Hover ? "hover" : "")" style="left:@Pc(m.X)%;top:@Pc(m.Y)%" disabled="@(!pickable)" aria-label="@m.Name" @onmouseenter="() => over = m.Id" @onmouseleave="() => over = null" @onclick="() => OnPick.InvokeAsync(m)">
@@ -100,6 +105,8 @@
     [Parameter] public string? HoverPlayer { get; set; }
     /// <summary>The zoom buttons; the join map of the old interface has none.</summary>
     [Parameter] public bool Zoom { get; set; } = true;
+    /// <summary>Each marker is a plain dot, the <see cref="Selected"/> one bigger: a map too small for the markers' pictures, nothing on it to click.</summary>
+    [Parameter] public bool Dots { get; set; }
     /// <summary>Raised when a lodge or tent marker is clicked.</summary>
     [Parameter] public EventCallback<MapMarker> OnPick { get; set; }
     /// <summary>Extra layer over the map (the start label, the join hint).</summary>

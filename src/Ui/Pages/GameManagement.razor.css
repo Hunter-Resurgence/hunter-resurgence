@@ -15,6 +15,9 @@
 .kind h5 { margin: 16px 0 8px; font-size: 17.5px; line-height: 24px; font-weight: 400; color: #fff; }
 .feeder { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 24px; padding: 12px; background: var(--surface-2); margin-block-end: 16px; }
 .feeder ::deep .pic { flex: none; }
+.spot { position: relative; flex: none; width: 120px; height: 120px; }
+.spot button { position: absolute; inset: 0; z-index: 1; padding: 0; border: 1px solid #555; background: none; cursor: zoom-in; }
+.spot button:hover { border-color: #fff; }
 .where { display: flex; flex-direction: column; flex: 1 1 160px; min-width: 0; color: var(--text-2); }
 .where b { color: var(--text-1); font-weight: 700; }
 .facts { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 12px; flex: 1 1 260px; margin: 0; }

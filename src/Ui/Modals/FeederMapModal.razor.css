@@ -1,0 +1,7 @@
+/* the map is a square (the map pictures are) as big as the window allows */
+.feeder-map { --side: min(800px, 100vw - 40px, 100dvh - 100px); position: absolute; inset: 0; margin: auto; width: calc(var(--side) + 16px); height: fit-content; padding: 0 8px 8px; }
+h4 { margin: 0; padding-inline-end: 44px; font-size: 17.5px; line-height: 44px; font-weight: 400; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.close { position: absolute; inset-inline-end: 0; top: 0; width: 44px; height: 44px; color: #fff; font-size: 28px; line-height: 44px; }
+.feeder-map ::deep .map { width: var(--side); height: var(--side) !important; }
+/* the feeder that was asked for stands out from the others, with a picture too */
+.feeder-map ::deep .marker.selected { z-index: 4; border-radius: 50%; box-shadow: 0 0 0 3px #fff, 0 0 0 5px #000; }

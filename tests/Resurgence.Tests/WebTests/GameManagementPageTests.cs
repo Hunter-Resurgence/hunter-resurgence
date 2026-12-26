@@ -1,6 +1,7 @@
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Resurgence.Services;
+using Resurgence.Ui.Modals;
 using Resurgence.Ui.Pages;
 
 namespace Resurgence.Tests.WebTests;
@@ -327,6 +328,31 @@ public sealed class GameManagementPageTests : UiContext
         Assert.Equal("Active", card.QuerySelector(".status.active")!.TextContent);
         Assert.Equal("Penalty", cut.FindAll("article.feeder")[1].QuerySelector(".status.penalty")!.TextContent);
         Assert.Single(cut.FindAll("h4.bar input[type=number]"));
+    }
+
+    [Fact]
+    public void EachFeederHasItsReservesMapWithItselfMarkedAndTheMapOpensBig()
+    {
+        var fake = new Fake(new([Feeder("a", 16, 10) with { X = -14500, Y = 3932 }, Feeder("b", 16, 10) with { X = -10732, Y = 7700 },
+                                 Feeder("c", 16, 10) with { Reserve = 99 }], 0, new(1, 2)));
+        Services.AddSingleton<IGameManagementService>(fake);
+        var cut = Render<GameManagement>(p => p.Add(g => g.Tab, "bait-sites"));
+
+        // the reserve without a box has no map; both maps of reserve 1 show both feeders, each card marks its own
+        var maps = cut.FindAll(".spot");
+        Assert.Equal(2, maps.Count);
+        Assert.Equal(["left:25%;top:25%", "left:75%;top:75%"], maps.Select(m => m.QuerySelector(".dot.selected")!.GetAttribute("style")));
+        Assert.All(maps, m => Assert.Equal(2, m.QuerySelectorAll(".dot").Length));
+
+        cut.InvokeAsync(() => cut.FindAll(".spot button")[1].Click()).GetAwaiter().GetResult();
+        var modal = Services.GetRequiredService<ModalService>();
+        Assert.Equal(typeof(FeederMapModal), modal.Type);
+        var big = Render<FeederMapModal>(p =>
+        {
+            foreach (var (name, value) in modal.Parameters!) p.TryAdd(name, value);
+        });
+        Assert.Equal("Made-up Feeder b", big.Find(".marker.selected").GetAttribute("aria-label"));
+        Assert.Equal(2, big.FindAll(".marker").Count);
     }
 
     [Fact]
