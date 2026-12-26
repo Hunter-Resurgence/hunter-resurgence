@@ -78,6 +78,7 @@ public sealed class DirectMode(Prefs prefs, Action save, string? canonical, Func
     /// the <see cref="SslPolicyErrors"/> and, for each element of the chain the PC built, the common name and organization of its subject and issuer (never the rest of the names), thumbprint (with colons: a bare hash would pass for a
     /// credential in the report's scrub), validity and status flags. Nothing else. The names are the server's, or whoever answered's: free text, so line breaks and other control characters become spaces and the text is cut short
     /// (a name <see cref="NameMax"/> characters, an element <see cref="ElementMax"/>, the whole <see cref="ChainMax"/>).
+    /// Reading a failed chain: an untrusted root or partial chain with the server's own issuers is a PC that lacks the server's roots; another issuer is a security product that intercepts HTTPS; NotTimeValid is a wrong PC clock.
     /// </summary>
     internal static bool Validate(HttpRequestMessage request, X509Certificate2? certificate, X509Chain? chain, SslPolicyErrors errors)
     {
@@ -183,7 +184,7 @@ public sealed class DirectMode(Prefs prefs, Action save, string? canonical, Func
     /// is unknown (null): counted as connected, the exit's own cause decides what the player is told.
     /// A connect that waited the game's whole receive time-out and led to nothing (<paramref name="replyCut"/>, <see cref="GameLog.ReplyCut(string)"/>) is not connected when the netlog has an answer line: 200 (the reply started and did not arrive) or 0: <see cref="DirectVerdict.Cut"/>, #1118. A connect with no answer line keeps its own verdict below (a wait of 60 s or more with no answer may be a closed game or a dead server).
     /// With 0 the game's memory read must be missing, 200 or 12002 (timed out): a connect-phase error (12029, 12007, 12175) keeps its own verdict below.
-    /// A connect that is not connected, is no cut and whose game memory read is status 0 with 12002, at whatever time, is <see cref="DirectVerdict.TimedOut"/>: nothing says the server answered.
+    /// A connect that is not connected, is no cut and whose game memory read is status 0 with 12002, at whatever time (seen after about 22 s, 45 s and 60 s), is <see cref="DirectVerdict.TimedOut"/>: nothing says the server answered.
     /// So is one with no read and the netlog's answer 0 after the whole 60 s (<paramref name="netlogTimedOut"/>, <see cref="GameLog.ConnectTimedOut(string)"/>).
     /// A connected session, by the netlog or the memory read, that exited with code 0 after its heartbeats timed out or lost their secure connection (<paramref name="heartbeatLost"/>, <see cref="GameLog.HeartbeatLost(string)"/>) is <see cref="DirectVerdict.Lost"/>.
     /// </summary>

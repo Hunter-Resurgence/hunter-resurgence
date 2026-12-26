@@ -7,6 +7,7 @@ use crate::game::{Game, Outcome, check_all, d, expect, h};
 /// Neither ear name of the table matches any text or key, so the left ear's entry is given to the hair's key with the body's value. The exe holds no such string: it is written to a new block of the game's memory.
 /// Every value is checked before anything is written; on any other exe or any other value nothing is written.
 /// The table and the byte are right only together: the table is written first, and put back when the second write fails.
+/// Hits already stored as unknown keep no body part.
 #[derive(Debug, Clone, Copy)]
 pub struct HitPart {
     /// The offset of the table of nine pairs of a name's address and a value.
@@ -73,6 +74,7 @@ impl HitPart {
     /// The table before: each name's address and its value (head, left ear, right ear, neck, body, left leg, left front leg, right leg, right front leg).
     pub const ENGLISH: &'static str = "@10864172 02 00 00 00 @10864160 04 00 00 00 @10864148 08 00 00 00 @10864140 10 00 00 00 @10864132 20 00 00 00 @10864120 40 00 00 00 @10864104 80 00 00 00 @10864092 00 01 00 00 @10864076 00 02 00 00";
     /// The table after: seven names replaced by the parts' keys, their values unchanged. The second entry (the left ear's, four zero bytes here) is for the goat's hair: the address of [`Self::HAIR`], filled in at run time, and the body's value. The right ear's name stays: it matches nothing.
+    /// A new species' body zone with a text key of its own whose English text is one of the nine names would be unknown with the fix: it needs an entry here, and only the right ear's is free.
     pub const KEYS: &'static str = "@10895944 02 00 00 00 00 00 00 00 20 00 00 00 @10864148 08 00 00 00 @10895916 10 00 00 00 @10895888 20 00 00 00 @10895856 40 00 00 00 @10895820 80 00 00 00 @10895788 00 01 00 00 @10895752 00 02 00 00";
     /// The key of the feral goat's long hair, with its final zero.
     pub const HAIR: &'static [u8] = b"[hun_gui_hair]\0";

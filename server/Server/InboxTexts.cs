@@ -4,7 +4,8 @@ using System.Text.Json;
 namespace Resurgence.Server;
 
 /// <summary>The server's own inbox messages (and the "challenge completed" toast) in the 18 languages and English (`inbox-texts.json`, one table per language). A message is written in the receiver's language when it is
-/// sent (<see cref="Uploads.Notify(Db, Func{string?, string}, string?)"/>) and stays as written. The Messages pages are web pages: no font limit, unlike the toasts.</summary>
+/// sent (<see cref="Uploads.Notify(Db, Func{string?, string}, string?)"/>) and stays as written. The Messages pages are web pages: no font limit, unlike the toasts.
+/// Text an operator types (a message, the reason of a rejection) and the detail after "This backup cannot be restored:" are sent as typed, in no other language: write in a language the player reads.</summary>
 static class InboxTexts
 {
     static readonly Lazy<Dictionary<string, Dictionary<string, string>>> All = new(() =>

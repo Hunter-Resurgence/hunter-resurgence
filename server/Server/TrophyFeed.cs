@@ -146,6 +146,7 @@ public sealed partial class State
         if (db.Filtering && db.Scalar("SELECT 1 FROM harvests h JOIN expeditions x ON x.account_id = $a AND x.id = json_extract(h.body, '$.expedition_id') WHERE h.account_id = $a AND h.kill_id = ? AND x.shadowed = 2", kill) is not null)
             return (HuntHeld, null);
         var species = (string?)sheet["species"] ?? "";
+        // A personal best alone is not notable (the maintainer's decision, 2026-12-20): only a rare coat or a place in the top of the species' season board is.
         var why = new List<string>();
         if (feed.Rare && facts.IsRareCoat(cand.Species, (long)Num(cand.Rec["texture"]))) why.Add($"Rare coat: {TrophyCoat((long)Num(cand.Rec["texture"]))}");
         if (feed.Top > 0 && Boards.Place(false, seasons[^1].No, cand.Species, account) is { } place && place.Kill == kill && place.Rank <= feed.Top) why.Add($"#{place.Rank} on the {species} board");
@@ -311,6 +312,7 @@ public sealed partial class State
             {
                 string? message = null, channel = null;
                 try { (message, channel) = (JsonNode.Parse(body)?["id"]?.ToString(), JsonNode.Parse(body)?["channel_id"]?.ToString()); }
+                // Without the message id, the post is not deleted from Discord when the player deletes the picture: the operator deletes such a message by hand when asked.
                 catch (System.Text.Json.JsonException) { Console.Error.WriteLine("trophy feed: Discord accepted a post but its answer was no JSON: kept as posted without an id (no retry, no duplicate)"); }
                 SetTrophyPosted(account, individual, photo, message, channel, feed.Webhook, now);
                 if (post.Discord is { } discord && message is not null) await MentionAsync(feed, message, post, discord);
@@ -327,6 +329,8 @@ public sealed partial class State
                 Console.Error.WriteLine($"trophy feed: Discord refused the post ({code})");
             }
         }
+        // Known: when Discord accepted the post but the answer timed out, the retry posts the shot a second time (Discord offers no way to ask whether it arrived; rare, accepted).
+        // The first message's id is then lost, so deleting the picture probably leaves it on Discord.
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
             Fail(account, individual, photo, tries, now, e.GetType().Name);

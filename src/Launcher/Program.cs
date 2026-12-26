@@ -32,6 +32,7 @@ static class Program
             .OnAfterInstallFastCallback(_ => LinkScheme.Register(Registry.CurrentUser, Environment.ProcessPath!))
             .OnFirstRun(_ => FirstRun = true)
             .OnRestarted(_ => Restarted = true)
+            // the questions are in Windows' display language: the hook runs before the launcher sets its own
             .OnBeforeUninstallFastCallback(_ =>
             {
                 // the files the launcher wrote for the Vulkan renderer (#1637) go with it, first, as this takes no time and asks nothing; whatever fails here must not keep the rest of the uninstall from running
@@ -53,7 +54,7 @@ static class Program
             .Run();
 
         // #1256: the launcher ends here by Windows' own TerminateProcess instead of by returning. A normal exit runs every DLL's thread clean-up, and WebView2's releases its text-input bridge, which on Windows 10 makes
-        // CoreMessaging fail fast (c0000602) after "Launcher closed"; the crashed process then stays until Windows Error Reporting is done. Everything is closed and written by now (the files are closed after each write)
+        // CoreMessaging fail fast (c0000602) after "Launcher closed" (MicrosoftEdge/WebView2Feedback#2575); the crashed process then stays until Windows Error Reporting is done. Everything is closed and written by now (the files are closed after each write)
         var code = Launch(args);
         TerminateProcess(GetCurrentProcess(), (uint)code);
     }

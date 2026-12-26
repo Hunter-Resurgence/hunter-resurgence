@@ -22,6 +22,9 @@ public sealed partial class State
     /// the non-typical racks out of that reply, so it has typical rows only and they stay as saved), else (an archive claim has none) its restored trophies, listed and mounted, by score alone, each on the board of
     /// <see cref="RestoredBoard"/>; and this server's harvests that are not hidden and have a score (they carry their variant).
     /// Their source is the table `bests` (<see cref="BestsTable"/>), made again from this whenever they could have changed.</summary>
+    // Known limit: the saved replies of the original's own seasons are not read, so Season 1 holds only the saved all-time personal bests and the restored trophies, no old season places.
+    // A saved best that cannot be proved typical stays on the typical board because in the season 0 replies of the live database (22 accounts) and of 546 archived players no whitetail,
+    // mule deer or blacktail best was above its species' typical `max_score` (215, 246, 200).
     internal static List<Cand> Candidates(Db con, IReadOnlyList<Store.Season> seasons, bool own = false)
     {
         var found = new List<Cand>();
@@ -135,6 +138,7 @@ public sealed partial class State
         ["user"] = new JsonObject { ["id"] = r.Account, ["handle"] = r.Handle, ["avatar"] = AvatarUrl(r.Account, site, game: true) },
     };
 
+    // No reply may tell how many players a board has (ADR 0010, 0011): `total` is probably a constant for that reason, not a count.
     JsonObject PageBoard(long species, List<BoardRow> rows, bool range, int top, string site) => new()
     {
         ["id"] = species, ["define"] = Py.Str(Lookup(this.species, (JsonNode)species)?["define"]).ToLowerInvariant(), ["name"] = BoardName(species),

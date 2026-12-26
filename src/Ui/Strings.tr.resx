@@ -28,7 +28,9 @@
   <data name="Menu.GetEms" xml:space="preserve"><value>EM$ AL</value></data>
   <data name="Menu.News" xml:space="preserve"><value>HABERLER</value></data>
   <data name="Menu.Competitions" xml:space="preserve"><value>YARIŞMALAR</value></data>
-  <data name="Menu.Leaderboards" xml:space="preserve"><value>SIRALAMALAR</value></data>
+  <data name="Menu.Rankings" xml:space="preserve"><value>SIRALAMALAR</value></data>
+  <data name="Menu.Leaderboards" xml:space="preserve"><value>TÜM SIRALAMALAR</value></data>
+  <data name="Menu.Statistics" xml:space="preserve"><value>İSTATİSTİKLER</value></data>
   <data name="Menu.Missions" xml:space="preserve"><value>GÖREVLER</value></data>
   <data name="Feed.LatestNews" xml:space="preserve"><value>SON HABERLER</value></data>
   <data name="Feed.News" xml:space="preserve"><value>HABERLER</value></data>
@@ -2697,4 +2699,123 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Events.Coat.royal" xml:space="preserve"><value>Kraliyet</value></data>
   <data name="Events.Coat.common" xml:space="preserve"><value>Sıradan</value></data>
   <data name="Events.Coat.clarice" xml:space="preserve"><value>Clarice tüyü</value></data>
+  <data name="Hs.LatestUp" xml:space="preserve"><value>Son sonuç: {0}. Saat başına gm$ %{1} arttı</value></data>
+  <data name="Hs.LatestDown" xml:space="preserve"><value>Son sonuç: {0}. Saat başına gm$ %{1} azaldı</value></data>
+  <data name="Hs.LatestSteady" xml:space="preserve"><value>Son sonuç: {0}. Saat başına gm$ sabit</value></data>
+  <data name="Hs.Ask" xml:space="preserve"><value>Şu an nerede avlanmaya değer?</value></data>
+  <data name="Hs.ListOf" xml:space="preserve"><value>Liste</value></data>
+  <data name="Hs.Ranking" xml:space="preserve"><value>Sıralama</value></data>
+  <data name="Hs.Unit" xml:space="preserve"><value>saat başına gm$, son 7 tam gün, bonussuz</value></data>
+  <data name="Hs.Whole" xml:space="preserve"><value>Tüm sunucu</value></data>
+  <data name="Hs.Find" xml:space="preserve"><value>Tür ara</value></data>
+  <data name="Hs.ShowAll" xml:space="preserve"><value>Tümünü göster ({0})</value></data>
+  <data name="Hs.NoSpecies" xml:space="preserve"><value>Bu adda bir tür yok.</value></data>
+  <data name="Hs.ShowAllSpecies" xml:space="preserve"><value>Tüm türleri göster</value></data>
+  <data name="Hs.Steady" xml:space="preserve"><value>sabit</value></data>
+  <data name="Hs.Up" xml:space="preserve"><value>%{0} arttı</value></data>
+  <data name="Hs.Down" xml:space="preserve"><value>%{0} azaldı</value></data>
+  <data name="Hs.UpBy" xml:space="preserve"><value>{0} arttı</value></data>
+  <data name="Hs.DownBy" xml:space="preserve"><value>{0} azaldı</value></data>
+  <data name="Hs.TooFew" xml:space="preserve"><value>avcı sayısı çok az</value></data>
+  <data name="Hs.BackList" xml:space="preserve"><value>Listeye dön</value></data>
+  <data name="Hs.BackTimeline" xml:space="preserve"><value>Zaman çizelgesine dön</value></data>
+  <data name="Hs.AllSpecies" xml:space="preserve"><value>Tüm türler</value></data>
+  <data name="Hs.AllReserves" xml:space="preserve"><value>Tüm rezervler</value></data>
+  <data name="Hs.Figure" xml:space="preserve"><value>Değer</value></data>
+  <data name="Hs.FigPaid" xml:space="preserve"><value>saat başına gm$, bonuslu</value></data>
+  <data name="Hs.Days" xml:space="preserve"><value>Günler</value></data>
+  <data name="Hs.NDays" xml:space="preserve"><value>{0} gün</value></data>
+  <data name="Hs.SinceOpening" xml:space="preserve"><value>Açılıştan beri</value></data>
+  <data name="Hs.FromDate" xml:space="preserve"><value>{0} itibarıyla</value></data>
+  <data name="Hs.PerDay" xml:space="preserve"><value>günde {0}</value></data>
+  <data name="Hs.WeekNone" xml:space="preserve"><value>Son 7 tam günde bir sayı için avcı sayısı çok az.</value></data>
+  <data name="Hs.WeekNoBefore" xml:space="preserve"><value>Şimdi {0}. Bir hafta önce karşılaştırmak için avcı sayısı çok az.</value></data>
+  <data name="Hs.WeekSteady" xml:space="preserve"><value>Şimdi {0}, {1}, bir hafta önce {2}</value></data>
+  <data name="Hs.WeekMoved" xml:space="preserve"><value>Şimdi {0}, {1}, bir hafta önce {2}</value></data>
+  <data name="Hs.Bonus" xml:space="preserve"><value>Bonus</value></data>
+  <data name="Hs.Sale" xml:space="preserve"><value>İndirim</value></data>
+  <data name="Hs.Weekend" xml:space="preserve"><value>Hafta sonu</value></data>
+  <data name="Hs.TodaySoFar" xml:space="preserve"><value>Bugün şu ana kadar</value></data>
+  <data name="Hs.Fewer5" xml:space="preserve"><value>5’ten az avcı</value></data>
+  <data name="Hs.Average" xml:space="preserve"><value>Ortalama</value></data>
+  <data name="Hs.MedianLine" xml:space="preserve"><value>Medyan: avcıların yarısı daha az kazanıyor</value></data>
+  <data name="Hs.WithBonus" xml:space="preserve"><value>Bonuslu</value></data>
+  <data name="Hs.WithoutBonus" xml:space="preserve"><value>Bonussuz</value></data>
+  <data name="Hs.Median" xml:space="preserve"><value>Medyan</value></data>
+  <data name="Hs.NoneHere" xml:space="preserve"><value>Burada avcı sayısı çok az.</value></data>
+  <data name="Hs.TryAllReserves" xml:space="preserve"><value>Tüm rezervleri dene.</value></data>
+  <data name="Hs.Before" xml:space="preserve"><value>7 gün önce</value></data>
+  <data name="Hs.After" xml:space="preserve"><value>7 gün sonra</value></data>
+  <data name="Hs.OnlyDay" xml:space="preserve"><value>yalnızca 1 gün</value></data>
+  <data name="Hs.OnlyDays" xml:space="preserve"><value>yalnızca {0} gün</value></data>
+  <data name="Hs.DaysFew" xml:space="preserve"><value>5’ten az avcılı günler</value></data>
+  <data name="Hs.NotKnown" xml:space="preserve"><value>bilinmiyor</value></data>
+  <data name="Hs.Early1" xml:space="preserve"><value>söylemek için erken: 1 gün daha</value></data>
+  <data name="Hs.Early" xml:space="preserve"><value>söylemek için erken: {0} gün daha</value></data>
+  <data name="Hs.OnlyBefore1" xml:space="preserve"><value>öncesinde yalnızca 1 gün</value></data>
+  <data name="Hs.OnlyBefore" xml:space="preserve"><value>öncesinde yalnızca {0} gün</value></data>
+  <data name="Hs.NotKnownDays" xml:space="preserve"><value>bilinmiyor: 5’ten az avcılı günler</value></data>
+  <data name="Hs.ReadDay" xml:space="preserve"><value>Bir günü ok tuşlarıyla okuyun</value></data>
+  <data name="Hs.NotOver" xml:space="preserve"><value>Henüz bitmedi</value></data>
+  <data name="Hs.HiddenDay" xml:space="preserve"><value>Gizli: 5’ten az avcı</value></data>
+  <data name="Hs.ChartLabel" xml:space="preserve"><value>Grafik, gün başına bir nokta</value></data>
+  <data name="Hs.Sum" xml:space="preserve"><value>Çizgi grafik: {0}, {1}, {2} – {3} arasında gün başına bir nokta.</value></data>
+  <data name="Hs.SumRange" xml:space="preserve"><value>En düşük: {0}, {1}. En yüksek: {2}, {3}.</value></data>
+  <data name="Hs.SumNone" xml:space="preserve"><value>Hiçbir günde 5 veya daha fazla avcı yok.</value></data>
+  <data name="Hs.SumHidden" xml:space="preserve"><value>5’ten az avcılı günler gizlenir.</value></data>
+  <data name="Hs.SumChanges" xml:space="preserve"><value>İşaretli değişiklikler: {0}.</value></data>
+  <data name="Hs.SpeciesAt" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="Hs.Compare" xml:space="preserve"><value>{0}. değişiklikten 7 gün önce ve sonrasını karşılaştır. {1}: {2}, {3}</value></data>
+  <data name="Hs.Cluster" xml:space="preserve"><value>{0} numaralı değişiklikler: listeyi aç</value></data>
+  <data name="Hs.Changed" xml:space="preserve"><value>Neler değişti</value></data>
+  <data name="Hs.Caveat" xml:space="preserve"><value>Bir fark, buna değişikliğin yol açtığını kanıtlamaz.</value></data>
+  <data name="Hs.Change" xml:space="preserve"><value>Değişiklik</value></data>
+  <data name="Hs.Difference" xml:space="preserve"><value>Fark</value></data>
+  <data name="Hs.OnlyWhere" xml:space="preserve"><value>yalnızca {0}</value></data>
+  <data name="Hs.Kind.payout" xml:space="preserve"><value>Ödeme</value></data>
+  <data name="Hs.Kind.behaviour" xml:space="preserve"><value>Hayvanlar</value></data>
+  <data name="Hs.Kind.missions" xml:space="preserve"><value>Görevler</value></data>
+  <data name="Hs.Kind.store" xml:space="preserve"><value>Mağaza</value></data>
+  <data name="Hs.Kind.other" xml:space="preserve"><value>Diğer</value></data>
+  <data name="Hs.PayBest" xml:space="preserve"><value>Burada en çok kazandıran türler</value></data>
+  <data name="Hs.AllDays" xml:space="preserve"><value>Tüm günler tablo olarak</value></data>
+  <data name="Hs.Day" xml:space="preserve"><value>Gün</value></data>
+  <data name="Hs.NoBonus" xml:space="preserve"><value>Yok</value></data>
+  <data name="Hs.PrevNext" xml:space="preserve"><value>Önceki ve sonraki</value></data>
+  <data name="Hs.When" xml:space="preserve"><value>İnsanlar ne zaman avlanıyor</value></data>
+  <data name="Hs.Busiest" xml:space="preserve"><value>En yoğun: {0}</value></data>
+  <data name="Hs.HeatSlot" xml:space="preserve"><value>{0}, {1} – {2}</value></data>
+  <data name="Hs.HeatRead" xml:space="preserve"><value>{0}: {1} av saati</value></data>
+  <data name="Hs.HeatHidden" xml:space="preserve"><value>{0}: 5’ten az avcı</value></data>
+  <data name="Hs.Few" xml:space="preserve"><value>Az av saati</value></data>
+  <data name="Hs.Many" xml:space="preserve"><value>Çok</value></data>
+  <data name="Hs.Zone" xml:space="preserve"><value>Saatler sizin saat diliminizde ({0})</value></data>
+  <data name="Hs.HeatLabel" xml:space="preserve"><value>Haftanın gününe ve saate göre av saatleri. {0}. Bir saati ok tuşlarıyla okuyun.</value></data>
+  <data name="Hs.AllFigures" xml:space="preserve"><value>Açılıştan beri tüm değerler</value></data>
+  <data name="Hs.TableOf" xml:space="preserve"><value>Tablo</value></data>
+  <data name="Hs.SortBy" xml:space="preserve"><value>Sıralama ölçütü</value></data>
+  <data name="Hs.Shares" xml:space="preserve"><value>En çok hangi türler avlanıyor</value></data>
+  <data name="Hs.ShareJust" xml:space="preserve"><value>Şu an en çok {0} avlanıyor, {1} türünün hemen önünde.</value></data>
+  <data name="Hs.ShareAhead" xml:space="preserve"><value>Şu an en çok {0} avlanıyor, {1} türünün önünde.</value></data>
+  <data name="Hs.AllSteady" xml:space="preserve"><value>Altısı da sabit.</value></data>
+  <data name="Hs.Moved" xml:space="preserve"><value>En büyük değişim: {0}, {1}, bir hafta önce %{2}.</value></data>
+  <data name="Hs.ShareRead" xml:space="preserve"><value>Tüm avlar içindeki pay, {0}. Diğer {1} tür birlikte: %{2}.</value></data>
+  <data name="Hs.LastWeek" xml:space="preserve"><value>son 7 tam gün</value></data>
+  <data name="Hs.ShareChart" xml:space="preserve"><value>Günlük olarak tüm avlar içindeki pay</value></data>
+  <data name="Hs.Today" xml:space="preserve"><value>Bugün</value></data>
+  <data name="Hs.Rare" xml:space="preserve"><value>Nadir postlar ve en iyi ödüller, hafta hafta</value></data>
+  <data name="Hs.RareFind" xml:space="preserve"><value>{1} tam haftada en çok nadir post {0} türünden geldi. Toplam {2} tür için en iyi hafta {3} tarihinde başladı, sayı {4}.</value></data>
+  <data name="Hs.TopFind" xml:space="preserve"><value>{1} tam haftada en çok üst düzey ödül {0} türünden geldi. Toplam {2} tür için en iyi hafta {3} tarihinde başladı, sayı {4}.</value></data>
+  <data name="Hs.Show" xml:space="preserve"><value>Göster</value></data>
+  <data name="Hs.RareMode" xml:space="preserve"><value>Nadir post çeşitleri</value></data>
+  <data name="Hs.TopMode" xml:space="preserve"><value>En yüksek puanlı ödüller</value></data>
+  <data name="Hs.SumCol" xml:space="preserve"><value>Toplam</value></data>
+  <data name="Hs.RareNote" xml:space="preserve"><value>Haftalar ilk günlerine göre. Kesik çizgili: henüz bitmedi, toplamda yok.</value></data>
+  <data name="Hs.Newcomers" xml:space="preserve"><value>Yeni ve geri dönen avcılar, gün gün</value></data>
+  <data name="Hs.NewFind" xml:space="preserve"><value>Şu an bir gündeki her 100 avcıdan {0} tanesi yeni. Bu 30 günün başında 100’de {1} idi.</value></data>
+  <data name="Hs.NewRead" xml:space="preserve"><value>Son 7 tam gün: günde {0} yeni ve {1} geri dönen.</value></data>
+  <data name="Hs.New" xml:space="preserve"><value>Yeni</value></data>
+  <data name="Hs.Returning" xml:space="preserve"><value>Geri dönen</value></data>
+  <data name="Hs.NewDay" xml:space="preserve"><value>{0}: {1} yeni, {2} geri dönen</value></data>
+  <data name="Hs.NewChart" xml:space="preserve"><value>Günlük yeni ve geri dönen avcılar</value></data>
 </root>

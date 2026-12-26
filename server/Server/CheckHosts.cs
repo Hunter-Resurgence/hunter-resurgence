@@ -4,6 +4,8 @@
 // The canonical host is counted per written form in the text the rewrite covers; inside a body the rewrite skips it is listed per source; every other name that holds the canonical one, or
 // that is under the registrable domain of `game_web_host` or `game_direct_host`, is listed with its count and sources; and every `http://` address on a game host. Exit 1 for a skipped body
 // or another name that `--allow` does not name.
+// Known limits, so exit 0 is no proof: a host name written as \u002F, \x2F or %252F, or with a leading dot, is not rewritten (it is listed as another name, each needing a decision
+// before direct mode is turned on), and the install's archive files are not read.
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Data.Sqlite;

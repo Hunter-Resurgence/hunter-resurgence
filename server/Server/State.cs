@@ -13,6 +13,7 @@ public sealed partial class State
 {
     public const string UPLOAD_PATH = "/upload/storage/v1/b/photos/o";  // object-storage upload shape the client uses
     public const string PHOTO_PREFIX = "/photos/";
+    // Two short lines so that it fits the game's toast: a translation or a longer sentence is cut.
     public const string TOAST_TEXT = "Hunter Resurgence community server\nProgress is saved on the community server";
     public const long SHOT_EVIDENCE = 14;  // photo_type of the automatic shot screenshot
     /// <summary>The largest photo upload (<see cref="UPLOAD_PATH"/>, its route refuses a longer body unread): the game's pictures are the local trophy shots' (<see cref="ShotJpeg"/>), so the same as <see cref="ShotMaxBytes"/>.</summary>
@@ -138,8 +139,7 @@ public sealed partial class State
     /// <summary>Add amount (negative: spend) to a wallet currency (call inside a transaction); return the new balance, or
     /// null when the currency is missing or the balance would drop below 0. A change is logged (`wallet_log`, the wallet history) with its
     /// summary and the item ids it bought, its `base` (baseAmount: what it would have been without a bonus; default amount) and the bonus event
-    /// (an events_log id; default none). A reward under a bonus passes both: the harvest gm$ does; the mission, daily and community rewards will
-    /// when #830's mission bonus exists (its event comes from <see cref="RewardEvents"/>), until then they are paid as they are, base = amount.</summary>
+    /// (an events_log id; default none). A reward under a bonus passes both: the harvest, mission, daily and community rewards do.</summary>
     public static JsonNode? AddCurrency(Db con, string currency, object amount, string summary, IReadOnlyCollection<long>? itemIds = null,
                                         double? baseAmount = null, long? bonusEvent = null)
     {
@@ -321,6 +321,7 @@ public sealed partial class State
             }
             else if (Is(e["event"], 23) && Py.IsDigit(Py.Str(G(e, "item", ""))) && e["metadata"] is JsonObject hit && hit.ContainsKey("bear_baited"))
             {
+                // The game checks the feeder's range itself before sending it and the value does not matter, so neither is checked here. Open: whether a host's game can name another player's feeder; ignored for now.
                 // a hit on an animal a feeder is baiting: the game reports it on the feeder and the penalty starts now (the metadata is not saved); on any other item nothing happens
                 var guid = long.Parse(Py.Str(e["item"]));
                 if (con.Scalar($"SELECT item_id FROM items WHERE account_id = $a AND guid = ? AND slot = {PLACED_SLOT} AND {Shown}", guid) is long feederId && isFeeder?.Invoke(feederId) == true)
@@ -336,6 +337,7 @@ public sealed partial class State
                     if (metadata["experience"] is not { } xp || !Py.IsNum(xp)) metadata.Remove("experience");  // null or text would erase the stored value
                     else
                     {
+                        // Only gm$: the ribbon trophy and skills are not stored, the game and website show them from the experience (adding them as rewards would give them twice).
                         // a dog's levels pay once: the stored experience only grows, and each level with a SILVER reward crossed is paid
                         var old = dog[1] is long or double ? Convert.ToDouble(dog[1]) : 0;
                         var paid = Arr(dogSkills).OfType<JsonObject>().Where(r => Py.IsNum(r["xp"]) && Py.D(r["xp"]) > old && Py.D(r["xp"]) <= Py.D(xp))
@@ -374,6 +376,7 @@ public sealed partial class State
             else if (Is(e["event"], 8) && ItemGuid(e["item"]) is { } moved && Py.IsInt(e["slot"]))
             {
                 var was = con.Scalar($"SELECT slot FROM items WHERE account_id = $a AND guid = ? AND {Shown}", moved);
+                // (without the removal a picked-up item would be placed again at the next connect)
                 // a slot other than 23 is a pick-up: the item keeps no placement
                 con.Exec("UPDATE items SET slot = ?1, metadata = CASE WHEN ?1 = 23 THEN metadata"
                          + $" ELSE json_remove(metadata, '$.__position', '$.__direction', '$.__reserve') END WHERE account_id = $a AND guid = ?2 AND {Shown}",
@@ -401,6 +404,7 @@ public sealed partial class State
                 if (link is not null)
                     con.Exec("DELETE FROM harvest_links WHERE account_id = $a AND id = ?", link[0]);
                 var newId = NextPhotoId(con);
+                // `spawn` is the latest sighting of either kind: SightingId's living-animal-over-carcass rule does not apply to photos (on purpose).
                 var photoId = link is null
                     ? con.Insert($"INSERT INTO photos (id, account_id, hash, photo_type, shot_id, individual, spawn, ts)"
                                  + $" VALUES ({newId}, $a, ?, ?, ?, ?, (SELECT MAX(id) FROM events WHERE account_id = $a AND event = 7 AND individual = ?5), ?6)",
@@ -499,6 +503,7 @@ public sealed partial class State
         long credited = 0;  // the gm$ the wallet took: none when the amount is not above 0 (a score below the minimum) or the wallet refused it
         if (Py.RoundInt(css) > 0)
         {
+            // The row's amount can differ by one gm$ from base x multiplier: the CSS is rounded to one decimal before it is paid.
             var balance = AddCurrency(con, "gm", Py.RoundInt(css), $"CSS Reward (Animal Id: {killId})", null,
                                       gmMultiplier == 1 ? null : Py.RoundInt(Py.Round(baseCss, 1)), gmMultiplier == 1 ? null : gmEvent);
             if (balance is not null)
@@ -570,6 +575,7 @@ public sealed partial class State
     /// <summary>Whether a stack of this item is deleted when its last unit goes (#1802): an item with a stack size that is not ammunition (an ammunition box goes only as a <see cref="SpareRow"/>, see <see cref="DropUsedUp"/>
     /// (#1746)), and not a free item (<see cref="Facts.FreeItems"/>: its oldest row is the one the launch refills, so deleting a used-up one would make the launch refill a bought copy). The original removed used-up
     /// consumables too (docs/server.md, "Placed items and stacks").</summary>
+    // The original kept non-stack rows at 0 on event 6's quantity-0 alone: deleting a used-up consumable on that report is this server's choice.
     bool DropsWhenUsedUp(long itemId) => Box(itemId) is not null && !IsAmmo(itemId) && !facts.FreeItems().Contains(itemId);
 
     /// <summary>Hit events (event 1) on the animal of a kill since its latest spawn (individual ids are reused across
@@ -687,6 +693,7 @@ public sealed partial class State
 
     /// <summary>Add the step from the open hunt's last heartbeat position to <paramref name="at"/> to its `walked`, and keep <paramref name="at"/> as its last position (call inside the heartbeat's transaction,
     /// before last_seen moves). The first position of a hunt, one after a gap longer than HEARTBEAT_TIMEOUT (the hunt had closed) and a step faster than <see cref="MaxSpeed"/> over the gap add nothing.</summary>
+    // A straight line between heartbeats: a cut corner makes the distance a little short, accepted.
     static void Walk(Db con, double now, (double X, double Z) at)
     {
         if (con.Rows("SELECT id, last_x, last_z, last_seen FROM expeditions WHERE account_id = $a AND end_ts IS NULL ORDER BY id DESC LIMIT 1").FirstOrDefault() is not { } hunt)
@@ -706,6 +713,7 @@ public sealed partial class State
 
     /// <summary>Whether another game run of the account may still hold an ammunition box that the request's run (the launch of <paramref name="under"/>) reports as empty: one used the game in the last <see cref="HEARTBEAT_TIMEOUT"/>,
     /// or the server has not been up that long and cannot tell. The box then stays; a later connect reports it again (#1746).</summary>
+    // Known limit of the 120 s: a run silent for longer (menu, pause, cut off) is not seen; its late use or put-back of a deleted box is lost (up to its rounds) or charged to the item that took the box's number.
     bool OtherRunMayHold(long account, Store.Credential? under) =>
         readyAt is { } ready && Clock() - ready < HEARTBEAT_TIMEOUT || Guard.OtherRunLive(account, Store.LaunchOf(under), HEARTBEAT_TIMEOUT);
 
@@ -768,6 +776,7 @@ public sealed partial class State
     /// type's range, f the share the game drew for this pickup: `scale` / 100 (event 24) or `antlers_score_percentage` (event 36). The
     /// original servers' scores of restored hunts spread over the range as the game's scale does. The text follows the site's
     /// collectableScore: grams for a mushroom, millimetres for a feather, years for an artifact or fossil, points for event items.</summary>
+    // The game draws `scale` as half-normal: small shares are common and large ones rare, so many low scores are no fault.
     public (double Score, string Text) PickupScore(JsonObject e, bool antler)
     {
         var type = PickupType(e, antler);
@@ -891,6 +900,7 @@ public sealed partial class State
     internal object PhotoLock(long account) => photoLocks.GetOrAdd(account, _ => new());
 
     /// <summary>How long a game's photo upload is held open while the account's pictures are locked, before it is answered `429`.</summary>
+    // Held instead of refused at once so a picture taken in a hunt is not lost meanwhile.
     public TimeSpan UploadWait { get; set; } = TimeSpan.FromSeconds(20);
 
     /// <summary>The uploads held open for that now, by account: each holds its body in memory, so there are only so many, and only a few of one account.</summary>
@@ -1209,18 +1219,21 @@ public sealed partial class State
         start == "" && bonuses == "" ? null : Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(start + "\n" + bonuses)))[..8];
 
     /// <summary>settings.json `game_direct`: GET /stats/game announces `game_direct_host` (docs/server.md#the-game-without-the-player-kit). Set at the start and again by <see cref="GmBonusWatch"/>.</summary>
+    // The switch and the minimum only decide what GET /stats/game announces: requests to the direct host are answered anyway, so a game started directly keeps working. Do not add a guard: it would end running hunts.
     public volatile bool GameDirect;
 
     /// <summary>settings.json `game_direct_min_launcher`: GET /stats/game announces `game_direct_host` only to a launcher of at least this version; null: to every requester. Set at the start and again by <see cref="GmBonusWatch"/>.</summary>
     public volatile Version? GameDirectMinLauncher;
 
     /// <summary>settings.json `min_launcher`: <c>POST /auth/launch</c> refuses a launcher below this version, or one that names none (docs/server.md#the-minimum-launcher); null: every launcher may start a hunt. Set at the start and again by <see cref="GmBonusWatch"/>.</summary>
+    // Only the start of a hunt: sign-in, store, news and website ignore it on purpose so an old launcher's player can read the news and get the Setup. A local `dotnet build` reports 0.0.0-dev and any minimum refuses it.
     public volatile Version? MinLauncher;
 
     /// <summary>settings.json `donate_*` (<see cref="Donate"/>): what GET /account/donate answers from. Replaced whole, never changed in place; set at the start and again by <see cref="GmBonusWatch"/>.</summary>
     public volatile JsonObject Donation = Donate.Of([]);
 
     /// <summary>settings.json `game_compression`: false makes GET /stats/game answer `"compression": false`, which turns the launcher's decompression patch off. Set at the start and again by <see cref="GmBonusWatch"/>.</summary>
+    // The emergency switch for that patch, for everyone without a launcher release; the launcher reads it at game start.
     public volatile bool GameCompression = true;
 
     public const int DefaultRenameCooldownDays = 30;
@@ -1262,6 +1275,7 @@ public sealed partial class State
     /// <summary>The original's default backpack capacity in grams is 10000; this community server gives everyone 20000.</summary>
     public const long DefaultInventoryCapacity = 20000;
     /// <summary>The Increased Capacity item: each owned row adds its 10000 g to the capacity, so the connect sends one.</summary>
+    // The game takes an item's capacity from its inventory row, not from the connect's boost entry.
     const long BackpackItem = 92;
     /// <summary>The five duck callers the game hangs on the Duck Caller Lanyard, at slots 35 to 39.</summary>
     static readonly long[] LanyardCallers = [779, 234, 549, 235, 569];
@@ -1739,6 +1753,7 @@ public sealed partial class State
     }
 
     /// <summary>The skills key of a weapon item: its family's representative, so a weapon type keeps one row; an item of no family (not in the catalogue) is its own key.</summary>
+    // XP is kept once per weapon type, not copied to each member (copies drifted as soon as a member had no row). Achievements, `weapon.<define>` counters, hunt weapon rows and rank weapons stay per variant.
     long SkillKey(long item) => Weapons.Of(item)?.Representative ?? item;
 
     /// <summary>One (key, xp) per weapon type from weapon skill rows (item id, xp): the highest xp any item of the family holds, under the representative, ascending by key.
@@ -2188,6 +2203,7 @@ public sealed partial class State
             rows = EnsureFuel(con, Items(con, Clock()));
             if (AllLicenses)
                 UnlimitedLicenses(rows);
+            // Only the reply moves it: the stored row, which the website and the operator's view show, keeps slot 35 to 39. Also without the lanyard, which is harmless as only it uses those slots.
             // a game starting with a caller already on the lanyard cannot equip it; from the backpack it hangs them there itself (#1752)
             foreach (var held in rows)
                 if (Py.L(held!["slot"]) is >= 35 and <= 39 && LanyardCallers.Contains(Py.L(held["item_id"]))) held["slot"] = 1;
@@ -2198,6 +2214,7 @@ public sealed partial class State
                 else if (Py.L(bag!["item_id"]) == BackpackItem) seenBackpack = true;
             // Send one definition per distinct owned item id, in order of first appearance, as the game's server does; a list longer than
             // the items stops the game after connect, so never the whole catalogue
+            // An owned item with no definition is left out of the infos and the game then closes after the connect: every path that gives an item needs a definition.
             var infosOut = new JsonArray(rows.Select(r => Py.L(r!["item_id"])).Distinct()
                 .Select(ItemInfo).Where(i => Py.Truthy(i)).Select(i => C(i)).ToArray());
             var inv = (JsonObject)inventory.DeepClone();
@@ -2302,6 +2319,7 @@ public sealed partial class State
         ItemTexts.ApplyInfos(inventory["infos"], gameLanguage);
         ItemTexts.ApplyPlaces(reply["locations_descr"], gameLanguage);
         var own = Store.AccountJson(account);
+        // The game reads its own gender, face and avatar_url from this block only: a website change shows at its next start (another player's game once the owner restarted); the website at the next page load.
         own["use_imperial"] = Store.UsesImperial(account) ? 1 : 0;  // the game converts yards and pounds when it is non-zero
         if (AvatarSite is { } site && AvatarUrl(account, site) is { } shared) own["avatar_url"] = shared;  // the other players' Teams page draws this link: one every PC reaches
         reply["account"] = own;
@@ -2405,6 +2423,7 @@ public sealed partial class State
         DropAddonRows(reply, addons);
         TrimAddonSkills(reply["skills"], addons);
         AddAddonSpecies(reply, addons);
+        // 1 (licensed) is what stops the game's "need license" notice and its refusal of a kill.
         if (AllLicenses && reply["spawn_licenses"] is JsonArray licensed)  // 2 (not available) stays; 0 and 1 are licensed
             for (var i = 0; i < licensed.Count; i++)
                 if (Py.L(licensed[i]) != 2)
@@ -2421,6 +2440,9 @@ public sealed partial class State
     /// <summary>The event's `ingame_event` and, on the reserves it covers, what the facts file has for it there: its populations (their window the event's) and, as the ammo
     /// every species of the reserve lists, the event's. The game reads the event once per start, so nothing of it changes a hunt that is running. <paramref name="hasContent"/>: the launcher reported the game has the event's content
     /// (<see cref="HasSpeciesContent"/>); an event with content (<see cref="Facts.NeedsContent"/>) adds no population of its own to any other game.</summary>
+    // The game reads `ingame_event` once per start, so an event beginning or ending never changes a running hunt. Its `species_ammo` and `ethical` lists are only for the game's hints and counters: the server alone judges a kill.
+    // By itself (not from here), on reading the Halloween event the game freezes the clock at night (1.25 h; 4.7 h on game reserve 8), worsens the weather (severity 1.25; Whiterime Ridge has its own block), decorates the lodges,
+    // changes the ambient sounds, and the event's own animal files give coats and behaviour.
     void AddSeasonal(JsonObject reply, SeasonalEvent seasonal, int reserve, bool hasContent)
     {
         reply["ingame_event"] = seasonal.Json();
@@ -2455,6 +2477,7 @@ public sealed partial class State
 
     /// <summary>The player's seasonal events setting and the event that runs now: `{play, locked, event}` (`play`: the player's own choice, kept while the event is locked; `locked`: the setting cannot be changed now;
     /// event: `ingame_event`'s object, or null outside the window or with no event set).</summary>
+    // A launcher from before the lock reads only `play: false` for an opted-out player: it shows normal pictures and hours although his game gets the event.
     public JsonObject EventStatus(long account)
     {
         var configured = Seasonal;  // read once: `locked` and `event` are of the same event
@@ -2484,10 +2507,12 @@ public sealed partial class State
     }
 
     /// <summary>Whether a hunt started now on the launch map's reserve <paramref name="reserve"/> starts in the running event's start hours (the player plays events): its game must not end the day at 19:00 (`day_end: false` in the launch reply).</summary>
+    // `day_end` is made before the launcher reports the game's content, so it follows the player's setting even when the hunt then turns out plain (known limit).
     public bool EventHoursOn(long account, long reserve) => Seasonal is { StartHours: not null } e && e.Running(Clock()) && reserve is > 0 and <= 100 && e.Covers((int)reserve - 1) && PlaysEvent(e, account);
 
     /// <summary>update 10 definition: the connect sample's, else the install sample's, else built from the
     /// Application/application record (or, for an item that record lacks, the install's item definitions); null for an unknown item.</summary>
+    // The install's fallback covers restored inventories with items the store no longer sells.
     public JsonObject? ItemInfo(long itemId)
     {
         if (infos.TryGetValue(itemId, out var info))
@@ -2566,6 +2591,7 @@ public sealed partial class State
     /// today's prices (<see cref="Price"/>; <c>was</c> and <c>gwas</c> the prices before a sale, <c>sale</c> the one that applies) and the bundles. A catalogue from the
     /// install has no categories or bundles: empty lists. No game data is made up: every name and price is the catalogue's; what belongs to one item
     /// (the inventory weight, what fits it) is <see cref="StoreItemPage"/>'s.</summary>
+    // An item page's details are a call of their own (StoreItemPage): in this list they would make it ten times larger.
     public JsonObject StoreCatalogue(string? lang = null)
     {
         lang = MissionTexts.Code(lang);  // the request's language, read once: each text asks for it again
@@ -2641,6 +2667,7 @@ public sealed partial class State
     /// says whether the ammo is permitted by <see cref="Permits"/>, the rule the kills are judged by; a species with no list (the dogs) has no row. `ethics` is the normal animals' (the species' own list, no creature), `eventEthics` the animals
     /// <see cref="Facts.Possessing"/> names, each by its own rule (<see cref="KindOf"/>: a possessed animal the event's list, a creature its own); it is null when no event runs and none owns the item (`events.<name>.items`).
     /// Neither depends on the player (#1205). Null for an item the store does not show.</summary>
+    // Known limit of the event table: a hunt on a reserve the event does not cover, or decided before it began, still permits normal ammunition on those species.
     public JsonObject? StoreItemPage(long id, string? lang = null)
     {
         lang = MissionTexts.Code(lang);
@@ -2684,6 +2711,7 @@ public sealed partial class State
     /// `sell` is null, or `{currency, refund}` when <see cref="WebSell"/> would sell the copy now (never during a hunt: `hunting` is true then, so the page can say why no copy offers a sale).
     /// An event item of a known kind also has `kindCategory` and `kindCategoryName`, the sub-category of its kind (<see cref="EventKinds"/>); both are left out otherwise.
     /// The account's rack weapons, purchases and wallet are read once for all rows (<see cref="SellReads"/>), not once per row (#1290).</summary>
+    // `hunting` stays: without it a player opening the page during a hunt took the missing Sell buttons for a bug (#1100).
     public JsonObject WebInventory(long account, string? lang = null)
     {
         lang = MissionTexts.Code(lang);
@@ -2694,6 +2722,7 @@ public sealed partial class State
         using var con = Con(account);
         var hunting = HuntAlive(con);
         var reads = new SellReads(this, con, all: true);
+        // Nothing here writes `expires` (a purchase stores empty metadata): null is normal.
         var rows = con.Rows("SELECT item_id, slot, units, json_extract(metadata, '$.expires'), guid, metadata FROM items WHERE account_id = $a ORDER BY guid")
             .Select(r => (Id: (long)r[0], Slot: (long)r[1], Units: Py.FromSql(r[2]), Expires: r[3] is long or double ? (JsonNode)(long)Math.Floor(Convert.ToDouble(r[3])) : null, Item: items.GetValueOrDefault((long)r[0]),
                           Guid: (long)r[4], Meta: (string)r[5], Raw: (object?)r[2]));
@@ -2861,6 +2890,7 @@ public sealed partial class State
 
     /// <summary>Inventory/buy item_id, wallet and amount: charge now, see <see cref="Charge"/>. The website sends `GOLD`/`SILVER` and an amount; the game sends `gold`/`silver`, no amount (one)
     /// and `add_to_backpack` flags, which are ignored.</summary>
+    // The game uses this for the salesman's pose packs and the contextual help's offers. Unlike POST /account/buy it also sells a hidden item.
     public byte[] BuyReply(long account, byte[] formBody)
     {
         var form = Py.ParseQs(Encoding.UTF8.GetString(formBody), keepBlank: true);
@@ -2922,6 +2952,8 @@ public sealed partial class State
     public sealed record BoundsRow(long Species, long Gender, int Harvests, int Outside, double Min, double Max, double Lowest, double Highest);
 
     /// <summary>The species and genders (in that order) with a scored harvest outside their `Scoring.Variants` bounds; a species with no row is skipped.</summary>
+    // The only check of the five scoring females with no recorded sheet (pheasant, wild boar, Dall sheep, water buffalo, roebit): after a rescore, look for them here.
+    // A female of a scored species a little under min_score is expected, not a scoring fault.
     public static IEnumerable<BoundsRow> BoundsReport(IEnumerable<(long Species, long Gender, double Score)> scores) =>
         scores.GroupBy(s => (s.Species, s.Gender)).OrderBy(g => g.Key.Species).ThenBy(g => g.Key.Gender)
               .Where(g => Scoring.Variants.ContainsKey((int)g.Key.Species))
@@ -3019,6 +3051,7 @@ public sealed partial class State
     /// <summary>Heartbeat update 5: the running client activates a dormant population group (`group` = its 1-based
     /// record index). In a multiplayer game it goes to the host: a guest's game builds every group active from the host's
     /// population message, so the update does nothing there, and it never shows the animals of a group that slept at the start.</summary>
+    // The game does not check the group number and reads past its list: send only a pair GET /admin/spawn lists for the account.
     public void WakeGroup(long account, long populationId, int group)
     {
         using var con = Con(WakeTarget(account));
@@ -3070,6 +3103,7 @@ public sealed partial class State
 
     /// <summary>The launcher saw the game exit that it started for the launch of <paramref name="session"/> (#1970): end the account's open hunt now, with the stale close (the same close, credit and daily judgement; the multiplayer game is left as the timer leaves it).
     /// Only while that launch is still the account's latest: a quick restart's new launch is never ended by the old game's late call. False: no hunt was ended.</summary>
+    // The launcher calls it because the game leaves without a disconnect on a menu quit or closed window; after a disconnect the hunt is already closed and nothing happens (`none`).
     public bool EndHunt(long account, string session)
     {
         using var con = Con(account);
@@ -3137,6 +3171,7 @@ public sealed partial class State
 
     /// <summary>The world box (left, top, right, bottom: x and z) of a reserve's map picture: the facts file's `reserves[].map`; a reserve without one is the square around its starts
     /// with 10% left free on each side.</summary>
+    // The picture is not cut to that square, so there the starts are right only relative to each other: add a `map` box to the facts file.
     (double Left, double Top, double Right, double Bottom) MapBox(long reserve, List<JsonObject> starts)
     {
         if (facts.Map(reserve) is [var l0, var t0, var r0, var b0])
@@ -3281,6 +3316,7 @@ public sealed partial class State
     internal static long EquippedCount(Db con) => Convert.ToInt64(con.Scalar("SELECT COUNT(*) FROM items WHERE account_id = $a AND slot NOT IN (0, ?)", PLACED_SLOT));
 
     /// <summary>One line for a write of the equipped slots that is not a launch's loadout (#932): the account, where the write came from (`inventory-save`, `move`, `restore`) and how many items are equipped after it. No item, no handle.</summary>
+    // With `loadout applied at start`, these lines trace a report of equipment that changed by itself to the save, the game's move or the restore.
     internal static void LogEquipped(Db con, string source) =>
         Console.WriteLine($"equipped set changed: account {con.Account} source {source} items {EquippedCount(con)}");
 
@@ -3431,6 +3467,7 @@ public sealed partial class State
 
     /// <summary>At every hunt's start: the free copy of each free item (<see cref="Facts.FreeItems"/>, the water bottle) is filled to a full stack, the item's stack size (a fuller one is not lowered);
     /// an account with no copy gets one in the lodge. The free copy is the account's oldest (the start kit's, or a restored account's first, the one the original refilled); the others (bought) are left as they are.</summary>
+    // The one non-ammunition refill, because the store text promises it: "All players get 3 bottles free, every hunt."
     void RefillFreeItems(Db con)
     {
         foreach (var id in facts.FreeItems())
@@ -3493,6 +3530,7 @@ public sealed partial class State
 
     /// <summary>The combination slots of a built ammunition (#1680): the game's page treats an empty list as "fits every ammunition slot of the weapon", so a shell was offered in a combination gun's rifle slot. The list of a
     /// combination gun's ammunition (a sample weapon with `usesCombinationSlots`) is copied from the defined ammunition of the same catalogue sub-category that fits the same weapon (a real, equal sub-category; the install-only catalogue has none, and then the list stays empty).</summary>
+    // E.g. the 16 GA slug, a combination gun's ammunition that the install's sample lacks.
     JsonArray CombinationSlots(long ammo)
     {
         if (!IsAmmo(ammo))
@@ -3526,6 +3564,7 @@ public sealed partial class State
 
     /// <summary>Moves every ammunition stack of the account that sits beside a weapon or barrel it does not fit (<see cref="Misfits"/>, anywhere on the account, not only what the request moved) to the lodge (slot 0), whole, inside the account's transaction,
     /// after an inventory save or a heartbeat's item move (#1680). One console line per stack: account, slot and item id.</summary>
+    // A running game shows the parked stack where it was until its next connect, so the same line can repeat.
     void ParkMisfits(Db con)
     {
         foreach (var m in Misfits(con))
@@ -3617,6 +3656,7 @@ public sealed partial class State
 
     /// <summary>How long after its last heartbeat a hunt closed for silence (<see cref="SilentClose"/>) keeps its account out of <see cref="DeleteEmptyAmmo"/>: a chosen limit for how long a game may sleep
     /// and still wake, as <c>Heartbeat</c> itself reopens such a hunt at any age.</summary>
+    // Accepted risk: a game suspended over a week that wakes puts rounds back into a deleted box, or they are charged to the item that took the box's number.
     const int ReopenDays = 7;
 
     /// <summary>`admin empty-ammo` (#1746): the ammunition rows with 0 rounds that are a <see cref="SpareRow"/>, wherever they sit, for every account (or `only`): the rows <see cref="DropUsedUp"/> would delete at the
@@ -3625,6 +3665,8 @@ public sealed partial class State
     /// transaction, and one JSON line per row, `{account, guid, item, slot, metadata, units, purchase}` (its payment row, null without one), is written to <paramref name="undo"/> and flushed BEFORE the commit (the
     /// record <see cref="RestoreEmptyAmmo"/> undoes the step with); a second run finds none. The returned lines are those lines and then a total line `{rows, accounts, openHunts, items: [{item, name, rows}], applied}`
     /// (`openHunts`: the accounts skipped).</summary>
+    // Many skips are no failure: a hunt is also closed for silence when the launcher sees the game exit or a new start replaces it; the next connect removes their boxes, no second stop needed.
+    // Rows below 0 (an older version's; the game reads -1 as unlimited) are left: their next use sets 0 and a quantity-0 report then deletes a spare one.
     public List<string> DeleteEmptyAmmo(bool apply, long? only = null, TextWriter? undo = null)
     {
         if (apply && undo is null) throw new ArgumentException("--apply needs a file for the undo record", nameof(undo));
@@ -3679,6 +3721,7 @@ public sealed partial class State
 
     /// <summary>`admin empty-ammo --restore <file>`: gives back what <see cref="DeleteEmptyAmmo"/> recorded, each row (and its payment) under its old guid. A row whose guid the account holds again, or whose account is gone,
     /// is skipped and counted, so a second run restores none. Without `apply` it only counts. One transaction per account. Returns `{restored, skipped, applied}` as one line.</summary>
+    // To undo for real: restore with this version's image, then start the older server: this one deletes the rows again at the next connect. A number given to a new item meanwhile is skipped.
     public string RestoreEmptyAmmo(IEnumerable<string> undoLines, bool apply)
     {
         var (restored, skipped) = (0, 0);
@@ -3714,6 +3757,7 @@ public sealed partial class State
     /// times as stored: the record <see cref="RestoreEmptyHunts"/> undoes the step with. Without `apply` nothing is written and no write lock is taken; `apply` needs <paramref name="undo"/>, to which each account's lines are written
     /// and flushed inside its transaction BEFORE the commit, so a run that stops half way leaves the record of every account it changed (and, at worst, lines of one it did not: a restore skips a hunt that is not in the state the
     /// step makes). Each account is one transaction that reads its hunts again; a second run finds none. An open hunt is left to the timer. The returned lines are the same lines and then a total line `{hunts, accounts, hoursRemoved, applied}`.</summary>
+    // No recount on purpose: the hunterscore counts kills and pickups, not hours, and referral hours already count such a hunt as 0.
     public List<string> EmptyNoHeartbeatHunts(bool apply, long? only = null, TextWriter? undo = null)
     {
         if (apply && undo is null) throw new ArgumentException("--apply needs a file for the undo record", nameof(undo));
@@ -3827,6 +3871,8 @@ public sealed partial class State
 
     /// <summary>The coat number a harvest is stored with: the spawn's, except where the game's own layer table reports a wrong one (#1952), which its base texture corrects: the Dall sheep's normal look (`dall_sheep_dif.dds`) is
     /// coat 0 and the look with no texture name 1 (the game swaps them); the wild boar's tset4 look is coat 3 (the game gives it tset2's 1). A sighting has no base texture and keeps the game's number; stored harvests are not migrated.</summary>
+    // The Dall sheep direction is from the game's files, not checked in a game: check it first if coats look swapped. Sighting checks (hit ammunition, mission coats, challenges) read the game's number; no verdict differs today (0 and 1 are
+    // in one list of the Halloween event), but an event list separating them would judge a credited multiplayer harvest differently at harvest time and later. A launcher patch of the game's coat rows, like the hare's (#1018), would fix sightings too.
     static JsonNode? CoatOf(JsonObject e3, JsonObject spawn) => (Py.IsNum(e3["extended_species"]) ? Py.L(e3["extended_species"]) : -1, e3["base_texture"] is JsonValue t && t.TryGetValue<string>(out var name) ? name.ToLowerInvariant() : null) switch
     {
         (41, "dall_sheep_dif.dds") => 0,
@@ -4104,6 +4150,7 @@ public sealed partial class State
                                           DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
         // The original showed 0 for a bird of the A/G species shot on the ground; the game sends a value all the same (#1108).
         var lastState = hits.LastOrDefault()?["animal_state"];
+        // The game does not apply that rule, so it is applied as the page is made. Turkey and wood grouse are not in it, a kill with no recorded hit or state keeps the value, and missions still read the value sent.
         var groundBird = Py.IsNum(page["species"]) && Scoring.BIRDS_AG.Contains((int)Py.L(page["species"])) && Py.IsNum(lastState) && !Scoring.InFlying(lastState);
         return new JsonObject
         {

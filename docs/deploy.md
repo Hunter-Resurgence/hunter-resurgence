@@ -224,6 +224,7 @@ While the server is replaced, the game and the website are unanswered. A start *
 - The run is green.
 - `https://<domain>/` opens, and the in-game page works. The game's browser and Cloudflare can keep a file of that page for up to 4 hours after the change (`client.js`, `client.css` and `libs.css` get a new address when they change).
 - The run's summary has the **roll-out record** 3 to 4 minutes after the roll-out: how it ended, the gap without answers, the hunts running and cut, and when answers were fast again.
+- **Did the deploy change what a hunt pays, or how animals behave?** Add a marker, so that its effect can be seen in the statistics: `admin stats-marker add <date> <kind> "<title>"` ([Statistics over time](server.md#statistics-over-time)).
 
 ### The roll-out's record
 

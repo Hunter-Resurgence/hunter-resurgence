@@ -94,6 +94,7 @@ public static class PageTextsTool
         Todo(dir, output);
     }
 
+    // A page text the original left identical to the English on purpose (a name, "OK") stays listed until the translator puts the same text into `<lang>.mt.json`.
     static void Todo(string dir, TextWriter output)
     {
         var english = MissionTexts.ReadFile(Path.Combine(dir, MissionTextsTool.English));

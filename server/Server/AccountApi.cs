@@ -583,6 +583,7 @@ public static class AccountApi
                              + "`banner` and `background` the names of the event's picture slots). Otherwise `{event: null}`. Optional query `lang`: the mission texts in that language (`fr`, `pt-BR`), English where it has none.")
             .Produces(200, contentType: "application/json");
 
+        // under /account/ because the website's own pages use /competitions
         group.MapGet("/competitions", (HttpContext ctx) => Account(ctx) is { } account
                 ? Json(200, state.CompetitionsList(account, Lang(ctx)))
                 : Refuse(401, "signed_out", "Sign in first."))

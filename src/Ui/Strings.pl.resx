@@ -28,7 +28,9 @@
   <data name="Menu.GetEms" xml:space="preserve"><value>KUP EM$</value></data>
   <data name="Menu.News" xml:space="preserve"><value>AKTUALNOŚCI</value></data>
   <data name="Menu.Competitions" xml:space="preserve"><value>KONKURSY</value></data>
-  <data name="Menu.Leaderboards" xml:space="preserve"><value>RANKINGI</value></data>
+  <data name="Menu.Rankings" xml:space="preserve"><value>RANKINGI</value></data>
+  <data name="Menu.Leaderboards" xml:space="preserve"><value>WSZYSTKIE RANKINGI</value></data>
+  <data name="Menu.Statistics" xml:space="preserve"><value>STATYSTYKI</value></data>
   <data name="Menu.Missions" xml:space="preserve"><value>MISJE</value></data>
   <data name="Feed.LatestNews" xml:space="preserve"><value>NAJNOWSZE AKTUALNOŚCI</value></data>
   <data name="Feed.News" xml:space="preserve"><value>AKTUALNOŚCI</value></data>
@@ -2697,4 +2699,123 @@ Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
   <data name="Events.Coat.royal" xml:space="preserve"><value>Królewski</value></data>
   <data name="Events.Coat.common" xml:space="preserve"><value>Zwykły</value></data>
   <data name="Events.Coat.clarice" xml:space="preserve"><value>Umaszczenie Clarice</value></data>
+  <data name="Hs.LatestUp" xml:space="preserve"><value>Najnowszy wynik: {0}. gm$ na godzinę w górę o {1}%</value></data>
+  <data name="Hs.LatestDown" xml:space="preserve"><value>Najnowszy wynik: {0}. gm$ na godzinę w dół o {1}%</value></data>
+  <data name="Hs.LatestSteady" xml:space="preserve"><value>Najnowszy wynik: {0}. gm$ na godzinę bez zmian</value></data>
+  <data name="Hs.Ask" xml:space="preserve"><value>Gdzie teraz warto polować?</value></data>
+  <data name="Hs.ListOf" xml:space="preserve"><value>Lista</value></data>
+  <data name="Hs.Ranking" xml:space="preserve"><value>Ranking</value></data>
+  <data name="Hs.Unit" xml:space="preserve"><value>gm$ na godzinę, ostatnie 7 pełnych dni, bez premii</value></data>
+  <data name="Hs.Whole" xml:space="preserve"><value>Cały serwer</value></data>
+  <data name="Hs.Find" xml:space="preserve"><value>Znajdź gatunek</value></data>
+  <data name="Hs.ShowAll" xml:space="preserve"><value>Pokaż wszystkie ({0})</value></data>
+  <data name="Hs.NoSpecies" xml:space="preserve"><value>Nie ma gatunku o tej nazwie.</value></data>
+  <data name="Hs.ShowAllSpecies" xml:space="preserve"><value>Pokaż wszystkie gatunki</value></data>
+  <data name="Hs.Steady" xml:space="preserve"><value>bez zmian</value></data>
+  <data name="Hs.Up" xml:space="preserve"><value>w górę o {0}%</value></data>
+  <data name="Hs.Down" xml:space="preserve"><value>w dół o {0}%</value></data>
+  <data name="Hs.UpBy" xml:space="preserve"><value>w górę o {0}</value></data>
+  <data name="Hs.DownBy" xml:space="preserve"><value>w dół o {0}</value></data>
+  <data name="Hs.TooFew" xml:space="preserve"><value>za mało myśliwych</value></data>
+  <data name="Hs.BackList" xml:space="preserve"><value>Wróć do listy</value></data>
+  <data name="Hs.BackTimeline" xml:space="preserve"><value>Wróć do osi czasu</value></data>
+  <data name="Hs.AllSpecies" xml:space="preserve"><value>Wszystkie gatunki</value></data>
+  <data name="Hs.AllReserves" xml:space="preserve"><value>Wszystkie rezerwaty</value></data>
+  <data name="Hs.Figure" xml:space="preserve"><value>Liczba</value></data>
+  <data name="Hs.FigPaid" xml:space="preserve"><value>gm$ na godzinę, z premią</value></data>
+  <data name="Hs.Days" xml:space="preserve"><value>Dni</value></data>
+  <data name="Hs.NDays" xml:space="preserve"><value>{0} dni</value></data>
+  <data name="Hs.SinceOpening" xml:space="preserve"><value>Od otwarcia</value></data>
+  <data name="Hs.FromDate" xml:space="preserve"><value>od {0}</value></data>
+  <data name="Hs.PerDay" xml:space="preserve"><value>{0} dziennie</value></data>
+  <data name="Hs.WeekNone" xml:space="preserve"><value>W ostatnich 7 pełnych dniach za mało myśliwych, by podać liczbę.</value></data>
+  <data name="Hs.WeekNoBefore" xml:space="preserve"><value>Teraz {0}. Tydzień wcześniej za mało myśliwych, by porównać.</value></data>
+  <data name="Hs.WeekSteady" xml:space="preserve"><value>Teraz {0}, {1}, tydzień wcześniej {2}</value></data>
+  <data name="Hs.WeekMoved" xml:space="preserve"><value>Teraz {0}, {1} wobec {2} tydzień wcześniej</value></data>
+  <data name="Hs.Bonus" xml:space="preserve"><value>Premia</value></data>
+  <data name="Hs.Sale" xml:space="preserve"><value>Wyprzedaż</value></data>
+  <data name="Hs.Weekend" xml:space="preserve"><value>Weekend</value></data>
+  <data name="Hs.TodaySoFar" xml:space="preserve"><value>Dziś do tej pory</value></data>
+  <data name="Hs.Fewer5" xml:space="preserve"><value>mniej niż 5 myśliwych</value></data>
+  <data name="Hs.Average" xml:space="preserve"><value>Średnia</value></data>
+  <data name="Hs.MedianLine" xml:space="preserve"><value>Mediana: połowa myśliwych zarabia mniej</value></data>
+  <data name="Hs.WithBonus" xml:space="preserve"><value>Z premią</value></data>
+  <data name="Hs.WithoutBonus" xml:space="preserve"><value>Bez premii</value></data>
+  <data name="Hs.Median" xml:space="preserve"><value>Mediana</value></data>
+  <data name="Hs.NoneHere" xml:space="preserve"><value>Za mało tu myśliwych.</value></data>
+  <data name="Hs.TryAllReserves" xml:space="preserve"><value>Spróbuj we wszystkich rezerwatach.</value></data>
+  <data name="Hs.Before" xml:space="preserve"><value>7 dni przed</value></data>
+  <data name="Hs.After" xml:space="preserve"><value>7 dni po</value></data>
+  <data name="Hs.OnlyDay" xml:space="preserve"><value>tylko 1 dzień</value></data>
+  <data name="Hs.OnlyDays" xml:space="preserve"><value>tylko {0} dni</value></data>
+  <data name="Hs.DaysFew" xml:space="preserve"><value>dni z mniej niż 5 myśliwymi</value></data>
+  <data name="Hs.NotKnown" xml:space="preserve"><value>nieznane</value></data>
+  <data name="Hs.Early1" xml:space="preserve"><value>za wcześnie, by ocenić: jeszcze 1 dzień</value></data>
+  <data name="Hs.Early" xml:space="preserve"><value>za wcześnie, by ocenić: jeszcze {0} dni</value></data>
+  <data name="Hs.OnlyBefore1" xml:space="preserve"><value>tylko 1 dzień wcześniej</value></data>
+  <data name="Hs.OnlyBefore" xml:space="preserve"><value>tylko {0} dni wcześniej</value></data>
+  <data name="Hs.NotKnownDays" xml:space="preserve"><value>nieznane: dni z mniej niż 5 myśliwymi</value></data>
+  <data name="Hs.ReadDay" xml:space="preserve"><value>Strzałkami odczytasz dzień</value></data>
+  <data name="Hs.NotOver" xml:space="preserve"><value>Jeszcze trwa</value></data>
+  <data name="Hs.HiddenDay" xml:space="preserve"><value>Ukryte: mniej niż 5 myśliwych</value></data>
+  <data name="Hs.ChartLabel" xml:space="preserve"><value>Wykres, jeden punkt na dzień</value></data>
+  <data name="Hs.Sum" xml:space="preserve"><value>Wykres liniowy: {0}, {1}, jeden punkt na dzień od {2} do {3}.</value></data>
+  <data name="Hs.SumRange" xml:space="preserve"><value>Najmniej: {0} dnia {1}. Najwięcej: {2} dnia {3}.</value></data>
+  <data name="Hs.SumNone" xml:space="preserve"><value>Żaden dzień nie ma 5 ani więcej myśliwych.</value></data>
+  <data name="Hs.SumHidden" xml:space="preserve"><value>Dni z mniej niż 5 myśliwymi są ukryte.</value></data>
+  <data name="Hs.SumChanges" xml:space="preserve"><value>Zaznaczone zmiany: {0}.</value></data>
+  <data name="Hs.SpeciesAt" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="Hs.Compare" xml:space="preserve"><value>Porównaj 7 dni przed i po zmianie {0}. {1}: {2}, {3}</value></data>
+  <data name="Hs.Cluster" xml:space="preserve"><value>Zmiany {0}: otwórz listę</value></data>
+  <data name="Hs.Changed" xml:space="preserve"><value>Co się zmieniło</value></data>
+  <data name="Hs.Caveat" xml:space="preserve"><value>Różnica nie dowodzi, że spowodowała ją zmiana.</value></data>
+  <data name="Hs.Change" xml:space="preserve"><value>Zmiana</value></data>
+  <data name="Hs.Difference" xml:space="preserve"><value>Różnica</value></data>
+  <data name="Hs.OnlyWhere" xml:space="preserve"><value>tylko {0}</value></data>
+  <data name="Hs.Kind.payout" xml:space="preserve"><value>Wypłaty</value></data>
+  <data name="Hs.Kind.behaviour" xml:space="preserve"><value>Zwierzęta</value></data>
+  <data name="Hs.Kind.missions" xml:space="preserve"><value>Misje</value></data>
+  <data name="Hs.Kind.store" xml:space="preserve"><value>Sklep</value></data>
+  <data name="Hs.Kind.other" xml:space="preserve"><value>Inne</value></data>
+  <data name="Hs.PayBest" xml:space="preserve"><value>Gatunki, które płacą tu najlepiej</value></data>
+  <data name="Hs.AllDays" xml:space="preserve"><value>Wszystkie dni w tabeli</value></data>
+  <data name="Hs.Day" xml:space="preserve"><value>Dzień</value></data>
+  <data name="Hs.NoBonus" xml:space="preserve"><value>Brak</value></data>
+  <data name="Hs.PrevNext" xml:space="preserve"><value>Poprzedni i następny</value></data>
+  <data name="Hs.When" xml:space="preserve"><value>Kiedy się poluje</value></data>
+  <data name="Hs.Busiest" xml:space="preserve"><value>Największy ruch: {0}</value></data>
+  <data name="Hs.HeatSlot" xml:space="preserve"><value>{0}, od {1} do {2}</value></data>
+  <data name="Hs.HeatRead" xml:space="preserve"><value>{0}: {1} godzin polowania</value></data>
+  <data name="Hs.HeatHidden" xml:space="preserve"><value>{0}: mniej niż 5 myśliwych</value></data>
+  <data name="Hs.Few" xml:space="preserve"><value>Mało godzin polowania</value></data>
+  <data name="Hs.Many" xml:space="preserve"><value>Dużo</value></data>
+  <data name="Hs.Zone" xml:space="preserve"><value>Godziny w twojej strefie czasowej ({0})</value></data>
+  <data name="Hs.HeatLabel" xml:space="preserve"><value>Godziny polowania według dnia tygodnia i godziny. {0}. Strzałkami odczytasz godzinę.</value></data>
+  <data name="Hs.AllFigures" xml:space="preserve"><value>Wszystkie liczby od otwarcia</value></data>
+  <data name="Hs.TableOf" xml:space="preserve"><value>Tabela</value></data>
+  <data name="Hs.SortBy" xml:space="preserve"><value>Sortuj według</value></data>
+  <data name="Hs.Shares" xml:space="preserve"><value>Na które gatunki poluje się najczęściej</value></data>
+  <data name="Hs.ShareJust" xml:space="preserve"><value>{0} jest teraz na pierwszym miejscu, tuż przed: {1}.</value></data>
+  <data name="Hs.ShareAhead" xml:space="preserve"><value>{0} jest teraz na pierwszym miejscu, przed: {1}.</value></data>
+  <data name="Hs.AllSteady" xml:space="preserve"><value>Cała szóstka bez zmian.</value></data>
+  <data name="Hs.Moved" xml:space="preserve"><value>Największa zmiana: {0}, {1} wobec {2}% tydzień wcześniej.</value></data>
+  <data name="Hs.ShareRead" xml:space="preserve"><value>Udział we wszystkich upolowanych zwierzętach, {0}. Pozostałe gatunki ({1}) razem: {2}%.</value></data>
+  <data name="Hs.LastWeek" xml:space="preserve"><value>ostatnie 7 pełnych dni</value></data>
+  <data name="Hs.ShareChart" xml:space="preserve"><value>Udział we wszystkich upolowanych zwierzętach dzień po dniu</value></data>
+  <data name="Hs.Today" xml:space="preserve"><value>Dziś</value></data>
+  <data name="Hs.Rare" xml:space="preserve"><value>Rzadkie umaszczenia i najlepsze trofea, tydzień po tygodniu</value></data>
+  <data name="Hs.RareFind" xml:space="preserve"><value>{0}: najwięcej rzadkich umaszczeń w {1} pełnych tygodniach. Najlepszy tydzień wszystkich {2} gatunków razem zaczął się {3}, z wynikiem {4}.</value></data>
+  <data name="Hs.TopFind" xml:space="preserve"><value>{0}: najwięcej najlepszych trofeów w {1} pełnych tygodniach. Najlepszy tydzień wszystkich {2} gatunków razem zaczął się {3}, z wynikiem {4}.</value></data>
+  <data name="Hs.Show" xml:space="preserve"><value>Pokaż</value></data>
+  <data name="Hs.RareMode" xml:space="preserve"><value>Rzadkie odmiany umaszczenia</value></data>
+  <data name="Hs.TopMode" xml:space="preserve"><value>Trofea z najwyższym wynikiem</value></data>
+  <data name="Hs.SumCol" xml:space="preserve"><value>Suma</value></data>
+  <data name="Hs.RareNote" xml:space="preserve"><value>Tygodnie według pierwszego dnia. Linia przerywana: jeszcze trwa, nie wliczony do sumy.</value></data>
+  <data name="Hs.Newcomers" xml:space="preserve"><value>Nowi i powracający myśliwi, dzień po dniu</value></data>
+  <data name="Hs.NewFind" xml:space="preserve"><value>Teraz {0} na 100 myśliwych w ciągu dnia to nowi. Na początku tych 30 dni było to {1} na 100.</value></data>
+  <data name="Hs.NewRead" xml:space="preserve"><value>Ostatnie 7 pełnych dni: dziennie {0} nowych i {1} powracających.</value></data>
+  <data name="Hs.New" xml:space="preserve"><value>Nowi</value></data>
+  <data name="Hs.Returning" xml:space="preserve"><value>Powracający</value></data>
+  <data name="Hs.NewDay" xml:space="preserve"><value>{0}: nowi {1}, powracający {2}</value></data>
+  <data name="Hs.NewChart" xml:space="preserve"><value>Nowi i powracający myśliwi dzień po dniu</value></data>
 </root>

@@ -4,6 +4,9 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// move for that death, so the body refused for ever. The call in the death function that sends the death is pointed at a routine in a page of the game's memory. It sends the same death; only when that is
 /// refused and it is a fall to the left, to the right or out of the lying pose does it ask for the running death, and when that is refused too, for the animal to stand up, after which the next tick's death
 /// is taken. An accepted death goes as before. Every value is checked before anything is written.
+/// The five: a feral goat going down or resting, a bighorn sheep, Dall sheep or ibex resting (they take the running death), a wolf lying or sitting (it stands up first and falls a few seconds later).
+/// Each game runs the fix for its own copy and sends nothing: an animal the host kills stays stuck when only a guest has the fix, and that guest's copy keeps falling.
+/// Another player's copy can be in another pose than the shooter saw, so a copy of any species that refuses those deaths takes the substitute. A wolf that is asked for the running death itself stays as it is.
 #[derive(Debug, Clone, Copy)]
 pub struct StuckDeath {
     /// Offset from the image base of the call of `do_act` in the death function, replaced by a call of the routine.

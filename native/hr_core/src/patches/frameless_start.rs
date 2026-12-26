@@ -3,6 +3,7 @@ use crate::game::{Game, Outcome, check_all, h};
 /// At a Borderless start the game's window used to start with the framed style, which Windows limits to about the desktop plus its frame, so the device started 9 rows short and was reset once the window was made monitor-sized (#1650, #1689).
 /// The window style the game passes at the two places of its start-up code that size and create its window is changed from the framed style to a popup style (the other style flags stay); the full-screen branch is not touched.
 /// Every value is checked before anything is written; a refused second write leaves a window that is created framed as today.
+/// The game's own resize also appears to leave a quarter-size screen effect at the old size: a shaded band along the bottom edge, which goes away without the resize (Direct3D 9 and DXVK alike).
 #[derive(Debug, Clone, Copy)]
 pub struct FramelessStart {
     /// The bytes written, in order: the offset from the image base and the new bytes as hex (each lies inside a check). Nothing is relocated.

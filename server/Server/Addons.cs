@@ -1,5 +1,6 @@
 // Add-ons (facts `addons`, docs/server.md#add-on-animals): animals beyond the original game's that a player can switch off for his hunts. What is on offer (settings `addons`), the player's switches, what a launch reports of its game,
 // the set a hunt's first connect decides, and what a game that cannot load an add-on's animal is spared. The species' entries in the connect reply's lists: ClientSpecies.cs (AddAddonSpecies).
+// The game reads a content file once, at its start, so a change of a switch counts only from the game's next start.
 using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;

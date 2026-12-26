@@ -3,6 +3,7 @@
 // session concerned (never a game token) and answers to its own setting (`revoke`, `alert`, `off`) and to a circuit breaker: more than 5 different accounts an hour on one rule means the rule is wrong, not the players,
 // so it only alerts from then on. The middleware of ServerApp calls Before (every request that carries the cookie) and Refused (a 429 answered to it). It also watches the launcher's device key (DeviceKeys: 🔑, rule E) and the
 // game's launches (GameUse: 🎮, two runs of one account at once), which only alert.
+// A locked account's session is not found, as a banned one's is not: no rule fires or alerts on it, and the guard's 401 never stands in for the route's own `locked` answer.
 using System.Net;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -158,14 +159,14 @@ public sealed class SessionGuard(Store store, Func<long> now)
         bool DataEndpoint = true, bool Navigation = false, string? Bound = null, bool Data = false);
 
     /// <summary>The paths of the data routes (what a browser never asks the server for; its own routes are exempt): `/hunters/*` but the organ pictures, `/leaderboards/*`, `/account/*`, `/catalog/*`,
-    /// `/stats/hunting`, `/auth/me`, `/auth/launch`, `/auth/lodge_join` and `/auth/species_content`. The three content routes are data routes too while `content_sign_in` is on (<see cref="ContentApi.SessionGuarded"/>).</summary>
+    /// `/stats/hunting/*`, `/auth/me`, `/auth/launch`, `/auth/lodge_join` and `/auth/species_content`. The three content routes are data routes too while `content_sign_in` is on (<see cref="ContentApi.SessionGuarded"/>).</summary>
     public static bool IsDataRoute(string path)
     {
         path = path.TrimEnd('/');  // routing takes `/auth/me/` for `/auth/me`
         static bool Under(string path, string root) => path.StartsWith(root, StringComparison.OrdinalIgnoreCase) && (path.Length == root.Length || path[root.Length] == '/');
         return Under(path, "/hunters") ? !path.StartsWith("/hunters/_organs/", StringComparison.OrdinalIgnoreCase)
             : Under(path, "/leaderboards") || Under(path, "/account") || Under(path, "/catalog")
-              || path.Equals("/stats/hunting", StringComparison.OrdinalIgnoreCase) || path.Equals("/auth/me", StringComparison.OrdinalIgnoreCase)
+              || Under(path, "/stats/hunting") || path.Equals("/auth/me", StringComparison.OrdinalIgnoreCase)
               || path.Equals("/auth/launch", StringComparison.OrdinalIgnoreCase) || path.Equals("/auth/lodge_join", StringComparison.OrdinalIgnoreCase) || path.Equals("/auth/species_content", StringComparison.OrdinalIgnoreCase);
     }
 

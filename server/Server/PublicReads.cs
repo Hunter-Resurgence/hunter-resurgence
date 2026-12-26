@@ -73,7 +73,9 @@ public sealed partial class State
     bool HuntAlive(Db con) =>
         con.Scalar("SELECT 1 FROM expeditions WHERE account_id = $a AND end_ts IS NULL AND COALESCE(last_seen, start_ts) >= ?", SilenceCut(Clock(), HEARTBEAT_TIMEOUT)) is not null;
 
-    /// <summary>Why the player cannot rename himself now (#1268): `banned`, `hunt` (a hunt of his is open and had a heartbeat lately: the game holds the handle) or `claim` (his archive claim, or a backup zip he sent, waits for the operator: the decision may give him another name); null when nothing blocks it.</summary>
+    /// <summary>Why the player cannot rename himself now (#1268): `banned`, `hunt` (a hunt of his is open and had a heartbeat lately: the game holds the handle) or `claim` (his archive claim, or a backup zip he sent, waits for the operator: the decision may give him another name); null when nothing blocks it.
+    /// A rename waits for the end of a hunt because the game was started with the old name and shows it until its next connect. Outside a hunt it is allowed with the game open: tokens name the account by id, so the running game
+    /// carries on, and the lodge needs no block.</summary>
     public string? RenameBlock(long account)
     {
         using var con = Store.Open(account);
@@ -658,7 +660,8 @@ public sealed partial class State
     }
 
     /// <summary>The in-game pages' catalogue: the keys they read of the application catalogue (species with the permitted ammo of
-    /// each, items, reserves, locations; the missions only when the catalogue has them, their texts in the language `lang` names).</summary>
+    /// each, items, reserves, locations; the missions only when the catalogue has them, their texts in the language `lang` names).
+    /// No bundles here, where an item's derived gm$ price is sent: the game's own store sells bundles for em$ only; the website and the launcher sell them for gm$ too.</summary>
     public byte[] ClientApplicationReply(string? lang = null)
     {
         lang = MissionTexts.Code(lang);  // the request's language, read once: each of the thousands of texts asks for it again

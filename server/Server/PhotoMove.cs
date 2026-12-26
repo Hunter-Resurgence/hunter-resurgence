@@ -310,7 +310,7 @@ public static class PhotoMove
             foreach (var p in sample.Lines) Line($"  {p}");
         }
 
-        // counts only what the store lists: not *.tmp, *.part, loose files or folders that are no account number, so 0 does not make `rm -rf` of the folder safe
+        // Only what the disk store lists: *.tmp, *.part, folders that are no account and loose files are not counted, so 0 left is no proof that the folder is empty.
         (long Files, long Bytes) Remaining()
         {
             long files = 0, bytes = 0;

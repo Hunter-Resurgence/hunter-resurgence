@@ -1,6 +1,6 @@
 // What the server knew and decided when it judged a hit, a miss and a kill (#1965): recorded next to the raw event rows, never read back to judge, score or pay.
 // The hit and miss are stored in `hit_context` by their event row id, the kill in `kills.context`; both come from the one animal builder (<see cref="AnimalContext"/>).
-// The shapes are documented in docs/server.md, "What a kill and its hits recorded". A key with no value is left out: absent means none, unknown or no rule.
+// `admin kill <account> <kill>` prints them. A key with no value is left out: absent means none, unknown or no rule.
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
@@ -15,7 +15,8 @@ public sealed partial class State
 
     /// <summary>What <see cref="StoreHarvest"/> scored and paid for a kill, for <see cref="RecordKill"/>: the score text of update 6, the css before the bonus (`BaseCss`) and as paid, the bonus multiplier and its period row (events_log id, null: none),
     /// the gm$ the harvest should pay without the bonus (`BaseGm`) and with it (`Due`), the gm$ the wallet took (`Paid`: 0 when the amount is not above 0 or the wallet refused it), the wallet row of that payment (null: none paid), the launcher and client version
-    /// of the hunt it was made in, and the version of the settings the pay was decided under (<see cref="GmAt"/>).</summary>
+    /// of the hunt it was made in, and the version of the settings the pay was decided under (<see cref="GmAt"/>).
+    /// `Due` is negative for a score under the variant's minimum, as the rating is not clamped; the wallet then takes nothing.</summary>
     public sealed record KillOutcome(KillInputs Inputs, bool Disqualified, Unethical? Why, JsonNode? Score, string? Type, string ScoreText, double Css, double Multiplier, long? BonusEvent, long BaseGm, long Due, long Paid, long? Wallet, string? Launcher, string? Client, string? Settings);
 
     /// <summary>Records what a kill was judged and paid by (<see cref="StoreHarvest"/> calls it with its kill, inside the heartbeat's transaction).</summary>
@@ -135,7 +136,8 @@ public sealed partial class State
 
     /// <summary>Stores the context of a hit (event 1) or a miss (event 21) the heartbeat has just stored, in `hit_context` under its event row id. A hit: the sighting it was matched to (always by the animal's `individual` alone: that is the
     /// match the server makes) and whether the hit's population agrees with the sighting's: the hit carries an opaque `population_key` and the sighting a number, so the key is compared with what this account's earlier hits taught
-    /// (the sighting population of the first earlier row with the same key); no earlier row with it, or none with a population: no answer. Then the animal (<see cref="AnimalContext"/>), the verdict of the ammunition rule, the gear, the game, the weapon XP.</summary>
+    /// (the sighting population of the first earlier row with the same key); no earlier row with it, or none with a population: no answer. Then the animal (<see cref="AnimalContext"/>), the verdict of the ammunition rule, the gear, the game, the weapon XP.
+    /// `population_agrees` false is how an animal id reused for another animal shows: the hit carries the old key but was matched to the newer sighting. A hint only, no proof: an earlier row that was itself matched wrongly can mislead it.</summary>
     void RecordHit(Db con, HitJudged j, Games.Game? game)
     {
         var e = j.Hit;

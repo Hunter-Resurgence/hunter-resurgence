@@ -271,6 +271,7 @@ public static class Decisions
     /// <summary>Hourly: a solo-only row whose end and decision are both <see cref="SoloDays"/> old goes. Of a deleted account: its hashes leave the harvests brought before the delete that are
     /// <see cref="HashDays"/> old and neither marked nor left out; <paramref name="keepDays"/> after the delete they leave all of them, and its solo-only row, stored before the delete, goes once its limit
     /// has ended. A player who signed in again is told apart by the times. <paramref name="now"/>: Unix seconds.</summary>
+    // The solo-only row stays until its limit ended so that deleting the account and signing in again cannot end the limit.
     public static void Purge(Store store, long now, int keepDays = SeamSettings.DefaultKeepDays)
     {
         using var con = store.Open();

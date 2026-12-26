@@ -900,6 +900,7 @@ public static class GameApi
     }
 
     /// <summary>The game's answer to a taxidermy: 200 with no body, else the status and `{error}`.</summary>
+    // the game logs only a status outside 200 to 399 for this call, so a 200 without a body is its answer to a success
     static Reply TaxidermyReply(Req r, (int Status, string? Error) outcome) =>
         outcome.Status == 200 ? new(200, [("Content-Type", "text/plain"), .. Cors(r.Header)], [], "state")
         : new(outcome.Status, [("Content-Type", "application/json"), .. Cors(r.Header)], Py.DumpBytes(new JsonObject { ["error"] = outcome.Error }), "state");
@@ -931,7 +932,8 @@ public static class GameApi
 
     /// <summary>The reply for a request without a valid token, in the shape of its host: the web API's error code 5
     /// (token expired, HTTP 200: the web client renews its token and retries), a 401 on the game API v2 and on the game
-    /// server. ponytail: the game server's and the game client's own reply to an expired session is not known; err 1 is a guess.</summary>
+    /// server. ponytail: the game server's and the game client's own reply to an expired session is not known; err 1 is a guess.
+    /// A banned or locked account gets this same reply on purpose: no other refusal the game understands is known.</summary>
     static Reply Denied(Game game, Req r) =>
         r.Host == game.Api ? new(200, JsonAnyOrigin(), "{\"errorCode\": 5, \"message\": \"token expired\"}"u8.ToArray(), "denied")
         : r.Host == game.Apiv2 ? new(401, [("Content-Type", "application/vnd.goa.error"), .. Cors(r.Header)],

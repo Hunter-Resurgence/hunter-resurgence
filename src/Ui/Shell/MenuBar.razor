@@ -35,10 +35,18 @@
         {
             <li><a href="/feed" class="@Active("feed")">@L["Menu.News"]</a></li>
         }
-        @if (SignedIn) { <li><a href="/competitions" class="@Active("competitions")">@L["Menu.Competitions"]</a></li> }
         @if (SignedIn)
         {
-            <li><a href="/leaderboards" class="@Active("leaderboards")">@L["Menu.Leaderboards"]</a></li>
+            @* the list opens on hover, on the button's focus (a tap) and while the keyboard's focus is inside, so it needs no circuit; the narrow website always shows it *@
+            <li class="sub">
+                <button type="button" class="@(Active("competitions") ?? Active("leaderboards"))">@L["Menu.Rankings"] <Icon Name="chevron-down" /></button>
+                <ul>
+                    <li><a href="/competitions" class="@Active("competitions")">@L["Menu.Competitions"]</a></li>
+                    <li><a href="/leaderboards" class="@Active("leaderboards")">@L["Menu.Leaderboards"]</a></li>
+                </ul>
+            </li>
+            @* by its start: a profile's statistics tab has the word in its address too *@
+            <li><a href="/statistics" class="@(Nav.ToBaseRelativePath(Nav.Uri).StartsWith("statistics", StringComparison.OrdinalIgnoreCase) ? "active" : null)">@L["Menu.Statistics"]</a></li>
             <li><a href="/missions/daily" class="@Active("missions")">@L["Menu.Missions"]</a></li>
         }
         @if (!Mode.Launcher)

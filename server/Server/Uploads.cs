@@ -25,6 +25,7 @@ public sealed class Uploads(State state, string dataDir)
     public const double AbandonedSeconds = 30 * 60;
     /// <summary>The settings `upload_account_files` ... `upload_min_free_bytes` (docs/server/restore.md#upload-a-backup-zip) count the zips stored for the operator:
     /// the ones waiting for review and the refused ones kept under refused/. Restored zips do not count.</summary>
+    // A player cannot take back a zip he uploaded: only `review reject` or Delete my data frees room in his quota, so reject old zips or he stays blocked.
     public const int AccountFilesDefault = 3;
     public const long AccountBytesDefault = 1L << 30, TotalBytesDefault = 5L << 30, MinFreeBytesDefault = 10L << 30;
     public int AccountFiles { get; set; } = AccountFilesDefault;
@@ -498,6 +499,8 @@ public sealed class Uploads(State state, string dataDir)
     }
 
     /// <summary>A kept zip waiting for the operator. SteamMatch is information only (the zip's Steam id is the account's verified one), not proof.</summary>
+    // A match is no proof of ownership because anyone who holds the zip can edit the field. The Steam id stands only in the manifest of our own tool, so a zip of any other tool always shows
+    // `steam id does not match`: that is not suspicious.
     public sealed record Pending(long Id, long Account, long Ts, long? UserId, string? Handle, bool SteamMatch, string Note, string Sha);
 
     sealed record Row(long Id, long Account, long Ts, long? UserId, string Note, string Sha);
@@ -540,6 +543,7 @@ public sealed class Uploads(State state, string dataDir)
 
     /// <summary>The operator's approve: the rules above, then the restore (the kept zip stays, the waiting row goes; the player gets a notice and a result).
     /// `keepHandle`: the account keeps the name it has, the operator's choice. A refusal is kept as the zip's note, and the player gets a notice of it once. Status 404: no such id.</summary>
+    // An approve does not copy the database (`import backup` does): the kept zip in `restores/<account id>/` is the way back, so don't delete it from the folder.
     public UploadOutcome Approve(long id, bool keepHandle = false)
     {
         while (true)
@@ -839,6 +843,7 @@ public sealed class Uploads(State state, string dataDir)
     }
 
     /// <summary>An archive is written and the account stays: the operator is told, as the delete may never be tried again.</summary>
+    // It can be a false alarm: a player's delete that arrives while the operator's delete of the same account still runs sends it too, and the line that it was deleted follows.
     public void TellNotDeleted(long account, EvidenceKept? decided)
     {
         if (decided is { Kind: not null } && Store.AccountExists(account) && state.AlertDue(account, "evidence not deleted"))  // another delete may have got in first

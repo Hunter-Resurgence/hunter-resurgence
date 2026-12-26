@@ -115,7 +115,7 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
         return new(HangWatch.Watch(outcome.Resumed ? game.Started() : null, info.FileName, log), outcome.Refused, outcome.CrashRedirected, Tampered, outcome.ExitCode, outcome.Ran);
     }
 
-    /// <summary>Whether the last <see cref="Patch"/> applied all three lodge patches (the join, the mark and the far one): the game then loads a lodge another player's host allows, so a join may say so to the server (<see cref="ILauncherBridge.JoinsLodges"/>). The start that wants the answer (<see cref="LauncherBridge"/>) clears it first and reads it after, on its own thread: a start that does not call <see cref="Patch"/> (another exe) leaves it false.</summary>
+    /// <summary>Whether the last <see cref="Patch"/> applied all three lodge patches (the join, the mark and the far one): the game then loads a lodge another player's host allows, so a join may say so to the server (<see cref="ILauncherBridge.JoinsLodges"/>). The start that wants the answer (<see cref="LauncherBridge"/>) clears it first and reads it after, on its own thread: a start that does not call <see cref="Patch"/> (another exe) leaves it false. The floor, visibility and recount fixes of the lodge are left out on purpose: without them the game still loads another player's lodge.</summary>
     [ThreadStatic] internal static bool LodgePatches;
 
     /// <summary>What the last <see cref="Start"/> or <see cref="StartDirect"/> on this thread adds to the start's line in <c>launcher.log</c>: the patches the player's setting leaves out; empty without any.</summary>

@@ -28,7 +28,9 @@
   <data name="Menu.GetEms" xml:space="preserve"><value>HANKI EM$</value></data>
   <data name="Menu.News" xml:space="preserve"><value>UUTISET</value></data>
   <data name="Menu.Competitions" xml:space="preserve"><value>KILPAILUT</value></data>
+  <data name="Menu.Rankings" xml:space="preserve"><value>SIJOITUKSET</value></data>
   <data name="Menu.Leaderboards" xml:space="preserve"><value>PISTETAULUKOT</value></data>
+  <data name="Menu.Statistics" xml:space="preserve"><value>TILASTOT</value></data>
   <data name="Menu.Missions" xml:space="preserve"><value>TEHTÄVÄT</value></data>
   <data name="Feed.LatestNews" xml:space="preserve"><value>VIIMEISIMMÄT UUTISET</value></data>
   <data name="Feed.News" xml:space="preserve"><value>UUTISET</value></data>
@@ -2697,4 +2699,123 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="Events.Coat.royal" xml:space="preserve"><value>Kuninkaallinen</value></data>
   <data name="Events.Coat.common" xml:space="preserve"><value>Tavallinen</value></data>
   <data name="Events.Coat.clarice" xml:space="preserve"><value>Clarice-turkki</value></data>
+  <data name="Hs.LatestUp" xml:space="preserve"><value>Viimeisin tulos: {0}. gm$ tunnissa nousi {1} %</value></data>
+  <data name="Hs.LatestDown" xml:space="preserve"><value>Viimeisin tulos: {0}. gm$ tunnissa laski {1} %</value></data>
+  <data name="Hs.LatestSteady" xml:space="preserve"><value>Viimeisin tulos: {0}. gm$ tunnissa ennallaan</value></data>
+  <data name="Hs.Ask" xml:space="preserve"><value>Missä nyt kannattaa metsästää?</value></data>
+  <data name="Hs.ListOf" xml:space="preserve"><value>Luettelo</value></data>
+  <data name="Hs.Ranking" xml:space="preserve"><value>Sijoitus</value></data>
+  <data name="Hs.Unit" xml:space="preserve"><value>gm$ tunnissa, 7 viime täyttä päivää, ilman bonusta</value></data>
+  <data name="Hs.Whole" xml:space="preserve"><value>Koko palvelin</value></data>
+  <data name="Hs.Find" xml:space="preserve"><value>Etsi laji</value></data>
+  <data name="Hs.ShowAll" xml:space="preserve"><value>Näytä kaikki {0}</value></data>
+  <data name="Hs.NoSpecies" xml:space="preserve"><value>Sen nimistä lajia ei ole.</value></data>
+  <data name="Hs.ShowAllSpecies" xml:space="preserve"><value>Näytä kaikki lajit</value></data>
+  <data name="Hs.Steady" xml:space="preserve"><value>ennallaan</value></data>
+  <data name="Hs.Up" xml:space="preserve"><value>nousi {0} %</value></data>
+  <data name="Hs.Down" xml:space="preserve"><value>laski {0} %</value></data>
+  <data name="Hs.UpBy" xml:space="preserve"><value>nousi {0}</value></data>
+  <data name="Hs.DownBy" xml:space="preserve"><value>laski {0}</value></data>
+  <data name="Hs.TooFew" xml:space="preserve"><value>liian vähän metsästäjiä</value></data>
+  <data name="Hs.BackList" xml:space="preserve"><value>Takaisin luetteloon</value></data>
+  <data name="Hs.BackTimeline" xml:space="preserve"><value>Takaisin aikajanalle</value></data>
+  <data name="Hs.AllSpecies" xml:space="preserve"><value>Kaikki lajit</value></data>
+  <data name="Hs.AllReserves" xml:space="preserve"><value>Kaikki alueet</value></data>
+  <data name="Hs.Figure" xml:space="preserve"><value>Luku</value></data>
+  <data name="Hs.FigPaid" xml:space="preserve"><value>gm$ tunnissa, bonuksen kanssa</value></data>
+  <data name="Hs.Days" xml:space="preserve"><value>Päivät</value></data>
+  <data name="Hs.NDays" xml:space="preserve"><value>{0} päivää</value></data>
+  <data name="Hs.SinceOpening" xml:space="preserve"><value>Avaamisesta lähtien</value></data>
+  <data name="Hs.FromDate" xml:space="preserve"><value>{0} alkaen</value></data>
+  <data name="Hs.PerDay" xml:space="preserve"><value>{0} päivässä</value></data>
+  <data name="Hs.WeekNone" xml:space="preserve"><value>7 viime täytenä päivänä liian vähän metsästäjiä lukuun.</value></data>
+  <data name="Hs.WeekNoBefore" xml:space="preserve"><value>Nyt {0}. Viikkoa aiemmin liian vähän metsästäjiä vertailuun.</value></data>
+  <data name="Hs.WeekSteady" xml:space="preserve"><value>Nyt {0}, {1}, viikkoa aiemmin {2}</value></data>
+  <data name="Hs.WeekMoved" xml:space="preserve"><value>Nyt {0}, {1}, viikkoa aiemmin {2}</value></data>
+  <data name="Hs.Bonus" xml:space="preserve"><value>Bonus</value></data>
+  <data name="Hs.Sale" xml:space="preserve"><value>Ale</value></data>
+  <data name="Hs.Weekend" xml:space="preserve"><value>Viikonloppu</value></data>
+  <data name="Hs.TodaySoFar" xml:space="preserve"><value>Tänään tähän mennessä</value></data>
+  <data name="Hs.Fewer5" xml:space="preserve"><value>alle 5 metsästäjää</value></data>
+  <data name="Hs.Average" xml:space="preserve"><value>Keskiarvo</value></data>
+  <data name="Hs.MedianLine" xml:space="preserve"><value>Mediaani: puolet metsästäjistä ansaitsee vähemmän</value></data>
+  <data name="Hs.WithBonus" xml:space="preserve"><value>Bonuksen kanssa</value></data>
+  <data name="Hs.WithoutBonus" xml:space="preserve"><value>Ilman bonusta</value></data>
+  <data name="Hs.Median" xml:space="preserve"><value>Mediaani</value></data>
+  <data name="Hs.NoneHere" xml:space="preserve"><value>Täällä on liian vähän metsästäjiä.</value></data>
+  <data name="Hs.TryAllReserves" xml:space="preserve"><value>Kokeile kaikkia alueita.</value></data>
+  <data name="Hs.Before" xml:space="preserve"><value>7 päivää ennen</value></data>
+  <data name="Hs.After" xml:space="preserve"><value>7 päivää jälkeen</value></data>
+  <data name="Hs.OnlyDay" xml:space="preserve"><value>vain 1 päivä</value></data>
+  <data name="Hs.OnlyDays" xml:space="preserve"><value>vain {0} päivää</value></data>
+  <data name="Hs.DaysFew" xml:space="preserve"><value>päivät, joina alle 5 metsästäjää</value></data>
+  <data name="Hs.NotKnown" xml:space="preserve"><value>ei tiedossa</value></data>
+  <data name="Hs.Early1" xml:space="preserve"><value>liian aikaista sanoa: vielä 1 päivä</value></data>
+  <data name="Hs.Early" xml:space="preserve"><value>liian aikaista sanoa: vielä {0} päivää</value></data>
+  <data name="Hs.OnlyBefore1" xml:space="preserve"><value>vain 1 päivä ennen sitä</value></data>
+  <data name="Hs.OnlyBefore" xml:space="preserve"><value>vain {0} päivää ennen sitä</value></data>
+  <data name="Hs.NotKnownDays" xml:space="preserve"><value>ei tiedossa: päiviä, joina alle 5 metsästäjää</value></data>
+  <data name="Hs.ReadDay" xml:space="preserve"><value>Lue päivä nuolinäppäimillä</value></data>
+  <data name="Hs.NotOver" xml:space="preserve"><value>Ei vielä päättynyt</value></data>
+  <data name="Hs.HiddenDay" xml:space="preserve"><value>Piilotettu: alle 5 metsästäjää</value></data>
+  <data name="Hs.ChartLabel" xml:space="preserve"><value>Kaavio, yksi piste päivää kohti</value></data>
+  <data name="Hs.Sum" xml:space="preserve"><value>Viivakaavio: {0}, {1}, yksi piste päivää kohti, {2} – {3}.</value></data>
+  <data name="Hs.SumRange" xml:space="preserve"><value>Alin: {0}, {1}. Ylin: {2}, {3}.</value></data>
+  <data name="Hs.SumNone" xml:space="preserve"><value>Yhtenäkään päivänä ei ole vähintään 5 metsästäjää.</value></data>
+  <data name="Hs.SumHidden" xml:space="preserve"><value>Päivät, joina oli alle 5 metsästäjää, on piilotettu.</value></data>
+  <data name="Hs.SumChanges" xml:space="preserve"><value>Merkittyjä muutoksia: {0}.</value></data>
+  <data name="Hs.SpeciesAt" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="Hs.Compare" xml:space="preserve"><value>Vertaa 7 päivää ennen ja jälkeen muutoksen {0}. {1}: {2}, {3}</value></data>
+  <data name="Hs.Cluster" xml:space="preserve"><value>Muutokset {0}: avaa luettelo</value></data>
+  <data name="Hs.Changed" xml:space="preserve"><value>Mitä muuttui</value></data>
+  <data name="Hs.Caveat" xml:space="preserve"><value>Ero ei todista, että muutos aiheutti sen.</value></data>
+  <data name="Hs.Change" xml:space="preserve"><value>Muutos</value></data>
+  <data name="Hs.Difference" xml:space="preserve"><value>Ero</value></data>
+  <data name="Hs.OnlyWhere" xml:space="preserve"><value>vain {0}</value></data>
+  <data name="Hs.Kind.payout" xml:space="preserve"><value>Palkkiot</value></data>
+  <data name="Hs.Kind.behaviour" xml:space="preserve"><value>Eläimet</value></data>
+  <data name="Hs.Kind.missions" xml:space="preserve"><value>Tehtävät</value></data>
+  <data name="Hs.Kind.store" xml:space="preserve"><value>Kauppa</value></data>
+  <data name="Hs.Kind.other" xml:space="preserve"><value>Muu</value></data>
+  <data name="Hs.PayBest" xml:space="preserve"><value>Täällä parhaiten maksavat lajit</value></data>
+  <data name="Hs.AllDays" xml:space="preserve"><value>Kaikki päivät taulukkona</value></data>
+  <data name="Hs.Day" xml:space="preserve"><value>Päivä</value></data>
+  <data name="Hs.NoBonus" xml:space="preserve"><value>Ei bonusta</value></data>
+  <data name="Hs.PrevNext" xml:space="preserve"><value>Edellinen ja seuraava</value></data>
+  <data name="Hs.When" xml:space="preserve"><value>Milloin metsästetään</value></data>
+  <data name="Hs.Busiest" xml:space="preserve"><value>Vilkkain: {0}</value></data>
+  <data name="Hs.HeatSlot" xml:space="preserve"><value>{0}, {1}–{2}</value></data>
+  <data name="Hs.HeatRead" xml:space="preserve"><value>{0}: {1} metsästystuntia</value></data>
+  <data name="Hs.HeatHidden" xml:space="preserve"><value>{0}: alle 5 metsästäjää</value></data>
+  <data name="Hs.Few" xml:space="preserve"><value>Vähän metsästystunteja</value></data>
+  <data name="Hs.Many" xml:space="preserve"><value>Paljon</value></data>
+  <data name="Hs.Zone" xml:space="preserve"><value>Tunnit aikavyöhykkeelläsi ({0})</value></data>
+  <data name="Hs.HeatLabel" xml:space="preserve"><value>Metsästystunnit viikonpäivän ja kellonajan mukaan. {0}. Lue tunti nuolinäppäimillä.</value></data>
+  <data name="Hs.AllFigures" xml:space="preserve"><value>Kaikki luvut avaamisesta lähtien</value></data>
+  <data name="Hs.TableOf" xml:space="preserve"><value>Taulukko</value></data>
+  <data name="Hs.SortBy" xml:space="preserve"><value>Järjestä</value></data>
+  <data name="Hs.Shares" xml:space="preserve"><value>Mitä lajeja kaadetaan eniten</value></data>
+  <data name="Hs.ShareJust" xml:space="preserve"><value>{0} on nyt kaadetuin, niukasti ennen lajia {1}.</value></data>
+  <data name="Hs.ShareAhead" xml:space="preserve"><value>{0} on nyt kaadetuin, ennen lajia {1}.</value></data>
+  <data name="Hs.AllSteady" xml:space="preserve"><value>Kaikki kuusi ovat ennallaan.</value></data>
+  <data name="Hs.Moved" xml:space="preserve"><value>Suurin muutos: {0}, {1}, viikkoa aiemmin {2} %.</value></data>
+  <data name="Hs.ShareRead" xml:space="preserve"><value>Osuus kaikista saaliista, {0}. Muut {1} lajia yhteensä: {2} %.</value></data>
+  <data name="Hs.LastWeek" xml:space="preserve"><value>7 viime täyttä päivää</value></data>
+  <data name="Hs.ShareChart" xml:space="preserve"><value>Osuus kaikista saaliista päivittäin</value></data>
+  <data name="Hs.Today" xml:space="preserve"><value>Tänään</value></data>
+  <data name="Hs.Rare" xml:space="preserve"><value>Harvinaiset turkit ja huipputrofeet viikoittain</value></data>
+  <data name="Hs.RareFind" xml:space="preserve"><value>{0} antoi eniten harvinaisia turkkeja {1} täyden viikon aikana. Kaikkien {2} lajin paras viikko alkoi {3}, määrä {4}.</value></data>
+  <data name="Hs.TopFind" xml:space="preserve"><value>{0} antoi eniten huipputrofeita {1} täyden viikon aikana. Kaikkien {2} lajin paras viikko alkoi {3}, määrä {4}.</value></data>
+  <data name="Hs.Show" xml:space="preserve"><value>Näytä</value></data>
+  <data name="Hs.RareMode" xml:space="preserve"><value>Harvinaiset turkkimuunnelmat</value></data>
+  <data name="Hs.TopMode" xml:space="preserve"><value>Huipputrofeet</value></data>
+  <data name="Hs.SumCol" xml:space="preserve"><value>Summa</value></data>
+  <data name="Hs.RareNote" xml:space="preserve"><value>Viikot ensimmäisen päivän mukaan. Katkoviiva: ei vielä päättynyt, ei mukana summassa.</value></data>
+  <data name="Hs.Newcomers" xml:space="preserve"><value>Uudet ja palaavat metsästäjät päivittäin</value></data>
+  <data name="Hs.NewFind" xml:space="preserve"><value>Nyt päivän metsästäjistä {0}/100 on uusia. Näiden 30 päivän alussa luku oli {1}/100.</value></data>
+  <data name="Hs.NewRead" xml:space="preserve"><value>7 viime täyttä päivää: {0} uutta ja {1} palaavaa päivässä.</value></data>
+  <data name="Hs.New" xml:space="preserve"><value>Uudet</value></data>
+  <data name="Hs.Returning" xml:space="preserve"><value>Palaavat</value></data>
+  <data name="Hs.NewDay" xml:space="preserve"><value>{0}: {1} uutta, {2} palaavaa</value></data>
+  <data name="Hs.NewChart" xml:space="preserve"><value>Uudet ja palaavat metsästäjät päivittäin</value></data>
 </root>

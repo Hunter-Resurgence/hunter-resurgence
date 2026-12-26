@@ -28,7 +28,9 @@
   <data name="Menu.GetEms" xml:space="preserve"><value>GET EM$</value></data>
   <data name="Menu.News" xml:space="preserve"><value>NEWS</value></data>
   <data name="Menu.Competitions" xml:space="preserve"><value>COMPETITIONS</value></data>
+  <data name="Menu.Rankings" xml:space="preserve"><value>RANKINGS</value></data>
   <data name="Menu.Leaderboards" xml:space="preserve"><value>LEADERBOARDS</value></data>
+  <data name="Menu.Statistics" xml:space="preserve"><value>STATISTICS</value></data>
   <data name="Menu.Missions" xml:space="preserve"><value>MISSIONS</value></data>
   <data name="Feed.LatestNews" xml:space="preserve"><value>LATEST NEWS</value></data>
   <data name="Feed.News" xml:space="preserve"><value>NEWS</value></data>
@@ -1917,6 +1919,7 @@ To fix it, open Windows Settings &gt; Time &amp; language &gt; Date &amp; time, 
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Start the game using Steam</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Minimize the launcher while the game runs</value></data>
   <data name="GameSettings.Dxvk" xml:space="preserve"><value>Performance renderer (beta)</value></data>
+  <!-- no video memory figure on purpose: the one measurement was the whole card's use, and the cost depends on the graphics settings -->
   <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Draws the game with Vulkan. On our test PC it gave about 20% more FPS, and the game runs out of memory less often.
 It uses more video memory than the normal renderer. Turn it off if the picture looks wrong or the game starts to stutter.</value></data>
   <data name="GameSettings.DxvkNo" xml:space="preserve"><value>This PC cannot run it, so the game starts without it. The check said: {0}</value></data>
@@ -2697,4 +2700,123 @@ Off: the launcher starts it directly.</value></data>
   <data name="Events.Coat.royal" xml:space="preserve"><value>Royal</value></data>
   <data name="Events.Coat.common" xml:space="preserve"><value>Common</value></data>
   <data name="Events.Coat.clarice" xml:space="preserve"><value>Clarice coat</value></data>
+  <data name="Hs.LatestUp" xml:space="preserve"><value>Latest result: {0}. gm$ per hour up {1}%</value></data>
+  <data name="Hs.LatestDown" xml:space="preserve"><value>Latest result: {0}. gm$ per hour down {1}%</value></data>
+  <data name="Hs.LatestSteady" xml:space="preserve"><value>Latest result: {0}. gm$ per hour steady</value></data>
+  <data name="Hs.Ask" xml:space="preserve"><value>Where is it worth hunting now?</value></data>
+  <data name="Hs.ListOf" xml:space="preserve"><value>List of</value></data>
+  <data name="Hs.Ranking" xml:space="preserve"><value>Ranking</value></data>
+  <data name="Hs.Unit" xml:space="preserve"><value>gm$ per hour, last 7 full days, without bonus</value></data>
+  <data name="Hs.Whole" xml:space="preserve"><value>The whole server</value></data>
+  <data name="Hs.Find" xml:space="preserve"><value>Find a species</value></data>
+  <data name="Hs.ShowAll" xml:space="preserve"><value>Show all {0}</value></data>
+  <data name="Hs.NoSpecies" xml:space="preserve"><value>No species with that name.</value></data>
+  <data name="Hs.ShowAllSpecies" xml:space="preserve"><value>Show all species</value></data>
+  <data name="Hs.Steady" xml:space="preserve"><value>steady</value></data>
+  <data name="Hs.Up" xml:space="preserve"><value>up {0}%</value></data>
+  <data name="Hs.Down" xml:space="preserve"><value>down {0}%</value></data>
+  <data name="Hs.UpBy" xml:space="preserve"><value>up {0}</value></data>
+  <data name="Hs.DownBy" xml:space="preserve"><value>down {0}</value></data>
+  <data name="Hs.TooFew" xml:space="preserve"><value>too few hunters</value></data>
+  <data name="Hs.BackList" xml:space="preserve"><value>Back to the list</value></data>
+  <data name="Hs.BackTimeline" xml:space="preserve"><value>Back to the timeline</value></data>
+  <data name="Hs.AllSpecies" xml:space="preserve"><value>All species</value></data>
+  <data name="Hs.AllReserves" xml:space="preserve"><value>All reserves</value></data>
+  <data name="Hs.Figure" xml:space="preserve"><value>Figure</value></data>
+  <data name="Hs.FigPaid" xml:space="preserve"><value>gm$ per hour, with bonus</value></data>
+  <data name="Hs.Days" xml:space="preserve"><value>Days</value></data>
+  <data name="Hs.NDays" xml:space="preserve"><value>{0} days</value></data>
+  <data name="Hs.SinceOpening" xml:space="preserve"><value>Since opening</value></data>
+  <data name="Hs.FromDate" xml:space="preserve"><value>from {0}</value></data>
+  <data name="Hs.PerDay" xml:space="preserve"><value>{0} a day</value></data>
+  <data name="Hs.WeekNone" xml:space="preserve"><value>Too few hunters in the last 7 full days for a number.</value></data>
+  <data name="Hs.WeekNoBefore" xml:space="preserve"><value>Now {0}. Too few hunters a week earlier to compare.</value></data>
+  <data name="Hs.WeekSteady" xml:space="preserve"><value>Now {0}, {1}, {2} a week earlier</value></data>
+  <data name="Hs.WeekMoved" xml:space="preserve"><value>Now {0}, {1} from {2} a week earlier</value></data>
+  <data name="Hs.Bonus" xml:space="preserve"><value>Bonus</value></data>
+  <data name="Hs.Sale" xml:space="preserve"><value>Sale</value></data>
+  <data name="Hs.Weekend" xml:space="preserve"><value>Weekend</value></data>
+  <data name="Hs.TodaySoFar" xml:space="preserve"><value>Today so far</value></data>
+  <data name="Hs.Fewer5" xml:space="preserve"><value>fewer than 5 hunters</value></data>
+  <data name="Hs.Average" xml:space="preserve"><value>Average</value></data>
+  <data name="Hs.MedianLine" xml:space="preserve"><value>Median: half of the hunters earn less</value></data>
+  <data name="Hs.WithBonus" xml:space="preserve"><value>With bonus</value></data>
+  <data name="Hs.WithoutBonus" xml:space="preserve"><value>Without bonus</value></data>
+  <data name="Hs.Median" xml:space="preserve"><value>Median</value></data>
+  <data name="Hs.NoneHere" xml:space="preserve"><value>Too few hunters here.</value></data>
+  <data name="Hs.TryAllReserves" xml:space="preserve"><value>Try all reserves.</value></data>
+  <data name="Hs.Before" xml:space="preserve"><value>7 days before</value></data>
+  <data name="Hs.After" xml:space="preserve"><value>7 days after</value></data>
+  <data name="Hs.OnlyDay" xml:space="preserve"><value>only 1 day</value></data>
+  <data name="Hs.OnlyDays" xml:space="preserve"><value>only {0} days</value></data>
+  <data name="Hs.DaysFew" xml:space="preserve"><value>days with fewer than 5 hunters</value></data>
+  <data name="Hs.NotKnown" xml:space="preserve"><value>not known</value></data>
+  <data name="Hs.Early1" xml:space="preserve"><value>too early to tell: 1 more day</value></data>
+  <data name="Hs.Early" xml:space="preserve"><value>too early to tell: {0} more days</value></data>
+  <data name="Hs.OnlyBefore1" xml:space="preserve"><value>only 1 day before it</value></data>
+  <data name="Hs.OnlyBefore" xml:space="preserve"><value>only {0} days before it</value></data>
+  <data name="Hs.NotKnownDays" xml:space="preserve"><value>not known: days with fewer than 5 hunters</value></data>
+  <data name="Hs.ReadDay" xml:space="preserve"><value>Use the arrow keys to read a day</value></data>
+  <data name="Hs.NotOver" xml:space="preserve"><value>Not over yet</value></data>
+  <data name="Hs.HiddenDay" xml:space="preserve"><value>Hidden: fewer than 5 hunters</value></data>
+  <data name="Hs.ChartLabel" xml:space="preserve"><value>Chart, one point per day</value></data>
+  <data name="Hs.Sum" xml:space="preserve"><value>Line chart: {0}, {1}, one point per day from {2} to {3}.</value></data>
+  <data name="Hs.SumRange" xml:space="preserve"><value>Lowest: {0} on {1}. Highest: {2} on {3}.</value></data>
+  <data name="Hs.SumNone" xml:space="preserve"><value>No day has 5 hunters or more.</value></data>
+  <data name="Hs.SumHidden" xml:space="preserve"><value>Days with fewer than 5 hunters are hidden.</value></data>
+  <data name="Hs.SumChanges" xml:space="preserve"><value>Changes marked: {0}.</value></data>
+  <data name="Hs.SpeciesAt" xml:space="preserve"><value>{0} at {1}</value></data>
+  <data name="Hs.Compare" xml:space="preserve"><value>Compare 7 days before and after change {0}. {1}: {2}, {3}</value></data>
+  <data name="Hs.Cluster" xml:space="preserve"><value>Changes {0}: open the list</value></data>
+  <data name="Hs.Changed" xml:space="preserve"><value>What changed</value></data>
+  <data name="Hs.Caveat" xml:space="preserve"><value>A difference does not prove that the change caused it.</value></data>
+  <data name="Hs.Change" xml:space="preserve"><value>Change</value></data>
+  <data name="Hs.Difference" xml:space="preserve"><value>Difference</value></data>
+  <data name="Hs.OnlyWhere" xml:space="preserve"><value>only {0}</value></data>
+  <data name="Hs.Kind.payout" xml:space="preserve"><value>Payout</value></data>
+  <data name="Hs.Kind.behaviour" xml:space="preserve"><value>Animals</value></data>
+  <data name="Hs.Kind.missions" xml:space="preserve"><value>Missions</value></data>
+  <data name="Hs.Kind.store" xml:space="preserve"><value>Store</value></data>
+  <data name="Hs.Kind.other" xml:space="preserve"><value>Other</value></data>
+  <data name="Hs.PayBest" xml:space="preserve"><value>Species that pay best here</value></data>
+  <data name="Hs.AllDays" xml:space="preserve"><value>All days as a table</value></data>
+  <data name="Hs.Day" xml:space="preserve"><value>Day</value></data>
+  <data name="Hs.NoBonus" xml:space="preserve"><value>None</value></data>
+  <data name="Hs.PrevNext" xml:space="preserve"><value>Previous and next</value></data>
+  <data name="Hs.When" xml:space="preserve"><value>When people hunt</value></data>
+  <data name="Hs.Busiest" xml:space="preserve"><value>Busiest: {0}</value></data>
+  <data name="Hs.HeatSlot" xml:space="preserve"><value>{0}, {1} to {2}</value></data>
+  <data name="Hs.HeatRead" xml:space="preserve"><value>{0}: {1} hours hunted</value></data>
+  <data name="Hs.HeatHidden" xml:space="preserve"><value>{0}: fewer than 5 hunters</value></data>
+  <data name="Hs.Few" xml:space="preserve"><value>Few hours hunted</value></data>
+  <data name="Hs.Many" xml:space="preserve"><value>Many</value></data>
+  <data name="Hs.Zone" xml:space="preserve"><value>Hours in your time zone ({0})</value></data>
+  <data name="Hs.HeatLabel" xml:space="preserve"><value>Hours hunted by weekday and hour. {0}. Use the arrow keys to read an hour.</value></data>
+  <data name="Hs.AllFigures" xml:space="preserve"><value>All figures since opening</value></data>
+  <data name="Hs.TableOf" xml:space="preserve"><value>Table of</value></data>
+  <data name="Hs.SortBy" xml:space="preserve"><value>Sort by</value></data>
+  <data name="Hs.Shares" xml:space="preserve"><value>Which species are harvested most</value></data>
+  <data name="Hs.ShareJust" xml:space="preserve"><value>{0} is harvested most now, just ahead of {1}.</value></data>
+  <data name="Hs.ShareAhead" xml:space="preserve"><value>{0} is harvested most now, ahead of {1}.</value></data>
+  <data name="Hs.AllSteady" xml:space="preserve"><value>All six are steady.</value></data>
+  <data name="Hs.Moved" xml:space="preserve"><value>The biggest move: {0}, {1} from {2}% a week earlier.</value></data>
+  <data name="Hs.ShareRead" xml:space="preserve"><value>Share of all harvests, {0}. The other {1} species together: {2}%.</value></data>
+  <data name="Hs.LastWeek" xml:space="preserve"><value>last 7 full days</value></data>
+  <data name="Hs.ShareChart" xml:space="preserve"><value>Share of all harvests per day</value></data>
+  <data name="Hs.Today" xml:space="preserve"><value>Today</value></data>
+  <data name="Hs.Rare" xml:space="preserve"><value>Rare furs and top trophies, week by week</value></data>
+  <data name="Hs.RareFind" xml:space="preserve"><value>{0} gave the most rare furs in {1} full weeks. The best week for all {2} species together began on {3}, with {4}.</value></data>
+  <data name="Hs.TopFind" xml:space="preserve"><value>{0} gave the most top trophies in {1} full weeks. The best week for all {2} species together began on {3}, with {4}.</value></data>
+  <data name="Hs.Show" xml:space="preserve"><value>Show</value></data>
+  <data name="Hs.RareMode" xml:space="preserve"><value>Rare fur variants</value></data>
+  <data name="Hs.TopMode" xml:space="preserve"><value>Top-score trophies</value></data>
+  <data name="Hs.SumCol" xml:space="preserve"><value>Sum</value></data>
+  <data name="Hs.RareNote" xml:space="preserve"><value>Weeks by their first day. Dashed: not over yet, not in the sum.</value></data>
+  <data name="Hs.Newcomers" xml:space="preserve"><value>New and returning hunters, day by day</value></data>
+  <data name="Hs.NewFind" xml:space="preserve"><value>Now {0} of 100 hunters on a day are new. At the start of these 30 days it was {1} of 100.</value></data>
+  <data name="Hs.NewRead" xml:space="preserve"><value>Last 7 full days: {0} new and {1} returning a day.</value></data>
+  <data name="Hs.New" xml:space="preserve"><value>New</value></data>
+  <data name="Hs.Returning" xml:space="preserve"><value>Returning</value></data>
+  <data name="Hs.NewDay" xml:space="preserve"><value>{0}: {1} new, {2} returning</value></data>
+  <data name="Hs.NewChart" xml:space="preserve"><value>New and returning hunters per day</value></data>
 </root>

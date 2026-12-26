@@ -145,7 +145,7 @@ else
         }
     </ul>;
 
-    /// <summary>The animals of the chosen reserve by their names in the player's language, without the antler type of the deer (#1660: the species only, not where on the reserve they live).</summary>
+    /// <summary>The animals of the chosen reserve by their names in the player's language, without the antler type of the deer (#1660: the species only, not where on the reserve they live). The list is what the server offers, so it names an add-on animal the player has switched off.</summary>
     List<string> Animals() => species?.Reserves?.FirstOrDefault(r => r.Id == reserve) is { } at
         ? [.. species.Species.Where(s => at.Species.Contains(s.Id)).Select(s => L.Term("species", s.Id, s.Name).Split(" (")[0]).Alphabetical(n => n)]
         : [];

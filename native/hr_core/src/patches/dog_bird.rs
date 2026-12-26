@@ -4,6 +4,8 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// The one instruction that clears the dog's "bird to fetch" when the dog lays the bird down is replaced by a call to a routine, which does that and then, when the bird is marked for the blind the dog has its place in, sends the mark to all players in the game's own message for "this animal is in this blind" (an unpatched game stores it too).
 /// The routine keeps `ebx`, `esi`, `edi`, `ebp` and the stack; the game loads `eax`, `ecx`, `edx` and the flags again before it reads them.
 /// Every place is checked before anything is written; on any other value nothing is written.
+/// The game does not compare a player's blind with the bird's: a seated player within 3 m of a marked bird is offered it.
+/// The mark is sent once, so a player who joins later must step out to harvest, as must a seated player for a bird outside a blind, which is never marked.
 #[derive(Debug, Clone, Copy)]
 pub struct DogBird {
     /// Offset from the image base of the replaced instruction, [`Self::LEN`] bytes.
@@ -56,6 +58,7 @@ impl DogBird {
         // edx = the blind the dog has its place in; none, or not the one the bird is marked for: done
         c.extend(h("8B91A4140000 83FAFF 7438 3B96A4140000 7530"));
         // the message, last field first: blind owner, blind item, population id, animal id, target 0 (all), sender, id 245; esi = the message
+        // sending to all cannot pay a bird twice: the host gives it to the first player who claims it
         c.extend(h(
             "FFB6A8140000 52 8B861C120000 FF30 FFB6D4130000 6A00 6A00 68F5000000 89E6",
         ));

@@ -28,7 +28,9 @@
   <data name="Menu.GetEms" xml:space="preserve"><value>OBȚINEȚI EM$</value></data>
   <data name="Menu.News" xml:space="preserve"><value>ȘTIRI</value></data>
   <data name="Menu.Competitions" xml:space="preserve"><value>COMPETIȚII</value></data>
-  <data name="Menu.Leaderboards" xml:space="preserve"><value>CLASAMENTE</value></data>
+  <data name="Menu.Rankings" xml:space="preserve"><value>CLASAMENTE</value></data>
+  <data name="Menu.Leaderboards" xml:space="preserve"><value>TOATE CLASAMENTELE</value></data>
+  <data name="Menu.Statistics" xml:space="preserve"><value>STATISTICI</value></data>
   <data name="Menu.Missions" xml:space="preserve"><value>MISIUNI</value></data>
   <data name="Feed.LatestNews" xml:space="preserve"><value>ULTIMELE ȘTIRI</value></data>
   <data name="Feed.News" xml:space="preserve"><value>ȘTIRI</value></data>
@@ -2697,4 +2699,123 @@ Dezactivat: launcherul îl pornește direct.</value></data>
   <data name="Events.Coat.royal" xml:space="preserve"><value>Regal</value></data>
   <data name="Events.Coat.common" xml:space="preserve"><value>Obișnuit</value></data>
   <data name="Events.Coat.clarice" xml:space="preserve"><value>Blana Clarice</value></data>
+  <data name="Hs.LatestUp" xml:space="preserve"><value>Cel mai nou rezultat: {0}. gm$ pe oră în creștere cu {1}%</value></data>
+  <data name="Hs.LatestDown" xml:space="preserve"><value>Cel mai nou rezultat: {0}. gm$ pe oră în scădere cu {1}%</value></data>
+  <data name="Hs.LatestSteady" xml:space="preserve"><value>Cel mai nou rezultat: {0}. gm$ pe oră constant</value></data>
+  <data name="Hs.Ask" xml:space="preserve"><value>Unde merită să vânezi acum?</value></data>
+  <data name="Hs.ListOf" xml:space="preserve"><value>Listă de</value></data>
+  <data name="Hs.Ranking" xml:space="preserve"><value>Clasament</value></data>
+  <data name="Hs.Unit" xml:space="preserve"><value>gm$ pe oră, ultimele 7 zile complete, fără bonus</value></data>
+  <data name="Hs.Whole" xml:space="preserve"><value>Tot serverul</value></data>
+  <data name="Hs.Find" xml:space="preserve"><value>Caută o specie</value></data>
+  <data name="Hs.ShowAll" xml:space="preserve"><value>Arată toate cele {0}</value></data>
+  <data name="Hs.NoSpecies" xml:space="preserve"><value>Nicio specie cu acest nume.</value></data>
+  <data name="Hs.ShowAllSpecies" xml:space="preserve"><value>Arată toate speciile</value></data>
+  <data name="Hs.Steady" xml:space="preserve"><value>constant</value></data>
+  <data name="Hs.Up" xml:space="preserve"><value>în creștere cu {0}%</value></data>
+  <data name="Hs.Down" xml:space="preserve"><value>în scădere cu {0}%</value></data>
+  <data name="Hs.UpBy" xml:space="preserve"><value>+{0}</value></data>
+  <data name="Hs.DownBy" xml:space="preserve"><value>−{0}</value></data>
+  <data name="Hs.TooFew" xml:space="preserve"><value>prea puțini vânători</value></data>
+  <data name="Hs.BackList" xml:space="preserve"><value>Înapoi la listă</value></data>
+  <data name="Hs.BackTimeline" xml:space="preserve"><value>Înapoi la cronologie</value></data>
+  <data name="Hs.AllSpecies" xml:space="preserve"><value>Toate speciile</value></data>
+  <data name="Hs.AllReserves" xml:space="preserve"><value>Toate rezervațiile</value></data>
+  <data name="Hs.Figure" xml:space="preserve"><value>Cifră</value></data>
+  <data name="Hs.FigPaid" xml:space="preserve"><value>gm$ pe oră, cu bonus</value></data>
+  <data name="Hs.Days" xml:space="preserve"><value>Zile</value></data>
+  <data name="Hs.NDays" xml:space="preserve"><value>{0} zile</value></data>
+  <data name="Hs.SinceOpening" xml:space="preserve"><value>De la deschidere</value></data>
+  <data name="Hs.FromDate" xml:space="preserve"><value>din {0}</value></data>
+  <data name="Hs.PerDay" xml:space="preserve"><value>{0} pe zi</value></data>
+  <data name="Hs.WeekNone" xml:space="preserve"><value>Prea puțini vânători în ultimele 7 zile complete pentru un număr.</value></data>
+  <data name="Hs.WeekNoBefore" xml:space="preserve"><value>Acum {0}. Prea puțini vânători cu o săptămână înainte pentru comparație.</value></data>
+  <data name="Hs.WeekSteady" xml:space="preserve"><value>Acum {0}, {1}, {2} cu o săptămână înainte</value></data>
+  <data name="Hs.WeekMoved" xml:space="preserve"><value>Acum {0}, {1} față de {2} cu o săptămână înainte</value></data>
+  <data name="Hs.Bonus" xml:space="preserve"><value>Bonus</value></data>
+  <data name="Hs.Sale" xml:space="preserve"><value>Reduceri</value></data>
+  <data name="Hs.Weekend" xml:space="preserve"><value>Weekend</value></data>
+  <data name="Hs.TodaySoFar" xml:space="preserve"><value>Azi până acum</value></data>
+  <data name="Hs.Fewer5" xml:space="preserve"><value>mai puțin de 5 vânători</value></data>
+  <data name="Hs.Average" xml:space="preserve"><value>Medie</value></data>
+  <data name="Hs.MedianLine" xml:space="preserve"><value>Mediană: jumătate dintre vânători câștigă mai puțin</value></data>
+  <data name="Hs.WithBonus" xml:space="preserve"><value>Cu bonus</value></data>
+  <data name="Hs.WithoutBonus" xml:space="preserve"><value>Fără bonus</value></data>
+  <data name="Hs.Median" xml:space="preserve"><value>Mediană</value></data>
+  <data name="Hs.NoneHere" xml:space="preserve"><value>Prea puțini vânători aici.</value></data>
+  <data name="Hs.TryAllReserves" xml:space="preserve"><value>Încearcă toate rezervațiile.</value></data>
+  <data name="Hs.Before" xml:space="preserve"><value>7 zile înainte</value></data>
+  <data name="Hs.After" xml:space="preserve"><value>7 zile după</value></data>
+  <data name="Hs.OnlyDay" xml:space="preserve"><value>doar 1 zi</value></data>
+  <data name="Hs.OnlyDays" xml:space="preserve"><value>doar {0} zile</value></data>
+  <data name="Hs.DaysFew" xml:space="preserve"><value>zile cu mai puțin de 5 vânători</value></data>
+  <data name="Hs.NotKnown" xml:space="preserve"><value>necunoscut</value></data>
+  <data name="Hs.Early1" xml:space="preserve"><value>prea devreme de spus: încă 1 zi</value></data>
+  <data name="Hs.Early" xml:space="preserve"><value>prea devreme de spus: încă {0} zile</value></data>
+  <data name="Hs.OnlyBefore1" xml:space="preserve"><value>doar 1 zi înainte</value></data>
+  <data name="Hs.OnlyBefore" xml:space="preserve"><value>doar {0} zile înainte</value></data>
+  <data name="Hs.NotKnownDays" xml:space="preserve"><value>necunoscut: zile cu mai puțin de 5 vânători</value></data>
+  <data name="Hs.ReadDay" xml:space="preserve"><value>Folosește săgețile pentru a citi o zi</value></data>
+  <data name="Hs.NotOver" xml:space="preserve"><value>Încă nu s-a încheiat</value></data>
+  <data name="Hs.HiddenDay" xml:space="preserve"><value>Ascuns: mai puțin de 5 vânători</value></data>
+  <data name="Hs.ChartLabel" xml:space="preserve"><value>Grafic, un punct pe zi</value></data>
+  <data name="Hs.Sum" xml:space="preserve"><value>Grafic liniar: {0}, {1}, un punct pe zi de la {2} la {3}.</value></data>
+  <data name="Hs.SumRange" xml:space="preserve"><value>Minim: {0} pe {1}. Maxim: {2} pe {3}.</value></data>
+  <data name="Hs.SumNone" xml:space="preserve"><value>Nicio zi nu are 5 vânători sau mai mulți.</value></data>
+  <data name="Hs.SumHidden" xml:space="preserve"><value>Zilele cu mai puțin de 5 vânători sunt ascunse.</value></data>
+  <data name="Hs.SumChanges" xml:space="preserve"><value>Schimbări marcate: {0}.</value></data>
+  <data name="Hs.SpeciesAt" xml:space="preserve"><value>{0} în {1}</value></data>
+  <data name="Hs.Compare" xml:space="preserve"><value>Compară 7 zile înainte și după schimbarea {0}. {1}: {2}, {3}</value></data>
+  <data name="Hs.Cluster" xml:space="preserve"><value>Schimbările {0}: deschide lista</value></data>
+  <data name="Hs.Changed" xml:space="preserve"><value>Ce s-a schimbat</value></data>
+  <data name="Hs.Caveat" xml:space="preserve"><value>O diferență nu dovedește că schimbarea a produs-o.</value></data>
+  <data name="Hs.Change" xml:space="preserve"><value>Schimbare</value></data>
+  <data name="Hs.Difference" xml:space="preserve"><value>Diferență</value></data>
+  <data name="Hs.OnlyWhere" xml:space="preserve"><value>doar {0}</value></data>
+  <data name="Hs.Kind.payout" xml:space="preserve"><value>Plăți</value></data>
+  <data name="Hs.Kind.behaviour" xml:space="preserve"><value>Animale</value></data>
+  <data name="Hs.Kind.missions" xml:space="preserve"><value>Misiuni</value></data>
+  <data name="Hs.Kind.store" xml:space="preserve"><value>Magazin</value></data>
+  <data name="Hs.Kind.other" xml:space="preserve"><value>Altele</value></data>
+  <data name="Hs.PayBest" xml:space="preserve"><value>Speciile care plătesc cel mai bine aici</value></data>
+  <data name="Hs.AllDays" xml:space="preserve"><value>Toate zilele într-un tabel</value></data>
+  <data name="Hs.Day" xml:space="preserve"><value>Zi</value></data>
+  <data name="Hs.NoBonus" xml:space="preserve"><value>Niciunul</value></data>
+  <data name="Hs.PrevNext" xml:space="preserve"><value>Anterior și următor</value></data>
+  <data name="Hs.When" xml:space="preserve"><value>Când se vânează</value></data>
+  <data name="Hs.Busiest" xml:space="preserve"><value>Cel mai aglomerat: {0}</value></data>
+  <data name="Hs.HeatSlot" xml:space="preserve"><value>{0}, de la {1} la {2}</value></data>
+  <data name="Hs.HeatRead" xml:space="preserve"><value>{0}: {1} ore de vânătoare</value></data>
+  <data name="Hs.HeatHidden" xml:space="preserve"><value>{0}: mai puțin de 5 vânători</value></data>
+  <data name="Hs.Few" xml:space="preserve"><value>Puține ore de vânătoare</value></data>
+  <data name="Hs.Many" xml:space="preserve"><value>Multe</value></data>
+  <data name="Hs.Zone" xml:space="preserve"><value>Ore în fusul tău orar ({0})</value></data>
+  <data name="Hs.HeatLabel" xml:space="preserve"><value>Ore de vânătoare după ziua săptămânii și oră. {0}. Folosește săgețile pentru a citi o oră.</value></data>
+  <data name="Hs.AllFigures" xml:space="preserve"><value>Toate cifrele de la deschidere</value></data>
+  <data name="Hs.TableOf" xml:space="preserve"><value>Tabel cu</value></data>
+  <data name="Hs.SortBy" xml:space="preserve"><value>Sortează după</value></data>
+  <data name="Hs.Shares" xml:space="preserve"><value>Ce specii sunt vânate cel mai mult</value></data>
+  <data name="Hs.ShareJust" xml:space="preserve"><value>{0} este acum cea mai vânată, la mică distanță de {1}.</value></data>
+  <data name="Hs.ShareAhead" xml:space="preserve"><value>{0} este acum cea mai vânată, înaintea speciei {1}.</value></data>
+  <data name="Hs.AllSteady" xml:space="preserve"><value>Toate cele șase sunt constante.</value></data>
+  <data name="Hs.Moved" xml:space="preserve"><value>Cea mai mare schimbare: {0}, {1} față de {2}% cu o săptămână înainte.</value></data>
+  <data name="Hs.ShareRead" xml:space="preserve"><value>Ponderea din tot vânatul, {0}. Celelalte {1} specii la un loc: {2}%.</value></data>
+  <data name="Hs.LastWeek" xml:space="preserve"><value>ultimele 7 zile complete</value></data>
+  <data name="Hs.ShareChart" xml:space="preserve"><value>Ponderea din tot vânatul pe zi</value></data>
+  <data name="Hs.Today" xml:space="preserve"><value>Azi</value></data>
+  <data name="Hs.Rare" xml:space="preserve"><value>Blănuri rare și trofee de vârf, săptămână de săptămână</value></data>
+  <data name="Hs.RareFind" xml:space="preserve"><value>{0} a dat cele mai multe blănuri rare în {1} săptămâni complete. Cea mai bună săptămână a tuturor celor {2} specii a început pe {3}, cu {4}.</value></data>
+  <data name="Hs.TopFind" xml:space="preserve"><value>{0} a dat cele mai multe trofee de vârf în {1} săptămâni complete. Cea mai bună săptămână a tuturor celor {2} specii a început pe {3}, cu {4}.</value></data>
+  <data name="Hs.Show" xml:space="preserve"><value>Arată</value></data>
+  <data name="Hs.RareMode" xml:space="preserve"><value>Variante rare de blană</value></data>
+  <data name="Hs.TopMode" xml:space="preserve"><value>Trofee cu scor maxim</value></data>
+  <data name="Hs.SumCol" xml:space="preserve"><value>Total</value></data>
+  <data name="Hs.RareNote" xml:space="preserve"><value>Săptămânile după prima zi. Punctat: neîncheiată, nu intră în total.</value></data>
+  <data name="Hs.Newcomers" xml:space="preserve"><value>Vânători noi și care revin, zi de zi</value></data>
+  <data name="Hs.NewFind" xml:space="preserve"><value>Acum {0} din 100 de vânători dintr-o zi sunt noi. La începutul acestor 30 de zile erau {1} din 100.</value></data>
+  <data name="Hs.NewRead" xml:space="preserve"><value>Ultimele 7 zile complete: {0} noi și {1} care revin pe zi.</value></data>
+  <data name="Hs.New" xml:space="preserve"><value>Noi</value></data>
+  <data name="Hs.Returning" xml:space="preserve"><value>Revin</value></data>
+  <data name="Hs.NewDay" xml:space="preserve"><value>{0}: {1} noi, {2} care revin</value></data>
+  <data name="Hs.NewChart" xml:space="preserve"><value>Vânători noi și care revin pe zi</value></data>
 </root>

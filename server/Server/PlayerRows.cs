@@ -115,7 +115,8 @@ public static class PlayerRows
     public static JsonNode? RestoredThread(Db con, string userId) =>
         con.Scalar("SELECT body FROM extras WHERE account_id = $a AND path = ?", $"Chat_conversation__user_id={userId}.json") is string s ? JsonNode.Parse(s) : null;
 
-    /// <summary>The hunts a backup zip held, as saved: every `Expedition/list` page (by offset) joined, newest first as saved, each hunt once.</summary>
+    /// <summary>The hunts a backup zip held, as saved: every `Expedition/list` page (by offset) joined, newest first as saved, each hunt once.
+    /// Only shown: they are never added to the statistics or the hunterscore, because the restored statistics already hold them.</summary>
     public static List<JsonNode?> RestoredHunts(Db con)
     {
         var seen = new HashSet<string>();

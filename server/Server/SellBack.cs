@@ -5,10 +5,10 @@ namespace Resurgence.Server;
 
 public sealed partial class State
 {
-    /// <summary>The summary of the wallet row of a sale: this text and the item's name.</summary>
+    /// <summary>The summary of the wallet row of a sale: this text and the item's name. It stays English on purpose: a record of what happened, stored as text.</summary>
     public const string SOLD = "Sold: ";
 
-    /// <summary>The share of the price a sale pays back, in percent (rounded down).</summary>
+    /// <summary>The share of the price a sale pays back, in percent (rounded down). It is of the price really paid for the copy (the sale price if bought on sale), so buying on sale and selling back never makes a profit.</summary>
     const long SellBackPercent = 40;
 
     /// <summary>What selling a copy pays: the item, the currency of the wallet (em, gm) and the amount.</summary>

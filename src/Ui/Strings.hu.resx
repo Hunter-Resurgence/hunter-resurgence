@@ -28,7 +28,9 @@
   <data name="Menu.GetEms" xml:space="preserve"><value>EM$ SZERZÉSE</value></data>
   <data name="Menu.News" xml:space="preserve"><value>HÍREK</value></data>
   <data name="Menu.Competitions" xml:space="preserve"><value>VERSENYEK</value></data>
+  <data name="Menu.Rankings" xml:space="preserve"><value>RANGSOROK</value></data>
   <data name="Menu.Leaderboards" xml:space="preserve"><value>HELYEZÉSEK</value></data>
+  <data name="Menu.Statistics" xml:space="preserve"><value>STATISZTIKÁK</value></data>
   <data name="Menu.Missions" xml:space="preserve"><value>KÜLDETÉSEK</value></data>
   <data name="Feed.LatestNews" xml:space="preserve"><value>LEGFRISSEBB HÍREK</value></data>
   <data name="Feed.News" xml:space="preserve"><value>HÍREK</value></data>
@@ -2697,4 +2699,123 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="Events.Coat.royal" xml:space="preserve"><value>Királyi</value></data>
   <data name="Events.Coat.common" xml:space="preserve"><value>Szokásos</value></data>
   <data name="Events.Coat.clarice" xml:space="preserve"><value>Clarice-bunda</value></data>
+  <data name="Hs.LatestUp" xml:space="preserve"><value>Legfrissebb eredmény: {0}. Az óránkénti gm$ {1}%-kal nőtt</value></data>
+  <data name="Hs.LatestDown" xml:space="preserve"><value>Legfrissebb eredmény: {0}. Az óránkénti gm$ {1}%-kal csökkent</value></data>
+  <data name="Hs.LatestSteady" xml:space="preserve"><value>Legfrissebb eredmény: {0}. Az óránkénti gm$ nem változott</value></data>
+  <data name="Hs.Ask" xml:space="preserve"><value>Hol éri meg most vadászni?</value></data>
+  <data name="Hs.ListOf" xml:space="preserve"><value>Lista</value></data>
+  <data name="Hs.Ranking" xml:space="preserve"><value>Rangsor</value></data>
+  <data name="Hs.Unit" xml:space="preserve"><value>gm$ óránként, az utolsó 7 teljes nap, bónusz nélkül</value></data>
+  <data name="Hs.Whole" xml:space="preserve"><value>Az egész szerver</value></data>
+  <data name="Hs.Find" xml:space="preserve"><value>Faj keresése</value></data>
+  <data name="Hs.ShowAll" xml:space="preserve"><value>Mind a(z) {0} megjelenítése</value></data>
+  <data name="Hs.NoSpecies" xml:space="preserve"><value>Nincs ilyen nevű faj.</value></data>
+  <data name="Hs.ShowAllSpecies" xml:space="preserve"><value>Összes faj megjelenítése</value></data>
+  <data name="Hs.Steady" xml:space="preserve"><value>változatlan</value></data>
+  <data name="Hs.Up" xml:space="preserve"><value>{0}%-kal nőtt</value></data>
+  <data name="Hs.Down" xml:space="preserve"><value>{0}%-kal csökkent</value></data>
+  <data name="Hs.UpBy" xml:space="preserve"><value>+{0}</value></data>
+  <data name="Hs.DownBy" xml:space="preserve"><value>−{0}</value></data>
+  <data name="Hs.TooFew" xml:space="preserve"><value>túl kevés vadász</value></data>
+  <data name="Hs.BackList" xml:space="preserve"><value>Vissza a listához</value></data>
+  <data name="Hs.BackTimeline" xml:space="preserve"><value>Vissza az idővonalhoz</value></data>
+  <data name="Hs.AllSpecies" xml:space="preserve"><value>Összes faj</value></data>
+  <data name="Hs.AllReserves" xml:space="preserve"><value>Összes vadászterület</value></data>
+  <data name="Hs.Figure" xml:space="preserve"><value>Adat</value></data>
+  <data name="Hs.FigPaid" xml:space="preserve"><value>gm$ óránként, bónusszal</value></data>
+  <data name="Hs.Days" xml:space="preserve"><value>Napok</value></data>
+  <data name="Hs.NDays" xml:space="preserve"><value>{0} nap</value></data>
+  <data name="Hs.SinceOpening" xml:space="preserve"><value>A nyitás óta</value></data>
+  <data name="Hs.FromDate" xml:space="preserve"><value>ettől: {0}</value></data>
+  <data name="Hs.PerDay" xml:space="preserve"><value>naponta {0}</value></data>
+  <data name="Hs.WeekNone" xml:space="preserve"><value>Az utolsó 7 teljes napban túl kevés vadász volt egy számhoz.</value></data>
+  <data name="Hs.WeekNoBefore" xml:space="preserve"><value>Most {0}. Egy héttel korábban túl kevés vadász volt az összehasonlításhoz.</value></data>
+  <data name="Hs.WeekSteady" xml:space="preserve"><value>Most {0}, {1}, egy héttel korábban {2}</value></data>
+  <data name="Hs.WeekMoved" xml:space="preserve"><value>Most {0}, {1}, egy héttel korábban {2}</value></data>
+  <data name="Hs.Bonus" xml:space="preserve"><value>Bónusz</value></data>
+  <data name="Hs.Sale" xml:space="preserve"><value>Akció</value></data>
+  <data name="Hs.Weekend" xml:space="preserve"><value>Hétvége</value></data>
+  <data name="Hs.TodaySoFar" xml:space="preserve"><value>Ma eddig</value></data>
+  <data name="Hs.Fewer5" xml:space="preserve"><value>5-nél kevesebb vadász</value></data>
+  <data name="Hs.Average" xml:space="preserve"><value>Átlag</value></data>
+  <data name="Hs.MedianLine" xml:space="preserve"><value>Medián: a vadászok fele ennél kevesebbet keres</value></data>
+  <data name="Hs.WithBonus" xml:space="preserve"><value>Bónusszal</value></data>
+  <data name="Hs.WithoutBonus" xml:space="preserve"><value>Bónusz nélkül</value></data>
+  <data name="Hs.Median" xml:space="preserve"><value>Medián</value></data>
+  <data name="Hs.NoneHere" xml:space="preserve"><value>Itt túl kevés a vadász.</value></data>
+  <data name="Hs.TryAllReserves" xml:space="preserve"><value>Próbáld az összes vadászterületet.</value></data>
+  <data name="Hs.Before" xml:space="preserve"><value>7 nappal előtte</value></data>
+  <data name="Hs.After" xml:space="preserve"><value>7 nappal utána</value></data>
+  <data name="Hs.OnlyDay" xml:space="preserve"><value>csak 1 nap</value></data>
+  <data name="Hs.OnlyDays" xml:space="preserve"><value>csak {0} nap</value></data>
+  <data name="Hs.DaysFew" xml:space="preserve"><value>5-nél kevesebb vadászos napok</value></data>
+  <data name="Hs.NotKnown" xml:space="preserve"><value>nem ismert</value></data>
+  <data name="Hs.Early1" xml:space="preserve"><value>még korai megmondani: még 1 nap</value></data>
+  <data name="Hs.Early" xml:space="preserve"><value>még korai megmondani: még {0} nap</value></data>
+  <data name="Hs.OnlyBefore1" xml:space="preserve"><value>csak 1 nap van előtte</value></data>
+  <data name="Hs.OnlyBefore" xml:space="preserve"><value>csak {0} nap van előtte</value></data>
+  <data name="Hs.NotKnownDays" xml:space="preserve"><value>nem ismert: 5-nél kevesebb vadászos napok</value></data>
+  <data name="Hs.ReadDay" xml:space="preserve"><value>A nyílbillentyűkkel olvashatsz le egy napot</value></data>
+  <data name="Hs.NotOver" xml:space="preserve"><value>Még nem ért véget</value></data>
+  <data name="Hs.HiddenDay" xml:space="preserve"><value>Rejtve: 5-nél kevesebb vadász</value></data>
+  <data name="Hs.ChartLabel" xml:space="preserve"><value>Diagram, naponta egy pont</value></data>
+  <data name="Hs.Sum" xml:space="preserve"><value>Vonaldiagram: {0}, {1}, naponta egy pont, {2} – {3}.</value></data>
+  <data name="Hs.SumRange" xml:space="preserve"><value>Legalacsonyabb: {0}, {1}. Legmagasabb: {2}, {3}.</value></data>
+  <data name="Hs.SumNone" xml:space="preserve"><value>Egyik napon sem volt legalább 5 vadász.</value></data>
+  <data name="Hs.SumHidden" xml:space="preserve"><value>Az 5-nél kevesebb vadászos napok rejtve vannak.</value></data>
+  <data name="Hs.SumChanges" xml:space="preserve"><value>Jelölt változások: {0}.</value></data>
+  <data name="Hs.SpeciesAt" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="Hs.Compare" xml:space="preserve"><value>Hasonlítsd össze a(z) {0}. változás előtti és utáni 7 napot. {1}: {2}, {3}</value></data>
+  <data name="Hs.Cluster" xml:space="preserve"><value>{0}. változások: lista megnyitása</value></data>
+  <data name="Hs.Changed" xml:space="preserve"><value>Mi változott</value></data>
+  <data name="Hs.Caveat" xml:space="preserve"><value>A különbség nem bizonyítja, hogy a változás okozta.</value></data>
+  <data name="Hs.Change" xml:space="preserve"><value>Változás</value></data>
+  <data name="Hs.Difference" xml:space="preserve"><value>Különbség</value></data>
+  <data name="Hs.OnlyWhere" xml:space="preserve"><value>csak {0}</value></data>
+  <data name="Hs.Kind.payout" xml:space="preserve"><value>Kifizetés</value></data>
+  <data name="Hs.Kind.behaviour" xml:space="preserve"><value>Állatok</value></data>
+  <data name="Hs.Kind.missions" xml:space="preserve"><value>Küldetések</value></data>
+  <data name="Hs.Kind.store" xml:space="preserve"><value>Áruház</value></data>
+  <data name="Hs.Kind.other" xml:space="preserve"><value>Egyéb</value></data>
+  <data name="Hs.PayBest" xml:space="preserve"><value>Itt a legjobban fizető fajok</value></data>
+  <data name="Hs.AllDays" xml:space="preserve"><value>Minden nap táblázatban</value></data>
+  <data name="Hs.Day" xml:space="preserve"><value>Nap</value></data>
+  <data name="Hs.NoBonus" xml:space="preserve"><value>Nincs</value></data>
+  <data name="Hs.PrevNext" xml:space="preserve"><value>Előző és következő</value></data>
+  <data name="Hs.When" xml:space="preserve"><value>Mikor vadásznak</value></data>
+  <data name="Hs.Busiest" xml:space="preserve"><value>Legforgalmasabb: {0}</value></data>
+  <data name="Hs.HeatSlot" xml:space="preserve"><value>{0}, {1}–{2}</value></data>
+  <data name="Hs.HeatRead" xml:space="preserve"><value>{0}: {1} vadászóra</value></data>
+  <data name="Hs.HeatHidden" xml:space="preserve"><value>{0}: 5-nél kevesebb vadász</value></data>
+  <data name="Hs.Few" xml:space="preserve"><value>Kevés vadászóra</value></data>
+  <data name="Hs.Many" xml:space="preserve"><value>Sok</value></data>
+  <data name="Hs.Zone" xml:space="preserve"><value>Órák a te időzónádban ({0})</value></data>
+  <data name="Hs.HeatLabel" xml:space="preserve"><value>Vadászórák a hét napjai és órák szerint. {0}. A nyílbillentyűkkel olvashatsz le egy órát.</value></data>
+  <data name="Hs.AllFigures" xml:space="preserve"><value>Minden adat a nyitás óta</value></data>
+  <data name="Hs.TableOf" xml:space="preserve"><value>Táblázat</value></data>
+  <data name="Hs.SortBy" xml:space="preserve"><value>Rendezés</value></data>
+  <data name="Hs.Shares" xml:space="preserve"><value>Mely fajokat ejtik el a legtöbbször</value></data>
+  <data name="Hs.ShareJust" xml:space="preserve"><value>Most a(z) {0} az élen, alig megelőzve ezt: {1}.</value></data>
+  <data name="Hs.ShareAhead" xml:space="preserve"><value>Most a(z) {0} az élen, megelőzve ezt: {1}.</value></data>
+  <data name="Hs.AllSteady" xml:space="preserve"><value>Mind a hat változatlan.</value></data>
+  <data name="Hs.Moved" xml:space="preserve"><value>A legnagyobb elmozdulás: {0}, {1}, egy héttel korábban {2}%.</value></data>
+  <data name="Hs.ShareRead" xml:space="preserve"><value>Az összes elejtés aránya, {0}. A többi {1} faj együtt: {2}%.</value></data>
+  <data name="Hs.LastWeek" xml:space="preserve"><value>az utolsó 7 teljes nap</value></data>
+  <data name="Hs.ShareChart" xml:space="preserve"><value>Az összes elejtés aránya naponta</value></data>
+  <data name="Hs.Today" xml:space="preserve"><value>Ma</value></data>
+  <data name="Hs.Rare" xml:space="preserve"><value>Ritka bundák és csúcstrófeák hétről hétre</value></data>
+  <data name="Hs.RareFind" xml:space="preserve"><value>{0} adta a legtöbb ritka bundát {1} teljes hét alatt. Mind a {2} faj együtt legjobb hete ekkor kezdődött: {3}, {4} darabbal.</value></data>
+  <data name="Hs.TopFind" xml:space="preserve"><value>{0} adta a legtöbb csúcstrófeát {1} teljes hét alatt. Mind a {2} faj együtt legjobb hete ekkor kezdődött: {3}, {4} darabbal.</value></data>
+  <data name="Hs.Show" xml:space="preserve"><value>Megjelenítés</value></data>
+  <data name="Hs.RareMode" xml:space="preserve"><value>Ritka bundaváltozatok</value></data>
+  <data name="Hs.TopMode" xml:space="preserve"><value>Csúcspontos trófeák</value></data>
+  <data name="Hs.SumCol" xml:space="preserve"><value>Összeg</value></data>
+  <data name="Hs.RareNote" xml:space="preserve"><value>A hetek az első napjuk szerint. Szaggatott: még nem ért véget, nincs az összegben.</value></data>
+  <data name="Hs.Newcomers" xml:space="preserve"><value>Új és visszatérő vadászok napról napra</value></data>
+  <data name="Hs.NewFind" xml:space="preserve"><value>Most egy nap 100 vadászából {0} új. E 30 nap elején 100-ból {1} volt.</value></data>
+  <data name="Hs.NewRead" xml:space="preserve"><value>Utolsó 7 teljes nap: naponta {0} új és {1} visszatérő.</value></data>
+  <data name="Hs.New" xml:space="preserve"><value>Új</value></data>
+  <data name="Hs.Returning" xml:space="preserve"><value>Visszatérő</value></data>
+  <data name="Hs.NewDay" xml:space="preserve"><value>{0}: {1} új, {2} visszatérő</value></data>
+  <data name="Hs.NewChart" xml:space="preserve"><value>Új és visszatérő vadászok naponta</value></data>
 </root>

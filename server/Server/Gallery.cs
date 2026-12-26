@@ -424,11 +424,13 @@ public sealed partial class State
 
     /// <summary>SQL of the id of the kill a picture (a `photos` row `p`) shows, the one rule of the gallery, a kill's picture and the trophy feed (#2226): its `kill_id` (another member took the shot of the owner's kill: no spawn, the other game's
     /// animal number); else, of the kills of its animal (<see cref="MatchingKills"/>), the newest that is not newer than the picture, by when the server received the harvest (`events.ts`, the clock and unit of `photos.ts`; a harvest from before events
-    /// had a time counts as not newer); else, when each is newer (the picture arrived before its kill), the oldest. Time first, the kill id only between equal times: a kill `admin mp-harvests` moved has a new id and its old time. NULL without one.</summary>
+    /// had a time counts as not newer); else, when each is newer (the picture arrived before its kill), the oldest. Time first, the kill id only between equal times: a kill `admin mp-harvests` moved has a new id and its old time. NULL without one.
+    /// Known limit: a shot has only the time of its heartbeat, so when one heartbeat brings the harvests and shots of two animals with the same animal number, both shots show the newer kill.</summary>
     static readonly string ShotKillSql = $"COALESCE(p.kill_id, (SELECT m.kill_id {MatchingKills} AND {HarvestTime} <= p.ts ORDER BY {HarvestTime} DESC, +m.kill_id DESC LIMIT 1),"
         + $" (SELECT m.kill_id {MatchingKills} ORDER BY {HarvestTime}, +m.kill_id LIMIT 1))";
 
-    /// <summary>The link of the picture of a kill (`killId`): the newest trophy shot that shows it (<see cref="ShotKillSql"/>) among the photos asked for while its animal was the individual, or that another member took of the kill (`kill_id`); null without one. No other photo type is a kill's picture.</summary>
+    /// <summary>The link of the picture of a kill (`killId`): the newest trophy shot that shows it (<see cref="ShotKillSql"/>) among the photos asked for while its animal was the individual, or that another member took of the kill (`kill_id`); null without one. No other photo type is a kill's picture.
+    /// Newest by id, on purpose, not by `photos.ts` like the gallery: only trophy shots that have a kill are read, and an imported picture (whose time is the file's old date) has none.</summary>
     string? KillPhoto(Db con, long account, object? individual, string harvest, long killId) =>
         con.Scalar($"SELECT p.file FROM photos p WHERE p.account_id = $a AND p.file IS NOT NULL AND p.photo_type = {TrophyShot} AND (p.individual = ?1 AND p.spawn = {KillSpawn("?1", "?2")} OR p.kill_id = ?3)"
                    + $" AND {ShotKillSql} = ?3 ORDER BY p.id DESC LIMIT 1", individual, harvest, killId) is string file

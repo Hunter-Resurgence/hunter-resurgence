@@ -6,6 +6,7 @@ namespace Resurgence.Server.Tests;
 public class FactsTests
 {
     [Fact]
+    // The lone Canada geese (population row 405) are doubled on purpose, this server's own value and not the original's: flocks only recruit lone birds, so without it they stop coming in long hunts (#1780).
     public void AHirschfeldenConnectSendsTheDoubledLoneCanadaGeese()
     {
         var facts = Facts.Load(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json"));

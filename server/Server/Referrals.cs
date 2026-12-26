@@ -49,6 +49,10 @@ public sealed record Reward(long Gm, long Em, (long Id, long Count)[] Items, (lo
 public sealed record ReferralTier(long Recruits, Reward? Reward);
 
 /// <summary>settings.json `referral` (docs/server.md#referrals), read again when the file changes. Absent: the defaults, no reward anywhere.</summary>
+// Setting the amounts: second accounts are cheap (one account per Steam id is the only gate), and `weekly_cap` is the only brake on extra payments, whose number has no upper limit.
+// Prefer gm$ and em$ for `extra_*`: an item with an own limit is given once, after that its gm$ price is paid.
+// A Discord invite is on purpose not a referral: Discord gives only a use counter per invite, so naming the inviter needs a permanently connected bot comparing counters (guesswork for joins at once; the server uses REST only),
+// most joins use the one shared invite, and a minutes-old Discord account passes every gate, so a reward per join would pay for fake accounts. The proof of a player is a linked game account: Discord is rewarded by `discord_milestones`.
 public sealed record ReferralConfig(double QualifyHours, long QualifyScore, long WeeklyCap, double EnterHours, long ExistingDays, Reward? RecruitReward, ReferralTier[] Tiers, ReferralTier[] DiscordMilestones, Reward? ExtraRecruitReward = null, Reward? ExtraDiscordReward = null)
 {
     static readonly string[] Keys = ["qualify_hours", "qualify_score", "weekly_cap", "enter_hours", "existing_days", "recruit_reward", "tiers", "discord_milestones", "extra_recruit_reward", "extra_discord_reward"];
@@ -72,6 +76,7 @@ public sealed record ReferralConfig(double QualifyHours, long QualifyScore, long
     public IEnumerable<Reward> Rewards() => new[] { RecruitReward, ExtraRecruitReward, ExtraDiscordReward }.Concat(Tiers.Select(t => t.Reward)).Concat(DiscordMilestones.Select(t => t.Reward)).OfType<Reward>();
 
     /// <summary>The block as it is in the file; InvalidDataException says what is wrong. Item ids are checked against the catalogue by <see cref="State.LoadReferral"/>.</summary>
+    // Unknown keys are refused, not ignored: a mistyped key would silently pay nothing.
     public static ReferralConfig Parse(JsonNode? node)
     {
         if (node is null) return Default;
@@ -141,8 +146,8 @@ public sealed partial class State
     }
 
     /// <summary>The reward with its `bundles` expanded into plain items, one of each item the bundle lists (as buying the bundle gives), so everything that pays a reward sees items only. An item that came from a bundle and is not given pays its share of the bundle's gm$ list price
-    /// instead (<see cref="Reward.Shares"/>): the bundle's gm$ price is <see cref="GmPerEm"/> x its em$ list price, never a sale price (as the store works it out), and the item's share is its own em$ list price over the sum of those of all the bundle's items (Bundles in
-    /// docs/server.md), rounded up to a whole gm$. InvalidDataException: an unknown bundle, an item the catalogue lacks, a license, ammunition, fuel or service in a bundle, or an item listed twice (in `items` and a bundle, or in two bundles).</summary>
+    /// instead (<see cref="Reward.Shares"/>): the bundle's gm$ price is <see cref="GmPerEm"/> x its em$ list price, never a sale price (as the store works it out), and the item's share is its own em$ list price over the sum of those of all the bundle's items,
+    /// rounded up to a whole gm$. InvalidDataException: an unknown bundle, an item the catalogue lacks, a license, ammunition, fuel or service in a bundle, or an item listed twice (in `items` and a bundle, or in two bundles).</summary>
     internal Reward ExpandBundles(Reward reward, string where)
     {
         if (reward.Bundles is not { Length: > 0 } bundles) return reward;
@@ -186,6 +191,7 @@ public sealed partial class State
     internal static bool PaysNothing(Db con, long account) => con.Scalar($"SELECT 1 FROM accounts a WHERE a.id = ? AND ({Locks.Of()} OR {BannedAccount})", account) is not null;
 
     /// <summary>Do the two accounts share a device key (`devices`, the launcher's: the same PC and Windows user), each used within the <see cref="DeviceKeys.DeviceDays"/> days of the two-accounts alert? Such a recruit is never counted (#1954): the answer at his qualification is stored (`referrals.same_device`), since the keys are purged.</summary>
+    // A recruit with no device row (an older launcher, or website only) counts: the rule cannot judge him without a key.
     static bool SameDevice(Db con, long recruit, long recruiter, long now) =>
         (long)con.Scalar($"SELECT {Store.SharedDevice("?1", "?2", "?3")}", recruit, recruiter, now - DeviceKeys.DeviceDays * 86400L)! == 1;
 
@@ -302,6 +308,7 @@ public sealed partial class State
         if (con.Scalar("SELECT 1 FROM referrals WHERE recruit_id = ?", account) is not null || EnteredBySteam(con, account)) return ("already", null, null);
         if (Clock() > ReferralEnterUntil(con, account)) return ("expired", null, null);
         if (con.Scalar("SELECT account_id FROM referral_codes WHERE code = ?", NormalizeCode(raw)) is not long owner) return ("unknown", null, null);
+        // Only the own code is refused: two players may recruit each other, each entry qualifies, pays and is revoked on its own.
         if (owner == account) return ("own", null, null);
         if (con.Scalar($"SELECT 1 FROM accounts a WHERE a.id = ? AND {Locks.Of()}", owner) is not null) return ("unknown", null, null);  // a locked owner's code is no code, as its handle is no player
         if (IsBanned(con, owner)) return ("banned", null, null);
@@ -663,7 +670,7 @@ public sealed partial class State
     static string Welcome(object? paidTs) => paidTs is DBNull or null ? "not paid" : "paid";
 
     /// <summary>`admin referral pay-welcome`: pays the welcome reward that is set now (`recruit_reward`) to every recruit whose entry paid none (<c>welcome_ts</c> empty: he entered a code while it was unset), once, and marks him;
-    /// an entry the operator dropped and a banned account are skipped. A line per recruit with what is paid and the items left out for the own limit. Without `apply` only says what it would pay and writes nothing.</summary>
+    /// an entry the operator dropped, and a banned or locked account, are skipped. A line per recruit with what is paid (items he may not own more of as gm$). Without `apply` only says what it would pay and writes nothing.</summary>
     public List<string> PayWelcomeRewards(bool apply)
     {
         var reward = referral.RecruitReward;

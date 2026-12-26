@@ -61,6 +61,12 @@ Profiles, hunt pages, score sheets, leaderboards and the hunting statistics show
 
 <a id="harvest-card"></a>**Harvest card.** The viewer of a trophy shot can draw a card with the kill's facts over the picture; the stored file never changes. A player sets up their card once and it follows the account. They can also turn off posting their shots to Discord ([server.md](server.md#trophy-feed)).
 
+## Hunting statistics
+
+The page `/statistics` shows a signed-in player where hunting pays and what changed it: the reserves and species by gm$ per hour over the last 7 full days, each one's figures over time, the marked changes with the 7 days before and after them (the day of a change made during a day counts on neither side), and when people hunt (the last 28 full days). It is in the menu as "Statistics"; Competitions and Leaderboards share the menu's "Rankings" list. The old address `/leaderboards/hunting` forwards to it.
+
+The figures are the server's ([server.md](server.md#statistics-over-time)). A figure from fewer than 5 hunters is not shown and leaves a gap in the line. The titles of the changes are the operator's, in English. With a server too old for daily figures, the page shows the totals since it opened.
+
 ## Missions
 
 The missions are the player's own from the server ([server.md](server.md#missions)), with a daily streak ([streak](server.md#the-streak)). Single-player missions count in solo hunts only.
@@ -117,7 +123,7 @@ The launcher checks the game install before a hunt and shows problems with a fix
 
 ## Starting without Steam
 
-The launcher starts the game with Steam when it can and without it otherwise; Steam achievements are then off for that session ([launcher.md](launcher.md#what-is-real-and-what-is-mock)).
+The launcher starts the game with Steam when it can and without it otherwise; Steam achievements are then off for that session ([launcher.md](launcher.md#starting-the-game)).
 
 ## Backup tool
 
@@ -157,7 +163,7 @@ Every response carries `Strict-Transport-Security` (one year, this host only), `
 Only in the Development environment (the default with `dotnet run`), except `?lang=`, which works everywhere:
 
 - `?mode=launcher` or `?mode=web` shows the launcher or the website view.
-- `?mock=<state>` puts a mock service in a state; `?mock=none` clears it. The states are in [launcher.md](launcher.md#development-switches) and in the code, mostly the mock services in [`src/Services/Mocks/`](../src/Services/Mocks/).
+- `?mock=<state>` puts a mock service in a state; `?mock=none` clears it. The states are in the code, mostly in the comments of the mock services in [`src/Services/Mocks/`](../src/Services/Mocks/) ([how the launcher takes them](launcher.md#development-switches)).
 - `?lang=<code>` picks one of the 19 languages (otherwise the browser's, else English).
 - `?alert=<text>`, `?modal=settings` and `?modal=initial` open dialogs.
 

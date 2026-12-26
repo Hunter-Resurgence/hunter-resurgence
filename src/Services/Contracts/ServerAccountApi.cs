@@ -86,7 +86,7 @@ public static class ServerAccountApi
     public const string Discord = "/account/discord";
     /// <summary>GET with the cookie: 200 <see cref="Resurgence.Services.Referral"/>, the player's referral code, recruits and tiers (camelCase JSON); 401 <c>signed_out</c> without a session.</summary>
     public const string Referral = "/account/referral";
-    /// <summary>POST with <c>X-Requested-With</c> and the JSON <c>{"code": "..."}</c>: 200 <see cref="ReferralEntered"/> (<c>status: ok</c>), or 409 <c>{"status": reason}</c> with the reason <c>unknown</c>, <c>own</c>, <c>already</c>, <c>expired</c> or <c>banned</c>.</summary>
+    /// <summary>POST with <c>X-Requested-With</c> and the JSON <c>{"code": "..."}</c>: 200 <see cref="ReferralEntered"/> (<c>status: ok</c>), or 409 <c>{"status": reason}</c> with the reason <c>unknown</c>, <c>own</c>, <c>already</c>, <c>expired</c> or <c>banned</c>; 429 <c>rate_limited</c> with <c>Retry-After</c>.</summary>
     public const string ReferralCode = "/account/referral/code";
     /// <summary>GET with the cookie: 200 <see cref="Resurgence.Services.DailyLinks"/>, the operator's links with their rewards and whether each was claimed today (camelCase JSON; no links when none is set); 401 <c>signed_out</c> without a session.</summary>
     public const string DailyLinks = "/account/daily-links";

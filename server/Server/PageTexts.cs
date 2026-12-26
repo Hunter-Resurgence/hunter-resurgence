@@ -1,5 +1,6 @@
 // Page texts in the player's language (docs/server.md, "Page texts"): the in-game pages' words are the locale scripts `locale/<code>.js` the server serves, the original's own files. Where the original left a text
 // English (or has none), the operator's machine translation fills it; the original's own translation always wins.
+// This reaches the in-game web pages only: menus and HUD lines are the game's own files, which the server cannot change.
 using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;

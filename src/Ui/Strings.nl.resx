@@ -28,7 +28,9 @@
   <data name="Menu.GetEms" xml:space="preserve"><value>KOOP EM$</value></data>
   <data name="Menu.News" xml:space="preserve"><value>NIEUWS</value></data>
   <data name="Menu.Competitions" xml:space="preserve"><value>WEDSTRIJDEN</value></data>
-  <data name="Menu.Leaderboards" xml:space="preserve"><value>RANGLIJSTEN</value></data>
+  <data name="Menu.Rankings" xml:space="preserve"><value>RANGLIJSTEN</value></data>
+  <data name="Menu.Leaderboards" xml:space="preserve"><value>ALLE RANGLIJSTEN</value></data>
+  <data name="Menu.Statistics" xml:space="preserve"><value>STATISTIEKEN</value></data>
   <data name="Menu.Missions" xml:space="preserve"><value>MISSIES</value></data>
   <data name="Feed.LatestNews" xml:space="preserve"><value>LAATSTE NIEUWS</value></data>
   <data name="Feed.News" xml:space="preserve"><value>NIEUWS</value></data>
@@ -2697,4 +2699,123 @@ Uit: de launcher start het rechtstreeks.</value></data>
   <data name="Events.Coat.royal" xml:space="preserve"><value>Koninklijk</value></data>
   <data name="Events.Coat.common" xml:space="preserve"><value>Gewoon</value></data>
   <data name="Events.Coat.clarice" xml:space="preserve"><value>Clarice-vacht</value></data>
+  <data name="Hs.LatestUp" xml:space="preserve"><value>Laatste resultaat: {0}. gm$ per uur {1}% hoger</value></data>
+  <data name="Hs.LatestDown" xml:space="preserve"><value>Laatste resultaat: {0}. gm$ per uur {1}% lager</value></data>
+  <data name="Hs.LatestSteady" xml:space="preserve"><value>Laatste resultaat: {0}. gm$ per uur gelijk</value></data>
+  <data name="Hs.Ask" xml:space="preserve"><value>Waar loont jagen nu?</value></data>
+  <data name="Hs.ListOf" xml:space="preserve"><value>Lijst van</value></data>
+  <data name="Hs.Ranking" xml:space="preserve"><value>Ranglijst</value></data>
+  <data name="Hs.Unit" xml:space="preserve"><value>gm$ per uur, laatste 7 volle dagen, zonder bonus</value></data>
+  <data name="Hs.Whole" xml:space="preserve"><value>De hele server</value></data>
+  <data name="Hs.Find" xml:space="preserve"><value>Zoek een soort</value></data>
+  <data name="Hs.ShowAll" xml:space="preserve"><value>Toon alle {0}</value></data>
+  <data name="Hs.NoSpecies" xml:space="preserve"><value>Geen soort met die naam.</value></data>
+  <data name="Hs.ShowAllSpecies" xml:space="preserve"><value>Toon alle soorten</value></data>
+  <data name="Hs.Steady" xml:space="preserve"><value>gelijk</value></data>
+  <data name="Hs.Up" xml:space="preserve"><value>{0}% hoger</value></data>
+  <data name="Hs.Down" xml:space="preserve"><value>{0}% lager</value></data>
+  <data name="Hs.UpBy" xml:space="preserve"><value>{0} hoger</value></data>
+  <data name="Hs.DownBy" xml:space="preserve"><value>{0} lager</value></data>
+  <data name="Hs.TooFew" xml:space="preserve"><value>te weinig jagers</value></data>
+  <data name="Hs.BackList" xml:space="preserve"><value>Terug naar de lijst</value></data>
+  <data name="Hs.BackTimeline" xml:space="preserve"><value>Terug naar de tijdlijn</value></data>
+  <data name="Hs.AllSpecies" xml:space="preserve"><value>Alle soorten</value></data>
+  <data name="Hs.AllReserves" xml:space="preserve"><value>Alle reservaten</value></data>
+  <data name="Hs.Figure" xml:space="preserve"><value>Cijfer</value></data>
+  <data name="Hs.FigPaid" xml:space="preserve"><value>gm$ per uur, met bonus</value></data>
+  <data name="Hs.Days" xml:space="preserve"><value>Dagen</value></data>
+  <data name="Hs.NDays" xml:space="preserve"><value>{0} dagen</value></data>
+  <data name="Hs.SinceOpening" xml:space="preserve"><value>Sinds de opening</value></data>
+  <data name="Hs.FromDate" xml:space="preserve"><value>vanaf {0}</value></data>
+  <data name="Hs.PerDay" xml:space="preserve"><value>{0} per dag</value></data>
+  <data name="Hs.WeekNone" xml:space="preserve"><value>Te weinig jagers in de laatste 7 volle dagen voor een getal.</value></data>
+  <data name="Hs.WeekNoBefore" xml:space="preserve"><value>Nu {0}. Een week eerder te weinig jagers om te vergelijken.</value></data>
+  <data name="Hs.WeekSteady" xml:space="preserve"><value>Nu {0}, {1}, een week eerder {2}</value></data>
+  <data name="Hs.WeekMoved" xml:space="preserve"><value>Nu {0}, {1} dan {2} een week eerder</value></data>
+  <data name="Hs.Bonus" xml:space="preserve"><value>Bonus</value></data>
+  <data name="Hs.Sale" xml:space="preserve"><value>Uitverkoop</value></data>
+  <data name="Hs.Weekend" xml:space="preserve"><value>Weekend</value></data>
+  <data name="Hs.TodaySoFar" xml:space="preserve"><value>Vandaag tot nu toe</value></data>
+  <data name="Hs.Fewer5" xml:space="preserve"><value>minder dan 5 jagers</value></data>
+  <data name="Hs.Average" xml:space="preserve"><value>Gemiddelde</value></data>
+  <data name="Hs.MedianLine" xml:space="preserve"><value>Mediaan: de helft van de jagers verdient minder</value></data>
+  <data name="Hs.WithBonus" xml:space="preserve"><value>Met bonus</value></data>
+  <data name="Hs.WithoutBonus" xml:space="preserve"><value>Zonder bonus</value></data>
+  <data name="Hs.Median" xml:space="preserve"><value>Mediaan</value></data>
+  <data name="Hs.NoneHere" xml:space="preserve"><value>Hier zijn te weinig jagers.</value></data>
+  <data name="Hs.TryAllReserves" xml:space="preserve"><value>Probeer alle reservaten.</value></data>
+  <data name="Hs.Before" xml:space="preserve"><value>7 dagen ervoor</value></data>
+  <data name="Hs.After" xml:space="preserve"><value>7 dagen erna</value></data>
+  <data name="Hs.OnlyDay" xml:space="preserve"><value>slechts 1 dag</value></data>
+  <data name="Hs.OnlyDays" xml:space="preserve"><value>slechts {0} dagen</value></data>
+  <data name="Hs.DaysFew" xml:space="preserve"><value>dagen met minder dan 5 jagers</value></data>
+  <data name="Hs.NotKnown" xml:space="preserve"><value>onbekend</value></data>
+  <data name="Hs.Early1" xml:space="preserve"><value>nog te vroeg: nog 1 dag</value></data>
+  <data name="Hs.Early" xml:space="preserve"><value>nog te vroeg: nog {0} dagen</value></data>
+  <data name="Hs.OnlyBefore1" xml:space="preserve"><value>slechts 1 dag ervoor</value></data>
+  <data name="Hs.OnlyBefore" xml:space="preserve"><value>slechts {0} dagen ervoor</value></data>
+  <data name="Hs.NotKnownDays" xml:space="preserve"><value>onbekend: dagen met minder dan 5 jagers</value></data>
+  <data name="Hs.ReadDay" xml:space="preserve"><value>Lees een dag met de pijltjestoetsen</value></data>
+  <data name="Hs.NotOver" xml:space="preserve"><value>Nog niet voorbij</value></data>
+  <data name="Hs.HiddenDay" xml:space="preserve"><value>Verborgen: minder dan 5 jagers</value></data>
+  <data name="Hs.ChartLabel" xml:space="preserve"><value>Grafiek, één punt per dag</value></data>
+  <data name="Hs.Sum" xml:space="preserve"><value>Lijngrafiek: {0}, {1}, één punt per dag van {2} tot {3}.</value></data>
+  <data name="Hs.SumRange" xml:space="preserve"><value>Laagste: {0} op {1}. Hoogste: {2} op {3}.</value></data>
+  <data name="Hs.SumNone" xml:space="preserve"><value>Geen dag heeft 5 of meer jagers.</value></data>
+  <data name="Hs.SumHidden" xml:space="preserve"><value>Dagen met minder dan 5 jagers zijn verborgen.</value></data>
+  <data name="Hs.SumChanges" xml:space="preserve"><value>Gemarkeerde wijzigingen: {0}.</value></data>
+  <data name="Hs.SpeciesAt" xml:space="preserve"><value>{0} in {1}</value></data>
+  <data name="Hs.Compare" xml:space="preserve"><value>Vergelijk 7 dagen voor en na wijziging {0}. {1}: {2}, {3}</value></data>
+  <data name="Hs.Cluster" xml:space="preserve"><value>Wijzigingen {0}: open de lijst</value></data>
+  <data name="Hs.Changed" xml:space="preserve"><value>Wat er veranderde</value></data>
+  <data name="Hs.Caveat" xml:space="preserve"><value>Een verschil bewijst niet dat de wijziging de oorzaak is.</value></data>
+  <data name="Hs.Change" xml:space="preserve"><value>Wijziging</value></data>
+  <data name="Hs.Difference" xml:space="preserve"><value>Verschil</value></data>
+  <data name="Hs.OnlyWhere" xml:space="preserve"><value>alleen {0}</value></data>
+  <data name="Hs.Kind.payout" xml:space="preserve"><value>Uitbetaling</value></data>
+  <data name="Hs.Kind.behaviour" xml:space="preserve"><value>Dieren</value></data>
+  <data name="Hs.Kind.missions" xml:space="preserve"><value>Missies</value></data>
+  <data name="Hs.Kind.store" xml:space="preserve"><value>Winkel</value></data>
+  <data name="Hs.Kind.other" xml:space="preserve"><value>Overig</value></data>
+  <data name="Hs.PayBest" xml:space="preserve"><value>Soorten die hier het best betalen</value></data>
+  <data name="Hs.AllDays" xml:space="preserve"><value>Alle dagen als tabel</value></data>
+  <data name="Hs.Day" xml:space="preserve"><value>Dag</value></data>
+  <data name="Hs.NoBonus" xml:space="preserve"><value>Geen</value></data>
+  <data name="Hs.PrevNext" xml:space="preserve"><value>Vorige en volgende</value></data>
+  <data name="Hs.When" xml:space="preserve"><value>Wanneer er wordt gejaagd</value></data>
+  <data name="Hs.Busiest" xml:space="preserve"><value>Drukst: {0}</value></data>
+  <data name="Hs.HeatSlot" xml:space="preserve"><value>{0}, {1} tot {2}</value></data>
+  <data name="Hs.HeatRead" xml:space="preserve"><value>{0}: {1} jachturen</value></data>
+  <data name="Hs.HeatHidden" xml:space="preserve"><value>{0}: minder dan 5 jagers</value></data>
+  <data name="Hs.Few" xml:space="preserve"><value>Weinig jachturen</value></data>
+  <data name="Hs.Many" xml:space="preserve"><value>Veel</value></data>
+  <data name="Hs.Zone" xml:space="preserve"><value>Uren in jouw tijdzone ({0})</value></data>
+  <data name="Hs.HeatLabel" xml:space="preserve"><value>Jachturen per weekdag en uur. {0}. Lees een uur met de pijltjestoetsen.</value></data>
+  <data name="Hs.AllFigures" xml:space="preserve"><value>Alle cijfers sinds de opening</value></data>
+  <data name="Hs.TableOf" xml:space="preserve"><value>Tabel van</value></data>
+  <data name="Hs.SortBy" xml:space="preserve"><value>Sorteer op</value></data>
+  <data name="Hs.Shares" xml:space="preserve"><value>Welke soorten het meest worden geschoten</value></data>
+  <data name="Hs.ShareJust" xml:space="preserve"><value>{0} wordt nu het meest geschoten, net voor {1}.</value></data>
+  <data name="Hs.ShareAhead" xml:space="preserve"><value>{0} wordt nu het meest geschoten, voor {1}.</value></data>
+  <data name="Hs.AllSteady" xml:space="preserve"><value>Alle zes zijn gelijk.</value></data>
+  <data name="Hs.Moved" xml:space="preserve"><value>De grootste verschuiving: {0}, {1} dan {2}% een week eerder.</value></data>
+  <data name="Hs.ShareRead" xml:space="preserve"><value>Aandeel van alle afschoten, {0}. De overige {1} soorten samen: {2}%.</value></data>
+  <data name="Hs.LastWeek" xml:space="preserve"><value>laatste 7 volle dagen</value></data>
+  <data name="Hs.ShareChart" xml:space="preserve"><value>Aandeel van alle afschoten per dag</value></data>
+  <data name="Hs.Today" xml:space="preserve"><value>Vandaag</value></data>
+  <data name="Hs.Rare" xml:space="preserve"><value>Zeldzame vachten en toptrofeeën, week voor week</value></data>
+  <data name="Hs.RareFind" xml:space="preserve"><value>{0} gaf de meeste zeldzame vachten in {1} volle weken. De beste week van alle {2} soorten samen begon op {3}, met {4}.</value></data>
+  <data name="Hs.TopFind" xml:space="preserve"><value>{0} gaf de meeste toptrofeeën in {1} volle weken. De beste week van alle {2} soorten samen begon op {3}, met {4}.</value></data>
+  <data name="Hs.Show" xml:space="preserve"><value>Toon</value></data>
+  <data name="Hs.RareMode" xml:space="preserve"><value>Zeldzame vachtvarianten</value></data>
+  <data name="Hs.TopMode" xml:space="preserve"><value>Toptrofeeën</value></data>
+  <data name="Hs.SumCol" xml:space="preserve"><value>Som</value></data>
+  <data name="Hs.RareNote" xml:space="preserve"><value>Weken naar hun eerste dag. Gestippeld: nog niet voorbij, niet in de som.</value></data>
+  <data name="Hs.Newcomers" xml:space="preserve"><value>Nieuwe en terugkerende jagers, dag voor dag</value></data>
+  <data name="Hs.NewFind" xml:space="preserve"><value>Nu zijn {0} van de 100 jagers op een dag nieuw. Aan het begin van deze 30 dagen waren dat er {1} van de 100.</value></data>
+  <data name="Hs.NewRead" xml:space="preserve"><value>Laatste 7 volle dagen: {0} nieuwe en {1} terugkerende per dag.</value></data>
+  <data name="Hs.New" xml:space="preserve"><value>Nieuw</value></data>
+  <data name="Hs.Returning" xml:space="preserve"><value>Terugkerend</value></data>
+  <data name="Hs.NewDay" xml:space="preserve"><value>{0}: {1} nieuw, {2} terugkerend</value></data>
+  <data name="Hs.NewChart" xml:space="preserve"><value>Nieuwe en terugkerende jagers per dag</value></data>
 </root>
