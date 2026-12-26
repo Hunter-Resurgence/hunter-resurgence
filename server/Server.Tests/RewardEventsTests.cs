@@ -9,7 +9,7 @@ public class RewardEventsTests : StateTestBase
 {
     const long First = 8;
 
-    // the file the operator passes to `admin backfill-rewards --events`, as docs/server.md shows it
+    // the file the operator passes to `admin backfill-rewards --events`
     const string EventsFile = """
         [
           {"name": "Harvest gm$ x2 weekend", "kind": "gm_bonus", "applies_to": "harvest_gm", "multiplier": 2, "start": "2026-11-21T21:48:00Z", "end": "2026-11-23T05:00:00Z"},

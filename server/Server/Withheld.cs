@@ -1,5 +1,6 @@
 // What the anti-cheat service's stored decisions leave out for other players (docs/server.md#anti-cheat-service), while the mode is `enforce` (the store's `Filtering`, kept in the database as `boards_mark` so that a
 // command filters as the server does): a harvest of a shadowed hunt and a brought harvest that is left out are on nobody else's boards, counts or statistics, and their owner still sees them. Also the solo-only limit.
+// Known limits, not bugs: a community gift already given stays with the player, and the direct link of a left-out trophy picture still opens.
 using System.Text.Json.Nodes;
 
 namespace Resurgence.Server;

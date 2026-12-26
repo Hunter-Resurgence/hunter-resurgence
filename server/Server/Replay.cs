@@ -134,6 +134,7 @@ public static class Replay
     static bool MayServe(string type, ReadOnlySpan<byte> file) => StartsAs(type, file) || IsPicture(file[..Math.Min(file.Length, MirrorHead)]);
 
     /// <summary>The start's look at the mirror: one warning line with the picture files that are not served (<see cref="MayServe"/>, or unreadable), those that are a picture of another type than their name's, and the folders it could not read; each with its count and first 10 paths, and no line when there is none. Only the first bytes of each file are read and nothing is written. A request judges the bytes it reads itself, so this is only the operator's notice. It never throws.</summary>
+    // To fix a picture of another type than its name's, put a picture of the name's type there; do not rename the file, its name is the address it answers. The files below an unreadable folder are hidden from this check and from the players alike.
     internal static void CheckMirror(string mirrorDir, CancellationToken stop)
     {
         try
@@ -549,7 +550,8 @@ public static class Replay
              ("renderLodge:function(e){return this.itemTemplate(", OthersTabs + "renderLodge:function(e){return this.itemTemplate("),
              ($"e.n=1,{ProtocolLiterals.PageBridge}.getLocalPlayerGuid();case 1:return i=e.v,console.log(\"lodge=\"", $"e.n=1,{ProtocolLiterals.PageBridge}.getLocalPlayerGuid();case 1:return i=o(t.currentTarget).closest(\"[data-owner]\").data(\"owner\")||e.v,console.log(\"lodge=\"")];
 
-        /// <summary>The trophy lodge editor builds its server addresses from the game's built-in domain (`api.`, `apiv2.` and `static.` names the player's PC does not send here); rewritten, each is this host's own origin, where `/v1/...` and `/static/...` are answered. Its frame page replaces the script tag by <see cref="FrameScript"/>, which loads the script under a new `?t=` token once the game's bridge is ready for it.</summary>
+        /// <summary>The trophy lodge editor builds its server addresses from the game's built-in domain (`api.`, `apiv2.` and `static.` names the player's PC does not send here); rewritten, each is this host's own origin, where `/v1/...` and `/static/...` are answered. Its frame page replaces the script tag by <see cref="FrameScript"/>, which loads the script under a new `?t=` token once the game's bridge is ready for it.
+        /// The previous build's script is covered too: a direct host with such a prefix (`api.play.&lt;domain&gt;`) is a name no certificate covers, so without the rewrite the editor fails only in a direct start.</summary>
         static readonly Regex AppScript = new(@"\A/dist/main\.js\z", RegexOptions.ECMAScript), AppFrame = new(@"\A/static/app/[^/]+/webgui/index\.html\z", RegexOptions.ECMAScript);
         public static readonly (string From, string To)[] AppUrls =
             [("'https://api.' + getObj().getServer() + '/v1'", "window.location.origin + '/v1'"),
@@ -746,7 +748,8 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
 
         static readonly Regex ShowEntry = new(@"(""hun_web_gui_show"":\s*)""(?:[^""\\]|\\.)*""", RegexOptions.CultureInvariant);
 
-        /// <summary>The lodge page's show button label (#1554) is "Show" in every script: the original's text for it, in every language, is "Hide/Show Lodge in Multiplayer" (cut off on the button), and the page uses the key only for a hidden lodge. The operator's text for the language comes after (<see cref="PageTexts.Merge"/> replaces the English "Show"). The same string when the script has no such entry.</summary>
+        /// <summary>The lodge page's show button label (#1554) is "Show" in every script: the original's text for it, in every language, is "Hide/Show Lodge in Multiplayer" (cut off on the button), and the page uses the key only for a hidden lodge. The operator's text for the language comes after (<see cref="PageTexts.Merge"/> replaces the English "Show"). The same string when the script has no such entry.
+        /// A page-texts folder made before #1554 can still hold a `hun_web_gui_show` that translates "Hide/Show ..." (cs, da, nl, ro, tr): it is served again and `todo` does not list it. Put the word for "Show" there, or delete it.</summary>
         internal static string ShowFixed(string text) => ShowEntry.Replace(text, "$1\"Show\"");
 
         /// <summary>The lodge selection page labels its hide button, its Players tab and the empty list of another player's lodges (#1495, `{name}` is his handle), and the confirm-kill page its notes (<see cref="ConfirmKillNotes"/>), with keys the locale scripts lack (it then shows the key itself): add them to a script that wraps its labels the usual way and does not have them
@@ -847,7 +850,8 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
 
         /// <summary>The links of a JSON reply to the original's avatar host (`avatar_host`: `https://&lt;host&gt;/…` or `http://`, also JSON-escaped; the scheme is required, so a protocol-relative address, `wss://` and a typed text stay) are this server's own: `https://&lt;game_web_host&gt;/media/avatar/…`, the rest of the address as it was. What the game
         /// and its pages show of the other players (boards, friends, the multiplayer list, a profile, a conversation) holds such links where a player's picture, or a data file, names the original's host, which the publisher may switch off and which
-        /// is told that a player plays. The pictures are answered here (<see cref="AvatarPicture"/>). A reply without the host is returned as it is, the same instance.</summary>
+        /// is told that a player plays. The pictures are answered here (<see cref="AvatarPicture"/>). A reply without the host is returned as it is, the same instance.
+        /// Known gap, decided: `photo_host` links in the challenge pictures of `challenges.json` are not rewritten (the publisher's own pictures, no player's).</summary>
         public Reply OwnAvatars(Reply reply)
         {
             if (avatarHost.Length == 0 || reply.Body.Length == 0 || !ContainsIgnoreCase(reply.Body, avatarHost) || DirectHost.ContentType(reply.Headers) is not { } type || !type.Contains("json", StringComparison.OrdinalIgnoreCase))

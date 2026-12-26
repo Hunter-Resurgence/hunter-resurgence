@@ -234,7 +234,8 @@ public static class PhotoMove
             catch (Exception e) when (e is IOException or DirectoryNotFoundException or UnauthorizedAccessException) { }
         }
 
-        /// <summary>Objects that are in the bucket and not on the disk come back, never over a local file; the bytes must match the listing's size and MD5 when it has one.</summary>
+        /// <summary>Objects that are in the bucket and not on the disk come back, never over a local file; the bytes must match the listing's size and MD5 when it has one.
+        /// So (known) a picture changed since the switch to the bucket goes back to its old local version.</summary>
         void Pull(long id, List<PhotoInfo> extra) => Each(extra, b =>
         {
             if (bucket.Read(id, b.Name) is not { } bytes || bytes.Length != b.Length || (b.Md5 is { } md5 && !string.Equals(Hex(bytes), md5, StringComparison.OrdinalIgnoreCase)))
@@ -307,6 +308,7 @@ public static class PhotoMove
             foreach (var p in sample.Lines) Line($"  {p}");
         }
 
+        // Only what the disk store lists: *.tmp, *.part, folders that are no account and loose files are not counted, so 0 left is no proof that the folder is empty.
         (long Files, long Bytes) Remaining()
         {
             long files = 0, bytes = 0;

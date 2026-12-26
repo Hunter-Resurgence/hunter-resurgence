@@ -15,6 +15,8 @@ public sealed record WeaponFamily(long Representative, IReadOnlyList<long> Membe
 /// X must be a whole name of a weapon item (compared as <see cref="State.NameWords"/>), and `(Finish)` narrows it to that finish; a name that matches none adds nothing.</item>
 /// </list>
 /// A weapon with none is its own family. The representative is the lowest id among the members whose definition has no parent, or among every member when none qualifies (no definitions, or every member derives from a base that is no weapon).</summary>
+// A `define` is not read for the family, and there is no word-subset guess, on purpose: a variant's define may carry a suffix that names no base (its base can be another, numbered define),
+// while the descriptions' "shares the skill of" sentences name the weapon; and a `Test Bow` description must not pull in the `Test Heavy Bow`. Either rule would merge different weapons.
 public sealed class WeaponFamilies
 {
     static readonly Regex Shares = new(
@@ -96,6 +98,7 @@ public sealed class WeaponFamilies
 
     /// <summary>The table of every weapon item (a Markdown table, ascending by id, then a count line): id, name, finish, the family (its representative's id) and why the item is in it
     /// (`name`, `chain`, `shares`, joined by `+` when several relate it to the family; `alone`). The same catalogue gives the same lines.</summary>
+    // Never commit this table (or `admin mission-weapons`'): it lists the names of the real catalogue, the operator's data. The tests pin the output on an invented catalogue.
     public IEnumerable<string> Table()
     {
         yield return "| id | name | finish | family | why |";

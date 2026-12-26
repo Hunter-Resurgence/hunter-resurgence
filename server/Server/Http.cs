@@ -18,7 +18,8 @@ public sealed record Req(string Method, string Host, string Path, string Query, 
 {
     public const string IpKey = "client_ip", CountryKey = "client_country", AsnKey = "client_asn";
 
-    /// <summary>The request header that carries the network number. Not `CF-Connecting-ASN`: Cloudflare lets no rule set a header that starts with `cf-` or `x-cf-`.</summary>
+    /// <summary>The request header that carries the network number. Not `CF-Connecting-ASN`: Cloudflare lets no rule set a header that starts with `cf-` or `x-cf-`.
+    /// The Cloudflare Transform Rule that sets it must exist before a server that reads it runs: the proxy passes the header on, so without the rule a visitor could write any network number into his own hunts.</summary>
     public const string AsnHeader = "X-Client-ASN";
     const string StartKey = "started";
 
@@ -219,7 +220,7 @@ public sealed class RequestLog(bool console, string? missesPath, string? telemet
         return (text.Length + who.Length > MaxLine ? text[..(MaxLine - who.Length)] : text) + who;
     }
 
-    /// <summary>` [account 12, DE]`: the account of the first game token the request carries (`X-Hun-Session`, bearer or `oauth_access_token`) or, when that is none or does not resolve, of the website's session cookie (none: left out) and the country Cloudflare gave; empty when there is neither. Never the address.</summary>
+    /// <summary>` [account 12, DE]`: the account of the first game token the request carries (`X-Hun-Session`, bearer or `oauth_access_token`) or, when that is none or does not resolve, of the website's session cookie (none: left out) and the country Cloudflare gave; empty when there is neither. Never the address: the console goes to the host's journal and the proxy's logs, which keep lines for their own time, not the 14 days.</summary>
     string Who(Req r)
     {
         var token = r.Tokens().FirstOrDefault();  // the first token only: the cost of a line stays one lookup, or two with the cookie

@@ -1,6 +1,9 @@
 // The game's web host under the project's own public name, `game_direct_host` (docs/server.md#the-game-without-the-player-kit): the launcher points the game there, so a player's PC
 // needs no hosts block, certificate or forwarder. Such a request is routed as a `game_web_host` request (that name stays the key of the routes and the mirror),
 // and its reply names the direct host instead: the mirror's pages and scripts, the data files and the server's own URLs hold the canonical name, rewritten here, in one place, on the way out.
+// What it reaches, on purpose: the routes of `game_web_host`, its sign-in routes (/auth/*, the token refresh and the start page's launch among them) included, and nothing else; the admin API and the routes bound to
+// `web_host` (/account, /hunters, /catalog, /news, /content) are not answered there. A route added with RequireHost(game.Web, game.GameWeb) opens it on the direct host.
+// The crash reporter's library loads after the game's start, so the launcher's host patch does not move its requests: they need the launcher's own redirect.
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Text.Unicode;
@@ -14,7 +17,8 @@ public sealed class DirectHost
     /// <summary>What a plain `http` link to the canonical host becomes: the game's pages are served on HTTPS under the direct name.</summary>
     const string PlainHttp = "https";
     static readonly string[] TextTypes = ["/json", "+json", "/javascript", "/x-javascript", "/ecmascript", "/xml", "+xml", "/x-www-form-urlencoded"];
-    /// <summary>The `X-Robots-Tag` of every reply to the direct host: no search engine indexes it (the game ignores the header).</summary>
+    /// <summary>The `X-Robots-Tag` of every reply to the direct host: no search engine indexes it (the game ignores the header).
+    /// Accepted: the 500 reply of an unhandled error carries none; an error page is not indexed anyway.</summary>
     public const string NoIndex = "noindex, nofollow";
     static readonly byte[] Robots = "User-agent: *\nDisallow: /\n"u8.ToArray();
 
@@ -37,6 +41,7 @@ public sealed class DirectHost
     /// <summary>The direct host's name, lower case.</summary>
     public string Name { get; }
 
+    // Only the full name of `game_web_host` is replaced, never its bare parent domain: the in-game page's script tests the page's own address for that domain, and the locale texts name it.
     public DirectHost(string canonicalHost, string name)
     {
         Name = name;
@@ -46,13 +51,13 @@ public sealed class DirectHost
         canonical = new($@"(?<scheme>http)(?=(?::|%3A)(?:\\?/|%2F){{2}}{c})|(?<!{Regex.Escape(ProtocolLiterals.LaunchScheme)}:(?:\\?/){{2}}){c}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 
-    /// <summary>A pattern of the host name as a whole name, never part of a longer one: not after a letter, digit, hyphen or dot (but after `%2F`, a URL-encoded `/`), and not before a letter,
-    /// digit or hyphen, or a dot and another label (a dot that ends a sentence, a `:port`, `/`, a quote or the end are fine). Shared by the rewrite and <see cref="CheckHosts"/>.</summary>
     /// <summary>The start's log line of the settings: the direct host in force and whether `GET /stats/game` announces it; null without `game_direct_host`.</summary>
     public static string? StartLine(System.Text.Json.Nodes.JsonObject cfg) =>
         (string?)cfg["game_direct_host"] is not { } name ? null
         : $"direct host: {name}, answered as {cfg["game_web_host"]}; game_direct {((bool?)cfg["game_direct"] == true ? "on: GET /stats/game announces it" : "off: not announced")}";
 
+    /// <summary>A pattern of the host name as a whole name, never part of a longer one: not after a letter, digit, hyphen or dot (but after `%2F`, a URL-encoded `/`), and not before a letter,
+    /// digit or hyphen, or a dot and another label (a dot that ends a sentence, a `:port`, `/`, a quote or the end are fine). Shared by the rewrite and <see cref="CheckHosts"/>.</summary>
     public static string Whole(string host) => $@"(?:(?<=%2F)|(?<![a-z0-9.-])){Regex.Escape(host)}(?![a-z0-9-]|\.[a-z0-9-])";
 
     string Named(Match m) => m.Groups["scheme"].Success ? PlainHttp : Name;
@@ -69,7 +74,8 @@ public sealed class DirectHost
     }
 
     /// <summary>The `Cache-Control` directive that keeps Cloudflare from changing an HTML reply: it injects its bot-detection script (`/cdn-cgi/challenge-platform/...`, which the game's browser then loads and posts to on every page) into HTML
-    /// replies unless they carry it ([Cloudflare's JavaScript Detections](https://developers.cloudflare.com/cloudflare-challenges/challenge-types/javascript-detections/): "If your origin sends a `no-transform` header"). The reply to the direct host gets it on every HTML reply (#1132).</summary>
+    /// replies unless they carry it ([Cloudflare's JavaScript Detections](https://developers.cloudflare.com/cloudflare-challenges/challenge-types/javascript-detections/): "If your origin sends a `no-transform` header"). The reply to the direct host gets it on every HTML reply (#1132).
+    /// It also stops Cloudflare's other changes of that reply, compression included: the direct host's HTML goes out uncompressed. Caching is the same (Cloudflare keeps no HTML without a cache rule).</summary>
     public const string NoTransform = "no-transform";
 
     /// <summary>The reply with the canonical host's name replaced by the direct one in every header value and, for a text body, in the body, and `no-transform` added to the `Cache-Control` of an HTML reply (<see cref="NoTransform"/>). A binary body is never touched.</summary>

@@ -15,7 +15,7 @@ namespace Resurgence.Server;
 /// quantization tables of one quality (75), 8-bit 4:2:0 samples, the tables' ids and layout, well-formed entropy-coded data and nothing after the end marker: no Exif, no comment, no other application segment, no restart interval.
 /// **It is a filter, not a proof of origin.** Every picture the game wrote that was checked, a trophy shot or a camera photo, a folder of them and thousands of gallery pictures that backups held, has it; the pictures of a camera, a phone, a paint
 /// program, a browser or a screenshot tool do not. But a picture, of the game or not, that any program saves again at quality 75 with a 72 dpi JFIF header and 4:2:0 samples passes it too (the encoder's settings are common), and the scan's data is not
-/// decoded (the server has no image library). A file that has it is stored as it is: no byte lies outside the encoder's segments and the scan's data, so there is no metadata to strip. What keeps a picture that is not a trophy shot off the site is the
+/// decoded (the server never decodes an uploaded shot). A file that has it is stored as it is: no byte lies outside the encoder's segments and the scan's data, so there is no metadata to strip. What keeps a picture that is not a trophy shot off the site is the
 /// operator's approval, never this check. The pixels are not decoded.</summary>
 public static class ShotJpeg
 {
@@ -104,7 +104,8 @@ public sealed partial class State
 {
     /// <summary>The largest file taken: the game's pictures are a few hundred KB, a 4K one under 2 MB.</summary>
     public const int ShotMaxBytes = 6 << 20;
-    /// <summary>The files one account may send in a day, whatever became of them (in memory: <see cref="ShotAllowed"/>), the files it may have waiting for the operator, and the files it may be sending at the same moment.</summary>
+    /// <summary>The files one account may send in a day, whatever became of them (in memory: <see cref="ShotAllowed"/>), the files it may have waiting for the operator, and the files it may be sending at the same moment.
+    /// Why low: the operator looks at every file by hand, and the files restore what a player lost, so sending them over a few days is fine. 100 waiting files of at most 6 MB are at most 600 MB per account (in practice a few tens).</summary>
     public const int ShotsPerDay = 50, ShotReviewMax = 100, ShotsAtOnce = 2;
     /// <summary>No file is taken while the data volume has less than this free (with the file); nor is a game photo (<see cref="UploadReply"/>).</summary>
     public const long ShotMinFreeBytes = 2L << 30;
@@ -154,10 +155,12 @@ public sealed partial class State
     }
 
     /// <summary>A stored name as `admin shot-names` repairs it, as a new file's name is (<see cref="CleanShotName"/>: read back, then without format characters, so a hidden character the garbled bytes held
-    /// never reaches the stored text). A name that then has a control character (a repair can make U+0080) stays as it is: nothing that parsed is made to fail.</summary>
+    /// never reaches the stored text). A name that then has a control character (a repair can make U+0080) stays as it is: nothing that parsed is made to fail.
+    /// Known limit: a name that lost a byte or a soft hyphen before it was stored cannot be repaired (a single `Ã`, `Ă` or `Р` can be part of a real name, `SÃO PAULO`); the row has to be edited by hand in the database.</summary>
     internal static string RepairStoredName(string name) => CleanShotName(name) is var cleaned && !cleaned.Any(char.IsControl) ? cleaned : name;
 
-    /// <summary>The single-byte code pages of the game's languages, in the order they are tried: 1252 (Western), 1250 (Czech, Hungarian, Polish, Romanian, Slovenian), 1251 (Russian), 1254 (Turkish: byte 9E hex is undefined in 1254, so the garble of `Ş` and `Ğ` holds U+009E, which no earlier page encodes; every other Turkish letter garbles as in 1252). A real garble holds characters of its own code page that an earlier one cannot encode, so the order does not matter for real text.</summary>
+    /// <summary>The single-byte code pages of the game's languages, in the order they are tried: 1252 (Western), 1250 (Czech, Hungarian, Polish, Romanian, Slovenian), 1251 (Russian), 1254 (Turkish: byte 9E hex is undefined in 1254, so the garble of `Ş` and `Ğ` holds U+009E, which no earlier page encodes; every other Turkish letter garbles as in 1252). A real garble holds characters of its own code page that an earlier one cannot encode, so the order does not matter for real text.
+    /// Known limit: a code page that is not tried (the Baltic 1257, for one) is not repaired, and its garble can come out as a wrong name through 1250. No code page is guessed from the uploader's language and no double-byte one is tried.</summary>
     static readonly Encoding[] GarbleCodePages = new[] { 1252, 1250, 1251, 1254 }.Select(n => CodePagesEncodingProvider.Instance.GetEncoding(n, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback)!).ToArray();
 
     /// <summary>The name repaired (<see cref="RepairShotName"/>, before anything is removed: a soft hyphen of the bytes is a format character) without its format characters (zero width and direction marks, which can make a name read as another) and line or paragraph separators; letters, digits and the rest stay.</summary>
@@ -294,8 +297,8 @@ public sealed partial class State
     bool HasBackupPicture(long account, ShotKill k) =>
         !k.Played && k.Photo is not null && Importer.MediaPath("kills", k.Photo) is { } path && Importer.CleanName(path) is var stored && PhotoStores.ValidName(stored) && Photos.Stat(account, stored) is not null;
 
-    /// <summary>The photo a record `attached` names, when it is still that picture: the row exists and its file is the very bytes the record holds (the SHA-256). A photo id is reused once the newest photo is deleted, so the id alone
-    /// proves nothing; the bytes do. Null for a photo that is gone, replaced by a restore, or another picture under the same id.</summary>
+    /// <summary>The photo a record `attached` names, when it is still that picture: the row exists and its file is the very bytes the record holds (the SHA-256). A photo id never comes back (`photo_counter`), but a restore can
+    /// replace the picture under it, so the bytes are checked. Null for a photo that is gone or replaced by a restore.</summary>
     long? ShotPhoto(Db con, long account, object? photo, string sha)
     {
         if (photo is not long id || con.Scalar("SELECT file FROM photos WHERE account_id = $a AND id = ?", id) is not string file) return null;
@@ -409,7 +412,8 @@ public sealed partial class State
     }
 
     /// <summary>What an imported picture stores of its file's name: the animal as the uploader's text with, when it names one species in some language (<see cref="SpeciesNames"/>), that species' define (`species`: the gallery shows the visitor's
-    /// language for it, <see cref="ShotSpeciesName"/>), the reserve, the local date and the score text.</summary>
+    /// language for it, <see cref="ShotSpeciesName"/>), the reserve, the local date and the score text.
+    /// The score text is stored (as `label`) and never sent: it is neither the kill's score nor the harvest value, and players who read it as the score were misled (#1475).</summary>
     JsonObject ImportedSaved(ShotName name)
     {
         var saved = new JsonObject { ["imported"] = true, ["animal"] = name.Species, ["reserve"] = name.Reserve, ["date"] = name.Local.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), ["label"] = name.Label };
@@ -695,7 +699,7 @@ public sealed partial class State
         if (state == "attached")
         {
             using var mine = Con(account);
-            if (ShotPhoto(mine, account, r[3], sha) is not { } photo) return $"the picture of {id} is gone already (its owner deleted it, a restore replaced it, or it was rejected): nothing to reject, the player can send it again";  // the picture the record holds, never another one that took the id after it
+            if (ShotPhoto(mine, account, r[3], sha) is not { } photo) return $"the picture of {id} is gone already (its owner deleted it, a restore replaced it, or it was rejected): nothing to reject, the player can send it again";  // the picture the record holds, never another one a restore put under its id
             imported = IsImported(mine, photo);
             DeletePhoto(account, photo);
         }

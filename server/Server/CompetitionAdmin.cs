@@ -12,7 +12,8 @@ public sealed partial class State
 
     /// <summary>`admin competition-prizes [--apply]`: for each competition that has ended, each prize place with a hunter on the board and no recorded payment (`competition_prizes`) gets its em$ and gm$ (wallet row `<name> prize`,
     /// `update 15`), its trophy on the profile's trophies tab (with the competition's id and name) and an inbox message, once. A dry run prints the same, and per winner each kill that made the value (its id, species,
-    /// client-side species, coat, value, weapon, ammunition, distance, hits and the flags of the ammunition rule) for the operator to review; it only reads. A competition that has not ended is refused.</summary>
+    /// client-side species, coat, value, weapon, ammunition, distance, hits and the flags of the ammunition rule) for the operator to review; it only reads. A competition that has not ended is refused.
+    /// Pay before removing an ended competition from the settings: only competitions in settings.json are paid, and removing one deletes its board at the next fill, and with it who won.</summary>
     public List<string> CompetitionPrizes(bool apply)
     {
         var lines = new List<string>();

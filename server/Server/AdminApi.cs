@@ -144,6 +144,7 @@ public static class AdminApi
                               + "`harvests` lists each changed harvest with its old and new score and the gm$ its kill was paid, and the stored `context` of the kill. A harvest with `huntStored` true (its hunt has no event decision, so it was judged by the hunt its context stored) is report-only: listed, also when only a payment is missing, never updated or paid, and in no count. dry_run (default true) reports without writing; a real run drops the kept boards. kill (with account) rescores that harvest alone.")
              .ProducesProblem(400).ProducesProblem(404).ProducesProblem(503);
 
+        // Nothing starts a season by itself: the operator calls this on the dates of the rhythm below, which the original has used since 2023.
         admin.MapPost("/season/start", Results<Ok<Store.Season>, ProblemHttpResult> () =>
                 state is null ? NoState()
                 : state.Store.StartSeason((long)state.Clock()) is { } season ? TypedResults.Ok(season)

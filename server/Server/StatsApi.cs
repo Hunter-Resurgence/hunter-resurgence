@@ -19,7 +19,8 @@ public static class StatsApi
     /// <summary>The launcher version (numeric core, at most 29 characters) of a User-Agent `HunterResurgence-Launcher/<version>`; null for anything else (a browser's, none, a malformed version). Never the raw header.</summary>
     public static string? LauncherOf(string? userAgent) => LauncherAgent.Match(userAgent ?? "") is { Success: true } m ? m.Groups["v"].Value : null;
 
-    /// <summary>Whether a request of this User-Agent meets a minimum launcher (the direct host's, `game_direct_min_launcher`, or the hunt's, `min_launcher`): always without a minimum; with one, only a launcher whose version (its numeric core) is at least it, so a request that names none does not.</summary>
+    /// <summary>Whether a request of this User-Agent meets a minimum launcher (the direct host's, `game_direct_min_launcher`, or the hunt's, `min_launcher`): always without a minimum; with one, only a launcher whose version (its numeric core) is at least it, so a request that names none does not.
+    /// A launcher built locally is 0.0.0-dev, below any minimum: with `game_direct_min_launcher` set it gets no `direct_host` and cannot start the game.</summary>
     public static bool LauncherAtLeast(string? userAgent, Version? minimum) =>
         minimum is null || LauncherOf(userAgent) is { } v && Version.Parse(v) >= minimum;
 
