@@ -9,6 +9,7 @@ using System.Text.RegularExpressions;
 namespace Resurgence.Server;
 
 /// <summary>What a place wins: em$, gm$ and the name of its trophy picture (null: no trophy).</summary>
+// A prize with a trophy needs two pictures from the operator: `<name>.png` on the trophy picture route and the website slot `trophy-<name with - for _>`. The definition is accepted without them.
 public sealed record CompetitionPrize(int Place, long Em, long Gm, string? Trophy);
 
 /// <summary>One weapon of a rule's `weapons` list: a category (<see cref="Competition.Categories"/>) or an item id.</summary>
@@ -17,6 +18,8 @@ public sealed record WeaponPick(string? Category, long? Item);
 /// <summary>What counts: the base species (a non-typical rack, species + 100, counts for it), the client-side species of the harvest's content record (null: any, none included), the coats, the gender (0 male, 1 female),
 /// the reserves (empty: any), the weapons of the killing hit to include (empty: any) and to exclude, the metric (`score`, `weight` in kg, `distance` in m), the order (lowest first or highest first) and how many of a hunter's
 /// best kills are summed (1: the best one). `Typical` keeps only the base species (true), only the non-typical rack (false), or both (null).</summary>
+// Trap: the reserves here are the catalogue's ids, as a harvest page's `reserve_id` (Hemmeldal 6, Whiterime Ridge 10): the game's own number + 1. `events.<name>.reserves` uses the game's (5 and 9).
+// The other numbering is a valid number of another reserve, so nothing is refused and nobody's harvest counts.
 public sealed record CompetitionRule(long Species, long? ClientSpecies, long[] Coats, long? Gender, long[] Reserves, WeaponPick[] Include, WeaponPick[] Exclude, string Metric, bool Lowest, int Take, bool Sum, bool? Typical = null);
 
 /// <summary>Another process's refill took a refill over and left the table unmarked or marked with other definitions.</summary>
@@ -27,6 +30,7 @@ sealed class RefillTakenOverException(string message) : InvalidOperationExceptio
 /// until that time; it does not shape the rows, so it is not in the <see cref="Fingerprint"/>.</summary>
 public sealed record Competition(long Id, string Name, long From, long Until, CompetitionRule Rule, CompetitionPrize[] Prizes, string RuleJson)
 {
+    // Lower ids belong to the original's competitions, which restored data still names.
     public const long MinId = 1_000_000;
 
     public static readonly string[] Categories = ["bow", "crossbow", "rifle", "shotgun", "handgun", "muzzleloader"];
@@ -166,6 +170,7 @@ public sealed record Competition(long Id, string Name, long From, long Until, Co
 
     /// <summary>The value the harvest <paramref name="h"/> scores in this competition, or null when it does not count: its time is in the window, its species, client-side species, coat, gender, reserve and weapon fit the rule,
     /// and the metric has a value above 0 (a missing or 0 value is no value, in either order).</summary>
+    // A missing value counting would let an animal without one lead a `lowest` board.
     internal double? Value(State.CompetitionHarvest h)
     {
         if (!FitsPage(h)) return null;
@@ -374,6 +379,8 @@ public sealed partial class State
     /// or reserve the server does not know, an item id that is no weapon or a category no weapon of the catalogue is in is refused (InvalidDataException, naming the competition) and what is in force stays. Then, with
     /// <paramref name="fill"/>, `competition_entries` is filled again from every account's harvests when the definitions changed what counts (<see cref="FillCompetitions"/>), so a kill made before a definition counts.
     /// <paramref name="again"/> (the server's start, which has no next look): a refill that another process's refill took over is tried once more.</summary>
+    // Only competitions can stop a start over a taken-over refill (`event_counts` is filled inside the migration's transaction there). If the second try is taken over too, the server stops and the
+    // container's next start fills the table by itself: no repair needed. An admin command that stops for this can just be run again.
     public void LoadCompetitions(JsonNode? cfg, bool fill = true, bool again = false)
     {
         var previous = competitions;

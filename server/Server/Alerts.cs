@@ -12,6 +12,7 @@ public static class Alerts
 
     /// <summary>Post `{"content": text}` to the review webhook on a background task. No setting: nothing. A bad URL or a failed post is logged, never thrown.
     /// With error tracking on (`sentry_dsn`) the alert is also an event there (<see cref="Event"/>), webhook or not. `http` is for tests.</summary>
+    // Only `serve` starts the error tracking SDK: a one-shot command's alerts (the backup job's) go to the channel only and are never events there.
     public static void Review(JsonObject cfg, string text, HttpClient? http = null)
     {
         Send(cfg, "review_webhook", text, http);

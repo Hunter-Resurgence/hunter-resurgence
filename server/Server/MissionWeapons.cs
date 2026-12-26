@@ -1,5 +1,6 @@
 // The weapons the mission objectives accept, resolved: the names a rule's `weapon:` words print, the list `coverage --rules` gives under the rules, and the two audit tables
 // `admin mission-weapons` writes (docs/server.md, "Weapons of a mission").
+// Never commit those tables: they list the names of the real catalogue, the operator's data (the tests pin the output on an invented one).
 using System.Text.Json.Nodes;
 
 namespace Resurgence.Server;
@@ -25,7 +26,8 @@ public sealed partial class State
     }
 
     /// <summary>What the missions page shows under an objective that names a weapon (`named weapon`, `named weapon + class`, `named finish`; none for any other): one line per weapon name, `Name`, or `Name (Finish, Finish)`
-    /// when only some finishes of that name count; in no set order (the page sorts them by the name it shows).</summary>
+    /// when only some finishes of that name count; in no set order (the page sorts them by the name it shows).
+    /// Only the website and the launcher get these (`objective_weapons`, `placed`): the game's missions reply is its strict format and its panel has no place to draw a list.</summary>
     string[] WeaponsOnPage(Rule r)
     {
         if (WeaponsOf(r) is not { } w || w.Basis is not (WeaponBasis.Name or WeaponBasis.NameAndClass or WeaponBasis.Finish))

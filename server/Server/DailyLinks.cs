@@ -1,11 +1,15 @@
 // Daily links (#1563, docs/server.md#daily-links): the operator's own links on the Rewards page, each one opened once a day for a small reward. The server cannot know what a player does on the other site, so the reward is
 // for the claim the page makes when it opens the link: once per account, link and UTC day, decided by the unique key of `daily_link_claims`. The links are a setting, empty until the operator fills it in.
+// A promise and a rule for the texts: nothing is checked on the other site, and nothing may ask the player to follow, star, like or sign in there (probably because many sites forbid paid follows).
+// The section is hidden and pays nothing until the operator sets links.
 using System.Globalization;
 using System.Text.Json.Nodes;
 
 namespace Resurgence.Server;
 
-/// <summary>One link of settings.json `daily_links`: `Key` is what a claim is recorded under (short, unique, stable), `Label` is shown as it is (a name, not translated), `Reward` what a claim pays.</summary>
+/// <summary>One link of settings.json `daily_links`: `Key` is what a claim is recorded under (short, unique, stable), `Label` is shown as it is (a name, not translated), `Reward` what a claim pays.
+/// A renamed key is a new link that pays again the same day; a changed address or label keeps the claims. The operator's real addresses are never put in the repository.
+/// Keep items with an own limit out of `Reward`: once owned, each day's claim pays the item's full gm$ price instead (the wallet row says only `Daily reward`); an item with no price that cannot be given is left out and logged.</summary>
 public sealed record DailyLinkEntry(string Key, string Url, string Label, Reward Reward)
 {
     public const int Max = 10;

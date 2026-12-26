@@ -158,12 +158,16 @@ public class BestsRangeTests : SeasonTestBase
         Assert.Equal(Rackless, Marked(again));
     }
 
-    [Fact]
-    public void TestASpeciesNoRackCanMoveByRecountsNobodyAndReadsNothingAhead()
+    [Theory]
+    [InlineData(false)]  // a species added with no non-typical variant: every rack of it stays on its own board
+    [InlineData(true)]  // a typical and non-typical pair that no account holds a rack of
+    public void TestAChangeThatTouchesNoRackRecountsNobodyAndReadsNothingAhead(bool pair)
     {
-        Written(Table((40, null)));  // a species with no non-typical variant: every rack of it stays on its own board
+        var without = Table((pair ? 106 : 40, null));
+        var added = pair ? Table((106, (100, 300))) : pinned;
+        Written(without);
         var file = state.Store.Backup();
-        Scoring.Variants = pinned;
+        Scoring.Variants = added;
         using (var con = new Store(file, upkeep: false, migrate: false).Open())
             Assert.False(Aggregates.Due(con));
         var (store, log) = Start(file);
