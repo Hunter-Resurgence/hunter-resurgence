@@ -6,6 +6,9 @@
 @implements IDisposable
 @inject ModalService Modal
 @inject IServiceProvider Provider
+@inject HostMode Mode
+@inject ISessionService Sessions
+@inject NavigationManager Nav
 
 <PageTitle>@L["Restore.Title"]</PageTitle>
 
@@ -16,7 +19,7 @@
         <section class="panel box deleted" role="status">
             <h3>@L["Restore.Deleted.Title"]</h3>
             <p>@L["Restore.Deleted.Text"]</p>
-            <p class="actions"><button type="button" class="btn btn-primary" @onclick='() => JS.LeaveAsync("/feed")'>@L["Dialog.Ok"]</button></p>
+            <p class="actions"><button type="button" class="btn btn-primary" @onclick="Leave">@L["Dialog.Ok"]</button></p>
         </section>
     }
     else if (step > 0)
@@ -361,8 +364,17 @@
         busy = true;
         deleteFailed = !await Service.DeleteAsync();
         busy = false;
-        // the account is closed: the page says so, and its OK loads the public site anew
+        // the account is closed: the page says so, at its top (the button was far down the long page)
         deleted = !deleteFailed;
+        if (deleted) await JS.InvokeVoidAsync("window.scrollTo", 0, 0);
+    }
+
+    /// <summary>The OK of the closed account. The website loads its public site anew. The launcher has none, and its header has no signed-out form: it goes to the sign-in screen, as after its sign-out button.</summary>
+    async Task Leave()
+    {
+        if (!Mode.Launcher) { await JS.LeaveAsync("/feed"); return; }
+        await Sessions.SignOutAsync();  // forgets the sign-in saved on this PC too
+        Nav.NavigateTo("/signup/start");
     }
 
     /// <summary>The present: what became of the upload just sent, else what is going on with the account now.</summary>

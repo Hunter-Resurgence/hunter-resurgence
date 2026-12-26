@@ -220,9 +220,30 @@ public sealed class RestoreBackupPageTests : UiContext
 
         cut.WaitForAssertion(() => Assert.Contains("Your account is closed", cut.Find(".deleted").TextContent));
         Assert.Empty(cut.FindAll("button.btn-danger"));
+        // the page is shown from its top: the button that deleted was far down
+        cut.WaitForAssertion(() => Assert.Equal([0, 0], Assert.Single(JSInterop.Invocations, i => i.Identifier == "window.scrollTo").Arguments));
         Assert.DoesNotContain(JSInterop.Invocations, i => i.Identifier == "location.assign");
         cut.Find(".deleted button").Click();
         cut.WaitForAssertion(() => Assert.Equal("/feed", Assert.Single(JSInterop.Invocations, i => i.Identifier == "location.assign").Arguments[0]));
+    }
+
+    [Fact]
+    public async Task InTheLauncherTheOkOfADeletedAccountSignsOutAndGoesToTheSignInScreen()
+    {
+        Services.GetRequiredService<HostMode>().Launcher = true;
+        var sessions = Services.GetRequiredService<ISessionService>();
+        service.Deleted = true;
+        var cut = Page(Empty);
+        cut.Find("input.tick").Change(true);
+        cut.Find("button.btn-danger").Click();
+        ((TaskCompletionSource<bool>)Services.GetRequiredService<ModalService>().Parameters!["Answer"]!).SetResult(true);
+
+        cut.WaitForElement(".deleted button").Click();
+
+        var nav = Services.GetRequiredService<NavigationManager>();
+        cut.WaitForAssertion(() => Assert.EndsWith("/signup/start", nav.Uri));
+        Assert.Null(await sessions.CurrentAsync());
+        Assert.DoesNotContain(JSInterop.Invocations, i => i.Identifier == "location.assign");
     }
 
     [Fact]
