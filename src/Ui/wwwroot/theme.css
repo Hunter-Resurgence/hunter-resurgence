@@ -340,7 +340,7 @@ a { transition: color var(--t-fast) var(--ease); }
 .game-running *, .game-running ::before, .game-running ::after { animation: none !important; }
 
 /* h2.page-title of the old pages */
-.page-title { margin: 0 0 22px; font-size: var(--fs-page-title); line-height: 40px; letter-spacing: 1px; }
+.page-title { margin: 0 0 22px; font-size: var(--fs-page-title); line-height: 40px; letter-spacing: 1px; overflow-wrap: anywhere; hyphens: auto; }  /* a long title (German "Nutzungsbedingungen") breaks instead of being cut on a phone */
 
 /* spinner of the old .loading boxes */
 .loading { width: 44px; height: 44px; margin: 40px auto; border-radius: 50%; background: repeating-conic-gradient(#ddd 0 16deg, transparent 16deg 45deg); -webkit-mask: radial-gradient(circle, transparent 14px, #000 15px, #000 21px, transparent 22px); mask: radial-gradient(circle, transparent 14px, #000 15px, #000 21px, transparent 22px); animation: loading-spin .8s steps(8) infinite; }

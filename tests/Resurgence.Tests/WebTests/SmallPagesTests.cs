@@ -95,7 +95,15 @@ public sealed class SmallPagesTests : UiPageContext
         Assert.Equal(T("Terms.Title").ToUpperInvariant(), cut.Find("h2.page-title").TextContent);
         Assert.Equal(2, cut.FindAll("ul li").Count);
         Assert.Equal("/your-data", cut.Find("p a").GetAttribute("href"));
-        Assert.Contains(T("Terms.Cheats"), cut.Markup);
+        string[] paragraphs =
+        [
+            "Terms.Intro", "Terms.Conduct.Text", "Terms.Cheats", "Terms.Trade", "Terms.Abuse", "Terms.Offensive",
+            "Terms.Suspend", "Terms.Money", "Terms.Uploads", "Terms.Game",
+        ];
+        // the date stands above them and the privacy link below; the contact address follows Terms.Suspend in its paragraph
+        var shown = cut.FindAll("p:not(.note)").SkipLast(1).Select(p => p.TextContent);
+        Assert.Equal(paragraphs.Select(k => k == "Terms.Suspend" ? T(k) + "contact@hunter-resurgence.com" : T(k)), shown);
+        Assert.Matches(@"20\d\d", cut.Find("p.note").TextContent);
     }
 
     [Fact]
