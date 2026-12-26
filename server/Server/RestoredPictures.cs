@@ -165,7 +165,8 @@ public sealed partial class State
     }
 
     /// <summary>`admin gallery-details`: for each account that has kept zips (`restores/&lt;account&gt;/*.zip`, newest first; `only` limits it to one), set the details of every restored gallery picture (`photos.saved`: species, score, kill id)
-    /// from the zip's entry for the same picture (the same file hash). It reads the zips and the pictures already on disk, and neither fetches, adds nor removes a picture. One line per account: id, handle, rows updated of rows restored.</summary>
+    /// from the zip's entry for the same picture (the same file hash). It reads the zips and the pictures already on disk, and neither fetches, adds nor removes a picture. One line per account: id, handle, rows updated of rows restored.
+    /// It is for accounts restored before the server read the gallery entry's `animal` object; it may be run again, a second run changes nothing.</summary>
     public List<string> SweepGalleryDetails(string dataDir, long? only)
     {
         var lines = new List<string>();
@@ -340,7 +341,8 @@ public sealed partial class State
         LoadKill(account, killId) is null ? Photos.Read(account, SavedPageName(killId)) : null;
 
     /// <summary>The saved hunt with each kill's `photo` (a link on the official host) replaced by the link of the stored picture, where the zip had it; else by the link of the restored trophy shot (type 2) whose saved
-    /// `kill_id` is the kill's id (the newest). A kill with neither keeps its photo as saved.</summary>
+    /// `kill_id` is the kill's id (the newest). A kill with neither keeps its photo as saved.
+    /// Newest by photo id, not by `photos.ts` as the gallery sorts: an imported picture's time is the file's old date.</summary>
     JsonNode LinkPhotos(Db con, long account, JsonNode hunt)
     {
         HashSet<string>? stored = null;  // the account's `kills_*` names, listed once and only when a kill has a photo link

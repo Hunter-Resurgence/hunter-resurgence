@@ -9,13 +9,15 @@ public sealed partial class State
 {
     volatile ScheduledBonus[] missionScheduled = [];
 
-    /// <summary>What a mission bonus period multiplies: a catalogue mission (not under `dailies_only`), a daily mission (always), a community mission (only under `community`).</summary>
+    /// <summary>What a mission bonus period multiplies: a catalogue mission (not under `dailies_only`), a daily mission (always), a community mission (only under `community`, because one target pays many players at once).
+    /// Referral and daily-link rewards are never multiplied.</summary>
     internal enum Pays { Mission, Daily, Community }
 
     /// <summary>The mission reward periods in force, swapped whole; each one is written to the events log (a bonus that is over too: the confirmation of a mission at a start pays by the time of its harvest).</summary>
     public void SetMissionBonuses(IEnumerable<GmBonus> bonuses) => missionScheduled = Schedule(bonuses, "Mission rewards", RewardEvents.MissionBonus, RewardEvents.MissionReward, endedToo: true);
 
-    /// <summary>Sets the periods from the settings' `mission_reward_bonus` (Settings.cs); a period with no `from` starts now.</summary>
+    /// <summary>Sets the periods from the settings' `mission_reward_bonus` (Settings.cs); a period with no `from` starts now.
+    /// So write `from` for every period (of `harvest_gm_bonus` too): else a restart after it began moves its start, and for missions, paid by the time they were completed, probably also what a late confirmation pays.</summary>
     public void LoadMissionBonuses(JsonNode? cfg) => SetMissionBonuses(Periods(cfg));
 
     /// <summary>The multiplier a mission reward has at `now` (1 outside every period; by `kind`: a community mission only when its period has `community`, a catalogue mission not when it has `dailies_only`, a daily always) and the period's events_log id, from one lookup.</summary>
@@ -47,14 +49,17 @@ public sealed partial class State
     /// <summary>The time a mission is paid by when the server completes it by itself after the fact (<see cref="ConfirmMissions"/>): when the server received the event that finished it; 0, which no bonus covers, for an event from before it kept the time.</summary>
     static double EventTime(Db con, long eventId) => con.Scalar("SELECT ts FROM events WHERE account_id = $a AND id = ?", eventId) is double ts ? ts : 0;
 
-    /// <summary>A reward amount as the pages show it at `now`: multiplied by the bonus running, whole, and the mark that says so (` (×2)`; empty outside a period), from one lookup.</summary>
+    /// <summary>A reward amount as the pages show it at `now`: multiplied by the bonus running, whole, and the mark that says so (` (×2)`; empty outside a period), from one lookup.
+    /// On the website and in the launcher a completed mission, a past day and a day already done show the catalogue's amount, not what was paid then; the wallet history has that.</summary>
     (long Amount, string Mark) Boosted(long amount, double now, Pays kind = Pays.Mission)
     {
         var times = MissionAt(now, kind).Multiplier;
         return times == 1 ? (amount, "") : (Py.RoundInt(amount * times), $" (×{times.ToString(CultureInfo.InvariantCulture)})");
     }
 
-    /// <summary>The gm$ and em$ lines of a catalogue mission's `rewards` ({text} entries) as the pages show them now, in place: each `N gm$` or `N em$` as the multiplied amount and the mark (`1500 gm$ (×2)`). The in-game pages read these.</summary>
+    /// <summary>The gm$ and em$ lines of a catalogue mission's `rewards` ({text} entries) as the pages show them now, in place: each `N gm$` or `N em$` as the multiplied amount and the mark (`1500 gm$ (×2)`). The in-game pages read these.
+    /// Known limits in the game: the missions page probably reads the texts when it loads (not checked in the game), so an open one keeps its old amounts; `Application/application` (catalogue.json) does not carry the bonus;
+    /// and the catalogue is the same for every account, so a completed mission shows the multiplied amount there too.</summary>
     void ShowMissionBonus(JsonNode? missionList)
     {
         var now = Clock();

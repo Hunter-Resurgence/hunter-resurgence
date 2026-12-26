@@ -301,6 +301,8 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     static string Rand(int bytes = 16) => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(bytes));
 
     /// <summary>This request's own origin: the host the client named (the direct host's for a page loaded from it).</summary>
+    // `web_host` must be the name players open the website by: the website passes the browser's `Host` on and the Steam return address is built from it, so a proxy that rewrites Host
+    // breaks every sign-in.
     static string Origin(Req r) => "https://" + (r.DirectHost ?? r.Host);
 
     static string ReturnTo(Req r, string login) => Origin(r) + "/auth/steam/return?login=" + login;
@@ -356,6 +358,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     }
 
     /// <summary>The problem page of a banned Steam id. The ban's reason is the operator's: it reaches no page, URL or answer of the player.</summary>
+    // (a reason, such as the check that fired, would tell a cheater what was detected)
     Reply Banned(Req r, Login login, string steamId)
     {
         login.Steam = steamId;

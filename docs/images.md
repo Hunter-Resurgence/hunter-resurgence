@@ -50,6 +50,8 @@ To shrink the live folder:
 
 Never upload a folder of originals as it is: run `shrink.py` on it first, or the large files are served again.
 
+When the avatar list gains ids, copy their 256-pixel pictures from a saved copy of the avatar host into `<images_dir>/avatars/256/` (or add `avatar-<id>.png`, which wins on the game's host); no restart is needed, and the missing-pictures list does not report them.
+
 The landing page's video has its own tool, which needs ffmpeg:
 
 ```

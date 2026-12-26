@@ -1,4 +1,5 @@
 // Private messages between friends (#1545) and the inbox they share with the restored conversations (#1555): docs/server.md#messages.
+// The game cannot send one (its `Chat/message` is answered with an error): messages are written on the website and in the launcher only, and the game's inbox shows them.
 using System.Text;
 using System.Text.Json.Nodes;
 
