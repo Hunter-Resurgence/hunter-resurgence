@@ -2,6 +2,7 @@
 // catalogue's items and bundles, and swapped in one step. Every reader takes the items and bundles in force (`items`, `Shop`); the catalogue as loaded stays what it was,
 // for what was bought or given before the change.
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Text.Json.Nodes;
 
 namespace Resurgence.Server;
@@ -319,19 +320,68 @@ public sealed partial class State
     public byte[] StockedCatalogue(byte[] catalogue) =>
         !ReferenceEquals(Shop, catalogueShelf) && JsonNode.Parse(catalogue) is JsonObject parsed && Restock(parsed) ? Py.DumpBytes(parsed) : catalogue;
 
-    // What each account's game showed when it started: a purchase from the game carries no price, so one that got dearer since is refused, not charged. A hunt or a tutorial
-    // started in a running game has a new session token of the same launch (Store.LaunchOf); a game that sends no token is taken as started at each connect. Forgotten by a restart of the server.
-    readonly ConcurrentDictionary<long, (string? Launch, Shelf Shelf)> onScreen = new();
+    // What each account's game was sent when it started. The game's own shop reads its prices in one place only, the connect reply's `ingame_store`, and a purchase from the game carries no price, so
+    // one that got dearer since is refused, not charged. A hunt or a tutorial started in a running game has a new session token of the same launch (Store.LaunchOf): the first connect of a launch counts;
+    // a game that sends no token is taken as started at each connect. The list is kept in `extras`, so it outlives a restart of the server.
+    sealed record Screen(string? Launch, Shelf? Shelf, Dictionary<long, (long Em, long Gm)> Rows);
 
-    void NoteShown(long account, string? session)
+    readonly ConcurrentDictionary<long, Screen> onScreen = new();
+
+    const string ShownList = "ShownStore.json";
+
+    /// <summary>The connect reply's `ingame_store`: the rows of the connect sample, and for an item `store_items` changed the price charged now (em$ and gm$, a sale taken off) or, when it is not for sale, no row
+    /// (the game offers nothing without one). Without a change the sample's rows as they are. Notes what this account's game now shows.</summary>
+    JsonArray GameShop(long account, string? session)
     {
-        var launch = session is null ? null : Store.LaunchOf(session) ?? session;
-        if (launch is null || !onScreen.TryGetValue(account, out var held) || held.Launch != launch)
-            onScreen[account] = (launch, Shop);
+        var shop = new JsonArray();
+        var shown = new Dictionary<long, (long Em, long Gm)>();
+        foreach (var row in connect["ingame_store"] as JsonArray ?? [])
+        {
+            var sent = (JsonObject)row!.DeepClone();
+            var id = Py.L(sent["id"]);
+            if (items.TryGetValue(id, out var item))
+            {
+                if (StoreValues(catalogueShelf.Items[id]) != StoreValues(item))
+                {
+                    if (!Buyable(item)) continue;
+                    (sent["price"], sent["silver_price"]) = (Price(item, "price"), Price(item, "silver_price"));
+                    shown[id] = (Whole(sent["price"]), Whole(sent["silver_price"]));
+                }
+                else  // the sample's row, which may show less than the catalogue charges: that is not a raise
+                    shown[id] = (Math.Max(Whole(sent["price"]), Listed(item, "price")), Math.Max(Whole(sent["silver_price"]), Listed(item, "silver_price")));
+            }
+            shop.Add((JsonNode)sent);
+        }
+        NoteShown(account, session, shown);
+        return shop;
     }
 
-    /// <summary>Whether the item costs more now than in the store the account's game started with: today's sales on both.</summary>
-    bool DearerThanShown(long account, long itemId, string key) =>
-        onScreen.TryGetValue(account, out var held) && held.Shelf != Shop && held.Shelf.Items.TryGetValue(itemId, out var was) && items.TryGetValue(itemId, out var item)
-        && Price(item, key) > Price(was, key);
+    void NoteShown(long account, string? session, Dictionary<long, (long Em, long Gm)> rows)
+    {
+        var launch = session is null ? null : Store.LaunchOf(session) ?? session;
+        if (launch is not null && OnScreen(account)?.Launch == launch) return;
+        onScreen[account] = new(launch, Shop, rows);
+        var body = new JsonObject { ["launch"] = launch, ["rows"] = new JsonObject(rows.Select(r => KeyValuePair.Create(r.Key.ToString(CultureInfo.InvariantCulture), (JsonNode?)new JsonArray(r.Value.Em, r.Value.Gm)))) };
+        using var con = Con(account);
+        con.Exec("INSERT INTO extras (account_id, path, body) VALUES ($a, ?, ?) ON CONFLICT (account_id, path) DO UPDATE SET body = excluded.body", ShownList, body.ToJsonString());
+    }
+
+    /// <summary>What the account's game was sent; after a restart of the server the saved list, without the store of that time.</summary>
+    Screen? OnScreen(long account)
+    {
+        if (onScreen.TryGetValue(account, out var held)) return held;
+        using var con = Con(account);
+        if (con.Scalar("SELECT body FROM extras WHERE account_id = $a AND path = ?", ShownList) is not string body) return null;
+        var saved = JsonNode.Parse(body)!;
+        return onScreen.GetOrAdd(account, new Screen((string?)saved["launch"], null,
+            saved["rows"]!.AsObject().ToDictionary(r => long.Parse(r.Key, CultureInfo.InvariantCulture), r => (Py.L(r.Value![0]), Py.L(r.Value![1])))));
+    }
+
+    /// <summary>Whether the item costs more now than the account's game shows: by the list it was sent, else (not in the game's list) by the store it started with, today's sales on both.</summary>
+    bool DearerThanShown(long account, long itemId, string key)
+    {
+        if (OnScreen(account) is not { } held || !items.TryGetValue(itemId, out var item)) return false;
+        if (held.Rows.TryGetValue(itemId, out var row)) return Price(item, key) > (key == "price" ? row.Em : row.Gm);
+        return held.Shelf is { } shelf && shelf != Shop && shelf.Items.TryGetValue(itemId, out var was) && Price(item, key) > Price(was, key);
+    }
 }

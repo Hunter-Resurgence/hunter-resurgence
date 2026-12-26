@@ -2194,7 +2194,7 @@ public sealed partial class State
     public byte[] ConnectReply(long account, string? session = null, string? ip = null, string? connection = null, string? country = null, string? asn = null, string? clientVersion = null)
     {
         if (connection is not null) Console.WriteLine($"connect account {account} via {connection}");
-        NoteShown(account, session);
+        var shop = GameShop(account, session);
         var tutorial = session is not null && latestTutorial.TryGetValue(account, out var latest) && latest.Session == session ? Tutorial(latest.Id) : null;
         var inventory = connect["inventory"]!.AsObject();
         JsonArray rows;
@@ -2437,6 +2437,8 @@ public sealed partial class State
                      animal => facts.Addons.Values.All(a => facts.Animals[a.Species] != animal || addons.Contains(a.Id)));
         if (sent is not null && hasContent)  // only a game whose launcher reported the content (the connect of any other is the one without it)
             AddClientSpecies(reply, sent, clientReserve, version);
+        if (reply["ingame_store"] is JsonArray)
+            reply["ingame_store"] = shop;
         return Py.DumpBytes(reply, utf8: true);  // the game draws item, lodge and location names from it, and reads a \uXXXX escape as nothing (#1395); the original sent UTF-8
     }
 

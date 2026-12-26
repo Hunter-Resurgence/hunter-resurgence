@@ -206,6 +206,63 @@ public class StoreItemsTests : StateTestBase
         Assert.Equal(150, GameBuy(9001));
     }
 
+    const string ShopRows = """[{"id":9001,"price":100,"silver_price":1000},{"id":9002,"price":150,"silver_price":1},{"id":12345,"price":5,"silver_price":5}]""";
+
+    /// <summary>A server whose connect sample has the game's own shop; 9002's row shows less than the catalogue charges, 12345 is not in the catalogue.</summary>
+    State WithGameShop()
+    {
+        var connect = CONNECT;
+        connect["ingame_store"] = Json(ShopRows);
+        return state = new State(Db, Py.DumpBytes(connect), BASE, ICON, Catalogue(), LOCALE, TEXTURES);
+    }
+
+    string GameShopSent(string launch) => Reply(state.ConnectReply(ME, state.Store.CreateToken(ME, launch: launch)))["ingame_store"]!.ToJsonString();
+
+    [Fact]
+    public void WithoutABlockTheGamesShopIsTheSamplesAndSellsAsBefore()
+    {
+        WithGameShop();
+        Assert.Equal(Json(ShopRows).ToJsonString(), GameShopSent(Store.NewLaunch()));
+        Assert.NotNull(GameBuy(9002));  // its row shows less than charged: not a raise
+    }
+
+    [Fact]
+    public void TheGamesShopGetsChangedPricesAndNoRowForWhatIsNotSold()
+    {
+        WithGameShop();
+        Set("""{"items": {"9001": {"em": 90, "gm": 1530}, "9002": {"buyable": false}}}""");
+        Assert.Equal("""[{"id":9001,"price":90,"silver_price":1530},{"id":12345,"price":5,"silver_price":5}]""", GameShopSent(Store.NewLaunch()));
+        Assert.Equal(90, GameBuy(9001));
+    }
+
+    [Fact]
+    public void ASaleOnAChangedPriceIsShownAndChargedInTheGamesShopAndItsEndRefuses()
+    {
+        WithGameShop();
+        Set("""{"items": {"9001": {"em": 80}}}""");
+        state.LoadStoreSales(Json("""[{"name": "Half", "from": "2000-01-01T00:00:00Z", "until": "2100-01-01T00:00:00Z", "percent": 50, "items": [9001]}]"""));
+        Assert.Contains("""{"id":9001,"price":40,""", GameShopSent(Store.NewLaunch()));
+        Assert.Equal(40, GameBuy(9001));
+        state.LoadStoreSales(null);
+        Assert.Null(GameBuy(9001));
+    }
+
+    [Fact]
+    public void ARaiseStaysRefusedAfterAServerRestartUntilAConnectSendsTheNewPrice()
+    {
+        var launch = Store.NewLaunch();
+        WithGameShop();
+        GameShopSent(launch);
+        WithGameShop();  // the server started again
+        Set("""{"items": {"9001": {"em": 150, "gm": 2000}}}""");
+        Assert.Null(GameBuy(9001));
+        Assert.Null(GameBuy(9001, "silver"));
+        GameShopSent(launch);  // the same game: it keeps what it had
+        Assert.Null(GameBuy(9001));
+        Assert.Contains("""{"id":9001,"price":150,"silver_price":2000}""", GameShopSent(Store.NewLaunch()));
+        Assert.Equal(150, GameBuy(9001));
+    }
+
     [Fact]
     public void TheReportSaysWhichBundlePriceStaysForAChangedItem() =>
         Assert.Contains("  in bundle 9 \"Test Pack\", whose price stays 400 em$", state.StoreItemsReport(Json("""{"items": {"9001": {"em": 90}}}""")));
