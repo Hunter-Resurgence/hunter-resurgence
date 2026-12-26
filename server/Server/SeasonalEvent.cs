@@ -10,6 +10,8 @@ namespace Resurgence.Server;
 /// (the lodge id / 100), empty for every reserve. It runs from <paramref name="Start"/> to <paramref name="End"/> (exclusive). <paramref name="StartHours"/>: the hours a hunt on its reserves starts at
 /// (the first for any other), null for the hour the player picked.
 /// With <paramref name="OptOut"/> false (#1937) every account plays it whatever its own setting says (<see cref="State.PlaysEvent"/>).</summary>
+// Whether the clock runs in an evening hunt is the event's data in the game, not the server: with the game's own Christmas data a hunt starts at 18:00 with the clock stopped, while the project's content package
+// starts at the chosen hour and runs through the night to dawn. So set `start_hours` only with that package and `min_launcher` 0.75.0 or later.
 public sealed partial record SeasonalEvent(string Name, string Define, int[] Reserves, DateTimeOffset Start, DateTimeOffset End, int[]? StartHours = null, bool OptOut = true)
 {
     public bool Running(double now) => now >= Start.ToUnixTimeSeconds() && now < End.ToUnixTimeSeconds();

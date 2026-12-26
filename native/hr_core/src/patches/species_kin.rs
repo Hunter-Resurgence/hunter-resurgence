@@ -9,6 +9,7 @@ use stubs::{Asm, COATS, FACTOR_DATA, FACTORS, PAIRS, WHITE_AT, WHITE_EXPECT};
 /// register to a path that counts on it being the game's own id, so the stub sets it first (the pin); one writes the colour white for the kin ids (the look). Every kin also gets the places where ids from data are compared
 /// (caller and scent areas, greeting calls, the dog's tracking list); the moose's kin get white antlers (the darkening factors are two values in the page, 0 for the kin) and the roe's the replace-texture flag for one coat.
 /// The kin ids are ids the species fixes (`species_slots`) made room for: this applies only after them. Every place is checked before anything is written; the page first, the places last; on any other exe or any other value nothing is written.
+/// The electronic caller reaches none of the built species: the game has no caller add-on for the reindeer, the moose or the roe deer. Hand callers, scents and greeting calls do.
 #[derive(Debug, Clone, Copy)]
 pub struct SpeciesKin {
     pub records: &'static [Record],

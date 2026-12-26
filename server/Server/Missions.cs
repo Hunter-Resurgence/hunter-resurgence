@@ -30,11 +30,14 @@ public sealed partial class State
     sealed record Objective(long Id, string Title, Rule Rule);
 
     /// <summary>A harvest, a spot or a clue counts in the mission's reserves only (#975, none listed: any): the rule's own `reserve` (the title's `in <reserve>`, an operator's entry) is the exception.</summary>
+    // Known limit: a spot objective finished in another reserve before this rule stays finished, since the later replays read no spots.
     static Test[] InReserves(Kind kind, Test[] tests, long[]? reserves) =>
         kind is Kind.Harvest or Kind.Spot or Kind.Track && reserves is { Length: > 0 } && !tests.Any(t => t.Check == Check.Reserve) ? [.. tests, new Test(Check.Reserve, Ids: [.. reserves])] : tests;
 
     /// <summary>The n-th `another <animal>` clue or spot objective of a mission needs the n-th different animal: n is 1 and the `earlier` objectives of the mission of its kind that ask for the same species, gender
     /// and kinds of clue, however they are worded (the reader leaves `another` as 1); the first one needs no other animal, so it has no test.</summary>
+    // Known limit: while the first such objective waits for an earlier one, the animals that leave clues meanwhile are counted, and one animal can then finish two of them. No catalogue
+    // objective is affected; a mission_rules.json entry that makes the first one wait would be.
     static Rule Settle(Rule rule, IEnumerable<Rule> earlier)
     {
         if (rule.Tests?.FirstOrDefault(t => t.Check == Check.Different && t.Min < 2) is not { } another)
@@ -50,6 +53,8 @@ public sealed partial class State
 
     /// <summary>`Harvest a Test Deer first.` ends the objective before: the next one is ordered after it. `After visiting X, harvest ...` waits for the arrive objective before it that names X only, not for every objective
     /// before it (<see cref="Rule.After"/>). `At any point during the same hunt, ...` in a travel mission waits for its `Start at ...` objective: the hunt that started at the lodge.</summary>
+    // The hunt itself is not checked, only the order: in a mission of several hunts the start, once met, stays met and the objective also ticks in a later hunt. Only a `singleExpedition`
+    // mission forgets the start at every new hunt.
     static Rule Order(Rule rule, string title, Objective[] before)
     {
         if (before.Length > 0 && FirstEnd.IsMatch(before[^1].Title))
@@ -64,6 +69,8 @@ public sealed partial class State
     static IEnumerable<Objective> Before(MissionDef m, int i) => m.Objectives[i].Rule.After is { } after ? m.Objectives.Where(o => o.Id == after) : m.Objectives[..i];
 
     /// <summary>`Gm` and `Em` are the sums of the `N gm$` and `N em$` entries of `rewards` (paid by every mission); the other entries (items, a trophy) are given by an event's mission only (<see cref="GiveMissionRewards"/>). `FinishAll` (the operator's's `"<mission id>": {"finish_all": true}` in `mission_rules.json`, #2054): one event finishes every open objective of the mission it meets, not the first in list order only.</summary>
+    // Keep a `finish_all` entry in mission_rules.json for as long as players have rows of that mission: missions-rollback, mp-harvests and the audit judge by the current setting and would
+    // reopen or flag the objectives it finished.
     sealed record MissionDef(long Id, string Title, bool SingleExpedition, long[] Dependencies, long Gm, long Em, Objective[] Objectives, long[]? Reserves = null, JsonNode? Rewards = null, bool FinishAll = false, bool Solo = false);
 
     // `Then`, `Finally`, `First`, `Lastly`, `After that,` and `After spotting the Wolves,` (up to the comma) put the objective after the ones before it
@@ -191,7 +198,7 @@ public sealed partial class State
 
     /// <summary>The defines of the catalogue's places of `reserves` (none: any) whose English name the title holds as the whole of a place name, those with the longest name only: the title of `the Upper Test
     /// Camp` does not name `Test Camp` too. With `near` (a title's coordinates) a place whose catalogue position is more than 200 m from it is not that place: the coordinates win (#1414). A name that a capitalised word of the title continues (`Test Hill Watchtower` where the catalogue lists `Test Hill` only) is not the place the title means.
-    /// The game sends a place's define when the player enters it (docs/server.md, "What the stored events show").</summary>
+    /// The game sends a place's define when the player enters it.</summary>
     static string[] NamedPlaces(IEnumerable<Location> places, string title, long[] reserves, (double X, double Z)? near = null)
     {
         // each word of the title with: whether its token has a capital, ends in punctuation (a comma, a full stop, a closing bracket) and, for its first word, starts with one (an opening bracket): the end of a place name
@@ -303,7 +310,7 @@ public sealed partial class State
             Test[] tests = [];
             var left = "";
             if (kind is Kind.Harvest or Kind.Spot)
-                (tests, left) = reader.Read(animals, own, named, singleHunt || OneHunt.IsMatch(title), places, kind == Kind.Spot);  // a spot's ordinal says nothing, as before; its `another` is counted in the hunt when the title or mission says one hunt
+                (tests, left) = reader.Read(animals, own, named, singleHunt || OneHunt.IsMatch(title), places, kind == Kind.Spot);  // a spot's ordinal says nothing, except `a second` or `a third` right before the animal; those and `another` are counted in the hunt when the title or mission says one hunt
             else if (kind == Kind.Track)
                 (tests, left) = reader.ReadClue(animals, own, singleHunt || OneHunt.IsMatch(title));
             else if (kind == Kind.Pickup)
@@ -564,6 +571,7 @@ public sealed partial class State
             .ToDictionary(r => (long)r[0], r => new Mark(r[1] as long?, (long)r[2], (string)r[3], (string)r[4], r[5] as string));
 
     /// <summary>The store item "Reset All Missions" (#1317): buying it resets the account's missions (<see cref="ResetMissions"/>) and delivers nothing.</summary>
+    // It takes effect at the purchase, unlike the Resume Streak card: the original's scripts have no use button for it.
     internal const long MissionResetItem = 221;
 
     /// <summary>Every regular mission of the account goes back to not started, active ones with their progress too: the rows are deleted, so a mission is available again when its dependencies are, and its reward is paid
@@ -736,6 +744,7 @@ public sealed partial class State
     /// <summary>The website's missions page (GET /account/missions): `missions` (every definition: id, title, desc without its tags, state `active`, `available`, `completed` or `locked`,
     /// objective titles and `objectives_done` (one flag per objective: the account holds it, all for a completed one), `objective_weapons` (one list per objective of the weapons it accepts, one name per weapon, empty for an objective that names none: <see cref="WeaponsOnPage"/>), `needs` (the titles of the missions it depends on that are not completed yet, `#<id>` for one with no definition: why a `locked` one is locked; a restored active or completed mission may carry some too), `placed` (the reserves where the server places an animal for an open objective of an active mission when a hunt starts, <see cref="OpenNamedAnimals"/>; for a single-hunt mission the objectives open once that start has forgotten its progress, <see cref="MissionLaunch"/>; empty for any other mission), reward text, and the first reserve, species and weapon name its filter lists name, "" for none), `groups` (id, title, desc, favourite, mission ids in order),
     /// `completed`, and the three switches. A single-player mission (<see cref="Rule.Solo"/>: nothing made in a multiplayer game finishes it) has `solo` true, in every state; the member is absent otherwise. An active mission with an open counted objective also has `objective_counts` (<see cref="CountsOnPage"/>). The titles, descriptions and objectives are in the language `lang` names (<see cref="MissionTexts"/>; English for none or one without texts); the rules never read them. Null when the catalogue has no missions.</summary>
+    // The lock lists are for the website only: the in-game missions page works a locked mission out of the catalogue's `dependencies` itself and lists the titles to complete.
     public JsonObject? WebMissions(long account, string? lang = null)
     {
         if (missions.Count == 0)
@@ -834,7 +843,7 @@ public sealed partial class State
             Into(updates), eventId, hand, cleared: cleared is not null, read: read);
     }
 
-    /// <summary>Whose mission objectives an event (a harvest, a spot, a clue, a place entered, a hunt's start) finishes (#2000, docs/server.md, Multiplayer › Harvests): `Own`, one made in no multiplayer session, or stored by a server
+    /// <summary>Whose mission objectives an event (a harvest, a spot, a clue, a place entered, a hunt's start) finishes (#2000, docs/server/multiplayer.md, "Harvests"): `Own`, one made in no multiplayer session, or stored by a server
     /// before #2000, every objective; `Session`, one made in a session, every objective but those of a single-player mission; `Picked`, a harvest another member picked up, stored for this account, who shot the animal (<see cref="CreditHarvest"/>),
     /// no mission objective (the picker's: `Harvester`, <see cref="HarvesterEvent"/>, every objective but those of a single-player mission); `PickedEarlier`, a pick stored by a server before #2000, every objective but those whose title
     /// asks for a harvest, as it was counted (#1124).</summary>
@@ -911,7 +920,7 @@ public sealed partial class State
     /// `done` and the objectives are returned, the first one first: more than one when the rule says `together` (the other objectives with the same rule, each in its own order, kind and credit); empty when none is met.</summary>
     static List<Objective> Meet(MissionDef m, List<long> done, Kind kind, Func<Rule, long, bool> meets, long after = 0, Hand hand = Hand.Own, bool all = false)
     {
-        List<Objective> every = [];  // `all` (<see cref="MissionDef.FinishAll"/>): every open objective the event meets, in list order (an ordered one whose predecessors the event has just finished too)
+        List<Objective> every = [];  // `all` (<see cref="MissionDef.FinishAll"/>): every open objective the event meets, in list order (but not an ordered one whose predecessors this same event has just finished)
         bool Open(int i) => m.Objectives[i] is var o && o.Rule.Kind == kind && !done.Contains(o.Id) && (!o.Rule.Ordered || Before(m, i).All(p => done.Contains(p.Id)) && !Before(m, i).Any(p => every.Contains(p))) && Counts(o.Rule, hand);  // `all`: an ordered objective never finishes with the one before it, but by a later event
         for (var i = 0; i < m.Objectives.Length; i++)
         {

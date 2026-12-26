@@ -270,13 +270,57 @@ public sealed partial class State
         }
     }
 
-    /// <summary>The account's gallery as a zip of its pictures. ponytail: built in memory; stream it if galleries grow past a few hundred MiB.</summary>
-    public byte[] GalleryZip(long account)
+    public const int ZipsAtOnce = 8;
+
+    readonly HashSet<long> zipping = [];  // the accounts with a zip that is not sent yet
+    int zipsBeingMade;
+
+    /// <summary>A zip of the account's gallery is to be made: false while one of this account is being made or sent, or <see cref="ZipsAtOnce"/> are being made.
+    /// <see cref="ZipMade"/> frees the place among those, <see cref="LeaveZip"/> the account's once its file has been sent or the client is gone.</summary>
+    public bool EnterZip(long account)
+    {
+        lock (zipping)
+        {
+            if (zipsBeingMade >= ZipsAtOnce || !zipping.Add(account)) return false;
+            zipsBeingMade++;
+            return true;
+        }
+    }
+
+    public void ZipMade()
+    {
+        lock (zipping)
+            zipsBeingMade--;
+    }
+
+    public void LeaveZip(long account)
+    {
+        lock (zipping)
+            zipping.Remove(account);
+    }
+
+    /// <summary>The account's gallery as a zip of its pictures. ponytail: built in memory; stream it if galleries grow past a few hundred MiB.
+    /// `cancel`: the request is gone, the rest of the pictures is not read (what is returned then goes to nobody).</summary>
+    public byte[] GalleryZip(long account, CancellationToken cancel = default)
+    {
+        PictureReads.TurnWait.Value = TimeSpan.FromSeconds(30);  // one refused picture fails the whole zip: it rather waits for a busy moment to pass
+        try
+        {
+            return Zipped(account, cancel);
+        }
+        finally
+        {
+            PictureReads.TurnWait.Value = null;
+        }
+    }
+
+    byte[] Zipped(long account, CancellationToken cancel)
     {
         using var ms = new MemoryStream();
         using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, true))
             foreach (var (owner, row, ts) in GalleryRows(account))
             {
+                if (cancel.IsCancellationRequested) break;
                 var name = Path.GetFileName((string)row["url"]!);
                 if (PhotoBytes($"{PHOTO_PREFIX}{owner}/{name}") is { } bytes)
                 {
@@ -380,11 +424,13 @@ public sealed partial class State
 
     /// <summary>SQL of the id of the kill a picture (a `photos` row `p`) shows, the one rule of the gallery, a kill's picture and the trophy feed (#2226): its `kill_id` (another member took the shot of the owner's kill: no spawn, the other game's
     /// animal number); else, of the kills of its animal (<see cref="MatchingKills"/>), the newest that is not newer than the picture, by when the server received the harvest (`events.ts`, the clock and unit of `photos.ts`; a harvest from before events
-    /// had a time counts as not newer); else, when each is newer (the picture arrived before its kill), the oldest. Time first, the kill id only between equal times: a kill `admin mp-harvests` moved has a new id and its old time. NULL without one.</summary>
+    /// had a time counts as not newer); else, when each is newer (the picture arrived before its kill), the oldest. Time first, the kill id only between equal times: a kill `admin mp-harvests` moved has a new id and its old time. NULL without one.
+    /// Known limit: a shot has only the time of its heartbeat, so when one heartbeat brings the harvests and shots of two animals with the same animal number, both shots show the newer kill.</summary>
     static readonly string ShotKillSql = $"COALESCE(p.kill_id, (SELECT m.kill_id {MatchingKills} AND {HarvestTime} <= p.ts ORDER BY {HarvestTime} DESC, +m.kill_id DESC LIMIT 1),"
         + $" (SELECT m.kill_id {MatchingKills} ORDER BY {HarvestTime}, +m.kill_id LIMIT 1))";
 
-    /// <summary>The link of the picture of a kill (`killId`): the newest trophy shot that shows it (<see cref="ShotKillSql"/>) among the photos asked for while its animal was the individual, or that another member took of the kill (`kill_id`); null without one. No other photo type is a kill's picture.</summary>
+    /// <summary>The link of the picture of a kill (`killId`): the newest trophy shot that shows it (<see cref="ShotKillSql"/>) among the photos asked for while its animal was the individual, or that another member took of the kill (`kill_id`); null without one. No other photo type is a kill's picture.
+    /// Newest by id, on purpose, not by `photos.ts` like the gallery: only trophy shots that have a kill are read, and an imported picture (whose time is the file's old date) has none.</summary>
     string? KillPhoto(Db con, long account, object? individual, string harvest, long killId) =>
         con.Scalar($"SELECT p.file FROM photos p WHERE p.account_id = $a AND p.file IS NOT NULL AND p.photo_type = {TrophyShot} AND (p.individual = ?1 AND p.spawn = {KillSpawn("?1", "?2")} OR p.kill_id = ?3)"
                    + $" AND {ShotKillSql} = ?3 ORDER BY p.id DESC LIMIT 1", individual, harvest, killId) is string file

@@ -14,7 +14,8 @@ namespace Resurgence.Server;
 /// Memory: the names of at most <see cref="MaxAccounts"/> accounts, by account, not by name: with every account listed the lists hold every name in the bucket (195,000 in 2026-12, about 25 to 40 MB, growing with the automatic shots). ponytail: the cap is above the live accounts
 /// (about 1,500 in 2026-12), but past it a traffic that cycles through every account clears every list again and again, a full listing (Class A) per request instead of the one read it saved: an LRU, or a higher cap, when accounts near it.
 /// ponytail: two overlapping calls to one name of one account in this process (a delete and a re-create) can leave the list wrong until the next miss lists again; the writers of one account hold `State.PhotoLock`.
-/// Only <see cref="Has"/> and <see cref="Names"/> use the list: every other read goes to the store as it always did.</summary>
+/// Only <see cref="Has"/> and <see cref="Names"/> use the list: every other read goes to the store as it always did.
+/// Unknown names are refused here because no Cloudflare rate rule protects the open picture routes (the free plan has one rule, used for the whole site); the account-wide billing alert (docs/deploy.md, picture storage) tells of a flood.</summary>
 public sealed class KnownNamesPhotoStore(IPhotoStore inner, Func<long>? ticks = null) : IPhotoStore
 {
     const int MaxAccounts = 4096;
@@ -27,11 +28,15 @@ public sealed class KnownNamesPhotoStore(IPhotoStore inner, Func<long>? ticks = 
         public readonly object Fill = new();  // held while the account is listed: one listing at a time
         public long Failures;  // listings that threw
         public Exception? Failure;  // the last one: the requests that waited for it get it, they do not try again in turn
+        public bool LimitedFailure;  // it was a listing with the shorter limits of a player's read: a caller without them lists for itself
     }
 
     readonly ConcurrentDictionary<long, Entry> entries = new();
     readonly Func<long> now = ticks ?? (() => Environment.TickCount64);
     Store? shared;
+
+    /// <summary>How long a player's request waits for another request's listing of the same account before it is refused: these waits are outside the cap, and each holds a thread.</summary>
+    public TimeSpan FillWait { get; init; } = PhotoReadLimits.Default.SlotWait;
 
     /// <summary>The store this one wraps.</summary>
     public IPhotoStore Inner => inner;
@@ -58,11 +63,13 @@ public sealed class KnownNamesPhotoStore(IPhotoStore inner, Func<long>? ticks = 
         if (Kept(entry, account, answer, final, out var kept)) return kept;
         long failures;
         lock (entry) failures = entry.Failures;
-        lock (entry.Fill)
+        if (!Monitor.TryEnter(entry.Fill, PictureReads.PlayerWaits.Value ? FillWait : Timeout.InfiniteTimeSpan))
+            throw new PictureReadRefused("the account's pictures are being listed");
+        try
         {
             if (Kept(entry, account, answer, final, out kept)) return kept;  // the request that held the lock listed
             lock (entry)
-                if (entry.Failures != failures) ExceptionDispatchInfo.Throw(entry.Failure!);  // the listing this request waited for failed: so does it, a bucket outage costs one timeout, not one each
+                if (entry.Failures != failures && (PictureReads.PlayerWaits.Value || !entry.LimitedFailure)) ExceptionDispatchInfo.Throw(entry.Failure!);  // the listing this request waited for failed: so does it, a bucket outage costs one timeout, not one each
             try
             {
                 for (var attempt = 0; ; attempt++)
@@ -90,9 +97,14 @@ public sealed class KnownNamesPhotoStore(IPhotoStore inner, Func<long>? ticks = 
                 {
                     entry.Failures++;
                     entry.Failure = e;
+                    entry.LimitedFailure = PictureReads.PlayerWaits.Value;
                 }
                 throw;
             }
+        }
+        finally
+        {
+            Monitor.Exit(entry.Fill);
         }
     }
 

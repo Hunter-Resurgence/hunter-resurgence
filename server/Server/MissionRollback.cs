@@ -126,6 +126,8 @@ public sealed partial class State
     /// since they were activated (those of the latest hunt for a single-hunt mission), in order. An objective an event meets under the rules of this version is finished now, with its rewards,
     /// as if the event had finished it: a title the server did not understand when the harvest or the clue was made, or a place it did not match by name or by coordinates when it was
     /// entered, is met once a version understands it. The counts of the open objectives are then made from the same events (<see cref="Recount"/>). Returns how many objectives were finished.</summary>
+    // Promise to players: nobody loses anything by waiting for a version that understands a title; the harvests, clues and places entered since the mission was activated count at the next
+    // start that runs this check. The exception: a newly understood spot objective counts only from the version that reads it, since this check reads no spots.
     public int ConfirmMissions()
     {
         if (missions.Count == 0)
@@ -474,6 +476,7 @@ public sealed partial class State
     /// a reopened one had made available are activated, so nobody is locked out. What the account was paid (gm$, em$, items) is not taken back, and the missions a restore
     /// brought are never touched: no event of theirs exists. With `apply` the rows are changed and a record of what was reopened is kept for the account (table
     /// `mission_rollbacks`); without it nothing is written. One line per account with a change, then a total.</summary>
+    // Known limit, to accept before `--apply`: a reopened mission pays its gm$ and em$ again when the player finishes it again (its items and trophy are given once, `mission_rewards`).
     public IEnumerable<string> RollbackMissions(bool apply, long? only = null)
     {
         if (missions.Count == 0)
@@ -614,6 +617,8 @@ public sealed partial class State
     /// is not stored: the first event the server received after it), `shared` (the event met objectives of 3 or more missions), `spike` (one line per mission completed in the
     /// window at least 5 times and more than 3 times its average over the 14 days before; a mission is dated by its latest objective, one with no harvest or clue objective is not).
     /// Then the counts. `discord`: the same as Markdown, cut into messages of at most 2000 characters separated by a line `---8<---`.</summary>
+    // Known limit: an objective the earlier rules finished too early and a later harvest or clue really meets is counted as completed at that later event, so a clean audit does not prove the
+    // first completion was right.
     public IEnumerable<string> AuditMissions(double hours, long? only = null, bool discord = false)
     {
         if (missions.Count == 0)
@@ -786,6 +791,9 @@ public sealed partial class State
     /// `minCandidates` candidates and no completion (finished by any account here, a restore not counted), or when one condition refused at least `minShare` percent of at least `minSample`
     /// candidates; most candidates first, each with its open accounts, its completions, the refused conditions and the values the most refusing one saw most often.
     /// `discord`: Markdown messages of at most 2000 characters separated by a line `---8<---`.</summary>
+    // Reading the report: an objective some players completed is still listed, with the count, for the operator to weigh (a rule can be too strict for most and still pass for a few).
+    // It cannot tell a spotted animal that finished one spotting objective from a refused attempt at another spotting objective of the same animal, so such pairs can be listed without
+    // a fault. `no condition refused` means a bug, or an event the start's re-check has not reached yet: let the start passes finish before looking for the bug.
     public IEnumerable<string> StuckMissions(double days, long? only = null, bool discord = false, int minCandidates = 5, int minSample = 10, double minShare = 90)
     {
         if (missions.Count == 0)

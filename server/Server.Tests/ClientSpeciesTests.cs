@@ -1278,7 +1278,7 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.Contains("\"species\":63", (string)con.Scalar("SELECT json_extract(body, '$.content') FROM harvests WHERE account_id = $a AND kill_id = 2")!);
     }
 
-    // ---- the harvest's content record (docs/server.md#client-side-species): what a kill of a client-side species was, kept in its page for the operator and never sent
+    // ---- the harvest's content record (docs/server/lodges.md, "Animals and coats a plain game does not know"): what a kill of a client-side species was, kept in its page for the operator and never sent
 
     const string PackageList = """{"packages": [{"name": "winter", "version": 3, "files": [{"name": "winter_v3.arc", "size": 10, "sha256": "aa"}]}, {"name": "coats", "version": 1, "files": []}]}""";
 

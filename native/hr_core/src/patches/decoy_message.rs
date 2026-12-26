@@ -85,6 +85,7 @@ impl DecoyMessage {
         c.push(0xE9);
         c.extend(rel(page + Self::ASK + 30, 5, image + self.ask_site + 8));
         // the game's float to whole number; 0 (a distance below half a metre) becomes 1
+        // (0.45 m for a caller or decoy next to a decoy, 0.25 m for a marker flag next to a caller: the real distance is smaller than what reads)
         c.push(0xE8);
         c.extend(rel(page + Self::ROUND, 5, image + self.to_whole));
         c.extend(h("85C0 7505 B801000000 C3"));

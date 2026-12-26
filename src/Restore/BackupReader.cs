@@ -97,6 +97,7 @@ static class BackupReader
     }
 
     /// <summary>Ours: a manifest.json at the root or one folder down.</summary>
+    // One folder down is accepted too: players zip the folder instead of its content.
     public static bool IsOne(ZipArchive zip) => zip.Entries.Any(e => IsAt(e, "manifest.json"));
 
     /// <summary>A user id as an id: digits only, small enough for a long. <paramref name="where"/> names the file it came from in the message.</summary>

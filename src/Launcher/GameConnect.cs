@@ -71,7 +71,7 @@ public sealed record GameConnect(string ExeSha256, uint Client, uint Connection,
 /// <summary>The game's connect result (<see cref="GameConnect"/>): the HTTP status (0: no reply) and the Windows error code (0: none).</summary>
 public sealed record ConnectResult(int Status, uint Error)
 {
-    /// <summary>The WinHTTP errors a failed connect ends with, by their code.</summary>
+    /// <summary>The WinHTTP errors a failed connect ends with, by their code. For the game's connect, 12030 also covers a reset or close during the TLS handshake; 12175 an untrusted root, a name or date mismatch, or no common protocol or cipher (see the recorded DefaultSecureProtocols); 12029 also a WinHTTP proxy that refuses; 12002 the 30 s connect or the 60 s reply; 12180 a WinHTTP proxy setting that cannot be used.</summary>
     static readonly Dictionary<uint, string> Names = new()
     {
         [12002] = "timeout", [12007] = "name not resolved", [12029] = "cannot connect", [12030] = "connection error", [12044] = "client certificate needed",

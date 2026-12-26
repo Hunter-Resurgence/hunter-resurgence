@@ -35,6 +35,9 @@ public sealed partial class State
     /// wallet row of the account delivers any of its items (a larger bundle could have left the same partial run; a repeat purchase or a reward could own the copies; a payment from after `since` wrote its own rows and is no doubt); (4) the account holds exactly one run of copies without a `purchases` row at
     /// consecutive guids holding those items in order, with no copy without a row at the guid before or after it; (5) the run lies above the guid of every copy the account bought here earlier and below every one bought later (their
     /// `purchases` times). Anything else is left unsellable, with its reason (<see cref="Skipped"/>). <paramref name="forced"/> (an operator who has read the account's history, `--force-run --payment <wallet id>`) judges that one payment alone and drops (4)'s neighbour test and (5) for it: the other rules stay.</summary>
+    // `--force-run` is also the by-hand way for copies listed as `neighbour` or `window`: `mark-restored` would price them at the catalogue's gm$ price, not at their share, so more than was paid.
+    // Known limit: a mission reward (and an admin grant from before grants wrote a 0 gm$ row) leaves no wallet row naming its items: with the paid run gone, a lone run of such copies cannot be told
+    // from a bought bundle. Read the preview before `--apply`.
     BundlePlan BundleCopiesOf(Db con, long since, long? forced = null)
     {
         SortedDictionary<long, long> held = [];

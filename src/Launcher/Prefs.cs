@@ -19,7 +19,7 @@ public sealed class Prefs
     public bool StartWithSteam { get; set; } = true;
     /// <summary>The Game settings' "Minimize the launcher while the game runs" box (#1271): a start that runs minimizes the launcher window and the game's closing brings it back, so the game has the GPU to itself. Unchecked, the window stays as it is.</summary>
     public bool MinimizeWhileRunning { get; set; } = true;
-    /// <summary>The Game settings' "Vulkan renderer (DXVK)" box (#1637): off by default (in borderless the picture is blurry with DXVK); checked, the game runs on DXVK when the PC can (<see cref="Launcher.Dxvk"/>). Turned off by the player, or by the launcher after a start that closed (<see cref="DxvkFallback"/>).
+    /// <summary>The Game settings' "Vulkan renderer (DXVK)" box (#1637): off by default until smoothness in motion and other graphics cards are tested; checked, the game runs on DXVK when the PC can (<see cref="Launcher.Dxvk"/>). Turned off by the player, or by the launcher after a start that closed (<see cref="DxvkFallback"/>).
     /// Saved as <c>dxvk_opt_in</c>: 0.62.0 saved <c>dxvk</c> as true for every player who saved a setting, so that old key is ignored.</summary>
     [JsonPropertyName("dxvk_opt_in")]
     public bool Dxvk { get; set; }
@@ -67,7 +67,7 @@ public sealed class Prefs
     public string ReportConsent { get; set; } = "unset";
     /// <summary>The version of the consent texts the player answered (<see cref="ReportTextVersion"/>); 0: the text before it named the dump of a hung game.</summary>
     public int ReportText { get; set; }
-    /// <summary>The player keeps automatic reports, without the dump of a hung game.</summary>
+    /// <summary>The player keeps automatic reports, without the dump of a hung game. Ticking automatic reports again keeps it: no control brings the dump back; only a raised <see cref="ReportTextVersion"/> asks a player with automatic reports again.</summary>
     public bool ReportWithoutDump { get; set; }
     /// <summary>The consent texts as they are now: raise it when what an automatic report takes grows, and the players who agreed to less are asked again.</summary>
     internal const int ReportTextVersion = 1;
@@ -77,7 +77,7 @@ public sealed class Prefs
     public bool DisableGpu { get; set; }
     /// <summary>#1710: per display, its own gamma ramp and the one the launcher installed, kept while the launcher has the game's ramp applied (<see cref="Gamma"/>); put back at the next launcher start when the launcher ended without doing it. Null: nothing applied.</summary>
     public List<GammaSaved?>? GammaOriginals { get; set; }
-    /// <summary>The removal of the old connection setup (<see cref="LegacyCleanup"/>): done, put off, what was removed and what stayed; null: never offered.</summary>
+    /// <summary>The removal of the old connection setup (<see cref="LegacyCleanup"/>): whether it has run, what was removed and what stayed; null: never run.</summary>
     public OldSetupCleanup? OldSetupCleanup { get; set; }
     /// <summary>A support tool (docs/launcher.md#skip_patches): start-up patches of the game that the next starts leave out, by name (<see cref="PatchSkips"/>). Only the player edits it: the launcher reads it at each game start and a save keeps what the file holds (<see cref="Save"/>).</summary>
     [JsonConverter(typeof(NameList))]

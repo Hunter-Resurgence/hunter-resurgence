@@ -35,6 +35,7 @@ sealed record HungHelper(int Id, string Kind, TimeSpan Cpu, int Threads);
 /// The hang record (docs/launcher.md#the-hang-record, #1836): while a game this launcher started runs, a look every second at whether its window responds (<c>IsHungAppWindow</c>, which asks Windows and sends the game nothing); after
 /// <see cref="NotResponding"/> in a row, once per game process, a line in <c>launcher.log</c> per thread of the game and per browser helper, and a small dump (<c>hr_dump.exe</c>: threads' stacks and the module list) next to the log,
 /// which the problem report of that run takes (<see cref="Diagnostics"/>). It only observes: the game is never ended or restarted. Windows only: under Wine nothing runs.
+/// A long load that blocks the window uses up the game's one record, and a later real hang is not recorded.
 /// </summary>
 static class HangWatch
 {
@@ -43,6 +44,7 @@ static class HangWatch
     /// <summary>What Windows waits for a window's thread to take a message before it calls the window hung.</summary>
     internal static readonly TimeSpan WindowsSaysAfter = TimeSpan.FromSeconds(5);
 
+    // a look costs about 0.2 ms
     static readonly TimeSpan Every = TimeSpan.FromSeconds(1);
 
     /// <summary>How long the launcher waits for the dump's writer before it says so; the writer is never ended (one ended half way would leave the game's threads stopped).</summary>
@@ -175,7 +177,7 @@ static class HangWatch
         }
     }
 
-    /// <summary>Has <paramref name="writer"/> write the dump of <paramref name="pid"/> into <paramref name="folder"/>; the log says how long it took and how big it is, or why there is none.</summary>
+    /// <summary>Has <paramref name="writer"/> write the dump of <paramref name="pid"/> into <paramref name="folder"/>; the log says how long it took and how big it is, or why there is none. The game stands still while Windows writes it (under 2 seconds).</summary>
     static async Task DumpAsync(int pid, string folder, string writer, ILogger? log)
     {
         var path = DumpPath(folder, pid);

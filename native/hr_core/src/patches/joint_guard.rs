@@ -5,6 +5,7 @@ use crate::game::{Game, Outcome, check_all, d, h};
 /// when a body of the joint is present and not in this world; otherwise it runs the two replaced instructions and jumps back. The remove routine, at the "remove it now" branch of the function that removes a joint,
 /// leaves through the exit for a queued remove when the joint has no owner (a joint that was not added); otherwise it runs the two replaced instructions and jumps back.
 /// It narrows the race between the game's threads, it does not close it. Every value of both is checked before anything is written; on any other value nothing is written.
+/// Seen as crashes in a host's game as his dog carried a bird into a ground blind, and in a guest's as another player fainted.
 #[derive(Debug, Clone, Copy)]
 pub struct JointGuard {
     /// Offset from the image base of the start of the "add it now" branch: its 7 bytes (two instructions) are replaced by a jump to the add routine and two filler bytes.
@@ -72,6 +73,7 @@ impl JointGuard {
         c.extend(h("8B4E0C E9"));
         c.extend(to(self.back, 36));
         // the skip jump: jmp the function's exit for a queued add (nothing is queued)
+        // safe for a ragdoll, whose joint is also queued behind its bodies and still comes in. A joint added at once with nothing queued behind it (the dog's carry of a bird) is dropped: that bird does not hang from the dog for that one carry
         c.extend(h("E9"));
         c.extend(to(self.skip, 41));
         c.resize(Self::REMOVE_AT, 0xCC);
@@ -81,6 +83,7 @@ impl JointGuard {
         c.extend(h("E9"));
         c.extend(to(self.remove_back, Self::REMOVE_AT + 16));
         // no owner: pop edi (what the exit expects); jmp the function's exit for a queued remove (nothing is queued)
+        // needed because of the add routine: the game's remove crashes on a joint that was left out, for example when the dog drops the bird
         c.extend(h("5F E9"));
         c.extend(to(self.remove_skip, Self::SIZE));
         c

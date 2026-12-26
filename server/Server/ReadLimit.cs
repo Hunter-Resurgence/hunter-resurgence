@@ -8,7 +8,8 @@ public sealed partial class State
 {
     public const int ReadsPerMinute = 120, PicturesPerMinute = 600, SearchesPerHour = 30, RenamesPerHour = 60;
 
-    /// <summary>The profile and hunt reads of an account in a minute and in a UTC day at which the review channel is alerted: nothing is refused. Measured over 72 hours the busiest account-minute was 83 (then 59) and the busiest day 511 reads.</summary>
+    /// <summary>The profile and hunt reads of an account in a minute and in a UTC day at which the review channel is alerted: nothing is refused. Measured over 72 hours the busiest account-minute was 83 (then 59) and the busiest day 511 reads;
+    /// an account's reads in a day had a median of 15.5 and a 99th percentile of 215, and at 120 a minute nobody would have been refused (what to choose `read_refuse_per_day` from).</summary>
     public const int ReadAlertPerMinute = 60, ReadAlertPerDay = 600;
 
     /// <summary>Profile and hunt reads of an account in a UTC day past which they are refused (429 `rate_limited`) until 00:00 UTC (setting `read_refuse_per_day`); 0 is off. Set only once weeks of logging (<see cref="FlushReadDays"/>) confirm the daily maximum.</summary>
