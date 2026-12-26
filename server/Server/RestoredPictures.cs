@@ -55,8 +55,8 @@ public sealed partial class State
 
     /// <summary>The SHA-256 of what is not stored yet and of what the account has, read before the restore's transaction opens (the files can be many and large): Have, the hashes of the account's
     /// pictures that stay (with `replace`, those of an earlier restore go); Entries, the hash of every gallery picture the backup zip or the fetched pictures hold, by entry name;
-    /// Stored, the names the account's pictures have (listed here, outside the transaction, for <see cref="PreparePictures"/>' `keepFiles`).</summary>
-    internal sealed record PictureHashes(HashSet<string> Have, Dictionary<string, string> Entries, HashSet<string> Stored);
+    /// Stored, the names the account's pictures have (listed here, outside the transaction, for <see cref="PreparePictures"/>' `keepFiles`); Empty, the file names of rows whose picture the store does not have.</summary>
+    internal sealed record PictureHashes(HashSet<string> Have, Dictionary<string, string> Entries, HashSet<string> Stored, HashSet<string> Empty);
 
     // ponytail: one Read (a GET on R2) per picture the account has, hashed here: a restore is rare and a few hundred GETs take seconds, but an account with tens of thousands
     // would take minutes; then compare the stores' `Md5` against the zip entries' MD5 instead. The automatic shot screenshots (type 14) are not read: no backup holds one.
@@ -65,7 +65,11 @@ public sealed partial class State
         List<string> names;
         using (var con = Con(account))
             names = [.. con.Rows($"SELECT file FROM photos WHERE account_id = $a AND file IS NOT NULL AND photo_type IS NOT {SHOT_EVIDENCE}" + (replace ? " AND saved IS NULL" : "")).Select(r => (string)r[0])];
-        var have = names.Select(n => Photos.Read(account, n)).OfType<byte[]>().Select(b => Convert.ToHexStringLower(SHA256.HashData(b))).ToHashSet(StringComparer.Ordinal);
+        var have = new HashSet<string>(StringComparer.Ordinal);
+        var empty = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var n in names)
+            if (Photos.Read(account, n) is { } bytes) have.Add(Convert.ToHexStringLower(SHA256.HashData(bytes)));
+            else empty.Add(n);
         var media = MediaByPath(read);
         using var zip = zipPath is not null && File.Exists(zipPath) ? ZipFile.OpenRead(zipPath) : null;
         using var linked = linksPath is not null && File.Exists(linksPath) ? ZipFile.OpenRead(linksPath) : null;
@@ -83,7 +87,7 @@ public sealed partial class State
             using var content = picture.Open();
             entries[picture.Name] = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(content));
         }
-        return new(have, entries, Photos.List(account).Select(p => p.Name).ToHashSet(StringComparer.Ordinal));
+        return new(have, entries, Photos.List(account).Select(p => p.Name).ToHashSet(StringComparer.Ordinal), empty);
     }
 
     /// <summary>The files <see cref="DropRestoredPictures"/> and <see cref="Unpack"/> remove: the restored gallery pictures and their thumbnails, the kill and image files and the imported avatar that exist in the account's pictures.</summary>
@@ -109,37 +113,66 @@ public sealed partial class State
     /// <summary>Inside the restore's transaction: with `replace`, delete the account's restored gallery rows; then add one per saved gallery entry whose picture the zip holds, or the fetched pictures
     /// hold under its link (oldest first; its `type`, `label`, `animal` and `kill_id` as saved). A picture the account already has (the same file hash, from <see cref="HashPictures"/>) is not added again.
     /// The kill photos, score pages and images need no row: they are named by their zip path.
-    /// Nothing is stored here: <see cref="Unpack"/> does that once the transaction has committed. `keepFiles`: a stored file the account's pictures have already is not written again (an archive claim over a backup restore).</summary>
-    internal Unpacking PreparePictures(Db con, Restored read, PictureHashes hashes, bool replace, bool keepFiles = false)
+    /// Nothing is stored here: <see cref="Unpack"/> does that once the transaction has committed. `keepFiles`: a stored file the account's pictures have already is not written again (an archive claim over a backup restore).
+    /// `import` (`import pictures`): the card token is replaced only when a gallery row is added, filled or removed. `repair` (its zip is one of the account's restores): a restored row whose picture the store does not have
+    /// (the store failed during a restore) takes the zip's picture of the same type and details, oldest row first; once every picture the zip lists for those is in the gallery, the rows of them left without one are removed,
+    /// whichever save they came from. Rows of details the zip has no entry for, or lacks a picture of, stay.</summary>
+    internal Unpacking PreparePictures(Db con, Restored read, PictureHashes hashes, bool replace, bool keepFiles = false, bool import = false, bool repair = false)
     {
         var stale = replace ? StaleNames(con) : [];
         if (replace) con.Exec("DELETE FROM photos WHERE account_id = $a AND saved IS NOT NULL");
-        Store.RotateCardToken(con);  // a restore changes the pictures and the kills a card is made of: the copies of before are asked for no more, from this commit on
         var have = hashes.Have;
         var media = MediaByPath(read);
         var files = new List<(string, string, bool)>();
-        int missing = 0, fetched = 0, gallery = 0, already = 0;
+        int missing = 0, fetched = 0, gallery = 0, already = 0, filled = 0, removed = 0;
+        var empty = new Dictionary<(long?, string), Queue<(long Id, string File)>>();
+        if (repair && hashes.Empty.Count > 0)
+            foreach (var r in con.Rows("SELECT id, photo_type, saved, file FROM photos WHERE account_id = $a AND saved IS NOT NULL AND file IS NOT NULL ORDER BY id"))
+                if (hashes.Empty.Contains((string)r[3]))
+                {
+                    var key = (r[1] as long?, (string)r[2]);
+                    if (!empty.TryGetValue(key, out var rows)) empty[key] = rows = new();
+                    rows.Enqueue(((long)r[0], (string)r[3]));
+                }
+        // for the leftover rows: the details the zip has an entry for, and those it lacks a picture of
+        var listed = new HashSet<(long?, string)>();
+        var unknown = new HashSet<(long?, string)>();
         foreach (var p in GalleryEntries(read))
         {
             var url = (string)p["url"]!;
             var inZip = ZipPicture(media, url);
             if (inZip is null) missing++;
             var entry = inZip?.Entry ?? PictureLinks.EntryName(url);
-            if (!hashes.Entries.TryGetValue(entry, out var hash)) continue;
+            long? type = Py.IsNum(p["type"]) ? Py.L(p["type"]) : Py.IsStr(p["type"]) && long.TryParse((string)p["type"]!, out var t) ? t : null;
+            var saved = Py.Dumps(SavedDetails(p));
+            listed.Add((type, saved));
+            if (!hashes.Entries.TryGetValue(entry, out var hash))
+            {
+                unknown.Add((type, saved));
+                continue;
+            }
             if (inZip is null) fetched++;
             if (!have.Add(hash))
             {
                 already++;
                 continue;
             }
-            long? type = Py.IsNum(p["type"]) ? Py.L(p["type"]) : Py.IsStr(p["type"]) && long.TryParse((string)p["type"]!, out var t) ? t : null;
-            var saved = SavedDetails(p);
-            var id = con.Insert($"INSERT INTO photos (id, account_id, photo_type, saved, ts) VALUES ({NextPhotoId(con)}, $a, ?, ?, ?)", type, Py.Dumps(saved), Clock());
+            if (empty.TryGetValue((type, saved), out var waiting) && waiting.TryDequeue(out var row))
+            {
+                files.Add((row.File, entry, inZip is null));
+                filled++;
+                continue;
+            }
+            var id = con.Insert($"INSERT INTO photos (id, account_id, photo_type, saved, ts) VALUES ({NextPhotoId(con)}, $a, ?, ?, ?)", type, saved, Clock());
             var name = PhotoName(con.Account!.Value, id, $"{type ?? 0}");
             con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", name, id);
             files.Add((name, entry, inZip is null));
             gallery++;
         }
+        foreach (var (key, rows) in empty)
+            if (listed.Contains(key) && !unknown.Contains(key))
+                while (rows.TryDequeue(out var row))
+                    removed += con.Exec("DELETE FROM photos WHERE account_id = $a AND id = ?", row.Id);
         // a zip's path can make a name the store refuses (ending `.tmp`): it is not stored (nor counted), instead of failing the restore after its commit
         var others = media.Values.Where(m => StoredFolders.Any(f => m.Path.StartsWith(f + "/", StringComparison.Ordinal)) && PhotoStores.ValidName(Importer.CleanName(m.Path))).ToList();
         files.AddRange(others.Select(m => (Importer.CleanName(m.Path), m.Entry, false)));
@@ -148,8 +181,12 @@ public sealed partial class State
         var report = $"pictures stored: gallery {gallery}, kill photos and score pages {others.Count(m => m.Path.StartsWith("kills/", StringComparison.Ordinal))}, "
                      + $"avatar and background pictures {others.Count(m => m.Path.StartsWith("images/", StringComparison.Ordinal))}"
                      + (missing > 0 ? $"; pictures from links: {fetched} of {missing}" : "")
-                     + (already > 0 ? $"; {already} gallery picture{(already == 1 ? "" : "s")} already in the gallery" : "");
+                     + (already > 0 ? $"; {already} gallery picture{(already == 1 ? "" : "s")} already in the gallery" : "")
+                     + (filled > 0 ? $"; empty gallery entries filled: {filled}" : "")
+                     + (removed > 0 ? $"; empty gallery entries removed: {removed}" : "");
         if (keepFiles) files.RemoveAll(f => hashes.Stored.Contains(f.Item1));  // listed before the transaction: no store call under the write lock
+        // a restore changes the pictures and the kills a card is made of: the copies of before are asked for no more, from this commit on. An import changes only gallery rows
+        if (!import || gallery + filled + removed > 0) Store.RotateCardToken(con);
         return new(files, stale, report, replace);
     }
 

@@ -101,7 +101,7 @@ public class AccountLockTests : SeasonTestBase
         Assert.Equal(HttpStatusCode.NotFound, (await Admin($"/admin/lock?who={Unknown}")).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await Admin("/admin/lock?who=no_steam")).StatusCode);
         var locked = await Admin("/admin/lock?who=locked_one&reason=a%20dispute");
-        Assert.Equal($$"""{"steam":"{{SteamLocked}}","account":{{Target}}}""", await locked.Content.ReadAsStringAsync());
+        Assert.Equal($$"""{"steam":"{{SteamLocked}}","account":{{Target}},"opened":false}""", await locked.Content.ReadAsStringAsync());
         Assert.True(state.Store.AccountLocked(Target));
         var list = JsonNode.Parse(await server.Http.GetStringAsync("http://localhost/admin/lock"))!.AsArray();
         var row = Assert.Single(list)!;

@@ -1,6 +1,7 @@
 // The evidence archive (#1792): what a held or banned account leaves for the operator when it is deleted, and `admin evidence`.
 // It exists so that a delete cannot destroy what the operator held or banned the account for. The daily `backup` copies only state.db, not `evidence/`: the volume's folder is the only copy
 // of an archive (losing the volume loses it), and nothing but the operator deletes one (`admin evidence list`, `admin evidence delete <file>`): old archives are personal data.
+using System.Buffers.Binary;
 using System.Globalization;
 using System.IO.Compression;
 using System.Text.Json;
@@ -44,19 +45,93 @@ public static class Evidence
     internal static List<string> NamedBy(string table, IEnumerable<string> columns) =>
         table == "accounts" ? ["id"] : [.. columns.Where(c => AccountColumns.Contains(c) && !(table == "messages" && c == "sender"))];
 
+    /// <summary>The name of an account's archive of that time.</summary>
+    public static string Name(long account, DateTimeOffset at) => $"{account}-{at.UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture)}.zip";
+
+    /// <summary>Does the account have a picture, a waiting shot's file or a file of its folders that the archive does not hold (or there is no such archive)?</summary>
+    public static bool Lacks(Store store, IPhotoStore photos, string dataDir, long account, string name)
+    {
+        var path = Path.Combine(dataDir, Folder, name);
+        if (!File.Exists(path)) return true;
+        using var zip = ZipFile.OpenRead(path);
+        var held = zip.Entries.ToDictionary(e => e.FullName);
+        return photos.List(account).Any(p => !held.TryGetValue($"photos/{p.Name}", out var e) || !Same(e, p.Length, EntryTime(p.ModifiedUtc).DateTime))
+               || ShotRecords(store, account).Any(s => s.Waits && !held.ContainsKey($"shots/{s.Sha}.jpg") && File.Exists(Path.Combine(dataDir, "shots", s.Sha + ".jpg")))
+               || FolderFiles(dataDir, account).Any(f => !held.TryGetValue(f.Entry, out var e) || !Same(e, new FileInfo(f.File).Length, File.GetLastWriteTime(f.File)));
+    }
+
+    // the times a zip can hold
+    static DateTimeOffset EntryTime(DateTime at) => new(at.Year is >= 1980 and <= 2107 ? at.Ticks : new DateTime(1980, 1, 1).Ticks, TimeSpan.Zero);
+
+    // the same file: its length, and its time as near as a zip keeps one
+    static bool Same(ZipArchiveEntry entry, long length, DateTime time) => entry.Length == length && Math.Abs((entry.LastWriteTime.DateTime - time).TotalSeconds) < 2;
+
+    // what the entry holds, when it can be read and has its checksum (the zip reader does not check it); null otherwise
+    static byte[]? Intact(ZipArchiveEntry entry)
+    {
+        try
+        {
+            var bytes = new byte[entry.Length];
+            using var from = entry.Open();
+            from.ReadExactly(bytes);
+            return Crc32(bytes) == entry.Crc32 ? bytes : null;
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException)
+        {
+            return null;
+        }
+    }
+
+    // the CRC-32 a zip entry has: a gzip stream of the same bytes ends with it, before the length
+    static uint Crc32(byte[] bytes)
+    {
+        if (bytes.Length == 0) return 0;  // gzip writes nothing for no bytes
+        using var gzip = new MemoryStream(bytes.Length + 1024);
+        using (var to = new GZipStream(gzip, CompressionLevel.NoCompression, leaveOpen: true)) to.Write(bytes);
+        return BinaryPrimitives.ReadUInt32LittleEndian(gzip.GetBuffer().AsSpan((int)gzip.Length - 8));
+    }
+
+    // what the archive being replaced holds and this one does not (deleted since): the archive only grows. Its first `db.json` is kept as `db-first.json`: rows may have gone since.
+    static void CarryOver(ZipArchive zip, ZipArchive old, HashSet<string> written, Dictionary<string, (long Length, DateTime Time)> versions)
+    {
+        var first = old.GetEntry("db-first.json") is not null;
+        foreach (var entry in old.Entries)
+        {
+            var name = entry.FullName == "db.json" && !first ? "db-first.json" : entry.FullName;
+            if (name == "db.json") continue;
+            if (!written.Add(name))
+            {
+                // a file changed under the same name: its first version stays, under `first/`
+                if (old.GetEntry("first/" + name) is not null || !versions.TryGetValue(name, out var now) || Same(entry, now.Length, now.Time)) continue;
+                name = "first/" + name;
+                written.Add(name);
+            }
+            var copy = zip.CreateEntry(name, CompressionLevel.Fastest);
+            copy.LastWriteTime = entry.LastWriteTime;
+            using var from = entry.Open();
+            using var to = copy.Open();
+            from.CopyTo(to);
+        }
+    }
+
     /// <summary>Write <c>evidence/&lt;account&gt;-&lt;UTC time&gt;.zip</c> under <paramref name="dataDir"/> (whole or not at all) and return its file name.
     /// It holds the rows, the pictures, the folders and the files of its trophy shots: those that wait for review, and a decided one's whose removal failed. A picture that cannot be read (or is listed but gone),
     /// or a shot file that is there and cannot be read, fails the whole archive: the caller refuses the delete. A waiting shot with no file, or a shot with a file of another size than its row's (archived as it is),
-    /// does not: the entry `shot_problems.json` and <paramref name="lost"/> name its id as "missing" or "damaged". <paramref name="archived"/> gets the pictures it holds,
-    /// <paramref name="seen"/> the shots that wait and the entry names of the folders' files. A `.part` left by a process that ended is removed. A second archive of the account within one second gets `-2`, `-3`, …</summary>
+    /// does not: the entry `shot_problems.json` and <paramref name="lost"/> name its id as "missing" or "damaged".
+    /// A `.part` left by a process that ended is removed. A second archive of the account within one second gets `-2`, `-3`, … With <paramref name="name"/> that file is written, and one there already is replaced
+    /// once the new one is whole, which keeps what the old one held.</summary>
     // A shot approved or rejected while the archive is written may still say `review` in `db.json` with no file and no problem entry (an approved one is then among `photos/`): not a lost file.
-    public static string Write(Store store, IPhotoStore photos, string dataDir, long account, DateTimeOffset now, ICollection<PhotoInfo>? archived = null, ICollection<string>? seen = null, Dictionary<long, string>? lost = null)
+    public static string Write(Store store, IPhotoStore photos, string dataDir, long account, DateTimeOffset now, Dictionary<long, string>? lost = null, string? name = null)
     {
         var dir = Path.Combine(dataDir, Folder);
         Directory.CreateDirectory(dir);
-        var stamp = $"{account}-{now.UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture)}";
-        var name = $"{stamp}.zip";
-        for (var n = 2; File.Exists(Path.Combine(dir, name)); n++) name = $"{stamp}-{n}.zip";
+        var replace = name is not null;
+        if (name is null)
+        {
+            name = Name(account, now);
+            var stamp = name[..^".zip".Length];
+            for (var n = 2; File.Exists(Path.Combine(dir, name)); n++) name = $"{stamp}-{n}.zip";
+        }
         var part = Path.Combine(dir, name + ".part");
         foreach (var stale in Directory.GetFiles(dir, $"{account}-*.zip.part"))  // of an archive whose process ended
         {
@@ -73,30 +148,40 @@ public static class Evidence
                 using (var entry = zip.CreateEntry("db.json", CompressionLevel.Optimal).Open())
                 using (var json = new Utf8JsonWriter(entry, new JsonWriterOptions { Indented = true }))
                     WriteDb(store, account, json);
+                using var old = replace && File.Exists(Path.Combine(dir, name)) ? ZipFile.OpenRead(Path.Combine(dir, name)) : null;  // closed before the rename
+                var written = new HashSet<string> { "db.json" };
+                var versions = new Dictionary<string, (long Length, DateTime Time)>();  // of the pictures and folder files written, to tell a changed one
                 var records = ShotRecords(store, account);
-                foreach (var (_, sha, _, waits) in records)
-                    if (waits) seen?.Add(sha);
-                var gone = AddShots(zip, store, dataDir, account, records);  // before the pictures: a shot approved meanwhile is in one of the two
+                var gone = AddShots(zip, store, dataDir, account, records, written);  // before the pictures: a shot approved meanwhile is in one of the two
                 if (gone.Count > 0)
                 {
+                    written.Add("shot_problems.json");
                     using var list = zip.CreateEntry("shot_problems.json").Open();
                     JsonSerializer.Serialize(list, gone);
                     foreach (var (id, why) in gone) lost?.Add(id, why);
                 }
                 foreach (var picture in photos.List(account))  // one at a time in memory
                 {
-                    var bytes = photos.Read(account, picture.Name) ?? throw new IOException($"picture {picture.Name} of account {account} is listed but cannot be read");
-                    using var file = zip.CreateEntry($"photos/{picture.Name}", CompressionLevel.Fastest).Open();
-                    file.Write(bytes);
-                    archived?.Add(picture);
+                    var path = $"photos/{picture.Name}";
+                    var time = EntryTime(picture.ModifiedUtc);
+                    // an unchanged picture comes from the archive being replaced, when what it holds is sound, not from the store again
+                    var bytes = (old?.GetEntry(path) is { } held && Same(held, picture.Length, time.DateTime) ? Intact(held) : null)
+                                ?? photos.Read(account, picture.Name) ?? throw new IOException($"picture {picture.Name} of account {account} is listed but cannot be read");
+                    var entry = zip.CreateEntry(path, CompressionLevel.Fastest);
+                    entry.LastWriteTime = time;
+                    using (var file = entry.Open()) file.Write(bytes);
+                    written.Add(path);
+                    versions[path] = (bytes.Length, time.DateTime);
                 }
                 foreach (var (entry, file) in FolderFiles(dataDir, account))
                 {
                     zip.CreateEntryFromFile(file, entry, CompressionLevel.Fastest);
-                    seen?.Add(entry);
+                    written.Add(entry);
+                    versions[entry] = (new FileInfo(file).Length, File.GetLastWriteTime(file));
                 }
+                if (old is not null) CarryOver(zip, old, written, versions);
             }
-            File.Move(part, Path.Combine(dir, name));
+            File.Move(part, Path.Combine(dir, name), overwrite: replace);
         }
         catch
         {
@@ -126,7 +211,7 @@ public static class Evidence
     }
 
     // adds each file of `records` that is there; returns the shots that still wait with no file ("missing") and those with a file of another size ("damaged"). A file that is there and cannot be read throws.
-    internal static Dictionary<long, string> AddShots(ZipArchive zip, Store store, string dataDir, long account, IReadOnlyList<(long Id, string Sha, long Size, bool Waits)> records)
+    internal static Dictionary<long, string> AddShots(ZipArchive zip, Store store, string dataDir, long account, IReadOnlyList<(long Id, string Sha, long Size, bool Waits)> records, ICollection<string>? written = null)
     {
         var lost = new Dictionary<long, string>();
         foreach (var (id, sha, size, waits) in records)
@@ -143,8 +228,9 @@ public static class Evidence
             using (from)
             {
                 var entry = zip.CreateEntry($"shots/{sha}.jpg", CompressionLevel.NoCompression);  // a JPEG does not shrink
-                var written = File.GetLastWriteTime(from.SafeFileHandle);
-                entry.LastWriteTime = written.Year is >= 1980 and <= 2107 ? written : new DateTime(1980, 1, 1);  // the years a zip can hold
+                var at = File.GetLastWriteTime(from.SafeFileHandle);
+                entry.LastWriteTime = at.Year is >= 1980 and <= 2107 ? at : new DateTime(1980, 1, 1);  // the years a zip can hold
+                written?.Add(entry.FullName);
                 using var to = entry.Open();
                 from.CopyTo(to);
                 if (from.Position != size) lost.Add(id, "damaged");

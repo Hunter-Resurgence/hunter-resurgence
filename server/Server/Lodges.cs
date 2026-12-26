@@ -154,11 +154,20 @@ public sealed partial class State
             if (slot["trophy_id"] is { } sent) slot["trophy_id"] = TrophyId(sent);
     }
 
-    /// <summary>At start (community servers): <see cref="BackfillLodges(long)"/> for every account.</summary>
-    public void BackfillLodges()
+    /// <summary>At start (community servers): <see cref="BackfillLodges(long)"/> for every account, beside players' requests (<see cref="StartPasses.AfterListening"/>). Each account is looked at
+    /// without the write lock first, as nearly none has anything to write; what one has is worked out again inside its transaction, as the player may buy or restore in between.</summary>
+    public void BackfillLodges() => BackfillLodges(looked: null);
+
+    /// <summary><see cref="BackfillLodges()"/>; `looked` runs between the look at an account that has something to write and its transaction (a test's).</summary>
+    internal void BackfillLodges(Action<long>? looked)
     {
         foreach (var account in Store.AccountIds())
-            BackfillLodges(account);
+        {
+            if (!LodgesDue(account)) continue;
+            looked?.Invoke(account);
+            try { StartPasses.Retry(() => WriteLodges(account)); }
+            catch (Exception e) { LodgesLeft(account, e); }
+        }
     }
 
     /// <summary>The account's lodges by `lodge_type_id` (a lodge item's id): a lodge counts once by id, with the first usable type of its rows (the list's first; `780`, `780.0` or `"780"`); one with none counts under 0.</summary>
@@ -179,28 +188,59 @@ public sealed partial class State
     /// Run at start and after each restore. Idempotent: a second run finds none. An account whose data fails is left as it was (its transaction is dropped).</summary>
     public void BackfillLodges(long account)
     {
+        try { WriteLodges(account); }
+        catch (Exception e) { LodgesLeft(account, e); }
+    }
+
+    // restored rows are player uploads: whatever shape throws, only that account is skipped
+    static void LodgesLeft(long account, Exception e) => Console.WriteLine($"lodges: account {account} left as it was ({e.Message})");
+
+    bool LodgesDue(long account)
+    {
         try
         {
             using var con = Con(account);
-            con.Begin();
-            var have = LodgeTypeCounts(con);
-            foreach (var r in con.Rows("SELECT item_id, COUNT(*) FROM items WHERE account_id = $a GROUP BY item_id"))
-                if (facts.LodgeOfItem((long)r[0]) is { } type)
-                    for (var missing = (long)r[1] - have.GetValueOrDefault((long)r[0]); missing > 0; missing--)
-                        GrantLodge(con, (long)r[0], type);
-            FitStored(con);
-            NoticeBigLodge(con);
+            con.BeginRead();
+            var due = UpkeepLodges(con, write: false);
             con.Commit();
+            return due;
         }
-        catch (Exception e)  // restored rows are player uploads: whatever shape throws, only that account is skipped
+        catch (Exception e)
         {
-            Console.WriteLine($"lodges: account {account} left as it was ({e.Message})");
+            LodgesLeft(account, e);
+            return false;
         }
     }
 
-    /// <summary>The stored lodges of the account given the slot fields of <see cref="Fit"/> (rows saved before the server set them). A row that already has them is not written.</summary>
-    void FitStored(Db con)
+    void WriteLodges(long account)
     {
+        using var con = Con(account);
+        con.Begin();
+        UpkeepLodges(con, write: true);
+        con.Commit();
+    }
+
+    /// <summary>The account's missing lodges, stored slots to fit and big lodge notice. `write` false writes nothing and returns whether there is anything to write.</summary>
+    bool UpkeepLodges(Db con, bool write)
+    {
+        var have = LodgeTypeCounts(con);
+        foreach (var r in con.Rows("SELECT item_id, COUNT(*) FROM items WHERE account_id = $a GROUP BY item_id"))
+            if (facts.LodgeOfItem((long)r[0]) is { } type)
+                for (var missing = (long)r[1] - have.GetValueOrDefault((long)r[0]); missing > 0; missing--)
+                {
+                    if (!write) return true;
+                    GrantLodge(con, (long)r[0], type);
+                }
+        if (!write) return FitStored(con, write: false) || NoticeBigLodge(con, write: false);
+        FitStored(con, write: true);
+        NoticeBigLodge(con);
+        return true;
+    }
+
+    /// <summary>The stored lodges of the account given the slot fields of <see cref="Fit"/> (rows saved before the server set them). A row that already has them is not written.</summary>
+    bool FitStored(Db con, bool write)
+    {
+        var changed = false;
         var rows = con.Rows("SELECT n, CAST(id AS INTEGER), node FROM lodges WHERE account_id = $a AND source IN (?, ?)", LodgeList, LodgeOne)
             .Select(r => (N: r[0], Id: (long)r[1], Node: JsonNode.Parse((string)r[2]) as JsonObject)).Where(r => r.Node is not null).ToList();
         var engines = new Dictionary<long, JsonNode?>();  // the list's row and the single's name the layout alike; either may lack it
@@ -208,7 +248,12 @@ public sealed partial class State
             if (Py.IsNum(r.Node!["lodge_engine_id"])) engines.TryAdd(r.Id, r.Node["lodge_engine_id"]);
         foreach (var r in rows)
             if (Fit(r.Node!, engines.GetValueOrDefault(r.Id)))
+            {
+                if (!write) return true;
                 con.Exec("UPDATE lodges SET node = ? WHERE account_id = $a AND n = ?", Py.Dumps(r.Node!), r.N);
+                changed = true;
+            }
+        return changed;
     }
 
     /// <summary>A lodge with this many mounted trophies or more gets its owner the inbox message of <see cref="NoticeBigLodge"/> (#974): about 100 trophies add roughly 180 MB of textures to a 32-bit process that a hunt
@@ -224,12 +269,12 @@ public sealed partial class State
     /// leaves it, until another lodge is chosen, and with about 100 or more a hunt can run out of the 32-bit game's memory (<see cref="BigLodge"/>). Once per account, ever: the message is its own marker (a restore keeps messages), so a later start, restore or save finds it and sends none.
     /// A mounted trophy is an animal slot with a `trophy_id`, counted once per id over the lodge's two rows. Nothing is limited or hidden, and a lodge is never shortened for its size: the editor's `PUT` replaces the slot list, so a trophy left out of the reply would be taken down by its next save (only a mount the game cannot build is left out, and <see cref="KeepUnbuilt"/> keeps that one). Inside the caller's transaction (start, restore, a lodge save).
     /// </summary>
-    static void NoticeBigLodge(Db con)
+    static bool NoticeBigLodge(Db con, bool write = true)
     {
         // a notice is a courtesy: whatever its reading of restored rows throws, it is logged and the caller's work (a lodge save, the start's lodge pass) goes on
         try
         {
-            if (con.Scalar($"SELECT 1 FROM messages WHERE account_id = $a AND sender = ? AND ({string.Join(" OR ", BigLodgePatterns.Select(_ => "content LIKE ?"))})", [SYSTEM_SENDER, .. BigLodgePatterns]) is not null) return;
+            if (con.Scalar($"SELECT 1 FROM messages WHERE account_id = $a AND sender = ? AND ({string.Join(" OR ", BigLodgePatterns.Select(_ => "content LIKE ?"))})", [SYSTEM_SENDER, .. BigLodgePatterns]) is not null) return false;
             var mounted = new Dictionary<long, HashSet<string>>();  // lodge id (as the allocator reads it) -> the trophy ids its slots hold
             var names = new Dictionary<long, string>();
             foreach (var r in con.Rows("SELECT CAST(id AS INTEGER), node FROM lodges WHERE account_id = $a AND source IN (?, ?) ORDER BY source = ? DESC, n", LodgeOne, LodgeList, LodgeOne))
@@ -242,14 +287,17 @@ public sealed partial class State
                     if (TrophyId(slot["trophy_id"]) is { } trophy) held.Add(Py.Str(trophy));  // only an id the game can read: another value in a stored slot is no trophy
             }
             var (largest, count) = mounted.OrderByDescending(m => m.Value.Count).ThenBy(m => m.Key).Select(m => (m.Key, m.Value.Count)).FirstOrDefault();
-            if (count < BigLodge) return;
+            if (count < BigLodge) return false;
+            if (!write) return true;
             var name = names.GetValueOrDefault(largest) is { Length: > 0 } n ? n : $"#{largest}";
             if (name.Length > NoticeNameChars) name = name[..(char.IsHighSurrogate(name[NoticeNameChars - 1]) ? NoticeNameChars - 1 : NoticeNameChars)] + "…";
             Uploads.Notify(con, lang => InboxTexts.Say(lang, "big_lodge", name, count));
+            return true;
         }
         catch (Exception e)
         {
             Console.WriteLine($"lodges: no big lodge notice ({e.Message})");
+            return false;
         }
     }
 

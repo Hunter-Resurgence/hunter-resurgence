@@ -937,9 +937,6 @@ public sealed partial class State
     /// Only the operator's commands wait for it: a request of a player never does (<see cref="PlayerHold"/>).</summary>
     internal AccountGate RestoreLock(long account) => restoreLocks.GetOrAdd(account, _ => new());
 
-    /// <summary>Tests: runs in the website's delete before its Discord step.</summary>
-    internal Action? BeforeDiscordStep { get; set; }
-
     /// <summary>A restore, revoke or delete of the account is at work (on another thread).</summary>
     internal bool Restoring(long account) => RestoreLock(account).Held;
 
@@ -1416,9 +1413,8 @@ public sealed partial class State
         Store = new Store(dbPath, this, upkeep, migrate, startLog);  // the aggregates of its connections, and the fill of the schema step, judge the campaign's harvests by this state's ammunition rule (EventCountsTable)
         games.Hidden = Store.HiddenAmong;
         games.Solo = Solo;
-        if (upkeep)
+        if (upkeep)  // what has expired is deleted by the purges after the ports open (ServerApp.Build): every read tests expiry itself
         {
-            Store.PurgeExpired();
             if (Store.RetireLegacyRefresh() is var (gone, live) && gone > 0)  // #1764, once: an older server's 30-day refresh tokens
                 Console.WriteLine($"tokens: {gone} refresh tokens of older launches deleted, {live} live refresh tokens kept");
         }
@@ -1429,7 +1425,7 @@ public sealed partial class State
             Store.CreateAccount(LocalAccount, Py.Str(G(local, "handle", "")), (JsonObject)local.DeepClone(), seed: con => Seed(con, connect));
         // an account whose kit is older than the facts file's (0: from before the start kit, schema 22) gets the start items it lacks, once (not a banned one: it gets them at
         // its first start after the ban is lifted)
-        // `upkeep` false (an admin command, #1199): the passes of the server's start that write (this one, the expired rows above, the hunterscores below, the store's data passes) are left to `serve`, which
+        // `upkeep` false (an admin command, #1199): the passes of the server's start that write (this one, the old refresh tokens above, the hunterscores below, the store's data passes) are left to `serve`, which
         // holds the write lock a player's request waits for only in short transactions; the command opens the database and writes only what it was asked to
         var kit = this.facts.StartVersion();  // the field: the parameter may be null
         using (var all = Store.Open())
@@ -1525,17 +1521,23 @@ public sealed partial class State
 
         public bool HasUnits(int itemId) => items.TryGetValue(itemId, out var item) && item["units"] is JsonObject;
 
+        static string? PathOf(string? url) =>
+            Uri.TryCreate(url?.StartsWith("//") == true ? "https:" + url : url, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" ? u.AbsolutePath : null;
+
+        // the list's paths, read once per catalogue: a pass over every account's picture asks for them again and again
+        (string Path, JsonObject Avatar)[]? listed;
+
         /// <summary>The id of the listed avatar whose picture <paramref name="address"/> names: its path ends with the list's path (an account names it on the web host,
         /// under a longer path, `…/media/avatar/256/&lt;id&gt;.png`, where the list has `…/256/&lt;id&gt;.png`); null for none.</summary>
         public int? AvatarId(string? address)
         {
-            static string? PathOf(string? url) =>
-                Uri.TryCreate(url?.StartsWith("//") == true ? "https:" + url : url, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" ? u.AbsolutePath : null;
             var path = PathOf(address);
-            return path is null ? null
-                : avatars.OfType<JsonObject>().FirstOrDefault(a => a["url"] is JsonValue v && v.TryGetValue<string>(out var s) && PathOf(s) is { } listed
-                    && path.EndsWith(listed, StringComparison.Ordinal)) is { } hit
-                  && hit["id"] is JsonValue id && id.TryGetValue<int>(out var n) ? n : null;
+            if (path is null) return null;
+            listed ??= [.. avatars.OfType<JsonObject>().Select(a => (Path: a["url"] is JsonValue v && v.TryGetValue<string>(out var s) ? PathOf(s) : null, Avatar: a)).Where(a => a.Path is not null).Select(a => (a.Path!, a.Avatar))];
+            foreach (var (end, avatar) in listed)
+                if (path.EndsWith(end, StringComparison.Ordinal))
+                    return avatar["id"] is JsonValue id && id.TryGetValue<int>(out var n) ? n : null;
+            return null;
         }
     }
 

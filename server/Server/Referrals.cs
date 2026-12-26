@@ -208,8 +208,8 @@ public sealed partial class State
 
     static bool IsBanned(Db con, long account) => con.Scalar($"SELECT 1 FROM accounts a WHERE a.id = ? AND {BannedAccount}", account) is not null;
 
-    /// <summary>Banned or locked: nothing is paid to it (a lock freezes the wallet and the inbox; the steps it reaches during the lock are paid after the unlock only by `admin referral pay-qualified --apply`, a recruit's skipped welcome reward only by `admin referral pay-welcome --apply`, not by a later settlement).</summary>
-    internal static bool PaysNothing(Db con, long account) => con.Scalar($"SELECT 1 FROM accounts a WHERE a.id = ? AND ({Locks.Of()} OR {BannedAccount})", account) is not null;
+    /// <summary>Banned, locked or being deleted: nothing is paid to it (a lock freezes the wallet and the inbox; the steps it reaches during the lock are paid after the unlock only by `admin referral pay-qualified --apply`, a recruit's skipped welcome reward only by `admin referral pay-welcome --apply`, not by a later settlement).</summary>
+    internal static bool PaysNothing(Db con, long account) => con.Scalar($"SELECT 1 FROM accounts a WHERE a.id = ? AND (a.banned = {AccountDeletes.Flag} OR {Locks.Of()} OR {BannedAccount})", account) is not null;
 
     /// <summary>Do the two accounts share a device key (`devices`, the launcher's: the same PC and Windows user), each used within the <see cref="DeviceKeys.DeviceDays"/> days of the two-accounts alert? Such a recruit is never counted (#1954): the answer at his qualification is stored (`referrals.same_device`), since the keys are purged.</summary>
     // A recruit with no device row (an older launcher, or website only) counts: the rule cannot judge him without a key.
@@ -331,7 +331,7 @@ public sealed partial class State
         if (con.Scalar("SELECT account_id FROM referral_codes WHERE code = ?", NormalizeCode(raw)) is not long owner) return ("unknown", null, null);
         // Only the own code is refused: two players may recruit each other, each entry qualifies, pays and is revoked on its own.
         if (owner == account) return ("own", null, null);
-        if (con.Scalar($"SELECT 1 FROM accounts a WHERE a.id = ? AND {Locks.Of()}", owner) is not null) return ("unknown", null, null);  // a locked owner's code is no code, as its handle is no player
+        if (con.Scalar($"SELECT 1 FROM accounts a WHERE a.id = ? AND (a.banned = {AccountDeletes.Flag} OR {Locks.Of()})", owner) is not null) return ("unknown", null, null);  // a locked or deleted owner's code is no code, as its handle is no player
         if (IsBanned(con, owner)) return ("banned", null, null);
         var reward = referral.RecruitReward;
         con.Exec("INSERT INTO referrals (recruit_id, recruiter_id, entered_ts, score_at_entry, seconds_at_entry, welcome_ts) VALUES (?, ?, ?, ?, ?, ?)",
@@ -448,6 +448,7 @@ public sealed partial class State
         foreach (var r in con.Rows("SELECT recruit_id, score_at_entry, seconds_at_entry, qualified_ts, same_device FROM referrals WHERE recruiter_id = ? AND revoked = 0 AND paid_ts IS NULL ORDER BY COALESCE(qualified_ts, 1 << 62), recruit_id", recruiter))
         {
             var recruit = (long)r[0];
+            if (con.DeletePending(recruit)) continue;  // its row goes with it
             if (IsBanned(con, recruit)) { con.Exec("UPDATE referrals SET revoked = 1 WHERE recruit_id = ?", recruit); continue; }
             if (r[3] is DBNull)
             {
@@ -523,13 +524,13 @@ public sealed partial class State
             con.Commit();
         }
         // a locked recruiter's handle and code are not shown (nor his entry's: a code is still entered, so none can be entered again)
-        var entry = con.Rows($"SELECT CASE WHEN {Locks.Of()} THEN NULL ELSE a.handle END, CASE WHEN {Locks.Of()} THEN NULL ELSE c.code END"
+        var entry = con.Rows($"SELECT CASE WHEN a.banned = {AccountDeletes.Flag} OR {Locks.Of()} THEN NULL ELSE a.handle END, CASE WHEN a.banned = {AccountDeletes.Flag} OR {Locks.Of()} THEN NULL ELSE c.code END"
                              + " FROM referrals r JOIN accounts a ON a.id = r.recruiter_id LEFT JOIN referral_codes c ON c.account_id = r.recruiter_id WHERE r.recruit_id = ?", account).FirstOrDefault();
         var until = ReferralEnterUntil(con, account);
         var canEnter = entry is null && !EnteredBySteam(con, account) && Clock() <= until;
         double Ratio(double have, double need) => need <= 0 ? 1 : Math.Min(have / need, 1);
         var recruits = con.Rows("SELECT r.recruit_id, a.handle, r.score_at_entry, r.seconds_at_entry, r.qualified_ts, r.paid_ts, EXISTS (SELECT 1 FROM discord_links l WHERE l.account_id = r.recruit_id)"
-                                + $" FROM referrals r JOIN accounts a ON a.id = r.recruit_id WHERE r.recruiter_id = ? AND r.revoked = 0 AND NOT {Locks.Of()}", account)  // a locked recruit is not listed; the counts still count him
+                                + $" FROM referrals r JOIN accounts a ON a.id = r.recruit_id WHERE r.recruiter_id = ? AND r.revoked = 0 AND a.banned <> {AccountDeletes.Flag} AND NOT {Locks.Of()}", account)  // a locked or deleted recruit is not listed; the counts still count him
             .Select(r =>
             {
                 var (hours, score) = ReferralProgress(con, (long)r[0], Convert.ToDouble(r[2]), Convert.ToDouble(r[3]));

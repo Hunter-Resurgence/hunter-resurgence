@@ -1651,6 +1651,8 @@
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Jeg forstår det, slet alt</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Slet mine data</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Dataene kunne ikke slettes. Prøv igen.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Din konto er lukket</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Dine data bliver slettet. Når det er gjort, kan du tilmelde dig igen.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Din konto og alt, hvad du har gjort på denne server (jagter, trofæer, jagthytter, penge, billeder), slettes for altid.&#10;Det kan ikke fortrydes.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Gør krav på din gamle profil</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Dit gamle jægernavn</value></data>
@@ -1784,11 +1786,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Denne Steam-konto er udelukket og kan ikke logge ind.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Denne formular kommer ikke fra denne server.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Dette login er allerede bekræftet.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Din konto er ved at blive slettet. Når det er gjort, kan du tilmelde dig igen. Prøv igen senere.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Denne konto er låst. Kontakt os på Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Forbundet</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Din Discord-konto er forbundet med din jæger, og du har modtaget 5000 gm$ og 250 em$. Dine roller på Discord-serveren følger din HunterScore.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Din Discord-konto er forbundet med din jæger. Du har allerede modtaget de 5000 gm$ og 250 em$ for at forbinde, så der er ingen ny belønning. Dine roller på Discord-serveren følger din HunterScore.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Denne Discord-konto er forbundet med en anden jæger. En Discord-konto kan kun forbindes med én jæger.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Denne Discord-konto er stadig forbundet med en konto, der er ved at blive slettet. Prøv igen senere.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Din jæger er allerede forbundet med en anden Discord-konto. En jæger kan kun forbindes med én Discord-konto.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Forbindelsen mislykkedes. Gå tilbage til Discord og prøv igen.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Din rolle på Discord: {0}</value></data>

@@ -464,7 +464,7 @@ public class BugBountyTests : StateTestBase, IAsyncLifetime
             ("its thread is not older than the issue", true, n => { var t = Snowflake(IssueAt); Open(t, Reporter); return Delivery(n, t); }),  // the same millisecond is not "first"
             ("its thread is a skipped reporter's", true, n => { var t = ThreadOf((int)n); Open(t, Maintainer); return Delivery(n, t); }),
             ("the owner of its thread has no account with Discord linked", true, n => { var t = ThreadOf((int)n); Open(t, Stranger); return Delivery(n, t); }),
-            ($"account {bob} is banned or locked", true, n => { var t = ThreadOf((int)n); Open(t, Banned); return Delivery(n, t); }),
+            ($"account {bob} is banned, locked or being deleted", true, n => { var t = ThreadOf((int)n); Open(t, Banned); return Delivery(n, t); }),
         };
         var gm = Gm(alice);
         for (var i = 0; i < cases.Length; i++)
@@ -804,12 +804,12 @@ public class BugBountyTests : StateTestBase, IAsyncLifetime
         Link(carol, Banned);
         state.Store.Ban("steam-carol", "test", (long)at);
         Assert.Equal((false, "no account has linked that Discord id"), state.PayBountyByHand(510, Stranger, "P3", null, apply: true));
-        Assert.Equal((false, $"account {carol} carol is banned or locked"), state.PayBountyByHand(510, Banned, "P3", null, apply: true));
-        Assert.Equal((false, $"account {carol} carol is banned or locked"), state.PayBountyByHand(510, "carol", "P3", null, apply: true));
+        Assert.Equal((false, $"account {carol} carol is banned, locked or being deleted"), state.PayBountyByHand(510, Banned, "P3", null, apply: true));
+        Assert.Equal((false, $"account {carol} carol is banned, locked or being deleted"), state.PayBountyByHand(510, "carol", "P3", null, apply: true));
         var dave = Account("dave");
         Link(dave, Locked);
         Assert.Equal(200, Locks.LockAccount(state, "dave", null).Status);
-        Assert.Equal((false, $"account {dave} dave is banned or locked"), state.PayBountyByHand(510, Locked, "P3", null, apply: true));
+        Assert.Equal((false, $"account {dave} dave is banned, locked or being deleted"), state.PayBountyByHand(510, Locked, "P3", null, apply: true));
         Locks.UnlockAccount(state, "dave");
         Assert.True(state.PayBountyByHand(510, Locked, "P3", null, apply: false).Done);  // the lock only held it back
         Assert.Equal((false, "no account nobody"), state.PayBountyByHand(510, "nobody", "P3", null, apply: true));

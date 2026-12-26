@@ -250,13 +250,17 @@ public class FeederTests : StateTestBase
     }
 
     [Fact]
-    public void AFeederRefilledBeforeTheRuleIsRecomputedAtTheNextStartFromItsRefillEvents()
+    public void AFeederRefilledBeforeTheRuleIsRecomputedByTheUpgradeFromItsRefillEventsAndByNoLaterStart()
     {
         Place(O(Broken));
         using (var con = state.Store.Open(ME))
             foreach (var (at, amount) in new[] { (Start, 30), (Start + 60, 40), (Start + 120, 50) })  // the game's three refills, which the server stored as `bait_amount` alone
                 con.Exec("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 23, ?, ?)", """{"event": 23, "item": "300", "metadata": {"bait_amount": """ + amount + "}}", (double)at + 0.5);
-        for (var run = 0; run < 2; run++)  // the second start changes nothing
+        var old = Items(state)["300"]!["metadata"]!.ToJsonString();
+        Assert.Equal(old, Items(Open(Start + 4 * Hour))["300"]!["metadata"]!.ToJsonString());  // a database of this schema: every server that wrote it applied the rule
+        using (var con = state.Store.Open())
+            con.Script("PRAGMA user_version = 36");
+        for (var run = 0; run < 2; run++)  // the upgrade, then a later start that changes nothing
         {
             var restarted = Open(Start + 4 * Hour);
             var md = Items(restarted)["300"]!["metadata"]!;
@@ -270,6 +274,10 @@ public class FeederTests : StateTestBase
     {
         Place(O(Broken));
         Hb(O("""{"event": 23, "item": "300", "metadata": {"bait_amount": 50}}"""));
+        using (var con = state.Store.Open(ME))  // bait eaten later: a lower amount, which the rule leaves alone
+            con.Exec("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 23, ?, ?)", """{"event": 23, "item": "300", "metadata": {"bait_amount": 10}}""", (double)Start + 600);
+        using (var all = state.Store.Open())
+            all.Script("PRAGMA user_version = 36");  // the upgrade looks at it
         var before = Meta().ToJsonString();
         var restarted = Open(Start);
         Assert.Equal(before, Items(restarted)["300"]!["metadata"]!.ToJsonString());

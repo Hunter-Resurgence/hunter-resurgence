@@ -90,9 +90,7 @@ public sealed partial class State
     public List<string> EnforceOwnLimits()
     {
         var lines = new List<string>();
-        using (var shared = Store.Open())
-            if (shared.Scalar("SELECT 1 FROM own_limit_pass") is not null)
-                return lines;
+        if (OwnLimitsEnforced()) return lines;
         foreach (var account in Store.AccountIds())
         {
             using var con = Con(account);
@@ -111,6 +109,13 @@ public sealed partial class State
         using (var shared = Store.Open())
             shared.Exec("INSERT INTO own_limit_pass (done_ts) VALUES (?)", (long)Clock());
         return lines;
+    }
+
+    /// <summary>The one-time pass of <see cref="EnforceOwnLimits"/> has finished.</summary>
+    public bool OwnLimitsEnforced()
+    {
+        using var shared = Store.Open();
+        return shared.Scalar("SELECT 1 FROM own_limit_pass") is not null;
     }
 
     /// <summary>What a bundle gives an account and costs it now (<see cref="Offer"/>): the items it gives (each at most up to its limit, an item already owned up to its limit is skipped), the price, and how many of its

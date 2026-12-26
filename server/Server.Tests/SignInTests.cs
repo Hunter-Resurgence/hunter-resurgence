@@ -1595,6 +1595,29 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task TestNoWaySignsInToAnAccountThatIsBeingDeleted()
+    {
+        var account = state.Store.ResolveWebSession(await SignIn())!.Value;
+        var (verifier, challenge) = Pkce();
+        var code = CodeOf(await AppConfirm(challenge));
+        var waiting = await Begin("web.test", $"?challenge={challenge}&port=51234&state={AppState}", "/auth/app/start");
+        Assert.Equal("/signin/confirm", Location(await Return("web.test", waiting)));
+        var link = JsonNode.Parse((await Xhr("POST", "signup.test", "/auth/link")).Body)!["code"]!.ToString();
+        var launcher = await Begin("web.test", "?link=" + link);
+        Assert.Equal("/signin/confirm", Location(await Return("web.test", launcher)));
+        Assert.Equal(302, (await PostForm("web.test", "/auth/confirm", "csrf=" + launcher.Login, Ck("hr_login", launcher.Login))).Status);
+
+        Assert.True(state.Store.OrderDelete(account, 1_800_000_000));
+
+        Assert.Equal(400, (await Exchange(code, verifier, ("X-Requested-With", "launcher"))).Status);
+        Problem(await PostForm("web.test", "/auth/confirm", "csrf=" + waiting.Login, Ck("hr_login", waiting.Login)), "deleting");
+        var poll = await Get("signup.test", "/auth/link/" + link);
+        Assert.Equal(404, poll.Status);
+        Assert.Null(Cookie(poll, "hr_session"));
+        Problem(await Return("web.test", await Begin("web.test")), "deleting");
+    }
+
+    [Fact]
     public async Task TestAWrongVerifierSignsNothingInAndSpendsTheCode()
     {
         var (verifier, challenge) = Pkce();

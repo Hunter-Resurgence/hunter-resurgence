@@ -23,7 +23,7 @@ public sealed partial class State
 
     // `, N animals` and a radius are bounded: a herd of 0 never exists, one of a thousand would be spawned
     const long MaxHerd = 20, MaxRadius = 5000, MaxKg = 10000;
-    static readonly Regex NamedNear = new(@"\Anamed animal near \((?<x>-?\d+(?:\.\d+)?), (?<z>-?\d+(?:\.\d+)?)\) m(?:, (?<n>\d+) animals)?(?:, otherwise place (?<p>[A-Z0-9_]+))?\z", RegexOptions.CultureInvariant);
+    static readonly Regex NamedNear = new(@"\Anamed animal near \((?<x>-?\d+(?:\.\d+)?), (?<z>-?\d+(?:\.\d+)?)\) m(?:, (?<n>\d+) animals(?:, (?<min>\d+) to (?<max>\d+) kg)?)?(?:, otherwise place (?<p>[A-Z0-9_]+))?\z", RegexOptions.CultureInvariant);
     static readonly Regex SpawnNear = new(@"\Aspawn (?<n>\d+) (?<s>[^,;]+) near \((?<x>-?\d+(?:\.\d+)?), (?<z>-?\d+(?:\.\d+)?)\) m(?:, (?<min>\d+) to (?<max>\d+) kg)?\z", RegexOptions.CultureInvariant);
     static readonly Regex EachFootprint = new(@"\Afootprints of each of (?<s>.+) within (?<r>\d+) m of \((?<x>-?\d+(?:\.\d+)?), (?<z>-?\d+(?:\.\d+)?)\)\z", RegexOptions.CultureInvariant);
     static readonly Regex AfterObjective = new(@"\Aafter objective (?<n>\d+)\z", RegexOptions.CultureInvariant);
@@ -233,9 +233,7 @@ public sealed partial class State
             "no sight" when value == "" => new(Check.NoScope),
             "any sight" when value == "" => new(Check.Scope),
             "named animal, no place" when value == "" => new(Check.Named),
-            _ when NamedNear.Match(part) is { Success: true } near =>
-                new(Check.Named, Coordinate(near.Groups["x"].Value), Coordinate(near.Groups["z"].Value),
-                    Place: near.Groups["p"].Success ? near.Groups["p"].Value : null, Count: near.Groups["n"].Success ? Whole(near.Groups["n"].Value, 1, MaxHerd, "a herd size") : 1),
+            _ when NamedNear.Match(part) is { Success: true } near => NamedIn(near),
             _ when SpawnNear.Match(part) is { Success: true } spawn => SpawnIn(spawn),
             _ when EachFootprint.Match(part) is { Success: true } each =>
                 new(Check.EachSpecies, Coordinate(each.Groups["x"].Value), Coordinate(each.Groups["z"].Value),
@@ -278,15 +276,32 @@ public sealed partial class State
         };
     }
 
+    // `named animal near (<x>, <z>) m[, <n> animals[, <min> to <max> kg]][, otherwise place <PLACE>]`
+    Test NamedIn(Match m)
+    {
+        var count = m.Groups["n"].Success ? Whole(m.Groups["n"].Value, 1, MaxHerd, "a herd size") : 1;
+        var kg = KgIn(m);
+        if (count == 1 && kg != default)
+            throw new InvalidDataException("a single named animal keeps its weight: a weight range needs 2 animals or more");
+        return new(Check.Named, Coordinate(m.Groups["x"].Value), Coordinate(m.Groups["z"].Value), Place: m.Groups["p"].Success ? m.Groups["p"].Value : null, Count: count) { Kg = kg };
+    }
+
+    // the `<min> to <max> kg` of a placed group; default without one
+    static (long Min, long Max) KgIn(Match m)
+    {
+        if (!m.Groups["min"].Success)
+            return default;
+        var kg = (Min: Whole(m.Groups["min"].Value, 1, MaxKg, "a weight in kg"), Max: Whole(m.Groups["max"].Value, 1, MaxKg, "a weight in kg"));
+        return kg.Min <= kg.Max ? kg : throw new InvalidDataException($"\"{kg.Min} to {kg.Max} kg\": the first weight is above the second");
+    }
+
     // `spawn <n> <species> near (<x>, <z>) m[, <min> to <max> kg]`: a group the server places, on a point <see cref="NamedAnimalOf"/> accepts (the client's map, not (0, 0))
     Test SpawnIn(Match m)
     {
         var (x, z) = (Coordinate(m.Groups["x"].Value), Coordinate(m.Groups["z"].Value));
         if (Math.Abs(Math.Round(x)) > Spawner.Limit || Math.Abs(Math.Round(z)) > Spawner.Limit || Math.Round(x) == 0 && Math.Round(z) == 0)
             throw new InvalidDataException($"({m.Groups["x"].Value}, {m.Groups["z"].Value}) is no point of the map: within {Spawner.Limit} m on each axis and not (0, 0)");
-        var kg = m.Groups["min"].Success ? (Min: Whole(m.Groups["min"].Value, 1, MaxKg, "a weight in kg"), Max: Whole(m.Groups["max"].Value, 1, MaxKg, "a weight in kg")) : default;
-        if (kg.Min > kg.Max)
-            throw new InvalidDataException($"\"{kg.Min} to {kg.Max} kg\": the first weight is above the second");
+        var kg = KgIn(m);
         return new(Check.Spawn, x, z, Ids: [.. SpeciesIn(m.Groups["s"].Value) is { Length: 1 } one ? one : throw new InvalidDataException($"\"{m.Groups["s"].Value}\" is not one species")],
             Count: Whole(m.Groups["n"].Value, 1, MaxHerd, "a herd size"))
         { Kg = kg };

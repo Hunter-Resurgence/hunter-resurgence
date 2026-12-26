@@ -15,8 +15,8 @@ using static Resurgence.Server.Replay;
 namespace Resurgence.Server;
 
 /// <summary>What <see cref="LinkedRoles.Link"/> did: the pair is linked and the reward paid now (Paid) or paid before (Linked), or nothing was written because the Discord account is
-/// linked to another hunter (Taken) or the hunter to another Discord account (Other).</summary>
-public enum LinkResult { Paid, Linked, Taken, Other }
+/// linked to another hunter (Taken; Closing: one that is being deleted, so it is free soon) or the hunter to another Discord account (Other).</summary>
+public enum LinkResult { Paid, Linked, Taken, Other, Closing }
 
 /// <summary>The Discord application is the project's own: <paramref name="clientId"/> (also its application id) and <paramref name="clientSecret"/> are the operator's settings.
 /// <paramref name="webHost"/> is the website's domain, where the redirect address the operator registered lives. <paramref name="bot"/>: the role bot, null when it is not set.</summary>
@@ -130,7 +130,7 @@ public sealed class LinkedRoles(State state, HttpClient http, string clientId, s
 
     static Reply Redirect(string to) => new(302, [("Location", to), ("Cache-Control", "no-store")], [], "discord");
 
-    /// <summary>The website's page of the result (`/signin/discord`); <paramref name="result"/> is one of its fixed keys: linked, rewarded, taken, other, error.</summary>
+    /// <summary>The website's page of the result (`/signin/discord`); <paramref name="result"/> is one of its fixed keys: linked, rewarded, taken, deleting, other, error.</summary>
     static Reply Done(string result) => Redirect("/signin/discord?result=" + result);
 
     /// <summary>The session cookie's value and its account; null without a session.</summary>
@@ -169,6 +169,7 @@ public sealed class LinkedRoles(State state, HttpClient http, string clientId, s
                 return Fail(account, $"Discord gave no user ({meStatus})");
             var result = Link(account, discordId, tokens);
             if (result is LinkResult.Taken) return Done("taken");
+            if (result is LinkResult.Closing) return Done("deleting");
             if (result is LinkResult.Other) return Done("other");
             await PushAsync(account);  // a failed push is logged and the sweep tries again; the link and the reward stand
             await RolesAsync(account, []);  // so do the roles
@@ -196,7 +197,7 @@ public sealed class LinkedRoles(State state, HttpClient http, string clientId, s
         using var con = store.Open(account);
         con.Begin();
         if (con.Scalar("SELECT account_id FROM discord_links WHERE discord_id = ?1", discordId) is long holder && holder != account)
-            return LinkResult.Taken;
+            return store.DeletePending(holder) ? LinkResult.Closing : LinkResult.Taken;
         if (con.Scalar("SELECT discord_id FROM discord_links WHERE account_id = $a") is string mine && mine != discordId)
             return LinkResult.Other;
         var fresh = con.Scalar("SELECT 1 FROM discord_links WHERE account_id = $a") is null;  // a first link, not the same pair again
@@ -507,7 +508,7 @@ public static class LinkedRolesApi
         group.MapGet("/link", AuthApi.Do(game, linked.Start)).WithName("DiscordLink").WithSummary("The application's Linked Roles Verification URL: to Discord's consent page")
              .WithDescription("A signed-out player is sent through the Steam sign-in and back here. Redirects to `https://discord.com/oauth2/authorize` with the scopes `identify role_connections.write`, `prompt=consent` and a `state` bound to the session cookie.");
         group.MapGet("/callback", AuthApi.Do(game, linked.Callback)).WithName("DiscordCallback").WithSummary("Discord's answer: links the accounts, pays the reward once, pushes the role data")
-             .WithDescription("Needs the session cookie and the `state` of `/discord/link`. Always a redirect to the website's `/signin/discord?result=<linked|rewarded|taken|other|error>`.")
+             .WithDescription("Needs the session cookie and the `state` of `/discord/link`. Always a redirect to the website's `/signin/discord?result=<linked|rewarded|taken|deleting|other|error>`.")
              .QueryParams(("code", "the authorization code"), ("state", "the state of /discord/link"));
     }
 }

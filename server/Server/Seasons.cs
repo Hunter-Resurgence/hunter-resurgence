@@ -93,9 +93,16 @@ public sealed partial class State
     /// because it rests on the check against labelled racks of the original, where no typical rack was routed wrongly. At or above that variant's `min_score` a rack
     /// could be either: it stays typical and is unsure (counted, <see cref="BoardQueries.UnsureRestored"/>); below it, it is typical for sure. A species with no variant is its own board.</summary>
     static (long Board, bool Unsure) RestoredBoard(long species, double score) =>
-        species is >= 0 and < 100 && Scoring.Variants.TryGetValue((int)species, out var typical) && Scoring.Variants.TryGetValue((int)species + 100, out var nonTypical)
-            ? score > typical.Hi ? (species + 100, false) : (species, score >= nonTypical.Lo)
+        RackBounds(Scoring.Variants, species) is { } rack
+            ? score > rack.TypicalMax ? (species + 100, false) : (species, score >= rack.NonTypicalMin)
             : (species, false);
+
+    /// <summary>All that <see cref="RestoredBoard"/> takes from a variant table for a species: the two bounds that route its restored rack, null where every rack of it stays on its own board.
+    /// The bounds reach the boards through this alone (no harvest of this server is judged by them again), which is why <see cref="BestsTable"/> recounts only the holders of a rack where they changed.</summary>
+    internal static (double TypicalMax, double NonTypicalMin)? RackBounds(IReadOnlyDictionary<int, (double Lo, double Hi, double Mult)> variants, long species) =>
+        species is >= 0 and < 100 && variants.TryGetValue((int)species, out var typical) && variants.TryGetValue((int)species + 100, out var nonTypical)
+            ? (typical.Hi, nonTypical.Lo)
+            : null;
 
     /// <summary>Each species' best score and best range among the kills of a season (0: all of them); the earlier kill wins a tie.</summary>
     internal static IEnumerable<(long Species, Cand Score, Cand Range)> Bests(IEnumerable<Cand> kills, long season) =>

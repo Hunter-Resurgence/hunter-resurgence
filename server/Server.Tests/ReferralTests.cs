@@ -79,6 +79,18 @@ public class ReferralTests : StateTestBase
         return id;
     }
 
+    [Fact]
+    public void AnAccountBeingDeletedIsNamedNeitherInItsRecruitsEntryNorInABanList()
+    {
+        var (a, b) = (Account("alice"), Account("bob"));
+        Recruit(b, a);
+        state.Store.BanFromGames(b, a);
+        Assert.Contains("alice", Status(b).ToJsonString());
+        Assert.True(state.Store.OrderDelete(a, (long)at));
+        Assert.DoesNotContain("alice", Status(b).ToJsonString());
+        Assert.Empty(state.Store.GameBansOf(b));
+    }
+
     void Ban(string handle) => state.Store.Ban($"steam-{handle}", "test", (long)at);
 
     JsonObject Status(long account) => state.ReferralStatus(account, Site);

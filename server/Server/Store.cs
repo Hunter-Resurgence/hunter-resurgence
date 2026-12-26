@@ -299,7 +299,8 @@ public sealed class Store
     const string LockedAccounts = "SELECT a.id FROM accounts a JOIN locked_accounts l ON l.steam_id64 = a.steam_id64";
 
     // the accounts whose addresses are kept past the 14 days: banned or locked now (the flag, or an active ban of the Steam id), and the rows of `account_ips` that belong to one (an account deleted since is known by the Steam id on its rows)
-    const string BannedAccounts = "SELECT id FROM accounts WHERE banned <> 0 OR steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL)";
+    // `banned` 3 is a delete order (AccountDeletes.Flag), no ban: such an account counts when it is locked too
+    const string BannedAccounts = "SELECT id FROM accounts WHERE banned NOT IN (0, 3) OR (banned = 3 AND steam_id64 IN (SELECT steam_id64 FROM locked_accounts)) OR steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL)";
     const string KeptForBan = $"(account_id IN ({BannedAccounts}) OR COALESCE(steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL), 0))";
     // the accounts whose Steam id is held now (#1791, Holds): their addresses and reports are kept like a banned account's, until the hold is lifted
     const string HeldAccounts = "SELECT a.id FROM accounts a JOIN held_accounts h ON h.steam_id64 = a.steam_id64";
@@ -587,7 +588,7 @@ public sealed class Store
             handle TEXT NOT NULL UNIQUE COLLATE NOCASE,
             created_ts INTEGER NOT NULL,
             claimed_ts INTEGER,
-            banned INTEGER NOT NULL DEFAULT 0,                -- 1: banned (banned_steam), 2: locked (Locks.cs); either keeps the account out of every read of the others
+            banned INTEGER NOT NULL DEFAULT 0,                -- 1: banned (banned_steam), 2: locked (Locks.cs), 3: being deleted (AccountDeletes.cs); each keeps the account out of every read of the others
             seasonal_events INTEGER NOT NULL DEFAULT 1,       -- 0: the player opted out of seasonal events
             discord_invited INTEGER NOT NULL DEFAULT 0,       -- 1: the website or the launcher showed the player the Discord invite once
             restore_offered INTEGER NOT NULL DEFAULT 0,       -- 1: the website or the launcher offered the player the restore page once
@@ -823,25 +824,19 @@ public sealed class Store
     /// <summary>The data passes of every start, each in its own short transaction so that none holds the write lock a player's request waits for (#1199): the schema in <see cref="Migrate"/> is one short
     /// transaction, these are not part of it. Only the server's start runs them (`serve`: `upkeep`); an admin command opens the store without them.
     /// The edges that name the old user id of a restored zip or claim are moved to the account that holds it (a claim or restore made before the edges were resolved left them so); driven by those ids,
-    /// not by a scan of the friends table; idempotent. A feeder refilled before the refill rule existed gets its fields from its refill events (<see cref="Feeders.Backfill"/>); it only touches a feeder
-    /// whose last refill is newer than its start time.</summary>
+    /// not by a scan of the friends table; idempotent.
+    /// It runs before the ports open, as a request before it would miss a friend. Nearly every start has nothing to move, so one query says what there is (a transaction for every restored id was what
+    /// it cost, #2102): the ids no account has that an edge still names.</summary>
     void Upkeep()
     {
         using var shared = Open();
-        var restored = shared.Rows("SELECT user_id FROM restored_ids UNION SELECT archived_uid FROM claims WHERE state = 'restored'").Select(r => (long)r[0]).ToList();
-        var accounts = shared.Rows("SELECT id FROM accounts").Select(r => (long)r[0]).ToList();
-        foreach (var uid in restored)
+        var moved = shared.UncheckedRows("SELECT uid FROM (SELECT user_id AS uid FROM restored_ids UNION SELECT archived_uid FROM claims WHERE state = 'restored')"
+                                         + " WHERE NOT EXISTS (SELECT 1 FROM accounts WHERE id = uid) AND (EXISTS (SELECT 1 FROM friends WHERE account_id = uid) OR EXISTS (SELECT 1 FROM friends WHERE other_id = uid))");
+        foreach (var uid in moved)
         {
             using var con = Open();
             con.Begin();
-            ReconnectFriends(con, uid);
-            con.Commit();
-        }
-        foreach (var id in accounts)
-        {
-            using var con = Open(id);
-            con.Begin();
-            Feeders.Backfill(con);
+            ReconnectFriends(con, (long)uid[0]);
             con.Commit();
         }
     }
@@ -1254,6 +1249,7 @@ public sealed class Store
             con.Script("ALTER TABLE message_reports ADD COLUMN reason TEXT");
         Holds.Migrate(con);  // #1760, every start and guarded by its own IF NOT EXISTS and by the placeholder rows themselves (not by the version): the operator's holds, and the hand-written `held` claim rows turned into profile holds
         Locks.Migrate(con);  // the same, guarded by its own IF NOT EXISTS: the operator's account locks
+        AccountDeletes.Migrate(con);  // #2502, the same, guarded by its own IF NOT EXISTS (an older server ignores the table, so `Version` stays): the delete orders
         ContentCounts.Migrate(con);  // #2442, the same, guarded by its own IF NOT EXISTS: the reads of the content packages per day
         StatsMarkers.Migrate(con);  // #1779, the same, guarded by its own IF NOT EXISTS: the operator's markers of the hunting statistics
         // #1402, once (the mark in `schema_marks` is keyed by the issue number, not a schema number; every start, guarded by it and not by the version): the loadout rows of the accounts that own more units of the loadout item
@@ -1299,6 +1295,12 @@ public sealed class Store
             con.Script("ALTER TABLE accounts ADD COLUMN addons_off TEXT NOT NULL DEFAULT ''");
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'addons'")! == 0)
             con.Script("ALTER TABLE expeditions ADD COLUMN addons TEXT");
+        // #939, a finished migration: feeders refilled by event 23 before the refill rule kept their old fields, and get them from those events here, once, in the upgrade's own transaction. The rule shipped within
+        // schema 36 (server-1.42.2); every server from 37 on applies it in the transaction that stores the refill. Run at every start before (#2102); the one difference: a restore that puts back an older copy of a
+        // feeder is no longer brought up to date by the next start, only by its next refill
+        if (version is > 0 and < 37)
+            foreach (var r in con.Rows("SELECT id FROM accounts ORDER BY id"))
+                Feeders.Backfill(con.Sharing((long)r[0]));
         if (version < Version)
             con.Script($"PRAGMA user_version = {Version}");
         con.Commit();
@@ -1755,7 +1757,8 @@ public sealed class Store
         using var con = Open();
         con.Begin();
         var lifted = con.Exec("UPDATE banned_steam SET lifted_ts = ?2 WHERE steam_id64 = ?1 AND lifted_ts IS NULL", steamId64, at) > 0;
-        lifted |= con.Exec($"UPDATE accounts SET banned = CASE WHEN steam_id64 IN (SELECT steam_id64 FROM locked_accounts) THEN {Locks.Flag} ELSE 0 END WHERE steam_id64 = ? AND banned = 1", steamId64) > 0;
+        lifted |= con.Exec($"UPDATE accounts SET banned = CASE WHEN id IN (SELECT account_id FROM account_deletions) THEN {AccountDeletes.Flag} WHEN steam_id64 IN (SELECT steam_id64 FROM locked_accounts) THEN {Locks.Flag} ELSE 0 END"
+                            + " WHERE steam_id64 = ? AND banned = 1", steamId64) > 0;
         if (con.Scalar("SELECT id FROM accounts WHERE steam_id64 = ?", steamId64) is long unbanned) Aggregates.Rebuild(con, unbanned);
         con.Commit();
         return lifted;
@@ -1862,7 +1865,7 @@ public sealed class Store
     public List<(long Account, long Ts)> GameBansOf(long host)
     {
         using var con = Open();
-        return [.. con.Rows($"SELECT b.banned_id, b.ts FROM host_bans b JOIN accounts a ON a.id = b.banned_id AND NOT {Locks.Of()} WHERE b.host_id = ? ORDER BY b.ts DESC, b.banned_id", host).Select(r => ((long)r[0], (long)r[1]))];
+        return [.. con.Rows($"SELECT b.banned_id, b.ts FROM host_bans b JOIN accounts a ON a.id = b.banned_id AND a.banned <> {AccountDeletes.Flag} AND NOT {Locks.Of()} WHERE b.host_id = ? ORDER BY b.ts DESC, b.banned_id", host).Select(r => ((long)r[0], (long)r[1]))];
     }
 
     /// <summary>The account that now holds the profile of the old user id `uid` (inside the caller's transaction): the account with that id (it kept its own, or took the
@@ -2183,7 +2186,9 @@ public sealed class Store
     public bool IsLatestLaunch(Db con, long account, string token)
     {
         var launch = con.Scalar("SELECT t.launch FROM tokens t JOIN accounts a ON a.id = t.account_id WHERE t.hash = ? AND t.account_id = ? AND (t.expires_ts IS NULL OR t.expires_ts > ?) AND a.banned = 0", Hash(token), account, Now()) as string;
-        return launch is not null && launch == con.Scalar("SELECT launch FROM tokens WHERE account_id = ? AND launch IS NOT NULL GROUP BY launch ORDER BY MIN(created_ts) DESC, MIN(rowid) DESC LIMIT 1", account) as string;
+        // a launch with no token left to use is not the latest, whether or not a purge has deleted its rows yet; the order is still of each launch's first token
+        return launch is not null && launch == con.Scalar("SELECT launch FROM tokens WHERE account_id = ? AND launch IS NOT NULL GROUP BY launch HAVING MAX(expires_ts IS NULL OR expires_ts > ?)"
+                                                          + " ORDER BY MIN(created_ts) DESC, MIN(rowid) DESC LIMIT 1", account, Now()) as string;
     }
 
     /// <summary>The launch of a game token credential (null: none, a cookie session, or no credential).</summary>
@@ -2532,17 +2537,22 @@ public sealed class Store
     /// and 8 in the bucket; about 21 without the bucket, with seven daily copies). Before raising this or the days a backup stays, check that sum and the text.</summary>
     public const int IpDays = 14;
 
-    /// <summary>Clears the address of every hunt that started, and deletes every account address last seen, more than <c>IpDays - 1</c> days before <paramref name="now"/> (at startup and in the daily purge), so that with a purge a day apart no address is older than <see cref="IpDays"/> days;
+    /// <summary>Clears the address of every hunt that started, and deletes every account address last seen, more than <c>IpDays - 1</c> days before <paramref name="now"/> (at startup and in the daily purge; a failed run is tried again within the hour), so that with a purge a day apart no address is older than <see cref="IpDays"/> days;
     /// the addresses of an account that is banned, locked or held now stay (the next purge after its unban, unlock or unhold clears them). The number of hunts cleared.</summary>
-    public int ClearOldIps(long now)
+    public int ClearOldIps(long now, Action? found = null)
     {
         using var con = Open();
         var cutoff = now - (IpDays - 1) * 86400L;
         con.Exec($"DELETE FROM account_ips WHERE last_ts < ? AND NOT {KeptForBan} AND NOT {KeptForHold}", cutoff);
         con.Exec($"DELETE FROM account_ips WHERE account_id < 0 AND NOT {KeptForBan}");  // what a deleted account's ban kept goes at the first purge after the ban ends, young or old
-        // ponytail: one statement over every account (Db refuses that for a per-player table, `Unchecked` does not look): it only blanks a column, and it is cheaper than a call per account
+        // ponytail: statements over every account (Db refuses that for a per-player table, `Unchecked` does not look): they only blank a column, and they are cheaper than a call per account
         // ponytail: the purge runs once a day, so the cutoff is a day short of the promise: an address is at most IpDays old when it goes. Run it more often (and cut at IpDays) if a day's slack ever matters
-        return con.Unchecked($"UPDATE expeditions SET ip = NULL WHERE ip IS NOT NULL AND start_ts < {cutoff} AND account_id NOT IN ({KeptAddresses})");  // the cutoff is a number, formatted in
+        // No index names the hunts that still have an address, so they are all read: without the write lock, which this would otherwise hold for seconds while players' writes wait (it runs beside them).
+        // The update reads each found row again by its id, with every condition: an account may be banned, or a hunt's id used again, meanwhile.
+        var due = $"ip IS NOT NULL AND start_ts < {cutoff} AND account_id NOT IN ({KeptAddresses})";  // the cutoff is a number, formatted in
+        var ids = con.UncheckedRows($"SELECT id FROM expeditions WHERE {due}");
+        found?.Invoke();  // a test's look at the gap between the search and the update
+        return ids.Count == 0 ? 0 : con.Unchecked($"UPDATE expeditions SET ip = NULL WHERE id IN ({string.Join(',', ids.Select(r => (long)r[0]))}) AND {due}");
     }
 
     /// <summary>The addresses stored for the account (<see cref="IpBans.Seen"/>): address, first and last seen, newest first.</summary>
