@@ -555,7 +555,7 @@ public sealed partial class State
         {
             // a card `store_items` took out of the store is offered to who owns one, for USE; without one there is nothing to buy
             if (items.GetValueOrDefault(ResumeItem) is { } card && StillExists(ResumeItem) && ResumeCards(con) is var cards && (cards > 0 || !Py.Truthy(G(card, "hidden", null))))
-                resume = new JsonObject { ["id"] = ResumeItem, ["name"] = Py.Str(card["name"]), ["owned"] = cards };
+                resume = new JsonObject { ["id"] = ResumeItem, ["name"] = ItemTexts.ShownName(card) ?? Py.Str(card["name"]), ["owned"] = cards };
             if (con.Scalar("SELECT body FROM daily_missions WHERE account_id = $a") is string body)
             {
                 var row = Parse(body);

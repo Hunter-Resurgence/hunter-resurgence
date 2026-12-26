@@ -168,11 +168,11 @@ public sealed partial class State
             var status = (Py.IsStr(md["feeder_status"]) ? (string)md["feeder_status"]! : "Inactive").ToLowerInvariant();
             list.Add(new JsonObject
             {
-                ["id"] = guid.ToString(), ["item_id"] = itemId, ["name"] = Py.IsStr(item["name"]) ? (string)item["name"]! : "", ["reserve"] = reserve, ["reserve_name"] = reserves.GetValueOrDefault(reserve, ""),
+                ["id"] = guid.ToString(), ["item_id"] = itemId, ["name"] = ItemTexts.ShownName(item) ?? "", ["reserve"] = reserve, ["reserve_name"] = reserves.GetValueOrDefault(reserve, ""),
                 ["x"] = at is null ? 0 : Math.Round(Py.D(at["x"]) / 1000, 1), ["y"] = at is null ? 0 : Math.Round(Py.D(at["z"]) / 1000, 1),  // metres (millimetres stored)
                 ["bait_amount"] = left, ["bait_max"] = Feeders.MaxAmount, ["status"] = status,
                 ["empty_at"] = EmptyAt(md), ["active_at"] = ActiveAt(md, status, left), ["penalty_until"] = PenaltyUntil(md, status), ["bait_owned"] = have,
-                ["bait_name"] = BaitItems(item).Select(i => Py.IsStr(i["name"]) ? (string)i["name"]! : "").FirstOrDefault(""), ["bait_units"] = BaitSale(item, "price")?.Units ?? BaitSale(item, "silver_price")?.Units ?? 0,
+                ["bait_name"] = BaitItems(item).Select(i => ItemTexts.ShownName(i) ?? "").FirstOrDefault(""), ["bait_units"] = BaitSale(item, "price")?.Units ?? BaitSale(item, "silver_price")?.Units ?? 0,
                 ["bait_price"] = new JsonObject { ["em"] = BaitSale(item, "price")?.Price ?? 0, ["gm"] = BaitSale(item, "silver_price")?.Price ?? 0 },
             });
         }

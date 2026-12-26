@@ -499,7 +499,7 @@ public sealed partial class State
     public JsonNode? RewardJson(Reward? reward)
     {
         if (reward is null) return null;
-        string Name(long id) => ItemInfo(id) is { } info ? Py.Str(info["name"]) : $"Item {id}";
+        string Name(long id) => ItemInfo(id) is { } info ? ItemTexts.Shown("i", id, "name", Py.Str(info["name"])) : $"Item {id}";
         var json = new JsonObject
         {
             ["gm"] = reward.Gm, ["em"] = reward.Em,

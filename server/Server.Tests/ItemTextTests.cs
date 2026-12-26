@@ -336,6 +336,151 @@ public class ItemTextTests : StateTestBase
         Assert.Contains(lines, l => l.Contains("fr.original.json is not read"));
     }
 
+    // the operator's corrections of English texts (`en.fix.json`)
+    static Dictionary<string, string> Fixes => new()
+    {
+        ["i9001.name"] = "Mended Rifle", ["i9001.variant"] = "Oak", ["i9001.desc"] = "A mended rifle.", ["i9002.name"] = "Mended Bullet", ["i9003.name"] = "Mended Scope",
+        ["b9.name"] = "Mended Pack", ["b9.desc"] = "Both things.", ["l101.name"] = "Mended Mill", ["l101.desc"] = "A mended lodge.", ["s1.name"] = "Mended Deer",
+    };
+
+    static readonly ItemTexts Fixed = new(new(new() { ["de"] = new() { ["i9001.name"] = "Testbüchse" } }, []), Fixes);
+
+    // the catalogue with a lodge, a species and a mission that names both a species and the rifle
+    static string Mapped
+    {
+        get
+        {
+            var catalogue = JsonNode.Parse(Catalogue)!.AsObject();
+            catalogue["species"] = JsonNode.Parse("""[{"id": 1, "name": "Test Deer"}]""");
+            catalogue["reserves"] = JsonNode.Parse("""[{"id": 2, "name": "Test Valley"}]""");
+            catalogue["locations"] = JsonNode.Parse("""[{"id": 101, "name": "Old Mill", "description": "A lodge.", "type": "LODGE", "reserve": 2, "pos": {"x": 0, "y": 0, "z": 0}}]""");
+            catalogue["missions"] = JsonNode.Parse("""[{"id": 1, "title": "First", "objectives": [{"id": 1, "title": "Harvest a Test Deer with the Test Rifle"}]}]""");
+            return catalogue.ToJsonString();
+        }
+    }
+
+    State Corrected(ItemTexts texts)
+    {
+        var connect = CONNECT;
+        connect["items_locale"] = JsonNode.Parse("""[{"define": "TEST_RIFLE", "item_id": 9001, "name": "Test Rifle", "variationName": "Walnut"}]""");
+        connect["locations_descr"] = JsonNode.Parse("""[{"id": 101, "name": "Old Mill", "description": "A lodge."}]""");
+        return new State(Path.Combine(tmp, $"fixed{++connects}.db"), Py.DumpBytes(connect), BASE, ICON, (JsonObject)JsonNode.Parse(Mapped)!, LOCALE, TEXTURES, offline: false) { ItemTexts = texts };
+    }
+
+    [Theory]
+    [InlineData(null, "Mended Rifle")]
+    [InlineData("en_US", "Mended Rifle")]
+    [InlineData("fr", "Mended Rifle")]  // a language without texts
+    [InlineData("de_DE", "Testbüchse")]  // its own text stays
+    public void TestEveryPageShowsTheCorrectedEnglishWhereTheLanguageHasNoTextOfItsOwn(string? lang, string rifle)
+    {
+        state = Corrected(Fixed);
+        var store = state.StoreCatalogue(lang);
+        Assert.Equal((rifle, "Oak", "A mended rifle."), ((string)Item(store, 9001)["name"]!, (string)Item(store, 9001)["variant"]!, (string)Item(store, 9001)["description"]!));
+        var pack = store["bundles"]!.AsArray().Single()!;
+        Assert.Equal(("Mended Pack", "Both things.", rifle), ((string)pack["name"]!, (string)pack["description"]!, (string)pack["items"]![0]!["name"]!));
+        Assert.Equal("Mended Bullet", (string)state.StoreItemPage(9001, lang)!["fits"]![0]!["items"]![0]!["name"]!);
+
+        foreach (var bytes in new[] { state.Localized(Encoding.UTF8.GetBytes(Mapped), lang), state.ClientApplicationReply(lang) })
+        {
+            var catalogue = JsonNode.Parse(bytes)!;
+            Assert.Equal(rifle, (string)catalogue["items"]!.AsArray().Single(i => (long)i!["id"]! == 9001)!["name"]!);
+        }
+        var recorded = JsonNode.Parse(state.Localized(Encoding.UTF8.GetBytes(Mapped), lang))!;
+        Assert.Equal(("Mended Mill", "Mended Deer", "Mended Pack"), ((string)recorded["locations"]![0]!["name"]!, (string)recorded["species"]![0]!["name"]!, (string)recorded["bundles"]![0]!["name"]!));
+
+        using (var con = state.Store.Open(ME))
+        {
+            con.Begin();
+            PlayerRows.AddItem(con, 901, 9001, 0, null, []);
+            con.Commit();
+        }
+        Assert.Equal(rifle, (string)state.WebInventory(ME, lang)["items"]!.AsArray().Single(i => (long)i!["guid"]! == 901)!["name"]!);
+        if (lang is not null)
+            state.NoteLanguage(ME, lang);
+        var connected = (JsonObject)Reply(state.ConnectReply(ME));
+        foreach (var list in new[] { connected["items_locale"]!.AsArray(), connected["inventory"]!["infos"]!.AsArray() })
+            Assert.Equal((rifle, "Oak"), list.Where(i => (long)i!["item_id"]! == 9001).Select(i => ((string)i!["name"]!, (string)i["variationName"]!)).Single());
+        Assert.Equal(("Mended Mill", "A mended lodge."), ((string)connected["locations_descr"]![0]!["name"]!, (string)connected["locations_descr"]![0]!["description"]!));
+
+        var lodge = state.LaunchCatalogue()["reserves"]![0]!["starts"]![0]!;  // the website and the launcher: no language of the page's
+        Assert.Equal(("Mended Mill", "A mended lodge."), ((string)lodge["name"]!, (string)lodge["description"]!));
+        Assert.Equal("Mended Rifle", state.WeaponName(JsonValue.Create(9001)));
+    }
+
+    [Fact]
+    public void TestAPurchaseReachesTheRunningGameWithTheCorrectedEnglish()
+    {
+        state = Corrected(Fixed);
+        Assert.NotNull(state.WebBuy(ME, 9002, false, 1));
+        var update = Reply(state.HeartbeatReply(ME, Events()))["updates"]!.AsArray().Single(u => (int?)u!["update"] == 10)!;
+        Assert.Equal("Mended Bullet", (string)update["items"]!["infos"]![0]!["name"]!);
+    }
+
+    [Fact]
+    public void TestACorrectionNeverReachesARuleAMissionAPurchaseOrAPrice()
+    {
+        var (plain, corrected) = (Corrected(ItemTexts.None), Corrected(Fixed));
+        Assert.Equal(plain.MissionCoverage(rules: true), corrected.MissionCoverage(rules: true));  // the reading of the objective that names the rifle, and the coverage
+        Assert.Equal(StartPasses.Stamp(plain, null, "s"), StartPasses.Stamp(corrected, null, "s"));
+        foreach (var of in new[] { plain, corrected })
+        {
+            Assert.NotNull(of.WebBuy(ME, 9001, false, 1));
+            using var con = of.Store.Open(ME);
+            // what is stored keeps the catalogue's texts: the update queued for the running game, and the sale's wallet row
+            Assert.Contains("\"name\": \"Test Rifle\"", (string)con.Scalar("SELECT body FROM pending WHERE account_id = $a AND json_extract(body, '$.update') = 10")!);
+            Assert.Equal("", of.WebSell(ME, (long)con.Scalar("SELECT guid FROM items WHERE account_id = $a AND item_id = 9001")!).Why);
+            Assert.Equal("Sold: Test Rifle", (string)con.Scalar("SELECT summary FROM wallet_log WHERE account_id = $a ORDER BY rowid DESC LIMIT 1")!);
+        }
+        Assert.Equal(Py.Dumps(plain.WebBuy(ME, 9002, false, 1)), Py.Dumps(corrected.WebBuy(ME, 9002, false, 1)));  // the same price taken
+    }
+
+    [Fact]
+    public void TestAHuntsLodgeAndAHarvestCardFollowTextsLoadedAgain()
+    {
+        state = Corrected(ItemTexts.None);
+        state.NoteLaunch(ME, "start=101&reserve=2"u8.ToArray());
+        string Lodge() => (string)state.PublicHunts(ME, 1)["rows"]![0]!["lodge"]!;
+        Assert.Equal("Old Mill", Lodge());
+        state.ItemTexts = Fixed;
+        Assert.Equal("Mended Mill", Lodge());
+        state.ItemTexts = ItemTexts.None;
+        Assert.Equal("Old Mill", Lodge());
+        Assert.Equal("", ItemTexts.None.CorrectionsStamp);
+        Assert.NotEqual("", Fixed.CorrectionsStamp);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("{ not json")]
+    [InlineData("""{"i9001.name": "", "i9001.desc": ""}""")]
+    [InlineData("""{"i1234.name": "Nobody"}""")]
+    public void TestAMissingBrokenEmptyOrUnknownCorrectionLeavesTodaysTexts(string? file)
+    {
+        var dir = Path.Combine(tmp, "fix");
+        Directory.CreateDirectory(dir);
+        if (file is not null)
+            File.WriteAllText(Path.Combine(dir, "en.fix.json"), file);
+        var log = new StringWriter();
+        state = Corrected(ItemTexts.Load(dir, log));
+        var recorded = Encoding.UTF8.GetBytes(Mapped);
+        Assert.Same(recorded, state.Localized(recorded, null));
+        Assert.Equal(Corrected(ItemTexts.None).StoreCatalogue().ToJsonString(), state.StoreCatalogue().ToJsonString());
+        Assert.Equal(file == "{ not json" ? 1 : 0, log.ToString().Split('\n').Count(l => l.Contains("en.fix.json is not read")));
+    }
+
+    [Fact]
+    public void TestTheCorrectionsLoadFromTheFolderAndTheCheckReportsWhatNoEnglishTextHas()
+    {
+        var dir = Path.Combine(tmp, "fix");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "en.json"), """{"i9001.name": "Test Rifle", "i9001.desc": "A rifle."}""");
+        File.WriteAllText(Path.Combine(dir, "en.fix.json"), """{"i9001.name": "Mended Rifle", "i9001.desc": " ", "i7.name": "Nobody"}""");
+        Assert.Equal(["en.fix i9001.desc: empty", "en.fix i7.name: no such text"], ItemTextsTool.Check(dir).Where(p => p.StartsWith("en.fix", StringComparison.Ordinal)));
+        state = Corrected(ItemTexts.Load(dir));
+        Assert.Equal("Mended Rifle", (string)Item(state.StoreCatalogue(), 9001)["name"]!);
+    }
+
     // the tool: an English catalogue, the original's German reply (it translates the rifle and the pack, leaves the bullet) and an English reply that says the scope's description differently
     const string English = """
         {"items": [{"id": 1, "cat": 1, "name": "Test Rifle", "variationname": "Walnut", "description": "A Test Deer rifle.\n\nCharacteristics:\n* Range: 100"},

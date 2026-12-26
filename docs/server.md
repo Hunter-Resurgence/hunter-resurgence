@@ -445,6 +445,8 @@ The game's toast font lacks some letters; a toast that needs one is sent in Engl
 
 Item, bundle, place, species and reserve names are display only too. They are in `item_texts_dir`, made with `item-texts <folder> build <english catalogue.json> <apps folder> [install folder]`, `todo`, `check`. Keep brands, calibres, numbers and units when translating.
 
+To correct an English text, add `en.fix.json` there with the same keys as the other files. It changes what players see (a species' or reserve's name not on the boards, statistics or the map), never a rule or a price; `check` reports a key that has no English text and an empty one.
+
 ## Page texts
 
 Words of the in-game web pages that the original left in English are filled from our translations; the original's own always wins. The game's own files (menus, HUD lines) cannot be changed from the server.

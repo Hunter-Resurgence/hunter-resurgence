@@ -368,7 +368,7 @@ public sealed partial class State
         static double N(JsonNode? o, string key) => o is JsonObject x && x[key] is { } n && Py.IsNum(n) ? Py.D(n) : 0;  // a restored backup is the player's: any member can be of another type
         static int Count(double d) => (int)Math.Clamp(d, 0, int.MaxValue);  // and a counter any size: the website holds ints
         static JsonNode? Key(string id) => long.TryParse(id, out var n) ? JsonValue.Create(n) : null;  // the catalogues are keyed by number
-        string Weapon(string id) => Py.Str(Lookup(items, Key(id))?["name"] ?? id);
+        string Weapon(string id) => Lookup(items, Key(id)) is var item && ItemTexts.ShownName(item as JsonObject) is { } shown ? shown : Py.Str(item?["name"] ?? id);
         var weapons = new List<JsonNode?>();
         foreach (var (w, ammo) in total["data"]!["weapon"] as JsonObject ?? [])
         {
@@ -431,7 +431,7 @@ public sealed partial class State
                 return (JsonNode?)new JsonObject
                 {
                     ["species"] = BoardName(Py.L(r["specie"])), ["score"] = Num(s["score"]), ["range"] = Num(s["distance"]) / 1000,
-                    ["weapon"] = Lookup(items, s["weapon_id"])?["name"] is { } w && Py.IsStr(w) ? C(w) : "", ["ts"] = (long)Num(s["confirm_ts"]), ["kill"] = (long)Num(s["animal_id"]),
+                    ["weapon"] = ItemTexts.ShownName(Lookup(items, s["weapon_id"]) as JsonObject) ?? "", ["ts"] = (long)Num(s["confirm_ts"]), ["kill"] = (long)Num(s["animal_id"]),
                 };
             })]),
         };

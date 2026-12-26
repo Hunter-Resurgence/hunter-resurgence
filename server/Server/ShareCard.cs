@@ -26,16 +26,16 @@ public sealed partial class State
 
     /// <summary>What the card of the account's pictures is made of besides the picture and its kill: its settings, the owner's handle, units, date format and time zone. One snapshot is taken per request and serves for both the key and the
     /// draw, so a card is never drawn from other inputs than the ones its name says.</summary>
-    internal readonly record struct CardInputs(HarvestCardSettings Settings, string? Handle, bool Imperial, string DateFormat, string TimeZone);
+    internal readonly record struct CardInputs(HarvestCardSettings Settings, string? Handle, bool Imperial, string DateFormat, string TimeZone, string Corrections);
 
     internal CardInputs CardInputsOf(long account) =>
-        new(Store.HarvestCardOf(account), Store.HandleOf(account), Store.UsesImperial(account), Store.DateFormatOf(account), Store.TimeZoneOf(account));
+        new(Store.HarvestCardOf(account), Store.HandleOf(account), Store.UsesImperial(account), Store.DateFormatOf(account), Store.TimeZoneOf(account), ItemTexts.CorrectionsStamp);
 
     /// <summary>The card's key: 16 hex digits over the inputs and the language. A change of any of them is a new key and so a new link; the copy of another key is retired when the new one is drawn (<see cref="Publish"/>), so a picture keeps
     /// one copy per language however the inputs change. What the kill's facts are is not in it: a command that changes them replaces the account's token (<see cref="DropCardCopies"/>).</summary>
     static string CardKey(CardInputs i, string lang) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
-            $"{i.Settings.ToJson().ToJsonString()}|{lang}|{i.Handle}|{i.Imperial}|{i.DateFormat}|{i.TimeZone}|2")))[..16];
+            $"{i.Settings.ToJson().ToJsonString()}|{lang}|{i.Handle}|{i.Imperial}|{i.DateFormat}|{i.TimeZone}|2{i.Corrections}")))[..16];  // the card shows the weapon's name
 
     static string CardLinkName(long photo, string mac, string lang, string key) => $"{CardPrefix}{photo}-{mac}-{lang}-{key[..8]}.jpg";
 
