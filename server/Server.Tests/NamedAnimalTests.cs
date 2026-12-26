@@ -547,7 +547,7 @@ public class NamedAnimalTests : MissionTestBase
     {
         state = MakeChristmas("plain.db", covers, minVersion, own, over ? new DateTimeOffset(2032, 2, 1, 0, 0, 0, TimeSpan.Zero) : null);
         var spawn = ChristmasConnect(state)["spawn"]!.AsArray();
-        Assert.True(spawn.All(e => (long)e!["species"]! == 1), why);
+        Assert.True(spawn.Count > 0 && spawn.All(e => (long)e!["species"]! == 1), why);
     }
 
     const string Pond = "Look for the tracks near the pond";
@@ -579,6 +579,60 @@ public class NamedAnimalTests : MissionTestBase
     {
         var e = Assert.Throws<InvalidDataException>(() => Make("two-weights.db", Catalogue([Pond, "Look for the tracks near the pond again"], OnTest),
             rules: Rules(("1/0", Tracks), ("2/0", Tracks + ", 95 to 119 kg"))));
+        Assert.Contains("\"2/0\"", e.Message);
+        Assert.Contains("other weights", e.Message);
+    }
+
+    const string Herd = "harvest; species: Test Deer; reserve: Test Reserve; named animal near (-1200, 3400) m, 6 animals";
+    const string Graze = "Harvest a Test Deer from the herd by the lake";
+
+    [Fact]
+    public void TestANamedGroupsWeightsGoIntoTheGroupAndNotIntoItsPopulationAndItStaysItsSpecies()
+    {
+        JsonNode Entry(State s)
+        {
+            s.MissionCall(ME, "activate", "mission_id=1"u8.ToArray());
+            Hunt(s);
+            return Assert.Single(Spawn(s.ConnectReply(ME)))!;
+        }
+        var missions = Catalogue([Graze], OnTest);
+        State Weighed(string words) => Make("named-weights.db", missions, rules: Rules(("1/0", Herd + words + ", otherwise place TEST_LAKE")));
+        var free = Entry(Weighed(""));
+        Assert.Equal((0L, 0L), ((long)free["group"]![1]!["min_weight"]!, (long)free["group"]![1]!["max_weight"]!));
+        state = Weighed(", 95 to 119 kg");  // the same data folder: its `named_animals.json` keeps the id
+        var expected = free.DeepClone();
+        expected["group"]![1]!["min_weight"] = 95;
+        expected["group"]![1]!["max_weight"] = 119;
+        Eq(expected.ToJsonString(), Entry(state));
+        var line = state.RuleLines().Single();
+        Assert.Contains("named animal near (-1200, 3400) m, 6 animals, 95 to 119 kg, otherwise place TEST_LAKE", line);
+        Assert.Equal(state.RuleShapes(), Make("named-weights-back.db", missions, rules: Rules(("1/0", line.Split(" => ")[1]))).RuleShapes());
+
+        state = MakeChristmas("named-christmas.db", [1], group: "named animal near (100, 200) m, 6 animals, 95 to 119 kg");
+        var drawn = ChristmasConnect(state)["spawn"]!.AsArray();
+        Assert.True(drawn.Count > 0 && drawn.All(e => (long)e!["species"]! == 1), "no event kind");
+    }
+
+    [Theory]
+    [InlineData("named animal near (-1200, 3400) m, 6 animals, 0 to 5 kg", "a weight in kg")]
+    [InlineData("named animal near (-1200, 3400) m, 6 animals, 119 to 95 kg", "above the second")]
+    [InlineData("named animal near (-1200, 3400) m, 6 animals, 1 to 1.7 kg", "no condition the server knows")]
+    [InlineData("named animal near (-1200, 3400) m, 95 to 119 kg", "no condition the server knows")]
+    [InlineData("named animal near (-1200, 3400) m, 1 animals, 95 to 119 kg", "2 animals or more")]
+    public void TestABadRangeOfANamedGroupStopsTheStartWithTheEntrysKey(string words, string fragment)
+    {
+        var e = Assert.Throws<InvalidDataException>(() => Make("named-bad.db", Catalogue([Graze], OnTest), rules: Rules(("1/0", "harvest; species: Test Deer; reserve: Test Reserve; " + words))));
+        Assert.Contains("\"1/0\"", e.Message);
+        Assert.Contains(fragment, e.Message);
+    }
+
+    [Theory]
+    [InlineData(", 96 to 119 kg")]
+    [InlineData("")]
+    public void TestOneNamedGroupWithTwoWeightRangesStopsTheStart(string second)
+    {
+        var e = Assert.Throws<InvalidDataException>(() => Make("named-two.db", Catalogue([Graze, "Harvest another Test Deer from the herd by the lake"], OnTest),
+            rules: Rules(("1/0", Herd + ", 95 to 119 kg"), ("2/0", Herd + second))));
         Assert.Contains("\"2/0\"", e.Message);
         Assert.Contains("other weights", e.Message);
     }
