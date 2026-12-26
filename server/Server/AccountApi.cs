@@ -402,11 +402,26 @@ public static class AccountApi
             .WithDescription("Deletes the photo's row and files: `{status: deleted}`; 404 `invalid` for an id that is none of the player's photos. `429` `busy` while a restore or delete of the account is at work, or too many picture requests of the account wait.")
             .Produces(200, contentType: "application/json");
 
-        group.MapGet("/gallery/zip", (HttpContext ctx) => Account(ctx) is { } account
-                ? new Reply(200, [("Content-Type", "application/zip"), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff")], state.GalleryZip(account), "account")
-                : Refuse(401, "signed_out", "Sign in first."))
+        group.MapGet("/gallery/zip", (HttpContext ctx) =>
+            {
+                if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
+                if (!state.EnterZip(account)) return Refuse(429, "busy", ZipBusy);
+                ctx.Response.OnCompleted(() =>  // runs once the reply is sent, or the client is gone
+                {
+                    state.LeaveZip(account);
+                    return Task.CompletedTask;
+                });
+                try
+                {
+                    return new Reply(200, [("Content-Type", "application/zip"), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff")], state.GalleryZip(account, ctx.RequestAborted), "account");
+                }
+                finally
+                {
+                    state.ZipMade();
+                }
+            })
             .WithName("AccountGalleryZip").WithSummary("The player's own gallery as a zip of its pictures")
-            .WithDescription("The pictures of `Gallery/list` (full size, one JPEG each, named by their link).")
+            .WithDescription("The pictures of `Gallery/list` (full size, one JPEG each, named by their link). At most 8 zips at once, one per account, until it has been sent: a further request is refused, 429 `busy`.")
             .Produces(200, contentType: "application/zip");
 
         // one line per trophy shot not accepted (the reason only: never the file's name, which is the player's); an accepted one writes nothing, the request line has no account or kind
@@ -1095,5 +1110,6 @@ public static class AccountApi
     static readonly string[] MissionCalls = ["activate", "activate_all_available", "update_automatic_activation", "update_activate_only_favourite", "update_hide_completed_favourite", "update_favourite"];
 
     const string TooLarge = "This request is too large: a request is at most 90 MiB, and a larger zip is sent in parts.";
+    const string ZipBusy = "A gallery download of yours is still being made, or the server is busy. Try again in a minute.";
     const string Busy = "An upload of yours is still being processed, or the server is busy. Try again in a minute.";
 }

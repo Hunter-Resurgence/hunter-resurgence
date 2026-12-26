@@ -2369,7 +2369,7 @@ public sealed partial class State
             var configured = Seasonal;  // read once: whether the player plays it and what is decided are about the same event
             var plays = recorded is null && hostRecorded is null && PlaysEvent(configured, host ?? account);
             if (host is { } capping)  // a guest is sent no newer event content than its host's game has: the hunt's, pinned at his first connect
-                version = Math.Min(version, mpSession is { Game.ContentPinned: true } pinnedGame ? pinnedGame.Game.NeededVersion : NewestContentVersion(capping));
+                version = Math.Min(version, mpSession is { Game.ContentPinned: true } pinnedGame ? pinnedGame.Game.HostVersion : NewestContentVersion(capping));
             var decidedAt = Clock();
             var decision = recorded ?? hostRecorded ?? Decide(configured, plays, host is { } h2 ? AccountHasSpeciesContent(h2) : hasContent || LaunchPredatesReports(account, session), clientReserve, decidedAt);
             sent = EventOf(decision);  // the event as it was when the hunt decided: an edit of settings.json since reaches new hunts only
@@ -2382,7 +2382,7 @@ public sealed partial class State
                 : mpSession is { Game.ContentPinned: true } hosted ? hosted.Game.Addons : HostAddons(owner, clientReserve, decidedAt);
             if (mpSession is { } hosting && hosting.Game.Host == account && session is not null)  // the host's first connect pins the game's mode, plain included: later connects are served the same
             {
-                var pinned = games.Pin(account, session, hasContent && SendsContent(sent, clientReserve, version), addons, Math.Max(Math.Max(VersionFor(addons), NamedVersion(con, clientReserve + 1L, version)), hasContent ? EventVersion(sent, clientReserve, version) : 0));
+                var pinned = games.Pin(account, session, hasContent && SendsContent(sent, clientReserve, version), addons, Math.Max(VersionFor(addons), hasContent ? EventVersion(sent, clientReserve, version) : 0), hasContent ? version : 0);
                 (hasContent, addons) = (pinned.Content, hidden ? [] : pinned.Addons);
             }
             if (sent is not null)

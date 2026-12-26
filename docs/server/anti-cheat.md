@@ -15,6 +15,8 @@ The settings, what the calls carry about a player and their limits are in [serve
 | Boards | unfiltered | unfiltered | shadowed hunts and left-out brought harvests are hidden from others |
 | Service down | - | a launch waits at most 2 s and then starts without the service's additions, heartbeats are unaffected, requests passed to the service fail | the same; stored decisions stay, no new ones arrive, and a solo-only limit still ends on time |
 
+Before turning a mode on for players, the website's `/your-data` page must name what is kept of a deleted account (keyed hashes, 180 days by default, which is longer than the "at most three months" the page says, and a running solo-only limit).
+
 A launch made while the service is down is not told to it later. The routes the service adds count as data routes to the [session guard](sign-in.md#session-guard).
 
 ## What is stored

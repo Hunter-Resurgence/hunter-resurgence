@@ -503,12 +503,33 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
-    public void ACoatOfALaterPackageAloneRefusesAGuestWhoseVersionIsOlder()
+    public void AGuestOfAHostWhoseGameLacksTheContentIsSentNoEventAnimalWhateverVersionTheHostReports()
     {
-        state = Build(EventFacts(species: false, coats: Later), Db, fresh: false);
-        var game = Host(Camp, reported: true, version: 17);
-        Assert.Equal("content_missing", Join(game, Camp, "&species_content=1&content_version=16"));
-        Assert.Null(Join(game, Camp, "&species_content=1&content_version=17"));
+        state = Build(EventFacts(), Db, fresh: false);
+        var session = Session(L1);
+        state.SetSpeciesContent(ACC, session, false, new(16, ""));
+        state.HostGame(ACC, session, Encoding.UTF8.GetBytes($"{Whiterime}&name=Camp&max_players=3"));
+        var hosted = Animals(Reply(state.ConnectReply(ACC, session, "203.0.113.1")));
+        state.HeartbeatReply(ACC, Events(O("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")));
+        Assert.Equal(hosted, Animals(Reconnect(JoinedTo((long)Reply(state.NetworkListReply())[0]!["id"]!, true), MATE)));
+    }
+
+    [Fact]
+    public void AGuestWhoLacksOnlyACoatJoinsAndIsSentTheHostsAnimals()
+    {
+        state = Build(EventFacts(), Db, fresh: false);
+        var session = Session(L1);
+        state.SetSpeciesContent(ACC, session, true, new(14, ""));
+        state.HostGame(ACC, session, Encoding.UTF8.GetBytes($"{Camp}&name=Camp&max_players=3"));
+        var hosted = Animals(Reply(state.ConnectReply(ACC, session, "203.0.113.1")));
+        state.HeartbeatReply(ACC, Events(O("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")));
+        var game = (long)Reply(state.NetworkListReply())[0]!["id"]!;
+        var (error, guest) = state.JoinGame(MATE, Encoding.UTF8.GetBytes($"{Camp}&network_id={game}&loadout_id=0&species_content=1&content_version=11"));
+        Assert.Null(error);
+        state.Store.SetLaunch(guest!, L2);
+        state.SetSpeciesContent(MATE, guest!, true, new(11, ""));
+        Assert.False(state.RefuseUnreportedJoin(MATE, guest));
+        Assert.Equal(hosted, Animals(Reply(state.ConnectReply(MATE, guest, "203.0.113.2"))));
     }
 
     [Theory]
@@ -541,6 +562,8 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
 
     [Theory]
     [InlineData("&species_content=1&content_version=3", "content_missing")]  // an older version: without the event moose and roe deer
+    [InlineData("&species_content=1&content_version=10", "content_missing")]
+    [InlineData("&species_content=1&content_version=11", null)]  // the event animals, not the coats 95 to 111
     [InlineData("&species_content=1&content_version=14", null)]
     [InlineData("&species_content=1", null)]  // no version reported: today's content
     public void AHostWithTodaysContentRefusesAGuestWhoseVersionLacksAnAnimalOfTheHunt(string guest, string? refused) =>
@@ -563,7 +586,8 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
                 Kill(ACC, ++id, species, coat);
             using (var con = state.Store.Open(ACC))
                 PlayerRows.AddLodge(con, "/game/user/lodges", "7", O($$"""{"id": 7, "name": "seven", "animal_slots": [{{string.Join(",", Enumerable.Range(1, id).Select(k => $$"""{"slot_id": {{k}}, "trophy_id": {{k}}, "pose_id": 1}"""))}}], "weapon_slots": []}"""));
-            replies.Add(Encoding.UTF8.GetString(state.LodgesReply(ACC, content: true, contentVersion: state.ContentVersionOf(ACC, L1))));
+            // a harvest is stamped with the wall clock, not the state's, and the two builds may fall in two seconds
+            replies.Add(System.Text.RegularExpressions.Regex.Replace(Encoding.UTF8.GetString(state.LodgesReply(ACC, content: true, contentVersion: state.ContentVersionOf(ACC, L1))), "\"timestamp\": ?\"[^\"]*\"", ""));
             state.HostGame(ACC, session, Encoding.UTF8.GetBytes($"{Camp}&name=Camp&max_players=3"));
             state.ConnectReply(ACC, session, "203.0.113.1");
             state.HeartbeatReply(ACC, Events(O("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")));
@@ -995,6 +1019,7 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         var before = JoinedTo(game, true);
         var saved = JsonNode.Parse(File.ReadAllText(file))!;
         saved[0]!["addon_version"] = 0;  // as a server without the event content numbers wrote it
+        saved[0]!.AsObject().Remove("host_version");
         File.WriteAllText(file, saved.ToJsonString());
         state = Build(EventFacts(), Db, fresh: false);
         state.KeepGames(file);

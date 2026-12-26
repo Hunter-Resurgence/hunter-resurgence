@@ -765,6 +765,7 @@ public sealed partial class State
                 // the weapons each objective that names one accepts, one list per objective (empty for the others): beside `objectives`, as `objectives_done` is
                 ["objective_weapons"] = new JsonArray([.. missions[id].Objectives.Select(o => (JsonNode?)new JsonArray([.. WeaponsOnPage(o.Rule).Select(n => (JsonNode?)n)]))]),
                 ["needs"] = new JsonArray([.. missions[id].Dependencies.Where(n => !(rows.TryGetValue(n, out var done) && done.State == 3)).Select(n => (JsonNode?)(missions.TryGetValue(n, out var dep) ? T($"m{n}.title", dep.Title) : $"#{n}"))]),
+                // single hunt: as the next hunt will start the mission, with no objective done, because the start of a hunt forgets what such a mission had done
                 ["placed"] = new JsonArray([.. (r.State == 2 ? OpenNamedAnimals(missions[id], missions[id].SingleExpedition ? [] : r.Done) : []).Select(a => reserves.GetValueOrDefault(a.Animal.Reserve)).OfType<string>().Distinct().Select(n => (JsonNode?)n)]),
                 ["reward"] = string.Join(", ", RewardLines(d["rewards"], EventOfMission(id), r.State != 3).Select(l => l.Text)),
                 ["reserve"] = First(d["reserves"], i => reserves.GetValueOrDefault(i)), ["species"] = First(d["species"], i => Named(species, i)),

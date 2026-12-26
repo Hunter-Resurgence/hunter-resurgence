@@ -4,17 +4,18 @@ namespace Resurgence.Ui;
 /// (the sign-in prompt in their place while signed out, in the launcher too).</summary>
 public static class LauncherGuard
 {
+    // the multiplayer pages exist only in the launcher because a game is played from the player's own PC
     static readonly string[] LauncherOnly = ["dashboard", "launch-map", "servers", "tutorials"];
     // signed-in players only: the old "V" routes (the inventory lists missions, wallet, messages, settings, dashboard, welcome and more), the inventory, players' data, the store, the
     // open games (the launcher's servers page) and the competitions (the server refuses their reads signed out: docs/website.md#signed-in-players-only)
     static readonly string[] SignedIn = ["missions", "wallet", "bank", "messages", "new-message", "settings", "invite-friends", "welcome", "community-league", "community_league", "steam_callback", "restore",
         "store", "profile", "competitions", "servers", "inventory", "referral", "rewards",
         // public before #1294, now hidden from a signed-out visitor with the menu entries (the website and the launcher show only the news, the download and the help's support tab)
-        "leaderboards", "help/day-mission"];
+        "leaderboards", "statistics", "help/day-mission"];
     // the routes whose data is still the mock's: the website with a community server does not serve them (HostMode.Live). The competitions are the server's (the community league's
     // are not, and stay hidden: docs/launcher.md#competitions). The wallet, the messages and the missions (the daily ones too) are the server's
     // (the wallet's bank tab is the page's to hide); so is the new message page (messages between friends). The settings page is the server's for the avatar, the name, the header picture and the multiplayer bans, its four working items; the store, the inventory, the profiles, the games and the referral and rewards pages are the server's
-    static readonly string[] MockData = [.. SignedIn.Except(["restore", "wallet", "messages", "new-message", "missions", "settings", "store", "profile", "servers", "inventory", "referral", "rewards", "leaderboards", "help/day-mission", "competitions"])];
+    static readonly string[] MockData = [.. SignedIn.Except(["restore", "wallet", "messages", "new-message", "missions", "settings", "store", "profile", "servers", "inventory", "referral", "rewards", "leaderboards", "statistics", "help/day-mission", "competitions"])];
 
     public static bool Blocks(string path) => Starts(path, LauncherOnly);
 

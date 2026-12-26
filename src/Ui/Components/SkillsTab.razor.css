@@ -15,6 +15,7 @@ h4 { margin: 0 0 8px; font-size: 16px; line-height: 22px; font-weight: 400; colo
 .weapon .name { grid-column: 1 / -1; padding: 5px 0; overflow: hidden; font-size: 18px; color: #aaa; white-space: nowrap; text-overflow: ellipsis; }
 .weapon .variation { grid-column: 1 / -1; min-height: 16px; font-size: 13px; color: var(--text-3); }
 .weapon .ring { grid-column: 2; grid-row: 3 / span 2; }
+/* under the picture and cut at three lines (.list; the tooltip has the whole list), so the ring and the label stay in place and every card of a row keeps one height */
 .weapon .finishes { position: relative; grid-column: 1; grid-row: 4; min-width: 0; font-size: 13px; line-height: 15px; color: var(--text-3); }
 .weapon .finishes:focus-visible { outline: 2px solid var(--text-2); outline-offset: 2px; border-radius: var(--r-2); }
 .weapon .list { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }

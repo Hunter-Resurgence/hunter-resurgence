@@ -19,6 +19,8 @@
     <link rel="icon" href="@Assets["favicon.svg"]" type="image/svg+xml" />
     <link rel="icon" href="@Assets["favicon-32.png"]" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="@Assets["apple-touch-icon.png"]" />
+    @* shell.js is loaded through the import map's fingerprinted address, so no browser runs the shell.js of an older deploy. A plain address is not enough: the app sends
+       no-cache, but Cloudflare's browser cache time turns that into 4 hours. The launcher needs no map: BlazorWebView serves its files with no-store. *@
     <ImportMap />
     @* never the last thing in <head>: an extension that adds an element there and takes it away again would break every later page update (dotnet/aspnetcore#54842) *@
     <HeadOutlet @rendermode="InteractiveServer" />

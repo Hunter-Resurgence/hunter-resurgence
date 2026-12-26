@@ -214,6 +214,7 @@ public sealed partial class State
 
     /// <summary>The signed-in website player's friends, `GET /account/friends`: `{friends: [{handle, online, avatar}], requests: [same], pending: [same]}`,
     /// each by handle (`requests` asked the account, `pending` were asked by it; only friends show `online`); `avatar` as <see cref="AvatarUrl"/>, on `site`.</summary>
+    // No time is stored for a friend request, so waiting requests cannot be listed oldest first.
     public JsonObject WebFriends(long account, string site)
     {
         var (friends, requests, pending) = Store.FriendsOf(account, LocalAccount);

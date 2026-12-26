@@ -51,4 +51,11 @@ public interface ILeaderboardsService
     Task<IReadOnlyList<HallEntry>> HallAsync(int season);
     /// <summary>The server-wide hunting statistics; empty when the server has none.</summary>
     Task<HuntingStats> HuntingAsync();
+    /// <summary>The hunting statistics per UTC day, from <paramref name="from"/> (default 29 days before <paramref name="to"/>, never before the server's first day) to <paramref name="to"/> (default today),
+    /// of one reserve and/or species; null when the server has no such page (an older one).</summary>
+    Task<HuntingDaily?> HuntingDailyAsync(DateOnly? from = null, DateOnly? to = null, int? reserve = null, int? species = null);
+    /// <summary>The last 7 full days against the 7 before; null when the server has no such page.</summary>
+    Task<HuntingNow?> HuntingNowAsync();
+    /// <summary>Activity by hour of the week, species shares, rare trophies and new hunters; null when the server has no such page.</summary>
+    Task<HuntingMore?> HuntingMoreAsync();
 }

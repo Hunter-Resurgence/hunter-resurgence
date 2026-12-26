@@ -283,9 +283,6 @@ public sealed class Facts
         return Math.Max(Math.Max(own, drawn), CoatVersions.GetValueOrDefault(key).Version);
     }
 
-    /// <summary>The newest content version among the coats of the event <paramref name="name"/> that a game of content version <paramref name="version"/> has; 0 for none.</summary>
-    public int CoatsVersion(string name, int version) => CoatVersions.Values.Where(c => c.Event == name && c.Version <= version).Select(c => c.Version).DefaultIfEmpty().Max();
-
     /// <summary><see cref="NeededVersion"/> of a trophy's mount as <see cref="ForViewer"/> sends it: its coat's, and that of the species it is built from (the coat's mount model, else <paramref name="kin"/>).</summary>
     public int MountVersion(long species, long? coat, long? kin) => Math.Max(NeededVersion(species, coat),
         (coat is { } c && CoatMounts.TryGetValue((species, c), out var model) ? model : kin) is { } shown ? NeededVersion(shown) : 0);
