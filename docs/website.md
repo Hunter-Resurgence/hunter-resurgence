@@ -40,7 +40,7 @@ These need the community server. The restore page lets a player either upload th
 - **Nothing is restored automatically**: every accepted zip waits for the operator. A backup can be restored once, at most 1 GiB. The restore replaces the items, wallet, statistics, achievements, trophies, lodges, loadouts and missions; hunts played here stay, as do items bought, won or given here and trophies won here. No skill is lowered: each keeps the higher value.
 - **Claiming an old profile** replaces items, achievements, trophies, lodges and loadouts; the wallet, the missions, items bought, won or given here and trophies won here stay, and skills keep the higher value. After a restore of your own backup a claim replaces nothing: it only adds what the backup lacked. One claim per account, and 5 name searches a day. The operator checks a big profile, one someone else already claimed, or one where the profile or the account is on hold ([server.md](server.md#archive-claims)). The old profile has no loadouts or missions.
 - **Trophy shots** saved on the player's PC can be sent from the restore page; an operator checks each before it shows ([server.md](server.md#local-trophy-shots)).
-- **Delete my data** is on the restore page. It deletes for good, after a warning; some records can stay ([server/restore.md](server/restore.md#upload-a-backup-zip), [anti-cheat decisions](server.md#anti-cheat-decisions)).
+- **Delete my data** is on the restore page. It closes the account at once and deletes it for good in the minutes after, after a warning; some records can stay ([server/restore.md](server/restore.md#what-a-delete-keeps), [anti-cheat decisions](server.md#anti-cheat-decisions)).
 
 `/your-data` ("Privacy Policy" in the footer, there is no other privacy text) and `/terms` are public. `/your-data` says in general terms what is kept, why, who helps to run the service and for how long; keep it short and true on every server configuration. The [terms](../src/Ui/Pages/TermsOfUse.razor) say the service is free, unofficial and provided as is, set rules of conduct, and let the operator suspend or ban accounts that break them. The footer also links the repository as "Hunter Resurgence © yinyin99": [README](../README.md#disclaimer-and-license) makes keeping it an additional term of the licence (AGPL-3.0 section 7(b)), so copies and modified versions keep it.
 
@@ -123,7 +123,7 @@ The launcher checks the game install before a hunt and shows problems with a fix
 
 ## Starting without Steam
 
-The launcher starts the game with Steam when it can and without it otherwise; Steam achievements are then off for that session ([launcher.md](launcher.md#what-is-real-and-what-is-mock)).
+The launcher starts the game with Steam when it can and without it otherwise; Steam achievements are then off for that session ([launcher.md](launcher.md#starting-the-game)).
 
 ## Backup tool
 
@@ -163,7 +163,7 @@ Every response carries `Strict-Transport-Security` (one year, this host only), `
 Only in the Development environment (the default with `dotnet run`), except `?lang=`, which works everywhere:
 
 - `?mode=launcher` or `?mode=web` shows the launcher or the website view.
-- `?mock=<state>` puts a mock service in a state; `?mock=none` clears it. The states are in [launcher.md](launcher.md#development-switches) and in the code, mostly the mock services in [`src/Services/Mocks/`](../src/Services/Mocks/).
+- `?mock=<state>` puts a mock service in a state; `?mock=none` clears it. The states are in the code, mostly in the comments of the mock services in [`src/Services/Mocks/`](../src/Services/Mocks/) ([how the launcher takes them](launcher.md#development-switches)).
 - `?lang=<code>` picks one of the 19 languages (otherwise the browser's, else English).
 - `?alert=<text>`, `?modal=settings` and `?modal=initial` open dialogs.
 

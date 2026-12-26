@@ -25,7 +25,8 @@ public sealed class Claims(State state, Archive archive, string dataDir)
 {
     /// <summary>Lookups one account may make per UTC day.</summary>
     public const int LookupsPerDay = 5;
-    /// <summary>An archived player with this hunterscore or more is restored only by the operator.</summary>
+    /// <summary>An archived player with this hunterscore or more is restored only by the operator. Below it a claim is restored at once: the operator prefers an occasional wrong restore, which `admin revoke` undoes,
+    /// over blocking honest players.</summary>
     public const long ReviewScore = 10000;
     /// <summary>After the account of a Steam id is deleted, its next account cannot claim for this long (docs/server.md#archive-claims).</summary>
     public const int CooldownHours = 24;
@@ -83,7 +84,8 @@ public sealed class Claims(State state, Archive archive, string dataDir)
     }
 
     /// <summary>A held account did something (`action`: sign-in, start game, claim lookup): one line to the operator's alert channel with the account, the action, the time and the client address (null: unknown). Nothing for any other account,
-    /// and nothing the player can see (docs/server.md#operator-holds).</summary>
+    /// and nothing the player can see (docs/server.md#operator-holds).
+    /// The alert goes to the review channel, which keeps it past the address and log clearing; the privacy text tells the players only that alerts stay until the operator deletes them (`Data.Keep.Text`, `Data.Delete.Records`).</summary>
     public void Watch(long account, string action, string? ip)
     {
         if (!Store.AccountHeld(account)) return;
@@ -93,7 +95,8 @@ public sealed class Claims(State state, Archive archive, string dataDir)
             ("time", $"{DateTimeOffset.FromUnixTimeSeconds(at):u}"), ("address", address == "" ? null : $"`{address}`")));
     }
 
-    /// <summary>The rename of a held account waits for the operator (`review list`, `review approve|reject n<request>`): the player was told it is done, as for any rename.</summary>
+    /// <summary>The rename of a held account waits for the operator (`review list`, `review approve|reject n<request>`): the player was told it is done, as for any rename.
+    /// Accepted limit (#1760, the maintainer): the player can notice that it waits, because the page still shows the old name and `formerly` stays null while the cooldown already runs.</summary>
     public bool WaitRename(long account, string handle)
     {
         if (!Store.WaitRename(account, handle, (long)state.Clock(), state.RenameCooldownDays)) return false;
@@ -114,7 +117,8 @@ public sealed class Claims(State state, Archive archive, string dataDir)
     public ArchivedPlayer? Peek(string name) => archive.Find(name);
 
     /// <summary>The handle is an archived player's name (any case) and the account has not restored that profile (a `restored` claim of its uid, or that user id in `restored_ids`): a rename or a sign-up with it answers `taken` (#1709).
-    /// Never true without an archive. `account` 0 is a sign-up, which has restored nothing.</summary>
+    /// Never true without an archive. `account` 0 is a sign-up, which has restored nothing.
+    /// It renames nobody: an account that already holds an archived name keeps it, and `admin rename` does not ask this, so the operator has to check the archive himself.</summary>
     public bool ArchivedNameOfAnother(long account, string handle)
     {
         if (archive.UidOf(handle) is not { } uid) return false;
@@ -337,18 +341,20 @@ public sealed class Claims(State state, Archive archive, string dataDir)
     public sealed record Revocation(int Status, bool Applied, string Message, Dictionary<string, long> Counts);
 
     /// <summary>The operator's revoke of a wrong restore (an archive claim or a restored backup zip): the account starts over with the starting profile, and the archived profile (and the zip's user id) is free again;
-    /// or, with `delete`, the account is deleted as `POST /account/delete` does (`uploads`). Nothing is written without `apply`. Refused (409) without `force`: the account has played since its earliest restore (hunts, events, wallet changes),
+    /// or, with `delete`, the account is deleted at once (`uploads`). Nothing is written without `apply`. Refused (409) without `force`: the account has played since its earliest restore (hunts, events, wallet changes),
     /// or it restored a backup zip as well as a claim (the revoke takes both back; a claim over its own backup only filled what that left empty, so the two cannot be told apart).
     /// Without `delete`: the profile rows, the restored gallery and the account's friend edges (the restore's cannot be told from the others) go, the start kit, skills and, when a backup zip was restored, the wallet are written as for a new account
     /// (a claim never replaced the wallet: the account keeps its own), the restore records and `restored_ids` rows go, the claim row becomes `revoked` with the reason, the player gets the reason in the inbox, and a name the restore gave the account
     /// (the archived handle) is replaced by `user-&lt;id&gt;`. Hunts, kills and the photos taken here stay (the gallery pictures with `saved` set, imported trophy shots included, go), and the zips kept under restores/. The play is counted again inside the write transaction, so a hunt that starts in between is not lost without `force`.
-    /// The boards read the `bests` table, which the same transaction makes again. A backup zip that gave the account its user id is not undone here: Status 409, `delete` it.</summary>
+    /// The boards read the `bests` table, which the same transaction makes again. A backup zip that gave the account its user id is not undone here: Status 409, `delete` it.
+    /// The kept zips stay because the real owner's backup is theirs to restore onto the right account. Achievements the preview lists may come back at once: the server awards again those the hunts made here reach.</summary>
     public Revocation Revoke(long account, bool delete, bool force, bool apply, string? reason, Uploads uploads)
     {
         reason = reason?.Trim() ?? "";
         using var one = state.RestoreLock(account).Enter();  // not `decide`: a delete and the files of a revoke call the picture store, and other players' claims must not wait for that
         {
             if (!Store.AccountExists(account)) return new(404, false, $"No account {account}.", new());
+            if (!delete && Store.DeletePending(account)) return new(409, false, "This account is being deleted.", new());
             OwnClaim? claim;
             List<(long Uid, long Ts)> ids;
             using (var con = Store.Open())

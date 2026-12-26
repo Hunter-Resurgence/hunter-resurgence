@@ -14,6 +14,7 @@ public sealed class ProblemReports(State state, string dataDir)
 {
     public const long MaxBytes = 6L << 20;
     public const int PerDay = 10, KeepDays = 30;
+    // `manual` the player pressed the button; `short` under 60 s and no clean quit; `exitcode` exit code not 0; `nowindow` no visible window was ever seen; `patch` the launcher's host patch refused a game file.
     public static readonly string[] Triggers = ["manual", "short", "exitcode", "nowindow", "patch"];
 
     /// <summary>Called with the account, handle, reference, trigger and size in bytes when a new report is kept (the server sets it to <see cref="Alerts.ProblemReport"/> on the review webhook).</summary>

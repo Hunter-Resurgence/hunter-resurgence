@@ -5,6 +5,7 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// his character is pointed at a routine that leaves through the handler's own exit when the lookup gave no player (the message is ignored and counts as handled, like the other messages of an unknown
 /// player), and else does what the two instructions did and goes on. The routine changes no register the two instructions did not, and the flags are not read before they are set again.
 /// Every value is checked before anything is written; on any other value nothing is written.
+/// Every player needs it: the host passes the message on, so a patched host protects only its own game.
 #[derive(Debug, Clone, Copy)]
 pub struct CallerSender {
     /// The offset of the eight bytes: the read of the player from the lookup's answer and of his character.

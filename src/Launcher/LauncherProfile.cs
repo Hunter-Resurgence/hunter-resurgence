@@ -21,10 +21,10 @@ public sealed record LauncherProfile(bool Staging, string? Root = null)
     /// <summary>The single-instance mutex's name; the "show" event is <c>&lt;name&gt;.show</c>.</summary>
     public string Instance => "hunter-resurgence-launcher" + Suffix;
     public string DeviceKeyName => Staging ? DeviceKey.DefaultName + ".Staging" : DeviceKey.DefaultName;
-    /// <summary>The browser's user data folder; null: the default one, which the real launcher keeps. BlazorWebView derives the default from the assembly name, which both builds share.</summary>
+    /// <summary>The browser's user data folder; null: the default one, which the real launcher keeps. BlazorWebView derives the default from the assembly name, which both builds share. One user data folder takes one hardware-acceleration setting at a time: shared, the second launcher would fail to start when its setting differs.</summary>
     public string? WebViewFolder => Staging ? Path.Combine(Root ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Folder, "WebView2") : null;
     /// <summary>The content packages' folder (<see cref="ContentPackages"/>, docs/launcher.md#content-packages): per user and outside the roaming profile, in <c>%LOCALAPPDATA%</c>.</summary>
     public string ContentDir => Path.Combine(Root ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Folder, "content");
-    /// <summary>Where the problem report's zip is built; the next report deletes the older zips there.</summary>
+    /// <summary>Where the problem report's zip is built; later reports delete the older zips there (those older than 10 minutes, and all past the newest three).</summary>
     public string ReportFolder => Path.Combine(Root ?? Path.GetTempPath(), Folder);
 }

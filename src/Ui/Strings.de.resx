@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Verkaufen</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>{0} für {1} {2} an den Shop zurückverkaufen? Der Gegenstand wird aus Ihrem Inventar entfernt. Das kann nicht rückgängig gemacht werden.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Der Gegenstand konnte nicht zurückverkauft werden. Versuchen Sie es erneut.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Der Preis hat sich geändert. Prüfen Sie den neuen Betrag und verkaufen Sie erneut.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Sie sind in einer Jagd: Nichts kann zurückverkauft werden, bis Sie sie verlassen, weil das Spiel Ihr Inventar hält. Verlassen Sie die Jagd und laden Sie die Seite neu.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Abmelden</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Ihr HunterScore</value></data>
@@ -674,15 +675,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>Sie müssen die folgenden Missionen abschließen, um {0} freizuschalten:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Reviere</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Belohnungen</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Inaktiv</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Abgeschlossen</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Aktiv</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Setzt Ihre zuletzt unterbrochene Serie fort.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Setzt Ihre unterbrochene Serie fort.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Im Besitz: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Nichts fortzusetzen</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>AKTIVIEREN</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Ihre Missions-Serie ist unterbrochen. Wählen Sie AKTIVIEREN, um eine neue zu starten, oder KAUFEN/BENUTZEN Sie die Serien-Wiederaufnahme, um Ihre letzte Serie fortzusetzen.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Tägliche Missionen bleiben inaktiv, bis Sie eine Serie aktivieren oder fortsetzen.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Ihre Serie wurde unterbrochen und eine neue läuft. Sie können die alte bis zum Ende des {0} (UTC) wieder aufnehmen.</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Aktivierung abgeschlossen!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Viel Spaß mit Ihrem Service!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Alle aktivieren</value></data>
@@ -865,6 +864,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Kauf abgeschlossen!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Viel Spaß mit {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Hoppla.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Der Preis hat sich geändert. Prüfen Sie den neuen Preis und kaufen Sie erneut.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Dieser Artikel wird nicht mehr verkauft.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Schließen</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Sie sparen</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Mein Kontostand</value></data>
@@ -1481,7 +1482,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Jeden Tag erhält jeder Spieler eine neue Tägliche Mission zum Abschließen. Verschiedene Spieler erhalten verschiedene Tägliche Missionen (ab jetzt TM).</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Das Abschließen einer TM erhöht Ihre TM-Serie um 1. Eine {0}Serie{1} ist eine ununterbrochene Folge abgeschlossener TMs.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Wenn Sie eine TM auslassen oder nicht abschließen, „unterbrechen Sie Ihre Serie“ und beginnen wieder bei Tag eins.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Wenn Ihre Serie unterbrochen ist, werden Tägliche Missionen inaktiv, bis Sie sie aktivieren, um eine neue Serie zu starten, oder Ihre letzte Serie fortsetzen. Eine unterbrochene Serie lässt sich mit dem Service {0}Serien-Wiederaufnahme{1} aus dem Shop wiederherstellen, sodass Sie ab Ihrer letzten abgeschlossenen Täglichen Mission weitermachen können.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Wenn Ihre Serie unterbrochen wird, startet von selbst eine neue. Die unterbrochene können Sie noch 14 Tage lang mit dem Service {0}Serien-Wiederaufnahme{1} aus dem Shop zurückholen: Sie wird ab Ihrer letzten abgeschlossenen Täglichen Mission fortgesetzt, und die Tage der neuen Serie kommen hinzu.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Serienschutz</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>Alle 14 Tage unterbricht eine verpasste TM Ihre Serie nicht: Dieser Tag gilt als geschützt, bringt keine Belohnung und zählt nicht als abgeschlossen, und Ihre Serie geht mit dem nächsten Tag weiter. Zwei verpasste Tage hintereinander oder ein zweiter verpasster Tag innerhalb von 14 Tagen nach einem geschützten unterbrechen Ihre Serie wie oben beschrieben. Die Seite „Tägliche Missionen“ zeigt, ob Ihr Schutz bereit ist und, falls nicht, ab welchem Datum.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Schwierigkeitsgrade</value></data>
@@ -1534,9 +1535,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Einzigartige Trophäe ({0} schwere TMs)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Einzigartige Trophäe (1 Jahr)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Wie der Name schon sagt, können Sie mit diesem Service die Serie einer TM wieder aufnehmen. Wenn Sie zum Beispiel eine lange Serie abgeschlossener TMs haben und dann eine TM verpassen oder nicht schaffen, können Sie mit diesem Service Ihre Serie fortsetzen und ab Ihrer letzten abgeschlossenen TM weitermachen.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Das Gute daran: Es spielt keine Rolle, wie viel Zeit seit der Unterbrechung Ihrer Serie vergangen ist – Sie können sie immer wieder aufnehmen, selbst wenn sie zum Beispiel vor einem Jahr unterbrochen wurde.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Sie haben dafür 14 Tage ab dem Tag, an dem die neue Serie beginnt, diesen Tag mitgezählt; danach ist die unterbrochene Serie verloren. Wird in dieser Zeit auch die neue Serie unterbrochen, können Sie die längere der beiden unterbrochenen Serien wieder aufnehmen.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Dieser Service kann im Voraus gekauft und bei Bedarf aktiviert werden. Es gibt keine Begrenzung, wie viele dieser Karten Sie kaufen oder besitzen können.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Sie können diesen Service direkt auf der TM-Seite kaufen: Sobald Ihre Serie unterbrochen ist, erscheint links neben Ihrer TM „Tag 1“ eine Schaltfläche, die Sie zum Kauf auffordert (oder zur Nutzung, falls Sie bereits mindestens einen besitzen).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Sie können diesen Service direkt auf der TM-Seite kaufen: Die Schaltfläche links neben der ersten TM der Reihe fordert Sie zum Kauf auf (oder zur Nutzung, falls Sie bereits mindestens einen besitzen).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Alternativ können Sie ihn im {0}Shop{1} kaufen.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Nach dem Kauf können Sie diesen Service direkt auf der TM-Seite nutzen:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>So spielen Sie auf Hunter Resurgence</value></data>
@@ -1643,11 +1644,13 @@
   <data name="Restore.Next.claimRejected" xml:space="preserve"><value>Sie können nur ein Profil übernehmen. Wenn Sie ein Backup-Zip haben, laden Sie stattdessen dieses hoch.</value></data>
   <data name="Restore.Next.empty" xml:space="preserve"><value>Wählen Sie Ihr Backup-Zip aus und laden Sie es hoch.</value></data>
   <data name="Restore.Delete.Title" xml:space="preserve"><value>Meine Daten löschen</value></data>
-  <data name="Restore.Delete.Text" xml:space="preserve"><value>Dadurch werden Ihr Konto auf diesem Server und alles, was dazu gespeichert ist, gelöscht: Ihr Name, Ihre Spieldaten, die aufbewahrten Backup-Zips und Ihre Fotos. Nur Ihre Steam-ID und der Zeitpunkt der Löschung bleiben 24 Stunden erhalten, damit ein neues Konto nicht sofort ein altes Profil beanspruchen kann; wenn der Betreiber zu Ihrer Steam-ID einen Sicherheitseintrag führt (eine Sperre, eine Beobachtung oder ein Einfrieren), bleibt auch dieser Eintrag erhalten. Sie werden abgemeldet, und die Anmeldung des Launchers funktioniert nicht mehr. Das lässt sich nicht rückgängig machen.</value></data>
-  <data name="Restore.Delete.Discord" xml:space="preserve"><value>Wenn Sie Discord verknüpft haben, bleibt noch eines: ein Hash Ihrer Discord-ID mit Schlüssel, ohne Konto, Namen oder Datum, damit die Belohnung für die Verknüpfung nie zweimal ausgezahlt wird. Ihre Discord-ID und die Token werden gelöscht.</value></data>
-  <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Ich habe verstanden, alles löschen</value></data>
+  <data name="Restore.Delete.Text" xml:space="preserve"><value>Dadurch wird Ihr Konto auf diesem Server gelöscht: Ihr Name, Ihre Spieldaten, Ihre Backup-Zips und Ihre Bilder.</value></data>
+  <data name="Restore.Delete.SignedOut" xml:space="preserve"><value>Sie werden abgemeldet. Das lässt sich nicht rückgängig machen.</value></data>
+  <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Ich habe verstanden, meine Daten löschen</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Meine Daten löschen</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Die Daten konnten nicht gelöscht werden. Bitte versuchen Sie es erneut.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Ihr Konto ist geschlossen</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Ihre Daten werden gelöscht. Sobald das erledigt ist, können Sie sich neu registrieren.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Ihr Konto und alles, was Sie auf diesem Server getan haben (Jagden, Trophäen, Lodges, Geld, Fotos), werden endgültig gelöscht.&#10;Das kann nicht rückgängig gemacht werden.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Altes Profil übernehmen</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Ihr alter Jägername</value></data>
@@ -1668,21 +1671,31 @@
   <data name="Claim.State.rejected" xml:space="preserve"><value>Ihre Anfrage für {0} (gestellt am {1}) wurde abgelehnt.</value></data>
   <data name="Claim.Result.restored" xml:space="preserve"><value>Ihr altes Profil ist wiederhergestellt.</value></data>
   <data name="Claim.Result.review" xml:space="preserve"><value>Ein Operator prüft diese Anfrage; Sie erhalten eine Nachricht im Posteingang.</value></data>
+  <data name="Page.Updated" xml:space="preserve"><value>Zuletzt aktualisiert: {0}</value></data>
   <data name="Data.Title" xml:space="preserve"><value>Ihre Daten</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>Was dieser Server über Sie speichert und wie Sie es loswerden.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Was gespeichert wird</value></data>
-  <data name="Data.Stored.Text" xml:space="preserve"><value>Ihr Konto und Ihre Spieldaten (Jagden, Punkte, Nachrichten), Ihre Bilder (und die Kopien davon mit Ihrer Erlegungskarte für Freigabelinks, die mit dem Bild aus unserem Speicher gelöscht werden; Vorschauen, die andere Seiten zwischengespeichert haben, laufen dort von selbst ab), die Backup-Zips und Problemberichte, die Sie senden, Ihre Discord-ID, wenn Sie sie verknüpfen, und Verbindungsdaten. Andere Jäger sehen Ihren Handle, Ihre Jagden, Punkte und Bilder.</value></data>
-  <data name="Data.Stored.Hang" xml:space="preserve"><value>Wenn das Spiel einfriert, kann ein Problembericht auch einen kleinen Speicherauszug enthalten: die im Spiel geladenen Programmdateien (Name, Version, Größe, Prüfsumme, Zeitstempel, Ort im Speicher sowie Name und ID ihrer Symboldatei), die Threads des Spiels und an welcher Stelle im Programm jeder war, Ihren Prozessor und Ihre Windows-Version sowie einige Zahlen aus dem Speicher des Spiels. Er ist so gemacht, dass Ihre Texte, Namen und Passwörter nicht darin stehen. Problemberichte werden nach 30 Tagen gelöscht; solange ein Konto gesperrt oder unter Beobachtung (Hold) ist, werden seine Berichte länger aufbewahrt.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>Ihre Steam-ID, Ihr Jägername, Ihre Spieldaten (Jagden, Punkte, Nachrichten, Freunde), Ihre Bilder, die Backup-Zips und Problemberichte, die Sie senden, und Ihre Discord-ID, wenn Sie sie verknüpfen. Außerdem Verbindungsdaten: Ihre IP-Adresse, Ihr Land und der Browser oder PC, mit dem Sie sich anmelden.</value></data>
+  <data name="Data.Stored.Others" xml:space="preserve"><value>Andere angemeldete Jäger können Ihren Namen, Ihre Jagden, Punkte und Bilder sehen. Ihren Avatar und die Bilder, die Sie per Link teilen, kann jeder öffnen. Besondere Trophäen werden auf unserem Discord-Server veröffentlicht; das können Sie in den Einstellungen Ihrer Erlegungskarte abschalten. Bei einer Mehrspieler-Jagd können die Spiele der Spieler gegenseitig ihre IP-Adressen sehen.</value></data>
+  <data name="Data.Stored.Report" xml:space="preserve"><value>Ein Problembericht enthält Protokolle und Angaben zu Ihrem PC. Nach einem Absturz kann er auch einen Teil des Spielspeichers enthalten, der private Daten wie Ihre Anmeldung enthalten kann. Automatische Berichte können Sie im Launcher abschalten. Das Spiel sendet uns auch eigene Absturzberichte. Der Schalter für automatische Berichte hält diese nicht auf. Berichte werden nach 30 Tagen gelöscht; solange ein Konto gesperrt oder unter Beobachtung ist, werden sie länger aufbewahrt.</value></data>
+  <data name="Data.Stored.Archive" xml:space="preserve"><value>Wir führen außerdem ein Archiv öffentlicher Profile aus dem Originalspiel, damit Spieler ihr altes Profil beanspruchen können.</value></data>
+  <data name="Data.Stored.Cookies" xml:space="preserve"><value>Cookies halten Sie angemeldet und merken sich Ihre Einstellungen. Zum Tracking verwenden wir keine.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Ihre Daten löschen</value></data>
-  <data name="Data.Delete.Text" xml:space="preserve"><value>Melden Sie sich an, öffnen Sie „Ihr Backup wiederherstellen“ und wählen Sie „Meine Daten löschen“. Das löscht Ihr Konto, Ihre Spieldaten, Bilder und Zips, und Sie werden abgemeldet. Einige Einträge bleiben kurz oder aus Sicherheitsgründen (zum Beispiel eine Sperre), und Ihre Daten verlassen unsere Backups, wenn alte gelöscht werden.</value></data>
+  <data name="Data.Delete.Text" xml:space="preserve"><value>Melden Sie sich an, öffnen Sie „Ihr Backup wiederherstellen“ und wählen Sie „Meine Daten löschen“.</value></data>
+  <data name="Data.Delete.Records" xml:space="preserve"><value>Einige Einträge bleiben erhalten: Ihre Steam-ID für 24 Stunden oder dauerhaft, wenn Sie jemals einen Empfehlungscode eingegeben haben; Vermerke ohne Ihren Namen, damit keine Belohnung zweimal ausgezahlt wird; Sicherheitseinträge; Serverprotokolle mit Ihrem Namen, bis zu 30 Tage lang; und Warnmeldungen auf Discord mit Ihrem Namen und Ihrer Steam-ID, bis der Betreiber sie löscht. Ein Bild, das Sie vom Tier eines anderen Spielers aufgenommen haben, bleibt bei diesem Spieler, ohne Ihren Namen. Die Daten eines gesperrten oder beobachteten Kontos können als Beweismittel aufbewahrt werden, ausschließlich für den Betreiber. Sicherungskopien und Testkopien enthalten Ihre Daten noch, bis sie ersetzt oder gelöscht werden.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Nutzungsbedingungen</value></data>
   <data name="Terms.Intro" xml:space="preserve"><value>Hunter Resurgence ist ein kostenloses, inoffizielles Fanprojekt. Es steht in keiner Verbindung zum Herausgeber des Spiels.</value></data>
   <data name="Terms.AsIs" xml:space="preserve"><value>Der Dienst wird so bereitgestellt, wie er ist, ohne Garantie, dass er funktioniert, verfügbar bleibt oder Ihre Daten behält.</value></data>
-  <data name="Terms.Change" xml:space="preserve"><value>Der Dienst und seine Konten können sich jederzeit ändern oder eingestellt werden.</value></data>
+  <data name="Terms.Change" xml:space="preserve"><value>Der Dienst, seine Konten und diese Bedingungen können sich jederzeit ändern oder enden. Änderungen dieser Bedingungen geben wir in den Nachrichten bekannt.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Verhaltensregeln</value></data>
   <data name="Terms.Conduct.Text" xml:space="preserve"><value>Belästigen oder beleidigen Sie keine anderen Jäger, nutzen Sie nicht das Konto einer anderen Person und lassen Sie niemand anderen Ihr Konto nutzen (dazu gehört, Ihre Anmeldedaten, Cookies oder Tokens weiterzugeben), übernehmen Sie kein fremdes archiviertes Profil und laden Sie kein fremdes Backup hoch, und greifen Sie den Dienst nicht an und überlasten Sie ihn nicht.</value></data>
-  <data name="Terms.Cheats" xml:space="preserve"><value>Verwenden Sie keine Cheats, keine Speicherbearbeitung und keine veränderten Spieldateien.</value></data>
-  <data name="Terms.Suspend" xml:space="preserve"><value>Der Betreiber kann alle beteiligten Konten vorübergehend oder dauerhaft sperren, wenn gegen diese Regeln verstoßen wird.</value></data>
+  <data name="Terms.Cheats" xml:space="preserve"><value>Verwenden Sie keine Cheats, keine Speicherbearbeitung und keine veränderten Spieldateien. Die Änderungen, die unser eigener Launcher vornimmt, sind erlaubt.</value></data>
+  <data name="Terms.Suspend" xml:space="preserve"><value>Der Betreiber kann alle beteiligten Konten vorübergehend oder dauerhaft sperren, wenn gegen diese Regeln verstoßen wird. Wenn Sie meinen, dass das ein Irrtum war, schreiben Sie uns auf Discord oder an die Kontaktadresse.</value></data>
+  <data name="Terms.Trade" xml:space="preserve"><value>Verkaufen oder kaufen Sie keine Konten oder Spielgeld.</value></data>
+  <data name="Terms.Abuse" xml:space="preserve"><value>Nutzen Sie keine Fehler oder Empfehlungsbelohnungen aus. Melden Sie Fehler stattdessen.</value></data>
+  <data name="Terms.Offensive" xml:space="preserve"><value>Verwenden Sie keine anstößigen Namen oder Bilder.</value></data>
+  <data name="Terms.Money" xml:space="preserve"><value>Em$ und gm$ sind Spielgeld. Sie haben keinen echten Wert und können nicht ausgezahlt werden. Mit einer Spende kauft man nichts.</value></data>
+  <data name="Terms.Uploads" xml:space="preserve"><value>Namen und Bilder, die Sie hochladen, bleiben Ihre. Wir dürfen sie auf der Website, im Launcher, im Spiel und auf unserem Discord-Server zeigen.</value></data>
   <data name="Terms.Game" xml:space="preserve"><value>Das Spiel selbst bleibt unter seiner eigenen Lizenz; diese Bedingungen ändern daran nichts.</value></data>
   <data name="Terms.Data" xml:space="preserve"><value>Wie mit Ihren Daten umgegangen wird, steht auf der Seite {0}.</value></data>
   <data name="Data.Who.Title" xml:space="preserve"><value>Wer diesen Dienst betreibt</value></data>
@@ -1690,12 +1703,9 @@
   <data name="Data.Why.Title" xml:space="preserve"><value>Warum es gespeichert wird</value></data>
   <data name="Data.Why.Text" xml:space="preserve"><value>Um den Spielserver und die Website zu betreiben und sicher zu halten. Nichts wird verkauft oder für Werbung genutzt.</value></data>
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Wer uns hilft</value></data>
-  <data name="Data.Helpers.Text" xml:space="preserve"><value>Unsere Anbieter für Hosting, Netzwerk, Speicher und Fehlerverfolgung. Sie verarbeiten die Daten nur für uns.</value></data>
+  <data name="Data.Helpers.Text" xml:space="preserve"><value>Unsere Anbieter für Hosting, Netzwerk, Speicher und Fehlererfassung. Steam meldet Sie an. Discord erhält die dort veröffentlichten Trophäen und die Warnmeldungen an den Betreiber. Wenn Sie Discord verknüpfen, erhält es außerdem Ihren Jägernamen, Ihren HunterScore und Ihre Rollen.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Wie lange es gespeichert wird</value></data>
-  <data name="Data.Keep.Text" xml:space="preserve"><value>Bis Sie sie löschen. Verbindungs-, Sicherheits- und Fehlerdaten verschwinden automatisch nach einigen Wochen, spätestens nach drei Monaten, es sei denn, sie werden aus Sicherheitsgründen aufbewahrt (zum Beispiel bei einer Sperre).</value></data>
-  <data name="Data.Keep.Holds" xml:space="preserve"><value>Der Betreiber kann zu einer Steam-ID einen Sicherheitseintrag führen: eine Sperre oder eine Beobachtung (Hold), mit der ein Konto auf Missbrauch beobachtet wird, ohne es zu sperren. Ein Beobachtungseintrag besteht aus der Steam-ID, dem Zeitpunkt, dem Grund des Betreibers und dessen datierten Notizen; er bleibt, bis der Betreiber ihn aufhebt, und bleibt auch bestehen, wenn das Konto gelöscht wird. Für ein beobachtetes Konto erhält der private Alarmkanal des Betreibers eine Zeile mit dem Konto und seinem Namen für jede Anmeldung, jeden Spielstart und jede Profilsuche (mit Zeitpunkt und IP-Adresse), für jeden Antrag auf Umbenennung (mit dem neuen Namen), für eine Anfrage zu einem archivierten Profil, die auf den Betreiber wartet (mit Name, ID und Punktzahl dieses Profils, einem Link zum Steam-Profil, der Angabe, ob eine Sicherung wiederhergestellt wurde, und den Datumsangaben einer früheren Sperre, die aufgehoben wurde), und nach jeder Pirsch, und erneut, wenn diese Pirsch nach ihrer Zeile weitergeht (mit dem Revier, der Nummer, dem Endzeitpunkt und der Dauer der Pirsch, den getöteten und den erlegten Tieren, den ausgezahlten gm$, der besten Trophäe und Hinweisen auf ungewöhnliche Werte, die aus dem Vergleich der Pirsch mit den Pirschen anderer Spieler und daraus entstehen, wo und wann geschossen wurde). Wird ein beobachtetes oder gesperrtes Konto gelöscht oder schlägt seine Löschung fehl, erhält der private Alarmkanal des Betreibers eine Zeile mit der Nummer des Kontos. Keine dieser Nachrichten wird nach 14 oder 30 Tagen gelöscht: sie bleiben, bis der Betreiber sie löscht. Abweichend von dem oben Gesagten bewahrt der Betreiber ein Archiv der Daten eines solchen Kontos, einschließlich seiner Bilder, Backup-Zips und verknüpften Discord-ID, als Beweis auf, bis der Betreiber es löscht, auch nachdem eine Beobachtung aufgehoben wurde.</value></data>
-  <data name="Data.Keep.Bounty" xml:space="preserve"><value>Wenn einer Ihrer Fehlerberichte belohnt wurde, bewahren wir eine unlesbare Markierung dieses Berichts auf, damit er nicht zweimal belohnt werden kann. Die Markierung enthält weder Konto noch Namen noch Betrag, und ohne den geheimen Schlüssel des Servers lässt sich der Bericht aus ihr nicht wiederherstellen.</value></data>
-  <data name="Data.Keep.Terms" xml:space="preserve"><value>Daten, die zur Bearbeitung eines Verstoßes gegen die Nutzungsbedingungen nötig sind, können nach einer Löschung aufbewahrt werden, ausschließlich für den Betreiber.</value></data>
+  <data name="Data.Keep.Text" xml:space="preserve"><value>Bis Sie sie löschen. IP-Adressen, Anmeldedaten und Fehlerdaten werden automatisch gelöscht, spätestens drei Monate nach ihrer letzten Verwendung, sofern sie nicht aus Sicherheitsgründen aufbewahrt werden (zum Beispiel bei einer Sperre). Warnmeldungen löscht der Betreiber von Hand.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Ihr Browser ist geöffnet. Melden Sie sich dort mit Steam an.</value></data>
   <data name="Signin.LinkCopy" xml:space="preserve"><value>Der Browser hat sich nicht geöffnet? Kopieren Sie diese Adresse in Ihren Browser.</value></data>
   <data name="Signin.LinkNotOpened" xml:space="preserve"><value>Ihr Browser konnte nicht geöffnet werden: Kopieren Sie diese Adresse in Ihren Browser.</value></data>
@@ -1781,11 +1791,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Dieses Steam-Konto ist gesperrt und kann sich nicht anmelden.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Dieses Formular stammt nicht von diesem Server.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Diese Anmeldung wurde schon bestätigt.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Ihr Konto wird gerade gelöscht. Sobald das erledigt ist, können Sie sich neu registrieren. Versuchen Sie es später noch einmal.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Dieses Konto ist eingefroren. Melden Sie sich bei uns auf Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Verknüpft</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Ihr Discord-Konto ist mit Ihrem Jäger verknüpft und Sie haben 5000 gm$ und 250 em$ erhalten. Ihre Rollen auf dem Discord-Server folgen Ihrem HunterScore.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Ihr Discord-Konto ist mit Ihrem Jäger verknüpft. Die 5000 gm$ und 250 em$ für die Verknüpfung haben Sie schon erhalten, es gibt also keine neue Belohnung. Ihre Rollen auf dem Discord-Server folgen Ihrem HunterScore.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Dieses Discord-Konto ist mit einem anderen Jäger verknüpft. Ein Discord-Konto kann nur mit einem Jäger verknüpft werden.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Dieses Discord-Konto ist noch mit einem Konto verknüpft, das gerade gelöscht wird. Versuchen Sie es später noch einmal.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Ihr Jäger ist bereits mit einem anderen Discord-Konto verknüpft. Ein Jäger kann nur mit einem Discord-Konto verknüpft werden.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Die Verknüpfung hat nicht geklappt. Gehen Sie zurück zu Discord und versuchen Sie es erneut.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Ihre Rolle auf Discord: {0}</value></data>
@@ -1817,11 +1829,12 @@
   <data name="Report.Offer" xml:space="preserve"><value>Ist etwas schiefgelaufen? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Problemberichte senden?</value></data>
   <data name="Report.ConsentIntro" xml:space="preserve"><value>Wenn das Spiel nicht startet, kann der Launcher uns sein eigenes Log, die Logs des Spiels, Windows-Absturzereignisse des Spiels, des Launchers und von WebView2 und den letzten Absturzspeicherauszug des Spiels schicken, damit wir es beheben können. War das Spiel eingefroren, kann er auch einen kleinen Speicherauszug des Spiels schicken.</value></data>
+  <data name="Report.Dump" xml:space="preserve"><value>Ein Absturzabbild kann private Daten enthalten, etwa Ihre Anmeldung.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Dateien anzeigen</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Automatisch senden</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Jedes Mal fragen</value></data>
   <data name="Report.NoticeTitle" xml:space="preserve"><value>Neu in automatischen Problemberichten</value></data>
-  <data name="Report.NoticeText" xml:space="preserve"><value>Sie lassen den Launcher Problemberichte selbst senden. Neu: Wenn das Spiel eingefroren ist, enthält ein solcher Bericht jetzt auch einen kleinen Speicherauszug des Spiels. Er zeigt unter anderem, welche Teile des Spiels liefen, und die Namen der darin geladenen Programmdateien. Er ist so gemacht, dass Ihre Texte, Namen und Passwörter nicht darin stehen. Die Seite „{0}“ nennt alles, was er enthält, und wie lange er aufbewahrt wird.</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Sie lassen den Launcher Problemberichte selbst senden. Neu: Wenn das Spiel eingefroren ist, enthält ein solcher Bericht jetzt auch einen kleinen Speicherauszug des Spiels. Er zeigt unter anderem, welche Teile des Spiels liefen, und die Namen der darin geladenen Programmdateien. Er ist so gemacht, dass Ihre Texte, Namen und Passwörter nicht darin stehen. Wie lange Berichte aufbewahrt werden, steht auf der Seite „{0}“.</value></data>
   <data name="Report.NoticeWith" xml:space="preserve"><value>Auch senden</value></data>
   <data name="Report.NoticeWithout" xml:space="preserve"><value>Berichte ohne ihn senden</value></data>
   <data name="Report.NoticeOff" xml:space="preserve"><value>Automatische Berichte beenden</value></data>
@@ -2098,6 +2111,7 @@ Aus: der Launcher startet es direkt.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Auffüllen für {0} em$ +{1} ({2} {3} kaufen für {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Auffüllen für {0} gm$ +{1} ({2} {3} kaufen für {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Die Futterstelle konnte nicht aufgefüllt werden. Versuchen Sie es erneut.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Der Preis hat sich geändert. Prüfen Sie den neuen Preis und füllen Sie erneut auf.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Aktiv</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inaktiv</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Strafe</value></data>

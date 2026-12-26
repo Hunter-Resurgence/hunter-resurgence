@@ -4,6 +4,8 @@ use crate::game::{Game, Outcome, check_all, h, rel};
 /// into the hands, with a sight fitted in the same inventory visit, is only ever told to show, so both sights stay.
 /// Points the call that hands the player the weapon after an inventory move at a small function that hides a weapon first, then jumps to the game's own function, which shows it and
 /// decides each part. An item that is no weapon, an empty hand and every other case go to the game's function unchanged. Nothing is written unless every check passed.
+/// This also mounts what a swap without an extra sight left as an empty mount until the weapon was put away and taken out. Where the data allow a weapon's own sight beside an extra one, both stay.
+/// On the ground the double sight shows only once the game has the sight loaded.
 pub struct BuiltInSight {
     /// Offset from the image base of the call that wields after an inventory move, pointed at the function.
     pub site: u32,

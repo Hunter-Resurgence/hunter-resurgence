@@ -4,6 +4,8 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// The fix asks, for a weapon with rounds and no ammunition item, whether the game counts ammunition here; if so it sets the loaded rounds to 0, and the game takes its own way for an empty weapon (the empty click, which crossbows do not have; the weapon has to be reloaded). It asks in two places. First at the start of the trigger step: with 0 rounds that step answers "not fired", so no animal reacts to a shot and no "fired at" report is made. Then again in the firing function, one update later: the barrel group or the slot can have changed in between.
 /// The game does not count ammunition in a practice zone or in a training mission with unlimited ammunition: there the shot goes on as before. After the last round the game moves the ammunition item to the lodge, also in those places; a third routine leaves that move out when there is no item.
 /// Every place is checked before anything is written; on any other exe or any other value nothing is written.
+/// Such a weapon was only produced with a rifle: a longbow and a crossbow lose their round when moved. A barrel group switched in the same instant as the trigger pull is not the one that was asked about:
+/// the shot can then fire without the "fired at" report, or be reported with nothing fired; the game closes in neither case.
 #[derive(Debug, Clone, Copy)]
 pub struct EmptyAmmo {
     /// The start of the trigger step, whose first six bytes the first routine takes over (the weapon is in eax).

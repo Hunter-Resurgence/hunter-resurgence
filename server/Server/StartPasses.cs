@@ -1,5 +1,6 @@
 // The passes of the server's start that read every account (the hunterscore recount and the missions check) run only when something they read changed, and after the server listens (#1308).
 // A server update that changed none of it left the server without an answer for the 100 seconds or more they take, long enough for the game to give up the hunts.
+// On live data loading took 12 s and the passes 118 s, and the game gives up a hunt's connection after about 90 s: hence they run after the listen.
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -15,6 +16,7 @@ public sealed partial class State
 public static class StartPasses
 {
     /// <summary>The file in the data folder that holds the stamp of the last start whose passes ran to the end. A database copy put back by hand (docs/deploy.md, "Backups") or a server image from before #1308 run on the data (docs/deploy.md, "Rollback") needs it deleted.</summary>
+    // Why delete it then: such an image runs its own passes at every start and never writes this file, so the stamp still names the build before it and the next deploy would skip the passes.
     public const string StampFile = "passes.stamp";
 
     static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16];
@@ -48,6 +50,35 @@ public static class StartPasses
         Console.WriteLine("start passes: something they read changed: the hunterscore recount and the missions check run now, the server answers meanwhile");
         Run(state, dataDir, stamp);
         return true;
+    }
+
+    /// <summary>The work of a start that runs after the server listens: the lodge backfill (`lodges`: a community server whose one-time ownership limits pass has run; before it, the start backfills before the
+    /// ports open, in the old order) and then the passes. Each is reported on its own and never stops the server; what one did not finish the next start does.</summary>
+    public static void AfterListening(State state, string dataDir, JsonObject cfg, bool lodges, StartLog? log = null)
+    {
+        try
+        {
+            if (lodges)
+                try
+                {
+                    var since = System.Diagnostics.Stopwatch.GetTimestamp();
+                    state.BackfillLodges();
+                    log?.After("lodge backfill", since);
+                }
+                catch (Exception e)
+                {
+                    Console.WriteLine($"start passes: stopped, the lodge backfill runs again at the next start: {e}");  // the log review looks for this line
+                    Resurgence.ErrorReports.Capture(e, "lodge backfill");
+                }
+            RunIfChanged(state, dataDir, cfg);
+        }
+        catch (Exception e)
+        {
+            // the deploy's health check only sees the port open: a pass that fails at every start stays green, and this log line is the only sign
+            Console.WriteLine($"start passes: stopped, they run again at the next start: {e}");  // the log review looks for this line
+            Resurgence.ErrorReports.Capture(e, "start passes");
+        }
+        finally { state.LiveReferrals = true; }  // the passes never pay a referral reward themselves (Referrals.cs); a recruit's change meanwhile settles at his next one
     }
 
     /// <summary>Runs one account's step again when another writer held the lock past the busy timeout (`database is locked`, #2055), so a pass does not stop for good on it; what the step committed before stays.</summary>

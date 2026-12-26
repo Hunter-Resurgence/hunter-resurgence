@@ -7,7 +7,7 @@
 }
 
 @code {
-    /// <summary>One of the fixed reasons of the server's redirect (expired, link, app, steam, banned, locked, form, confirmed); any other is "expired".</summary>
+    /// <summary>One of the fixed reasons of the server's redirect (expired, link, app, steam, banned, locked, deleting, form, confirmed); any other is "expired".</summary>
     [Parameter] public string? Reason { get; set; }
 
     string Key => Reason switch
@@ -17,6 +17,7 @@
         "steam" => "SignInPage.Problem.Steam",
         "banned" => "SignInPage.Problem.Banned",
         "locked" => "Account.Locked",
+        "deleting" => "SignInPage.Problem.Deleting",
         "form" => "SignInPage.Problem.Form",
         "confirmed" => "SignInPage.Problem.Confirmed",
         _ => "SignInPage.Problem.Expired",

@@ -1,6 +1,7 @@
 // The content packages on the website's host (docs/server.md#content-packages): the signed list the operator made offline and the package files it names, served as they lie in
 // `<data_dir>/content/`. The launcher on a player's PC reads them, so the reverse proxy routes /content here (docs/deploy.md). The server never signs and never reads the list:
 // the launcher checks the signature and every file's SHA-256. With `content_sign_in` only a signed-in player gets them. Every read is counted (ContentCounts.cs). Online only.
+// The list is signed offline and the server has no key, on purpose: a stolen server cannot make a launcher accept a file. Never move the key or the signing onto the server.
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using static Resurgence.Server.Replay;
@@ -20,6 +21,7 @@ public static partial class ContentApi
     public static partial Regex PackageFile();
 
     /// <summary>Is `content_sign_in` on (read at each request).</summary>
+    // Operator: switch `content_sign_in` on only when nearly all players have a launcher that sends the session with the content requests: older released launchers send none and get no content.
     public static bool SignInRequired(Game game) => (bool?)game.Cfg["content_sign_in"] == true;
 
     /// <summary>Is the request for one of the three routes while the setting is on: the session guard also covers these routes then.</summary>
@@ -41,6 +43,7 @@ public static partial class ContentApi
             var banned = false;
             var signedIn = cookie is not null && state.Store.FindWebSession(cookie, out banned) is not null;
             var required = SignInRequired(game);
+            // `private, no-store` on every answer: else a shared cache (the CDN) would keep an answer meant for a signed-in player and hand it to everyone
             if (required) ctx.Response.Headers.CacheControl = "private, no-store";
             var path = name is null ? null : System.IO.Path.Combine(folder.Path, name);
             var exists = path is not null && File.Exists(path);

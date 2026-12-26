@@ -6,6 +6,9 @@ use crate::patches::wide_view::WideView;
 /// a page of the game's memory, which divides the picture's width by its height and stores that instead. Where the game's shape is within 1 % of the real one (16:9 and 4:3 pictures, 1366x768 and the like) the
 /// game's own value is stored, bit for bit, and so it is for a size of 0. Applied only when `wide_view` is in the game: with the real shape and without it, a 32:9 picture loses every point in it. The fix asks the
 /// game's memory for that, so it holds whatever kept `wide_view` out. Every place is checked before anything is written.
+/// The costs: scope and binocular overlays stay oval wider than 16:9, and at 21:9 and 32:9 the reticle's side marks no longer fit (the centre and vertical marks do). Past a cone the game makes for 16:9, lamp light, haze,
+/// cloud puffs and small animals can be missing near the side edges; widening it was left out, as no missing haze was seen. A 16:10 resolution in Fullscreen that a 16:9 monitor stretches to the whole panel
+/// was right and becomes about 11 % too wide (5:4: 42 % instead of 33 %), as after Alt+Tab; with black bars the patch is right.
 pub struct ScreenRatio {
     /// The offset of the instruction that stores the start's shape.
     pub site: u32,

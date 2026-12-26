@@ -14,7 +14,8 @@ namespace Resurgence.Server;
 /// Memory: the names of at most <see cref="MaxAccounts"/> accounts, by account, not by name: with every account listed the lists hold every name in the bucket (195,000 in 2026-12, about 25 to 40 MB, growing with the automatic shots). ponytail: the cap is above the live accounts
 /// (about 1,500 in 2026-12), but past it a traffic that cycles through every account clears every list again and again, a full listing (Class A) per request instead of the one read it saved: an LRU, or a higher cap, when accounts near it.
 /// ponytail: two overlapping calls to one name of one account in this process (a delete and a re-create) can leave the list wrong until the next miss lists again; the writers of one account hold `State.PhotoLock`.
-/// Only <see cref="Has"/> and <see cref="Names"/> use the list: every other read goes to the store as it always did.</summary>
+/// Only <see cref="Has"/> and <see cref="Names"/> use the list: every other read goes to the store as it always did.
+/// Unknown names are refused here because no Cloudflare rate rule protects the open picture routes (the free plan has one rule, used for the whole site); the account-wide billing alert (docs/deploy.md, picture storage) tells of a flood.</summary>
 public sealed class KnownNamesPhotoStore(IPhotoStore inner, Func<long>? ticks = null) : IPhotoStore
 {
     const int MaxAccounts = 4096;

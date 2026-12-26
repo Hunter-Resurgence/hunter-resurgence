@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Selg</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Selge {0} tilbake til butikken for {1} {2}? Gjenstanden fjernes fra inventaret ditt. Dette kan ikke angres.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Gjenstanden kunne ikke selges tilbake. Prøv igjen.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Prisen er endret. Sjekk det nye beløpet og selg på nytt.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Du er på jakt: ingenting kan selges tilbake før du forlater jakten, fordi spillet holder inventaret ditt. Forlat jakten og last siden på nytt.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Logg ut</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Din HunterScore</value></data>
@@ -674,15 +675,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>Du må fullføre følgende oppdrag for å låse opp {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Reservat</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Belønninger</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Inaktiv</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Fullført</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Aktiv</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Fortsetter den siste brutte rekken din.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Fortsetter den brutte rekken din.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Du har: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Ingenting å gjenoppta</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>AKTIVER</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Rekken din er brutt. Trykk AKTIVER for å starte en ny, eller KJØP/BRUK Gjenoppta rekke for å fortsette den forrige.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Daglige oppdrag forblir inaktive til du velger å aktivere eller gjenoppta en rekke.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Rekken din ble brutt, og en ny er i gang. Du kan gjenoppta den gamle til og med {0} (UTC).</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Aktiveringen er fullført!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Nyt tjenesten din!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Aktiver alle</value></data>
@@ -865,6 +864,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Kjøpet er fullført!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Nyt {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Uff da.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Prisen er endret. Sjekk den nye prisen og kjøp på nytt.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Denne gjenstanden selges ikke lenger.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Lukk</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Du sparer</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Min lommebok</value></data>
@@ -1481,7 +1482,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Hver dag får hver spiller et nytt daglig oppdrag å fullføre. Ulike spillere får ulike daglige oppdrag (heretter DO).</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Når du fullfører et DO, øker DO-rekken din med 1. En {0}rekke{1} er en serie fullførte DO-er på rad.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Hvis du hopper over eller ikke fullfører et DO, «bryter du rekken din», og du er tilbake på dag én.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Hvis du bryter rekken din, blir daglige oppdrag inaktive til du enten aktiverer dem for å starte en ny rekke eller gjenopptar den forrige. En brutt rekke kan gjenopprettes med tjenesten {0}Gjenoppta rekke{1} i butikken, slik at du fortsetter fra det siste fullførte daglige oppdraget ditt.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Hvis du bryter rekken din, starter en ny av seg selv. I 14 dager kan du fortsatt hente tilbake den brutte med tjenesten {0}Gjenoppta rekke{1} i butikken: den fortsetter fra det siste fullførte daglige oppdraget ditt, og dagene fra den nye rekken legges til.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Rekkebeskyttelse</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>Én gang hver 14. dag bryter ikke ett hoppet over DO rekken din: dagen regnes som beskyttet, gir ingen belønning og telles ikke som fullført, og rekken din fortsetter med neste dag. To tapte dager på rad, eller en ny tapt dag innen 14 dager etter en beskyttet, bryter rekken din som beskrevet ovenfor. Siden Daglige oppdrag viser om beskyttelsen din er klar, og hvis ikke, fra hvilken dato.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Vanskelighetsgrader</value></data>
@@ -1534,9 +1535,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Unikt trofé ({0} vanskelige DO-er)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Unikt trofé (1 år)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Som navnet antyder, lar denne tjenesten deg gjenoppta rekken i DO-ene dine. Hvis du for eksempel har en lang rekke fullførte DO-er og så går glipp av et DO eller ikke klarer det, kan du bruke denne tjenesten til å gjenoppta rekken og fortsette fra ditt siste fullførte DO.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Det fine er at det ikke spiller noen rolle hvor lang tid som har gått siden du brøt rekken din. Du kan alltid gjenoppta den, selv om du for eksempel brøt den for et år siden.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Du har 14 dager fra den dagen den nye rekken starter, den dagen medregnet; deretter er den brutte rekken borte. Hvis den nye rekken også brytes innen den tiden, er det den lengste av de to brutte rekkene du kan gjenoppta.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Tjenesten kan kjøpes på forhånd og aktiveres når du trenger den. Det er ingen grense for hvor mange av disse kortene du kan kjøpe eller eie.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Du kan kjøpe tjenesten direkte på DO-siden: så snart du bryter rekken din, dukker det opp en knapp til venstre for «Dag 1»-DO-et ditt som ber deg kjøpe den (eller bruke den, hvis du allerede eier minst én).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Du kan kjøpe tjenesten direkte på DO-siden: knappen til venstre for det første DO-et i raden ber deg kjøpe den (eller bruke den, hvis du allerede eier minst én).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Alternativt kan du kjøpe den i {0}butikken{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Når du har kjøpt den, kan du bruke tjenesten direkte på DO-siden:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Slik spiller du på Hunter Resurgence</value></data>
@@ -1643,11 +1644,13 @@
   <data name="Restore.Next.claimRejected" xml:space="preserve"><value>Du kan bare kreve én profil. Har du en zip-fil med sikkerhetskopi, last den opp i stedet.</value></data>
   <data name="Restore.Next.empty" xml:space="preserve"><value>Velg zip-filen med sikkerhetskopien og last den opp.</value></data>
   <data name="Restore.Delete.Title" xml:space="preserve"><value>Slett dataene mine</value></data>
-  <data name="Restore.Delete.Text" xml:space="preserve"><value>Dette sletter kontoen din på denne serveren og alt som er lagret med den: navnet ditt, spilldataene dine, de lagrede zip-filene med sikkerhetskopier og bildene dine. Bare Steam-ID-en din og tidspunktet for slettingen blir værende i 24 timer, slik at en ny konto ikke straks kan overta en gammel profil; hvis operatøren fører en sikkerhetspost på Steam-ID-en din (en utestengelse, en overvåking eller en låsing), blir også posten værende. Du blir logget ut, og innloggingen i launcheren slutter å fungere. Det kan ikke angres.</value></data>
-  <data name="Restore.Delete.Discord" xml:space="preserve"><value>Hvis du har koblet til Discord, blir det én ting til igjen: en nøklet hash av Discord-iden din, uten konto, navn eller dato, slik at belønningen for å koble til aldri utbetales to ganger. Discord-iden din og tokenene slettes.</value></data>
-  <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Jeg forstår, slett alt</value></data>
+  <data name="Restore.Delete.Text" xml:space="preserve"><value>Dette sletter kontoen din på denne serveren: navnet ditt, spilldataene dine, sikkerhetskopi-zipene og bildene dine.</value></data>
+  <data name="Restore.Delete.SignedOut" xml:space="preserve"><value>Du blir logget ut. Det kan ikke angres.</value></data>
+  <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Jeg forstår, slett dataene mine</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Slett dataene mine</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Dataene kunne ikke slettes. Prøv igjen.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Kontoen din er stengt</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Dataene dine blir slettet. Når det er gjort, kan du registrere deg på nytt.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Kontoen din og alt du har gjort på denne serveren (jakter, trofeer, jakthytter, penger, bilder) slettes for godt.&#10;Det kan ikke angres.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Krev din gamle profil</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Ditt gamle jegernavn</value></data>
@@ -1668,21 +1671,31 @@
   <data name="Claim.State.rejected" xml:space="preserve"><value>Kravet ditt for {0} (sendt {1}) ble avvist.</value></data>
   <data name="Claim.Result.restored" xml:space="preserve"><value>Din gamle profil er gjenopprettet.</value></data>
   <data name="Claim.Result.review" xml:space="preserve"><value>En operatør sjekker kravet; du får en melding i innboksen.</value></data>
+  <data name="Page.Updated" xml:space="preserve"><value>Sist oppdatert: {0}</value></data>
   <data name="Data.Title" xml:space="preserve"><value>Dine data</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>Hva denne serveren lagrer om deg, og hvordan du kan bli kvitt det.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Hva som lagres</value></data>
-  <data name="Data.Stored.Text" xml:space="preserve"><value>Kontoen din og spilldataene dine (jakter, poeng, meldinger), bildene dine (og kopier av dem med fellingskortet ditt til delingslenker, slettet fra lagringen vår sammen med bildet; forhåndsvisninger som andre nettsteder har bufret, utløper der av seg selv), sikkerhetskopi-zipene og problemrapportene du sender, Discord-ID-en din hvis du knytter den til, og tilkoblingsdata. Andre jegere ser brukernavnet, jaktene, poengene og bildene dine.</value></data>
-  <data name="Data.Stored.Hang" xml:space="preserve"><value>Hvis spillet fryser, kan en feilrapport også inneholde en liten teknisk opptegnelse: programfilene som var lastet inn i spillet (navn, versjon, størrelse, sjekksum, datostempel, plass i minnet og navn og ID på symbolfilen), spillets tråder og hvor i programmet hver av dem var, prosessoren og Windows-versjonen din og noen tall fra spillets minne. Den er laget for å utelate tekstene, navnene og passordene dine. Feilrapporter slettes etter 30 dager; så lenge en konto er utestengt eller under overvåking (hold), lagres rapportene lenger.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>Steam-ID-en din, jegernavnet ditt, spilldataene dine (jakter, poeng, meldinger, venner), bildene dine, sikkerhetskopi-zipene og problemrapportene du sender, og Discord-ID-en din hvis du knytter den til. Også tilkoblingsdata: IP-adressen din, landet ditt og nettleseren eller PC-en du logger inn med.</value></data>
+  <data name="Data.Stored.Others" xml:space="preserve"><value>Andre innloggede jegere kan se navnet ditt, jaktene, poengene og bildene dine. Hvem som helst kan åpne avataren din og bildene du deler med en lenke. Spesielle trofeer legges ut på Discord-serveren vår; du kan slå dette av i innstillingene for fellingskortet ditt. I en flerspillerjakt kan spillene til spillerne se hverandres IP-adresser.</value></data>
+  <data name="Data.Stored.Report" xml:space="preserve"><value>En problemrapport inneholder logger og opplysninger om PC-en din. Etter en krasj kan den også inneholde en del av spillets minne, som kan ha private data, for eksempel innloggingen din. Du kan slå av automatiske rapporter i launcheren. Spillet sender oss også sine egne krasjrapporter. Bryteren for automatiske rapporter stopper ikke disse. Rapporter slettes etter 30 dager; så lenge en konto er utestengt eller overvåket, beholdes de lenger.</value></data>
+  <data name="Data.Stored.Archive" xml:space="preserve"><value>Vi har også et arkiv med offentlige profiler fra originalspillet, slik at spillere kan overta den gamle.</value></data>
+  <data name="Data.Stored.Cookies" xml:space="preserve"><value>Informasjonskapsler holder deg innlogget og husker innstillingene dine. Vi bruker ingen til sporing.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Sletting av dataene dine</value></data>
-  <data name="Data.Delete.Text" xml:space="preserve"><value>Logg inn, åpne Gjenopprett sikkerhetskopien din og bruk Slett dataene mine. Det sletter kontoen din, spilldataene, bildene og zipene dine, og logger deg ut. Noen få poster blir en kort tid eller av sikkerhetshensyn (for eksempel en utestengelse), og dataene dine forsvinner fra sikkerhetskopiene våre når gamle slettes.</value></data>
+  <data name="Data.Delete.Text" xml:space="preserve"><value>Logg inn, åpne Gjenopprett sikkerhetskopien din og bruk Slett dataene mine.</value></data>
+  <data name="Data.Delete.Records" xml:space="preserve"><value>Noen poster blir værende: Steam-ID-en din i 24 timer, eller for alltid hvis du noen gang har skrevet inn en henvisningskode; merker uten navnet ditt, slik at ingen belønning utbetales to ganger; sikkerhetsposter; serverlogger med navnet ditt, i opptil 30 dager; og varsler på Discord med navnet og Steam-ID-en din, til operatøren sletter dem. Et bilde du har tatt av en annen spillers dyr, blir hos den spilleren, uten navnet ditt. Data fra en utestengt eller overvåket konto kan beholdes som bevis, kun for operatøren. Sikkerhetskopier og testkopier inneholder fortsatt dataene dine til de blir erstattet eller slettet.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Bruksvilkår</value></data>
   <data name="Terms.Intro" xml:space="preserve"><value>Hunter Resurgence er et gratis, uoffisielt fanprosjekt. Det er ikke tilknyttet utgiveren av spillet.</value></data>
   <data name="Terms.AsIs" xml:space="preserve"><value>Tjenesten leveres som den er, uten garanti for at den fungerer, forblir tilgjengelig eller beholder dataene dine.</value></data>
-  <data name="Terms.Change" xml:space="preserve"><value>Tjenesten og kontoene kan endres eller opphøre når som helst.</value></data>
+  <data name="Terms.Change" xml:space="preserve"><value>Tjenesten, kontoene og disse vilkårene kan når som helst endres eller opphøre. Vi kunngjør endringer i disse vilkårene i nyhetene.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Oppførselsregler</value></data>
   <data name="Terms.Conduct.Text" xml:space="preserve"><value>Ikke trakasser eller fornærm andre jegere, ikke bruk en annen persons konto og ikke la andre bruke din (dette gjelder også deling av innloggingen, informasjonskapslene eller tokenene dine), ikke krev en arkivert profil eller last opp en sikkerhetskopi som ikke er din, og ikke angrip eller overbelast tjenesten.</value></data>
-  <data name="Terms.Cheats" xml:space="preserve"><value>Ikke bruk juks, minneredigering eller endrede spillfiler.</value></data>
-  <data name="Terms.Suspend" xml:space="preserve"><value>Operatøren kan suspendere eller utestenge alle involverte kontoer når disse reglene brytes.</value></data>
+  <data name="Terms.Cheats" xml:space="preserve"><value>Ikke bruk juks, minneredigering eller endrede spillfiler. Det vår egen launcher endrer, er tillatt.</value></data>
+  <data name="Terms.Suspend" xml:space="preserve"><value>Operatøren kan suspendere eller utestenge alle involverte kontoer når disse reglene brytes. Hvis du mener dette var en feil, skriv til oss på Discord eller til kontaktadressen.</value></data>
+  <data name="Terms.Trade" xml:space="preserve"><value>Ikke selg eller kjøp kontoer eller penger i spillet.</value></data>
+  <data name="Terms.Abuse" xml:space="preserve"><value>Ikke misbruk feil eller henvisningsbelønninger. Meld heller fra om feil.</value></data>
+  <data name="Terms.Offensive" xml:space="preserve"><value>Ikke bruk støtende navn eller bilder.</value></data>
+  <data name="Terms.Money" xml:space="preserve"><value>Em$ og gm$ er lekepenger. De har ingen reell verdi og kan ikke utbetales. En donasjon kjøper ingenting.</value></data>
+  <data name="Terms.Uploads" xml:space="preserve"><value>Navn og bilder du laster opp, er fortsatt dine. Vi kan vise dem på nettstedet, i launcheren, i spillet og på Discord-serveren vår.</value></data>
   <data name="Terms.Game" xml:space="preserve"><value>Selve spillet er fortsatt underlagt sin egen lisens; disse vilkårene endrer ikke det.</value></data>
   <data name="Terms.Data" xml:space="preserve"><value>Hvordan dataene dine behandles, forklares på siden {0}.</value></data>
   <data name="Data.Who.Title" xml:space="preserve"><value>Hvem som driver denne tjenesten</value></data>
@@ -1690,12 +1703,9 @@
   <data name="Data.Why.Title" xml:space="preserve"><value>Hvorfor de lagres</value></data>
   <data name="Data.Why.Text" xml:space="preserve"><value>For å drifte spillserveren og nettstedet og holde dem trygge. Ingenting selges eller brukes til reklame.</value></data>
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Hvem hjelper oss</value></data>
-  <data name="Data.Helpers.Text" xml:space="preserve"><value>Våre leverandører av hosting, nettverk, lagring og feilsporing. De behandler dataene kun for oss.</value></data>
+  <data name="Data.Helpers.Text" xml:space="preserve"><value>Leverandørene våre av hosting, nettverk, lagring og feilsporing. Steam logger deg inn. Discord mottar trofeene som legges ut der, og varslene som sendes til operatøren. Hvis du knytter til Discord, får det også jegernavnet ditt, HunterScore-en din og rollene dine.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Hvor lenge de lagres</value></data>
-  <data name="Data.Keep.Text" xml:space="preserve"><value>Til du sletter dem. Tilkoblings-, sikkerhets- og feildata slettes automatisk etter noen uker, senest etter tre måneder, med mindre de beholdes av sikkerhetshensyn (for eksempel en utestengelse).</value></data>
-  <data name="Data.Keep.Holds" xml:space="preserve"><value>Operatøren kan føre en sikkerhetspost på en Steam-ID: en utestengelse, eller en overvåking (hold) som brukes til å følge med på en konto for misbruk uten å utestenge den. En overvåkingspost er Steam-ID-en, tidspunktet, operatørens grunn og operatørens daterte notater; den blir værende til operatøren opphever den, og den blir værende når kontoen slettes. For en overvåket konto får operatørens private varslingskanal en linje med kontoen og navnet på den for hver pålogging, hver spillstart og hvert profilsøk (med tidspunktet og IP-adressen), for hver forespørsel om navnebytte (med det nye navnet), for et krav på en arkivert profil som venter på operatøren (med profilens navn, ID og poengsum, en lenke til Steam-profilen, om en sikkerhetskopi er gjenopprettet, og datoene for en tidligere utestengelse som er opphevet), og etter hver jakt, og på nytt hvis den jakten fortsetter etter linjen sin (med reservatet, jaktens nummer, sluttidspunkt og varighet, de drepte og felte dyrene, utbetalte gm$, det beste trofeet og hint om uvanlige tall, funnet ved å sammenligne jakten med andre spilleres jakter og ut fra hvor og når det ble skutt). Hvis en overvåket eller utestengt konto slettes, eller slettingen av den mislykkes, får operatørens private varslingskanal en linje med kontoens nummer. Ingen av disse meldingene slettes etter 14 eller 30 dager: de blir værende til operatøren sletter dem. I motsetning til det som står over, beholder operatøren et arkiv med dataene til en slik konto, inkludert bildene, zip-filene med sikkerhetskopier og den koblede Discord-ID-en, som bevis til operatøren sletter det, også etter at en overvåking er opphevet.</value></data>
-  <data name="Data.Keep.Bounty" xml:space="preserve"><value>Hvis en av feilrapportene dine ble belønnet, beholder vi et kodet merke av rapporten, slik at den ikke kan belønnes to ganger. Merket inneholder ingen konto, navn eller beløp, og kan ikke gjøres om til rapporten igjen uten serverens hemmelige nøkkel.</value></data>
-  <data name="Data.Keep.Terms" xml:space="preserve"><value>Data som trengs for å håndtere et brudd på Bruksvilkårene, kan beholdes etter en sletting, kun for operatøren.</value></data>
+  <data name="Data.Keep.Text" xml:space="preserve"><value>Til du sletter dem. IP-adresser, innloggingsdata og feildata slettes automatisk, senest tre måneder etter siste bruk, med mindre de beholdes av sikkerhetshensyn (for eksempel en utestengelse). Operatøren sletter varsler for hånd.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Nettleseren din er åpen. Logg inn med Steam der.</value></data>
   <data name="Signin.LinkCopy" xml:space="preserve"><value>Åpnet ikke nettleseren? Kopier denne adressen inn i nettleseren din.</value></data>
   <data name="Signin.LinkNotOpened" xml:space="preserve"><value>Nettleseren din kunne ikke åpnes: kopier denne adressen inn i nettleseren din.</value></data>
@@ -1781,11 +1791,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Denne Steam-kontoen er utestengt og kan ikke logge inn.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Dette skjemaet kommer ikke fra denne serveren.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Denne påloggingen er allerede bekreftet.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Kontoen din blir slettet. Når det er gjort, kan du registrere deg på nytt. Prøv igjen senere.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Denne kontoen er låst. Kontakt oss på Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Koblet</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Discord-kontoen din er koblet til jegeren din, og du har fått 5000 gm$ og 250 em$. Rollene dine på Discord-serveren styres av HunterScore.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Discord-kontoen din er koblet til jegeren din. Du har allerede fått de 5000 gm$ og 250 em$ for å koble til, så det blir ingen ny belønning. Rollene dine på Discord-serveren styres av HunterScore.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Denne Discord-kontoen er koblet til en annen jeger. En Discord-konto kan bare kobles til én jeger.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Denne Discord-kontoen er fortsatt koblet til en konto som blir slettet. Prøv igjen senere.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Jegeren din er allerede koblet til en annen Discord-konto. En jeger kan bare kobles til én Discord-konto.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Koblingen mislyktes. Gå tilbake til Discord og prøv igjen.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Rollen din på Discord: {0}</value></data>
@@ -1817,11 +1829,12 @@
   <data name="Report.Offer" xml:space="preserve"><value>Gikk noe galt? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Sende problemrapporter?</value></data>
   <data name="Report.ConsentIntro" xml:space="preserve"><value>Hvis spillet ikke starter, kan launcheren sende oss sin egen logg, spillets logger, Windows-krasjhendelser for spillet, launcheren og WebView2 og spillets siste krasjdump slik at vi kan fikse det. Hvis spillet frøs, kan den også sende et lite utdrag av spillets minne.</value></data>
+  <data name="Report.Dump" xml:space="preserve"><value>En krasjdump kan inneholde private data, for eksempel innloggingen din.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Vis filer</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Send automatisk</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Spør meg hver gang</value></data>
   <data name="Report.NoticeTitle" xml:space="preserve"><value>Nytt i automatiske feilrapporter</value></data>
-  <data name="Report.NoticeText" xml:space="preserve"><value>Du lar launcheren sende feilrapporter av seg selv. Nytt: hvis spillet frøs, inneholder en slik rapport nå også en liten minnedump av spillet. Den viser blant annet hvilke deler av spillet som kjørte, og navnene på programfilene som var lastet inn. Den er laget for å utelate tekstene, navnene og passordene dine. Siden «{0}» sier alt den inneholder og hvor lenge den lagres.</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Du lar launcheren sende feilrapporter av seg selv. Nytt: hvis spillet frøs, inneholder en slik rapport nå også en liten minnedump av spillet. Den viser blant annet hvilke deler av spillet som kjørte, og navnene på programfilene som var lastet inn. Den er laget for å utelate tekstene, navnene og passordene dine. Siden «{0}» sier hvor lenge rapporter lagres.</value></data>
   <data name="Report.NoticeWith" xml:space="preserve"><value>Send den også</value></data>
   <data name="Report.NoticeWithout" xml:space="preserve"><value>Send rapporter uten den</value></data>
   <data name="Report.NoticeOff" xml:space="preserve"><value>Stopp automatiske rapporter</value></data>
@@ -2098,6 +2111,7 @@ Av: starteren starter det direkte.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Fyll på for {0} em$ +{1} (kjøp {2} {3} for {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Fyll på for {0} gm$ +{1} (kjøp {2} {3} for {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Fôrautomaten kunne ikke fylles på. Prøv igjen.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Prisen er endret. Sjekk den nye prisen og fyll på nytt.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Aktiv</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inaktiv</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Straff</value></data>

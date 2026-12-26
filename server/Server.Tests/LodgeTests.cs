@@ -1066,6 +1066,69 @@ public class LodgeTests : StateTestBase, IAsyncLifetime
         Assert.Equal(404, (await Call("GET", V2, "/gameengine/trophylodge/lodge/2", owner)).Status);  // a layout there is none of
     }
 
+    void LodgeItem(long account, long guid)
+    {
+        using var con = state.Store.Open(account);
+        con.Exec("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, ?, 780, 0, '{}', NULL)", guid);
+    }
+
+    long LodgesOf(long account)
+    {
+        using var con = state.Store.Open(account);
+        return (long)con.Scalar("SELECT COUNT(*) FROM lodges WHERE account_id = $a AND source = '/game/user/lodges' AND CAST(json_extract(node, '$.lodge_type_id') AS INTEGER) = 780")!;
+    }
+
+    /// <summary>The start's backfill runs beside players (#2102): what it saw before it took the write lock may be out of date by then, as after a restore of the account.</summary>
+    [Fact]
+    public void TheBackfillWorksOutAgainInsideItsTransactionWhatTheAccountLacks()
+    {
+        state.CreateAccount(5, "meanwhile");
+        LodgeItem(5, 1);
+        var looked = new List<long>();
+        state.BackfillLodges(looked: account =>
+        {
+            looked.Add(account);
+            LodgeItem(account, 2);
+            state.BackfillLodges(account);  // what a restore of the account does when it has written
+        });
+        Assert.Equal([5L], looked);  // only an account with something to write gets a transaction
+        Assert.Equal(2, LodgesOf(5));
+    }
+
+    [Fact]
+    public async Task ABackfillStoppedMidwayLeavesNoAccountHalfDoneAndTheNextOneFinishes()
+    {
+        state.CreateAccount(5, "one");
+        state.CreateAccount(11, "two");
+        LodgeItem(5, 1);
+        LodgeItem(11, 1);
+        var seen = 0;
+        Assert.Throws<OperationCanceledException>(() => state.BackfillLodges(looked: _ => { if (++seen == 2) throw new OperationCanceledException(); }));
+        Assert.Equal(1, LodgesOf(5) + LodgesOf(11));
+        var waiting = LodgesOf(5) == 0 ? 5L : 11L;
+        Assert.Empty((await Read(V2, "/game/user/lodges", state.Store.CreateToken(waiting))).AsArray());  // a request before its turn: the lodges as they were
+        state.BackfillLodges();
+        Assert.Equal((1L, 1L), (LodgesOf(5), LodgesOf(11)));
+        Assert.Single((await Read(V2, "/game/user/lodges", state.Store.CreateToken(waiting))).AsArray());
+    }
+
+    [Fact]
+    public void AfterListeningAnAccountTheBackfillCannotWriteIsReportedAndTheRestGoesOn()
+    {
+        state.CreateAccount(5, "stuck");
+        state.CreateAccount(11, "fine");
+        LodgeItem(5, 1);
+        LodgeItem(11, 1);
+        using (var con = state.Store.Open())
+            con.Script("CREATE TRIGGER stuck BEFORE INSERT ON lodges WHEN new.account_id = 5 BEGIN SELECT RAISE(ABORT, 'boom'); END");
+        var lines = ConsoleLines(() => StartPasses.AfterListening(state, tmp, Cfg, lodges: true, new StartLog(Console.Out)));
+        Assert.Contains(lines, l => l.StartsWith("lodges: account 5 left as it was", StringComparison.Ordinal) && l.Contains("boom", StringComparison.Ordinal));
+        Assert.Contains(lines, l => l.StartsWith("start: after listening: lodge backfill: ", StringComparison.Ordinal));
+        Assert.Contains(lines, l => l.StartsWith("start passes: missions checked", StringComparison.Ordinal));
+        Assert.Equal((0L, 1L), (LodgesOf(5), LodgesOf(11)));
+        Assert.True(state.LiveReferrals);
+    }
+
     [Fact]
     public async Task TestTheStartAddsTheMissingLodgesOfOwnedLodgeItemsOnce()
     {

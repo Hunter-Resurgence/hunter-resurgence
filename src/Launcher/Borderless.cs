@@ -54,6 +54,7 @@ public static class Borderless
                 if (windows.Foreground(w, out var front) is not bool foreground) { } // no foreground window (secure desktop, lock screen): nothing changes
                 else if (foreground)
                 {
+                    // also a frameless window off its monitor (the game's popup opens centred on the work area): moved, and the resize messages name the size it already has
                     if (windows.Framed(w)) Unframe();
                     else
                     {

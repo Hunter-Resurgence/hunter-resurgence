@@ -57,6 +57,13 @@ sealed class HeldBucket(FakeR2 bucket) : DelegatingHandler(bucket)
         for (var i = 0; i < requests; i++)
             Assert.True(await Held.WaitAsync(Patience), "the store was not asked");
     }
+
+    /// <summary>Returns once <paramref name="count"/> of the tasks are over. Each is counted as it ends: a loop that counts them and then waits for any of the rest hangs when the last ones end between the two.</summary>
+    public static async Task Over(IEnumerable<Task> tasks, int count)
+    {
+        await foreach (var _ in Task.WhenEach(tasks).WithCancellation(TestContext.Current.CancellationToken))
+            if (--count == 0) return;
+    }
 }
 
 /// <summary>The limits of the picture reads a player waits for (#2107, docs/server.md#picture-read-limits): the breaker, the cap, the shorter wait, and what they leave alone.</summary>
@@ -254,8 +261,7 @@ public class PictureReadLimitsTests
 
         var reads = Enumerable.Range(0, 10).Select(_ => Start()).ToList();
         await held.WaitForAsync(2);
-        while (reads.Count(r => r.IsCompleted) < 4)  // two run, four wait, four are refused long before a wait could end
-            await Task.WhenAny(reads.Where(r => !r.IsCompleted)).WaitAsync(HeldBucket.Patience, TestContext.Current.CancellationToken);
+        await HeldBucket.Over(reads, 4).WaitAsync(HeldBucket.Patience, TestContext.Current.CancellationToken);  // two run, four wait, four are refused long before a wait could end
         var zip = Start(2 * HeldBucket.Patience);
         Assert.NotSame(zip, await Task.WhenAny(zip, Task.Delay(200, TestContext.Current.CancellationToken)));  // it waits, however many others do
         Assert.Equal(4, reads.Count(r => r.Exception is not null));  // read, so none is an unobserved failure of the process
@@ -418,8 +424,7 @@ public class PictureReadLimitsServerTests : StateTestBase, IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, (await Post(Replay.HEARTBEAT, """{"events": []}"""u8.ToArray())).Status);
         Assert.Equal(HttpStatusCode.OK, await Get("http://web.test/stats/online"));
         Assert.Equal(HttpStatusCode.OK, await Get("http://web.test/news"));
-        while (pictures.Count(p => p.IsCompleted) < 68)  // the ones past the cap give up on their own
-            await Task.WhenAny(pictures.Where(p => !p.IsCompleted));
+        await HeldBucket.Over(pictures, 68);  // the ones past the cap give up on their own
         Assert.Equal(32, held.Asked);
         held.Release.Set();
 
@@ -460,8 +465,7 @@ public class PictureReadLimitsServerTests : StateTestBase, IAsyncLifetime
         var pictures = Enumerable.Range(0, 100).Select(_ => Get(link)).ToList();
         await held.WaitForAsync(1);
 
-        while (pictures.Count(p => p.IsCompleted) < 99)
-            await Task.WhenAny(pictures.Where(p => !p.IsCompleted));
+        await HeldBucket.Over(pictures, 99);
         Assert.Equal(HttpStatusCode.OK, await Get("http://web.test/stats/online"));
         Assert.Equal(1, held.Asked);
         held.Release.Set();

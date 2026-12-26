@@ -335,12 +335,12 @@ a { transition: color var(--t-fast) var(--ease); }
     .dialog-card { animation-name: dialog-fade; }
 }
 
-/* #1171: while a game the launcher started runs (shell.js gameRunning), nothing animates: the page is drawn on the GPU the game uses, and an endless animation (the online dot,
+/* #1171: while a game the launcher started runs (shell.js gameRunning), no animation runs (transitions stay): the page is drawn on the GPU the game uses, and an endless animation (the online dot,
    a spinner) has it draw and copy a frame 60 times a second. Elements show their end state at once */
 .game-running *, .game-running ::before, .game-running ::after { animation: none !important; }
 
 /* h2.page-title of the old pages */
-.page-title { margin: 0 0 22px; font-size: var(--fs-page-title); line-height: 40px; letter-spacing: 1px; }
+.page-title { margin: 0 0 22px; font-size: var(--fs-page-title); line-height: 40px; letter-spacing: 1px; overflow-wrap: anywhere; hyphens: auto; }  /* a long title (German "Nutzungsbedingungen") breaks instead of being cut on a phone */
 
 /* spinner of the old .loading boxes */
 .loading { width: 44px; height: 44px; margin: 40px auto; border-radius: 50%; background: repeating-conic-gradient(#ddd 0 16deg, transparent 16deg 45deg); -webkit-mask: radial-gradient(circle, transparent 14px, #000 15px, #000 21px, transparent 22px); mask: radial-gradient(circle, transparent 14px, #000 15px, #000 21px, transparent 22px); animation: loading-spin .8s steps(8) infinite; }

@@ -14,7 +14,7 @@ namespace Resurgence.Launcher;
 
 /// <summary>Builds the problem report zip (docs/launcher.md, "Report a problem"): what the game wrote, its settings, the Windows crash events, what runs beside it and the launcher's last starts.
 /// Nothing that carries a sign-in goes in, except the crash dump: <c>jwt.json</c> is never read and every line of every text that looks like a credential is replaced (<see cref="Scrub"/>); the crash dump is the one file that is not cleaned (it is memory of the game; the hang record's dump, <see cref="HangWatch"/>, was cleaned by its writer). A file that is missing or locked is
-/// listed in <see cref="ProblemReport.Missing"/>, never an error. The probes are delegates (the default is this PC) so that a test needs no Windows.</summary>
+/// listed in <see cref="ProblemReport.Missing"/>, never an error. The probes are delegates (the default is this PC) so that a test needs no Windows. Never read: the Steam sign-in, the hosts file, the launcher's session (session.dat), jwt.json.</summary>
 /// <param name="install">The game's install; null: no game folder to read.</param>
 /// <param name="settingsFiles">The game's settings files (the graphics and options files in %APPDATA%).</param>
 /// <param name="outFolder">Where the zip is written; default a folder in the temp folder.</param>
@@ -453,7 +453,7 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
             $"  last_start: {(p.LastStart is { } s ? $"reserve {s.Reserve}, start {s.Start}, hour {s.Hour}" : "none")}"];
     }
 
-    /// <summary>The executables whose crashes go into events.txt besides the game's: the launcher and WebView2, its browser.</summary>
+    /// <summary>The executables whose crashes go into events.txt besides the game's: the launcher and WebView2, its browser. msedgewebview2.exe events can be another program's: the report cannot tell and lists them all.</summary>
     internal static readonly string[] OwnExes = ["resurgence-launcher.exe", "msedgewebview2.exe"];
 
     /// <summary>One line for each <c>.dll</c> or <c>.asi</c> file next to the exe that a clean install does not have (extra) or has otherwise (changed), with its size and file version, or <c>Game folder DLLs: as installed</c> (every file was compared); none without a game folder or when it cannot be read (then listed as missing).</summary>
@@ -536,7 +536,7 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
     /// <summary>Every event whose text names one of the exes, the helper exits too.</summary>
     static IEnumerable<WinEvent> ReadFaults(IReadOnlyList<string> names) => NamedBy(LogEvents(), names);
 
-    /// <summary>The game's built-in browser runs its helper processes from the game's exe, and each one, as it ends normally, faults in its last step: an access violation (c0000005) at offset 5c5a of the supported build's exe (<see cref="CleanDlls.ExeStamp"/>; docs/launcher.md, "Report a problem"). The game itself is not affected. A new supported build updates the offset with the stamp.</summary>
+    /// <summary>The game's built-in browser runs its helper processes from the game's exe, and each one (one a few seconds after the start, one as the game closes), as it ends normally, faults in its last step: an access violation (c0000005) at offset 5c5a of the supported build's exe (<see cref="CleanDlls.ExeStamp"/>; docs/launcher.md, "Report a problem"). The game itself is not affected. A new supported build updates the offset with the stamp.</summary>
     internal static bool HelperExit(WinEvent e, IReadOnlyList<string> names)
     {
         // the faulting module, its PE time stamp, exception code and offset: Application Error 1000 has them at 3, 5, 6 and 7, Windows Error Reporting's APPCRASH (1001) at 8, 10, 11 and 12

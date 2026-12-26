@@ -4,6 +4,7 @@ use crate::game::{Game, Outcome, check_all, d, expect, find, h};
 /// turned the host's dead copy back to alive. Two calls of the game are pointed at two routines in one page. The guest's routine, at the handling of the death message, first hands an animal the guest owns
 /// to the game that sent the death (through the game's own change of owner), then jumps to the game's handling unchanged. The host's routine, at the state change in the handling of another game's state of an animal,
 /// keeps a dead animal dead on the host (only "harvested" passes). Every value is checked, and each of the two calls must be in the game's code exactly once, before anything is written.
+/// A guest owns an animal he shot, or one the host hands to him because the host is far away.
 #[derive(Debug, Clone, Copy)]
 pub struct RemoteKill {
     /// Offset from the image base of the game's code section, where each of the first two checks must be found once.

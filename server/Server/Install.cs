@@ -102,6 +102,7 @@ public static class Install
         foreach (var b in (c["boost"] as JsonObject)?["boost"] as JsonArray ?? [])
             if (b is JsonObject o && o.ContainsKey("own")) o["own"] = false;
         c["spawn"] = new JsonArray();
+        // must stay empty: with a non-empty list the game behaves differently and no vehicles spawn
         c["competitions"] = new JsonArray();
 
         // inventory, wallet and skills of a new account: the facts file's start kit (each item equipped: the client crashes on an empty one), a wallet, every skill at level 1.

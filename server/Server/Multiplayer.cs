@@ -15,6 +15,7 @@ public sealed class Games
     public const int Grace = 600;
 
     /// <summary>Whether the account may only play solo now (the server's <see cref="State.Solo"/>): it joins no game and none can be joined while it hosts.</summary>
+    // It does not stop him hosting and does not end a running game.
     public Func<long, bool> Solo { get; set; } = _ => false;
 
     public sealed class Member(long account, string session, double now)
@@ -713,9 +714,10 @@ public sealed partial class State
     public NatClients? Nat { set => games.Nat = value; }
 
     /// <summary>Keep the open sessions in `file` (the server's `games.json` in `data_dir`) and take back those the last run left in it: their hosts count as heard from now, so a host that does not send a heartbeat within
-    /// <see cref="Games.Grace"/> loses its session (docs/server.md, Multiplayer). Logs the number taken back.</summary>
+    /// <see cref="Games.Grace"/> loses its session (docs/server/multiplayer.md). Logs the number taken back.</summary>
     public void KeepGames(string file) => Console.WriteLine($"multiplayer: {games.Keep(file, Clock())} sessions taken back from {Path.GetFileName(file)}");
 
+    // The real score on purpose, also for the limits of games and the player lists, not the score others see.
     long HunterScore(long account) => Store.AccountJson(account)["hunterscore"] is { } h && Py.IsNum(h) ? Py.L(h) : 0;
 
     /// <summary>Network/list: the open sessions, oldest first, as the original lists them (no country or continent). With a `caller` (the website's list) each session also has `language` (its host's, null for none), `joinable` and `why`, the refusal

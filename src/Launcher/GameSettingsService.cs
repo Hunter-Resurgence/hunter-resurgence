@@ -51,7 +51,7 @@ public sealed class GameSettingsService(Settings settings, Prefs prefs, string a
 
     /// <summary>
     /// Before a start (<c>/steam</c> or not): the mode before the player's choice becomes his choice (a file written windowed below must not read as Windowed next time), and in Borderless the start's graphics file is
-    /// written windowed at the monitor's size (created when missing). When the start runs on DXVK (<paramref name="dxvkOn"/>) a file that says 8x is written as 4x, in every display mode (#1679). Borderless and Windowed also mark the exe DPI-aware (<see cref="DpiCompat"/>), so scaling above 100% does not stretch the window; Fullscreen (Exclusive) leaves the exe's flags alone. True when the game's window is to be made borderless (<see cref="Borderless"/>). A file that could not be written gives its error and false: the game
+    /// written windowed at the primary monitor's size and refresh rate (created when missing), also when the game's window opens on another monitor (#1509). When the start runs on DXVK (<paramref name="dxvkOn"/>) a file that says 8x is written as 4x, in every display mode (#1679). Borderless and Windowed also mark the exe DPI-aware (<see cref="DpiCompat"/>), so scaling above 100% does not stretch the window; Fullscreen (Exclusive) leaves the exe's flags alone. True when the game's window is to be made borderless (<see cref="Borderless"/>). A file that could not be written gives its error and false: the game
     /// then starts as that file says (perhaps in its exclusive full screen), which is left alone; the start goes on.
     /// </summary>
     public (bool Borderless, string? Error) PrepareStart(bool withSteam)

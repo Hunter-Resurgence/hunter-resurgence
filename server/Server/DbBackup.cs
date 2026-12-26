@@ -9,6 +9,7 @@ public static class DbBackup
 {
     // The databases of data_dir the server opens itself (Program.cs, Replay.cs: state.db); anything else there, like an
     // operator's safety copy or the claims archive (archive_db), is not copied (#1125, docs/deploy.md).
+    // So the operator keeps his own copy of the claims archive elsewhere: without one it is lost with the disk.
     internal static readonly string[] Databases = ["state.db"];
 
     // the HResult of opening a lock file another run holds: ERROR_SHARING_VIOLATION on Windows, on Linux the errno of flock (EAGAIN)

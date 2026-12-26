@@ -16,5 +16,5 @@ public interface IInventoryService
     bool Hunting => false;
 
     /// <summary>Sells the copy <paramref name="guid"/> back to the store; <see cref="Result.Error"/> is a localisation key when the server refused or did not answer.</summary>
-    Task<Result> SellAsync(long guid);
+    Task<Result> SellAsync(long guid, long refund);
 }

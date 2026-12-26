@@ -385,7 +385,7 @@ public class SeamDecisionTests : StateTestBase
         Decisions.Solo(state.Store, "freed-lately", 0, (t - 89 * day) * 1000);
         Decisions.Solo(state.Store, "ended-lately", t - 89 * day, (t - 100 * day) * 1000);
         var cfg = new JsonObject(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
-        await using var server = await Loopback.StartAsync(new Replay.Game(cfg, state, tmp), tmp);  // the server purges at its start, then hourly
+        await using var server = await Loopback.StartAsync(new Replay.Game(cfg, state, tmp), tmp);  // the server purges when it has started, then hourly
         Assert.Equal("ended-lately\nfreed-lately", Table(state.Store, "SELECT player FROM solo_players ORDER BY player"));
     }
 

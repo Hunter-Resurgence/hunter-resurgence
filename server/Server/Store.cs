@@ -178,8 +178,8 @@ public sealed class Store
             PRIMARY KEY (account_id, kill_id));
         """;
 
-    // #1965, every start and guarded by its own IF NOT EXISTS (not by the version): what the server knew and decided at each hit (event 1) and miss (event 21) when it stored it (State.RecordHit, docs/server.md,
-    // "What a kill and its hits recorded"), keyed by the event's row id (`events.id`); `body` is the JSON, `pop_key` a number made of the hit's `population_key` (NULL: a miss, or none) to find the earlier hits of the same population. Recording only: nothing reads it to judge or pay. Not in PlayerTables (the account's own `Db` binds `$a` all the same); it goes with its account (`DeleteAccount`) and moves with it (`Restorer.Adopt`). It has NO foreign key, like `local_shots` and `handle_history`: a server of the version before, after a rollback, does not know the table, and a restore that gives an account another user id would fail at its commit on rows that stay with the old id.
+    // #1965, every start and guarded by its own IF NOT EXISTS (not by the version): what the server knew and decided at each hit (event 1) and miss (event 21) when it stored it (State.RecordHit),
+    // keyed by the event's row id (`events.id`); `body` is the JSON, `pop_key` a number made of the hit's `population_key` (NULL: a miss, or none) to find the earlier hits of the same population. Recording only: nothing reads it to judge or pay. Not in PlayerTables (the account's own `Db` binds `$a` all the same); it goes with its account (`DeleteAccount`) and moves with it (`Restorer.Adopt`). It has NO foreign key, like `local_shots` and `handle_history`: a server of the version before, after a rollback, does not know the table, and a restore that gives an account another user id would fail at its commit on rows that stay with the old id.
     const string HitContextTable = $"""
         CREATE TABLE IF NOT EXISTS hit_context (
             account_id INTEGER NOT NULL, event_id INTEGER NOT NULL, pop_key INTEGER, body TEXT NOT NULL,
@@ -215,6 +215,7 @@ public sealed class Store
 
     // once, when the table is made: the copies an account that restored a backup or claimed an archive holds then are marked restored, except those of an item the account also bought here before the table
     // existed (its wallet_log lists the item id): which copy is which cannot be told, so none of them is. Copies given after the table exists (purchases, grants) are not marked
+    // Neither the restore audit nor the rows list which copies a restore brought, so this also marks an item the operator granted earlier and a purchase from before the wallet history: they sell as restored (40 % of the catalogue's gm$ price).
     internal const string RestoredBackfill = """
         INSERT OR IGNORE INTO purchases (account_id, guid, item_id, currency, paid, ts, restored)
             SELECT i.account_id, i.guid, i.item_id, 'gm', 0, CAST(strftime('%s', 'now') AS INTEGER), 1 FROM items i
@@ -298,7 +299,8 @@ public sealed class Store
     const string LockedAccounts = "SELECT a.id FROM accounts a JOIN locked_accounts l ON l.steam_id64 = a.steam_id64";
 
     // the accounts whose addresses are kept past the 14 days: banned or locked now (the flag, or an active ban of the Steam id), and the rows of `account_ips` that belong to one (an account deleted since is known by the Steam id on its rows)
-    const string BannedAccounts = "SELECT id FROM accounts WHERE banned <> 0 OR steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL)";
+    // `banned` 3 is a delete order (AccountDeletes.Flag), no ban: such an account counts when it is locked too
+    const string BannedAccounts = "SELECT id FROM accounts WHERE banned NOT IN (0, 3) OR (banned = 3 AND steam_id64 IN (SELECT steam_id64 FROM locked_accounts)) OR steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL)";
     const string KeptForBan = $"(account_id IN ({BannedAccounts}) OR COALESCE(steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL), 0))";
     // the accounts whose Steam id is held now (#1791, Holds): their addresses and reports are kept like a banned account's, until the hold is lifted
     const string HeldAccounts = "SELECT a.id FROM accounts a JOIN held_accounts h ON h.steam_id64 = a.steam_id64";
@@ -317,6 +319,7 @@ public sealed class Store
     // every rename (#1268): the account, the handle it left and the one it took, when, and by whom (`self` the player, `admin` the operator). The handle left is reserved for that account for `rename_cooldown_days` (Reserved),
     // so nobody else takes it at once. Like friends, no foreign keys (an older server that does not know the table can still delete or re-id the account): DeleteAccount drops the rows, Restorer.Adopt moves them. Not in
     // PlayerTables: the reservation is looked up across accounts.
+    // While an older server runs on the database after a rollback, reservations are not enforced, and an account it moves to another user id loses its history.
     const string HandleHistoryTable = """
         CREATE TABLE IF NOT EXISTS handle_history (
             id INTEGER PRIMARY KEY, account_id INTEGER NOT NULL, old_handle TEXT NOT NULL COLLATE NOCASE, new_handle TEXT NOT NULL, ts INTEGER NOT NULL, kind TEXT NOT NULL);
@@ -328,6 +331,7 @@ public sealed class Store
     // refuses what `blocked` sends (the sender is not told); message_reports: the text of a message the recipient reported, kept for `review messages` (its own copy; DeleteAccount drops the reports that name the
     // account). Like friends, no foreign keys (an older server that does not know the tables can still delete or re-id an account): DeleteAccount drops the rows, Restorer.Adopt moves them. Not in PlayerTables:
     // both ends are accounts. The notice sender's messages stay in `messages`.
+    // None of the three is part of a backup zip: a player who deletes the account and restores a zip loses the conversations.
     const string PrivateMessageTables = """
         CREATE TABLE IF NOT EXISTS private_messages (
             id INTEGER PRIMARY KEY, sender INTEGER NOT NULL, recipient INTEGER NOT NULL, content TEXT NOT NULL, ts INTEGER NOT NULL, read INTEGER NOT NULL DEFAULT 0);
@@ -344,6 +348,7 @@ public sealed class Store
     // derived from the secret key file; both null once Discord refused the refresh token), when the access token ends, and the hunterscore last pushed (null: none yet). It goes with its account (and moves
     // with it: Restorer.Adopt). discord_rewards: the reward ledger, one row per Discord id ever paid: `hash` is its keyed hash (never the id), `account_id` the account that was paid (UNIQUE: one reward per
     // account too). The row stays when the account is deleted, with the account cleared, so a recreated account, or another one with that Discord id, is not paid again.
+    // Never purge discord_rewards: one hash per paid Discord id, no handle and no time, is the least that stops a second payment. Keyed (HMAC), because a Discord id is guessable and a plain hash could be turned back.
     // Neither is in PlayerTables: a Discord id is looked up across accounts.
     const string DiscordTables = """
         CREATE TABLE IF NOT EXISTS discord_links (
@@ -385,6 +390,7 @@ public sealed class Store
     // the bug bounty's ledger (#1560, BugBounty.cs, docs/server.md#bug-bounty): one row per issue paid. `issue` (the key) and `thread` (the Discord forum post; null for a payment by command without one) are each unique, so an issue and a thread are paid once whatever
     // the order or the number of the requests; `item_ids` is a JSON array of the items given. It names an account: it goes with it (`DeleteAccount`) and moves with it (`Restorer.Adopt`). It has NO foreign key, like `local_shots` and `handle_history`: a server of an older version, after a rollback, does not know the table, and its `Adopt` (a restore that gives the account another user id) would fail at commit on a row it never moved. Not in PlayerTables: `admin bounty list` reads every account's rows.
     // `bug_bounty_paid`: a keyed hash (HMAC with a key derived from the secret key file, never the number or id) of every issue and thread paid, no account: it outlives the account, like `discord_rewards`, so deleting the account and linking the same Discord to a new one never pays the same issue or thread again.
+    // A database restored without its key file (`<db>.jwtkey`) hashes differently: issues and posts paid to an account deleted since no longer count as paid and could be paid again.
     const string BugBountyTable = """
         CREATE TABLE IF NOT EXISTS bug_bounty (
             issue INTEGER PRIMARY KEY, thread TEXT UNIQUE, account_id INTEGER NOT NULL,
@@ -404,6 +410,7 @@ public sealed class Store
 
     // when the taxidermy went live and when the window of the harvests made before it ends (TaxidermyGrace); one row, shared by all players, so not in PlayerTables.
     // A new database has no older harvest: start 0.
+    // Why a window: a harvest made before the taxidermy had a price was already in the lodge editor, so its 72 hours run from the first start with the feature, not from the harvest.
     const string TaxidermyGraceTable = "CREATE TABLE IF NOT EXISTS taxidermy_grace (start INTEGER NOT NULL, grace_end INTEGER NOT NULL);";
 
     // the leaderboard seasons (docs/server.md#leaderboards-and-seasons), shared by all players: `start` and `end` are Unix seconds, both inclusive; the current season has no end.
@@ -426,7 +433,7 @@ public sealed class Store
             PRIMARY KEY (news_id, lang)) WITHOUT ROWID;
         """;
 
-    // the news tables, and the three posts the feed had compiled in while the table has no row. Run at every start and guarded by its own checks only, so it is right whatever other schema steps ran before it, or came later
+    // the news tables, and the posts the feed had compiled in while the table has no row. Run at every start and guarded by its own checks only, so it is right whatever other schema steps ran before it, or came later
     static void CreateNews(Db con)
     {
         con.Script(NewsTables);
@@ -440,7 +447,7 @@ public sealed class Store
             PRIMARY KEY (event, mission_id, account_id)) WITHOUT ROWID;
         """;
 
-    // what `admin event-prizes --apply` gave an account for the campaign of an event (the highest tier's `level` and the summed `em`, at `ts`): one row each, so a second run gives nothing; shared, not in PlayerTables
+    // what `admin event-prizes --apply` gave an account for the campaign of an event (the highest tier's `level` and `em`, at `ts`; rows from before #2026 hold the summed `em`): one row each, so a second run gives nothing; shared, not in PlayerTables
     const string EventPrizes = $"""
         CREATE TABLE IF NOT EXISTS event_prizes (
             event TEXT NOT NULL, {A}, level INTEGER NOT NULL, em INTEGER NOT NULL, ts INTEGER NOT NULL,
@@ -556,6 +563,8 @@ public sealed class Store
     // #1473: `restore_keep` is one row: `lodge_last`, the highest lodge id the server ever granted or retired (the lodge of an item a restore refunded: State.NextLodgeId goes above it, so an id whose lodge is gone is never given again), and `since`, when this
     // server first started with the rule that a restore keeps what was bought here (a restore after it lost nothing: State.RepairRestores looks only at the ones before). Shared, not in PlayerTables. `restore_repairs` is one row per payment
     // (`wallet_log.n`) the repair of past restores (State.RepairRestores) handled, with the copies it gave back and the price it refunded, so a second run lists nothing; shared like `mission_rewards`
+    // The "lost nothing" above fails for a restore made by an older server after `since` (beside a new image, or after a rollback): it lost items and is never repaired. So run the repair's dry run only after
+    // `serve` of the new version has started, never from a new image beside an old server that still serves.
     const string RestoreKeeps = $"""
         CREATE TABLE IF NOT EXISTS restore_keep (lodge_last INTEGER NOT NULL, since INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS restore_repairs (
@@ -579,7 +588,7 @@ public sealed class Store
             handle TEXT NOT NULL UNIQUE COLLATE NOCASE,
             created_ts INTEGER NOT NULL,
             claimed_ts INTEGER,
-            banned INTEGER NOT NULL DEFAULT 0,                -- 1: banned (banned_steam), 2: locked (Locks.cs); either keeps the account out of every read of the others
+            banned INTEGER NOT NULL DEFAULT 0,                -- 1: banned (banned_steam), 2: locked (Locks.cs), 3: being deleted (AccountDeletes.cs); each keeps the account out of every read of the others
             seasonal_events INTEGER NOT NULL DEFAULT 1,       -- 0: the player opted out of seasonal events
             discord_invited INTEGER NOT NULL DEFAULT 0,       -- 1: the website or the launcher showed the player the Discord invite once
             restore_offered INTEGER NOT NULL DEFAULT 0,       -- 1: the website or the launcher offered the player the restore page once
@@ -815,25 +824,19 @@ public sealed class Store
     /// <summary>The data passes of every start, each in its own short transaction so that none holds the write lock a player's request waits for (#1199): the schema in <see cref="Migrate"/> is one short
     /// transaction, these are not part of it. Only the server's start runs them (`serve`: `upkeep`); an admin command opens the store without them.
     /// The edges that name the old user id of a restored zip or claim are moved to the account that holds it (a claim or restore made before the edges were resolved left them so); driven by those ids,
-    /// not by a scan of the friends table; idempotent. A feeder refilled before the refill rule existed gets its fields from its refill events (<see cref="Feeders.Backfill"/>); it only touches a feeder
-    /// whose last refill is newer than its start time.</summary>
+    /// not by a scan of the friends table; idempotent.
+    /// It runs before the ports open, as a request before it would miss a friend. Nearly every start has nothing to move, so one query says what there is (a transaction for every restored id was what
+    /// it cost, #2102): the ids no account has that an edge still names.</summary>
     void Upkeep()
     {
         using var shared = Open();
-        var restored = shared.Rows("SELECT user_id FROM restored_ids UNION SELECT archived_uid FROM claims WHERE state = 'restored'").Select(r => (long)r[0]).ToList();
-        var accounts = shared.Rows("SELECT id FROM accounts").Select(r => (long)r[0]).ToList();
-        foreach (var uid in restored)
+        var moved = shared.UncheckedRows("SELECT uid FROM (SELECT user_id AS uid FROM restored_ids UNION SELECT archived_uid FROM claims WHERE state = 'restored')"
+                                         + " WHERE NOT EXISTS (SELECT 1 FROM accounts WHERE id = uid) AND (EXISTS (SELECT 1 FROM friends WHERE account_id = uid) OR EXISTS (SELECT 1 FROM friends WHERE other_id = uid))");
+        foreach (var uid in moved)
         {
             using var con = Open();
             con.Begin();
-            ReconnectFriends(con, uid);
-            con.Commit();
-        }
-        foreach (var id in accounts)
-        {
-            using var con = Open(id);
-            con.Begin();
-            Feeders.Backfill(con);
+            ReconnectFriends(con, (long)uid[0]);
             con.Commit();
         }
     }
@@ -1036,6 +1039,7 @@ public sealed class Store
                             AND EXISTS (SELECT 1 FROM json_each(e.body, '$.active') a WHERE a.value = missions.mission_id)), '[]') WHERE kept = '[]';
                         """);
             }
+            // A hunt closed before schema 31 keeps the distance it had: no positions were stored for it, so nothing can be measured afterwards (no backfill is possible).
             if (version < 31 && (long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'walked'")! == 0)
                 con.Script("ALTER TABLE expeditions ADD COLUMN last_x REAL; ALTER TABLE expeditions ADD COLUMN last_z REAL; ALTER TABLE expeditions ADD COLUMN walked REAL");
             if (version < 32) con.Script(SteamTables);
@@ -1155,11 +1159,16 @@ public sealed class Store
             con.Script("ALTER TABLE expeditions ADD COLUMN hand INTEGER");
         // additive column (#1447), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: the launcher version (numeric core, `0.50.1`) of the User-Agent of the
         // `POST /auth/launch` that opened the hunt (NULL: a start the game made itself, a browser's or no User-Agent, and every hunt before this column)
+        // A start that failed at load is a closed hunt without a heartbeat (`end_ts` set, `last_seen` NULL; an open one may only await its first). Per day and launcher version, to see a release that breaks starts:
+        //   SELECT date(start_ts, 'unixepoch') AS day, COALESCE(launcher, 'none') AS launcher, COUNT(*) AS starts, SUM(end_ts IS NOT NULL AND last_seen IS NULL) AS failed_at_load FROM expeditions GROUP BY day, launcher ORDER BY day DESC, launcher;
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'launcher'")! == 0)
             con.Script("ALTER TABLE expeditions ADD COLUMN launcher TEXT");
         // additive columns (#1489), guarded by the column and not by the version (every start); an older server ignores them, so `Version` stays: `connection` is how the hunt's game reached the server, `direct` (the direct host) or
         // `kit` (the old connection setup), set by the connect (NULL: a hunt that never connected, and every hunt before this column); `connection_why` is the reason the launcher gave at the launch for that connection
         // (NULL: a start the game made itself, an older launcher's)
+        // Both exist to see who still uses the old connection setup and why, which decides when it can go (#654). The reasons are those of launchers 0.56.0 and 0.57.0; a launcher that only starts directly sends none.
+        // `kit` with the reason `the server announces it` is a direct start that fell back: the launcher states the expected reason when it asks for the launch, before it tests the direct host. Count per day:
+        //   SELECT date(start_ts, 'unixepoch') AS day, COALESCE(connection, 'none') AS connection, COALESCE(connection_why, 'none') AS why, COUNT(*) AS hunts FROM expeditions GROUP BY day, connection, why ORDER BY day DESC, connection, why;
         foreach (var column in new[] { "connection", "connection_why" })
             if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = ?", column)! == 0)
                 con.Script($"ALTER TABLE expeditions ADD COLUMN {column} TEXT");
@@ -1195,6 +1204,8 @@ public sealed class Store
         con.Script(ReferralTables);
         con.Exec("INSERT INTO referral_release (ts) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM referral_release)", Now());
         // additive column (#1558), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: when the recruit's welcome reward was paid (NULL: not paid, `admin referral pay-welcome` pays it)
+        // Every entry that exists when the column is made counts as unpaid: deploy a server with it before `recruit_reward` is first set, or `pay-welcome` pays again what an older server paid at entry.
+        // Once the reward is set, never roll back to a server from before it (that one pays at entry and leaves it NULL): the steps if unavoidable are in docs/deploy.md#rollback.
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('referrals') WHERE name = 'welcome_ts'")! == 0)
             con.Script("ALTER TABLE referrals ADD COLUMN welcome_ts INTEGER");
         // additive column (#1954), as `welcome_ts`: whether the recruit shared a device with the recruiter when he qualified (1: he never counts; 0: not; NULL: not judged yet)
@@ -1238,8 +1249,8 @@ public sealed class Store
             con.Script("ALTER TABLE message_reports ADD COLUMN reason TEXT");
         Holds.Migrate(con);  // #1760, every start and guarded by its own IF NOT EXISTS and by the placeholder rows themselves (not by the version): the operator's holds, and the hand-written `held` claim rows turned into profile holds
         Locks.Migrate(con);  // the same, guarded by its own IF NOT EXISTS: the operator's account locks
+        AccountDeletes.Migrate(con);  // #2502, the same, guarded by its own IF NOT EXISTS (an older server ignores the table, so `Version` stays): the delete orders
         ContentCounts.Migrate(con);  // #2442, the same, guarded by its own IF NOT EXISTS: the reads of the content packages per day
-        StatsMarkers.Migrate(con);  // #1779, the same, guarded by its own IF NOT EXISTS: the operator's markers of the hunting statistics
         // #1402, once (the mark in `schema_marks` is keyed by the issue number, not a schema number; every start, guarded by it and not by the version): the loadout rows of the accounts that own more units of the loadout item
         // than they have loadouts (a profile restored from public data brought the item and no loadout), State.AddMissingLoadouts. No other table is written; an older server ignores the mark.
         con.Script("CREATE TABLE IF NOT EXISTS schema_marks (version INTEGER PRIMARY KEY, ts INTEGER NOT NULL, last_event INTEGER NOT NULL)");
@@ -1283,6 +1294,12 @@ public sealed class Store
             con.Script("ALTER TABLE accounts ADD COLUMN addons_off TEXT NOT NULL DEFAULT ''");
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'addons'")! == 0)
             con.Script("ALTER TABLE expeditions ADD COLUMN addons TEXT");
+        // #939, a finished migration: feeders refilled by event 23 before the refill rule kept their old fields, and get them from those events here, once, in the upgrade's own transaction. The rule shipped within
+        // schema 36 (server-1.42.2); every server from 37 on applies it in the transaction that stores the refill. Run at every start before (#2102); the one difference: a restore that puts back an older copy of a
+        // feeder is no longer brought up to date by the next start, only by its next refill
+        if (version is > 0 and < 37)
+            foreach (var r in con.Rows("SELECT id FROM accounts ORDER BY id"))
+                Feeders.Backfill(con.Sharing((long)r[0]));
         if (version < Version)
             con.Script($"PRAGMA user_version = {Version}");
         con.Commit();
@@ -1370,6 +1387,7 @@ public sealed class Store
         return con.Scalar("SELECT handle FROM accounts WHERE id = ?", id) as string;
     }
 
+    /// <remarks>`claims.handle` and `upload_results.handle` keep the old name on purpose: they record what the archive and the restore said. The first own rename skips the cooldown to repair a typo made at sign-up or a restored profile that came back under an old name.</remarks>
     /// <summary>The rename of an existing account (the caller has checked the handle's form), by the player (<paramref name="self"/>) or the operator: `accounts.handle` and the handle in the two stored copies the reads use, the connect `account`
     /// object and the restored profile (<see cref="Retitle"/>), and a `handle_history` row, in one transaction. Refusal, with nothing written: `taken` (another account has the handle, any case), `reserved` (another account left it
     /// less than <paramref name="days"/> days ago) or, for a player's own rename only, `cooldown` (his last own rename was less than <paramref name="days"/> days ago; Until is when the next is possible; the first is free, and the operator's
@@ -1401,7 +1419,8 @@ public sealed class Store
     static bool Reserved(Db con, string handle, long? except, long now, int days) =>
         con.Scalar("SELECT 1 FROM handle_history WHERE old_handle = ? AND account_id IS NOT ? AND ts + ? > ?", handle, except, days * 86400L, now) is not null;
 
-    /// <summary>Is the handle reserved: an account other than <paramref name="except"/> left it less than <paramref name="days"/> days ago (a sign-up cannot take it, <see cref="Rename"/> refuses it).</summary>
+    /// <summary>Is the handle reserved: an account other than <paramref name="except"/> left it less than <paramref name="days"/> days ago (a sign-up cannot take it, <see cref="Rename"/> refuses it).
+    /// A reserved handle is no redirect: `/hunters/&lt;old handle&gt;` answers 404, so links a player shared stop working after a rename.</summary>
     public bool Reserved(string handle, long? except, long now, int days)
     {
         using var con = Open();
@@ -1660,8 +1679,12 @@ public sealed class Store
     }
 
     /// <summary>Delete an account and, by the foreign keys, everything of it: every per-player row, its tokens, its cookie
-    /// sessions, its Steam id and handle, its Discord link and tokens; its friend edges both ways; and its private messages (sent and received), blocks and reports. Files are the caller's. Its Steam id and the time `at` (default now)
-    /// stay in `steam_deletions` for the claim cooldown; and its keyed Discord hash stays in the reward ledger (`discord_rewards`), the account cleared. Nothing else of the account does.</summary>
+    /// sessions, its Steam id and handle, its Discord link and tokens; its friend edges both ways; and its private messages (sent and received), blocks and reports. Files are the caller's.
+    /// What outlives the delete (a promise to players): `steam_deletions` (Steam id and time `at`, default now, for the claim cooldown); `banned_steam` (a delete does not undo a ban; a lifted row stays too);
+    /// `held_accounts`, `held_notes`, `held_profiles` and `locked_accounts` (until the operator lifts them); `discord_rewards` and `bug_bounty_paid` (keyed hashes, the account cleared, so nothing is paid twice);
+    /// `referral_steam` (Steam id and time, so no second entry); `competition_prizes` and `photo_versions` (no Steam id or name); a banned account's `account_ips` rows (under the negative id, until the ban ends);
+    /// the anti-cheat decisions' keyed values (`attestation_keep_days`); a trophy shot taken of another member's kill (that member's photo, only `taker` is cleared).
+    /// The restore page's delete box (`Restore.Delete.*` and `Data.Delete.Records`, which the privacy page shows too) tells the player: a new record that survives needs its words there, in every language.</summary>
     public void DeleteAccount(long id, long? at = null)
     {
         using var con = Open();
@@ -1733,7 +1756,8 @@ public sealed class Store
         using var con = Open();
         con.Begin();
         var lifted = con.Exec("UPDATE banned_steam SET lifted_ts = ?2 WHERE steam_id64 = ?1 AND lifted_ts IS NULL", steamId64, at) > 0;
-        lifted |= con.Exec($"UPDATE accounts SET banned = CASE WHEN steam_id64 IN (SELECT steam_id64 FROM locked_accounts) THEN {Locks.Flag} ELSE 0 END WHERE steam_id64 = ? AND banned = 1", steamId64) > 0;
+        lifted |= con.Exec($"UPDATE accounts SET banned = CASE WHEN id IN (SELECT account_id FROM account_deletions) THEN {AccountDeletes.Flag} WHEN steam_id64 IN (SELECT steam_id64 FROM locked_accounts) THEN {Locks.Flag} ELSE 0 END"
+                            + " WHERE steam_id64 = ? AND banned = 1", steamId64) > 0;
         if (con.Scalar("SELECT id FROM accounts WHERE steam_id64 = ?", steamId64) is long unbanned) Aggregates.Rebuild(con, unbanned);
         con.Commit();
         return lifted;
@@ -1840,19 +1864,22 @@ public sealed class Store
     public List<(long Account, long Ts)> GameBansOf(long host)
     {
         using var con = Open();
-        return [.. con.Rows($"SELECT b.banned_id, b.ts FROM host_bans b JOIN accounts a ON a.id = b.banned_id AND NOT {Locks.Of()} WHERE b.host_id = ? ORDER BY b.ts DESC, b.banned_id", host).Select(r => ((long)r[0], (long)r[1]))];
+        return [.. con.Rows($"SELECT b.banned_id, b.ts FROM host_bans b JOIN accounts a ON a.id = b.banned_id AND a.banned <> {AccountDeletes.Flag} AND NOT {Locks.Of()} WHERE b.host_id = ? ORDER BY b.ts DESC, b.banned_id", host).Select(r => ((long)r[0], (long)r[1]))];
     }
 
     /// <summary>The account that now holds the profile of the old user id `uid` (inside the caller's transaction): the account with that id (it kept its own, or took the
     /// zip's), else the account a zip of that user id was restored onto (`restored_ids`; it proves more than the archive), else the account of the first restored claim
-    /// of that archived user id. Null while none does. `State.HoldersOf` (the inbox) repeats this order in one SQL query for a whole list: change both together.</summary>
+    /// of that archived user id. Null while none does. `State.HoldersOf` (the inbox) repeats this order in one SQL query for a whole list: change both together.
+    /// `import backup --account` onto an account with another user id writes no `restored_ids` row, so friends naming the old id are not connected until that profile has an account of its own.
+    /// A zip approved for another account after someone claimed the profile makes the zip's account the holder for edges made from then on; friends the claimant has stay with the claimant (nothing moves back).</summary>
     public static long? Holder(Db con, long uid) =>
         (con.Scalar("SELECT id FROM accounts WHERE id = ?", uid) as long?)
         ?? (con.Scalar("SELECT account_id FROM restored_ids WHERE user_id = ?", uid) as long?)
         ?? (con.Scalar("SELECT account_id FROM claims WHERE archived_uid = ? AND state = 'restored' ORDER BY id LIMIT 1", uid) as long?);
 
     /// <summary>A restore's edge (inside its transaction), each end as the account that holds that user id now (<see cref="Holder"/>; an id nobody holds yet stays as it is, and
-    /// <see cref="ReconnectFriends"/> moves it later): a `friend` edge replaces a request of the same direction; any other edge the pair has already stays.</summary>
+    /// <see cref="ReconnectFriends"/> moves it later): a `friend` edge replaces a request of the same direction; any other edge the pair has already stays.
+    /// Known: a friendship removed here comes back with the next restore of a backup whose friend list holds it.</summary>
     public static void RestoreFriendEdge(Db con, long id, long other, string state)
     {
         (id, other) = (Holder(con, id) ?? id, Holder(con, other) ?? other);
@@ -2158,7 +2185,9 @@ public sealed class Store
     public bool IsLatestLaunch(Db con, long account, string token)
     {
         var launch = con.Scalar("SELECT t.launch FROM tokens t JOIN accounts a ON a.id = t.account_id WHERE t.hash = ? AND t.account_id = ? AND (t.expires_ts IS NULL OR t.expires_ts > ?) AND a.banned = 0", Hash(token), account, Now()) as string;
-        return launch is not null && launch == con.Scalar("SELECT launch FROM tokens WHERE account_id = ? AND launch IS NOT NULL GROUP BY launch ORDER BY MIN(created_ts) DESC, MIN(rowid) DESC LIMIT 1", account) as string;
+        // a launch with no token left to use is not the latest, whether or not a purge has deleted its rows yet; the order is still of each launch's first token
+        return launch is not null && launch == con.Scalar("SELECT launch FROM tokens WHERE account_id = ? AND launch IS NOT NULL GROUP BY launch HAVING MAX(expires_ts IS NULL OR expires_ts > ?)"
+                                                          + " ORDER BY MIN(created_ts) DESC, MIN(rowid) DESC LIMIT 1", account, Now()) as string;
     }
 
     /// <summary>The launch of a game token credential (null: none, a cookie session, or no credential).</summary>
@@ -2232,7 +2261,9 @@ public sealed class Store
     }
 
     /// <summary>The HMAC key of the JWTs (HS256): 32 random bytes in a file beside the database, made on first use. The
-    /// client never checks a signature; the server does when a refresh token comes back.</summary>
+    /// client never checks a signature; the server does when a refresh token comes back.
+    /// Keep `&lt;db&gt;.jwtkey` with the database: it also keys every stored photo's file name, the stored Discord tokens (sealed) and the paid-reward ledgers. A missing file is made again silently; then photo
+    /// addresses are lost, Discord tokens unreadable (players link again) and rewards of deleted accounts could be paid twice. `backup` does not copy it, so that a copy of the database holds no readable token.</summary>
     public byte[] JwtKey
     {
         get
@@ -2500,20 +2531,27 @@ public sealed class Store
         PurgeDeletions(now);
     }
 
-    /// <summary>Days an address is kept: a hunt's (`expeditions.ip`; its country and network stay with the hunt) and an account's (`account_ips`), except for an account whose ban lasts or that is held.</summary>
+    /// <summary>Days an address is kept: a hunt's (`expeditions.ip`; its country and network stay with the hunt) and an account's (`account_ips`), except for an account that is banned (a ban that lasts), locked or held.
+    /// A public promise depends on it: the privacy text (`Data.Keep.Text`) says IP addresses are gone three months at most after their last use, and an address stays up to about 22 days with working backups (14 in the database
+    /// and 8 in the bucket; about 21 without the bucket, with seven daily copies). Before raising this or the days a backup stays, check that sum and the text.</summary>
     public const int IpDays = 14;
 
-    /// <summary>Clears the address of every hunt that started, and deletes every account address last seen, more than <c>IpDays - 1</c> days before <paramref name="now"/> (at startup and in the daily purge), so that with a purge a day apart no address is older than <see cref="IpDays"/> days;
-    /// the addresses of an account that is banned or held now stay (the next purge after its unban or unhold clears them). The number of hunts cleared.</summary>
-    public int ClearOldIps(long now)
+    /// <summary>Clears the address of every hunt that started, and deletes every account address last seen, more than <c>IpDays - 1</c> days before <paramref name="now"/> (at startup and in the daily purge; a failed run is tried again within the hour), so that with a purge a day apart no address is older than <see cref="IpDays"/> days;
+    /// the addresses of an account that is banned, locked or held now stay (the next purge after its unban, unlock or unhold clears them). The number of hunts cleared.</summary>
+    public int ClearOldIps(long now, Action? found = null)
     {
         using var con = Open();
         var cutoff = now - (IpDays - 1) * 86400L;
         con.Exec($"DELETE FROM account_ips WHERE last_ts < ? AND NOT {KeptForBan} AND NOT {KeptForHold}", cutoff);
         con.Exec($"DELETE FROM account_ips WHERE account_id < 0 AND NOT {KeptForBan}");  // what a deleted account's ban kept goes at the first purge after the ban ends, young or old
-        // ponytail: one statement over every account (Db refuses that for a per-player table, `Unchecked` does not look): it only blanks a column, and it is cheaper than a call per account
+        // ponytail: statements over every account (Db refuses that for a per-player table, `Unchecked` does not look): they only blank a column, and they are cheaper than a call per account
         // ponytail: the purge runs once a day, so the cutoff is a day short of the promise: an address is at most IpDays old when it goes. Run it more often (and cut at IpDays) if a day's slack ever matters
-        return con.Unchecked($"UPDATE expeditions SET ip = NULL WHERE ip IS NOT NULL AND start_ts < {cutoff} AND account_id NOT IN ({KeptAddresses})");  // the cutoff is a number, formatted in
+        // No index names the hunts that still have an address, so they are all read: without the write lock, which this would otherwise hold for seconds while players' writes wait (it runs beside them).
+        // The update reads each found row again by its id, with every condition: an account may be banned, or a hunt's id used again, meanwhile.
+        var due = $"ip IS NOT NULL AND start_ts < {cutoff} AND account_id NOT IN ({KeptAddresses})";  // the cutoff is a number, formatted in
+        var ids = con.UncheckedRows($"SELECT id FROM expeditions WHERE {due}");
+        found?.Invoke();  // a test's look at the gap between the search and the update
+        return ids.Count == 0 ? 0 : con.Unchecked($"UPDATE expeditions SET ip = NULL WHERE id IN ({string.Join(',', ids.Select(r => (long)r[0]))}) AND {due}");
     }
 
     /// <summary>The addresses stored for the account (<see cref="IpBans.Seen"/>): address, first and last seen, newest first.</summary>

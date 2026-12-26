@@ -99,6 +99,7 @@ impl ShotWeaponName {
         c.extend(d(image.wrapping_add(self.item_texts)));
         c.extend(h("85C9 7435 8B99CC000000 8BD3 8B4B04 80794D00 7510 39410C 7D05 8B4908 EBF0 8BD1 8B09 EBEA"));
         // no entry, another number or an empty name: the game's own request; else the entry's name
+        // (without its variation text, as the name the shooter's game sends has none either)
         c.extend(h(
             "3BD3 7410 3B420C 750B 837A2400 7405 8D4214 EB08 57 8BCE 8B06 FF5040",
         ));
