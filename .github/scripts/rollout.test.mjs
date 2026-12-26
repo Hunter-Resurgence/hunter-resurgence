@@ -1,6 +1,6 @@
 // node --test .github/scripts: deploy/rollout.sh run whole in a temporary folder against stub docker, curl, date, sleep and nohup (the stub clock moves only on sleep): which images a
-// roll-out leaves on the host (docs/deploy.md, "Images on the VPS") and what it records (docs/deploy.md, "The roll-out's record"; `docker run` runs the script's own python on a sample
-// database). The health check and the rollback are ci.yml's "Roll-out script with stubbed docker".
+// roll-out leaves on the host (docs/deploy.md, "Images on the VPS"), the order it recreates the containers in, the pages it waits for and what it records (docs/deploy.md, "The roll-out's
+// record"; `docker run` runs the script's own python on a sample database). The health check and the automatic rollback are ci.yml's "Roll-out script with stubbed docker".
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -15,6 +15,7 @@ const repo = part => `ghcr.io/owner/repo-${part}`;
 const PYTHON = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 
 // containers: "<container id> <image id> <image name>" a line; images-<part>: "<tag> <image id>" a line, newest image first
+// answers-news, answers-online: "<status> <seconds taken>" a line, one a request of the ready check, the last one repeats
 const stubs = {
   docker: `echo "docker $* [$(sed -n 's/^SERVER_TAG=//p' .env)]" >> log
 # STUCK: the measurement's calls hang and ignore SIGTERM, as an attached client that only forwards it does
@@ -24,6 +25,7 @@ fi
 case "$*" in
   "compose pull") [ -z "\${PULLFAIL:-}" ] || exit 1;;
   "compose up -d --no-deps server") [ -z "\${FIRSTFAIL:-}" ] || exit 1;;
+  "compose run "*) [ "\${PROBE:-ok}" = ok ] || { echo 'System.InvalidOperationException: the database is from a newer server (schema 9, this one knows 8)'; exit 134; };;
   "compose ps -q server") cat server-id 2> /dev/null;;
   "logs -f "*) cat old.log;;
   "logs -t "*) cat new.log;;
@@ -37,6 +39,7 @@ case "$*" in
   "compose up -d") [ -z "\${UPFAIL:-}" ] || exit 1;;
   "compose ps -a"*)
     [ -z "\${LOADING:-}" ] || [ "$(cat now)" -ge "$LOADING" ] || { echo 'server running starting'; exit; }
+    [ -z "\${AGAIN:-}" ] || [ "$(grep -c 'compose up -d \\[' log)" -lt 2 ] || PS=$AGAIN
     printf '%b' "\${PS:-web running healthy\\\\nserver running healthy\\\\ncaddy running\\\\n}";;
   "ps -aq") [ -z "\${PSFAIL:-}" ] || exit 1; awk '{print $1}' containers;;
   "inspect "*) awk '{print $2, $3}' containers;;
@@ -50,8 +53,16 @@ case "$*" in
     exit $s;;
 esac`,
   // plan: "<from epoch second> <status> <seconds taken>" a line, the last one that has begun answers
-  curl: `[ -f plan ] || { echo 200; exit; }
-awk -v now="$(cat now)" '$1 <= now {r = $2 " " $3} END {print r}' plan`,
+  curl: `[ ! -f plan ] || { awk -v now="$(cat now)" '$1 <= now {r = $2 " " $3} END {print r}' plan; exit; }
+case "$*" in *time_total*) ;; *) echo 200; exit;; esac
+for url; do :; done
+echo "curl $url" >> log
+f=answers-\${url##*/}
+[ -f $f ] || { echo '200 0.010'; exit; }
+# as curl: an answer slower than --max-time is cut off there, status 000
+max=$(printf '%s\\n' "$*" | sed -n 's/.*--max-time \\([0-9]*\\).*/\\1/p')
+head -n 1 $f | awk -v max="$max" 'max != "" && $2 + 0 > max + 0 {printf "000 %.3f\\n", max + 0.001; next} {print}'
+[ "$(wc -l < $f)" -le 1 ] || sed -i 1d $f`,
   date: 'cat now',
   // KILL: the signal the caller (the measurement) gets while it sleeps
   sleep: `[ -z "\${KILL:-}" ] || kill -$KILL $PPID
@@ -61,6 +72,8 @@ echo $(($(cat now) + $1 * \${PACE:-1})) > now`,
 
 const folders = [];
 after(() => { for (const f of folders) rmSync(f, { recursive: true, force: true }); });
+
+const T = 1_800_000_000; // 2027-01-15T08:00:00Z, the stub clock's start
 
 /** A host folder as ~/web: stubs in bin, the .env of the version that runs (`running`), and files of `files`. */
 function host({ running = 'c', natpt = running, files = {} } = {}) {
@@ -72,7 +85,7 @@ function host({ running = 'c', natpt = running, files = {} } = {}) {
     chmodSync(join(dir, 'bin', name), 0o755);
   }
   const env = ['SITE_DOMAIN=site.test', ...parts.flatMap(p => [`${p.toUpperCase()}_IMAGE=${repo(p)}`, `${p.toUpperCase()}_TAG=${p === 'natpt' ? natpt : running}`])];
-  for (const [name, content] of Object.entries({ '.env': env.join('\n') + '\n', containers: '', now: '1800000000\n', log: '', ...files })) writeFileSync(join(dir, name), content);
+  for (const [name, content] of Object.entries({ '.env': env.join('\n') + '\n', containers: '', now: `${T}\n`, log: '', ...files })) writeFileSync(join(dir, name), content);
   return dir;
 }
 
@@ -206,9 +219,84 @@ test('a failed pull stops nothing and keeps the tags', () => {
   assert.doesNotMatch(read(dir, 'log'), /compose (up|stop)|nohup/);
 });
 
+// ---- ready for players ----
+
+const asked = (dir, page) => [...read(dir, 'log').matchAll(new RegExp(`^curl https://site\\.test${page}$`, 'gm'))].length;
+const good = '200 0.010\n', slow = '200 1.400\n';
+
+/** A roll-out of e over c with these answers: the server's container is healthy, so a failed one keeps the release and rolls nothing back. */
+function ready(files) {
+  const dir = host({ files: { ...images(['e', 'd', 'c', 'b', 'a']), versions: history('a', 'b', 'c'), ...files } });
+  return { dir, ...rollout(dir, ['e'], { PACE: '10' }) };
+}
+
+function assertNotReady({ dir, status, out }, page) {
+  assert.equal(status, 1, out);
+  assert.match(out, new RegExp(`what fails is https://site\\.test${page} \\(status `));
+  assert.match(out, /::error::nothing rolled back: the server of e runs and is healthy/);
+  assert.match(read(dir, '.env'), /^SERVER_TAG=e$/m);
+  assert.doesNotMatch(read(dir, 'log'), /compose (stop|run)|docker rmi/);
+  assert.equal(read(dir, 'versions'), history('a', 'b', 'c'));
+  assert.ok(Number(read(dir, 'now')) - T >= 300, 'it asks for as long as the server may take to start');
+}
+
+test('two real pages answer three times in a row, 5 s apart, and the roll-out is healthy', () => {
+  const dir = host({ files: images(['e', 'c']) });
+  const r = rollout(dir, ['e']);
+  assert.equal(r.status, 0, r.out);
+  assert.equal(asked(dir, '/news'), 3);
+  assert.equal(asked(dir, '/stats/online'), 3);
+  assert.equal(Number(read(dir, 'now')) - T, 10);
+});
+
+test('a page that stays slow fails the roll-out, names it and rolls nothing back', () => {
+  const r = ready({ 'answers-news': slow });
+  assertNotReady(r, '/news');
+  assert.match(r.out, /\/news \(status 200 after 1\.400 s\)/);
+});
+
+test('a page that answers 500 fails the roll-out', () => {
+  assertNotReady(ready({ 'answers-online': '500 0.010\n' }), '/stats/online');
+});
+
+test('one good answer between slow ones does not pass', () => {
+  assertNotReady(ready({ 'answers-news': slow + good + slow }), '/news');
+});
+
+test('a request that hangs is given up after 5 s and does not pass', () => {
+  // the stub cuts it off at --max-time, as curl does; without the option the request would take 600 s
+  const r = ready({ 'answers-news': '200 600.000\n' });
+  assertNotReady(r, '/news');
+  assert.match(r.out, /not ready yet: https:\/\/site\.test\/news \(status 000 after 5\.001 s\)/);
+});
+
+test('good rounds that began before the limit may finish after it', () => {
+  // with PACE 10 a round every 50 s: the first good one at 250 s, the third at 350 s
+  const dir = host({ files: { ...images(['e', 'c']), 'answers-news': slow.repeat(5) + good } });
+  const r = rollout(dir, ['e'], { PACE: '10' });
+  assert.equal(r.status, 0, r.out);
+  assert.equal(Number(read(dir, 'now')) - T, 350);
+});
+
+test('two good rounds and a bad one start the count again', () => {
+  const dir = host({ files: { ...images(['e', 'c']), 'answers-online': good + good + slow + good } });
+  const r = rollout(dir, ['e']);
+  assert.equal(r.status, 0, r.out);
+  assert.equal(asked(dir, '/stats/online'), 6);
+});
+
+test('a slow server after the second start is reported as running, not as missing', () => {
+  const dir = host({ files: { ...images(['e', 'c']), 'answers-news': slow } });
+  const r = rollout(dir, ['e'], { PACE: '10', PS: restarting, AGAIN: 'web running healthy\\nserver running healthy\\ncaddy running\\n', PROBE: 'refuse' });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /::error::the release e runs, and the previous images were not put back, but https:\/\/site\.test\/news \(status 200 after 1\.400 s\) still fails/);
+  assert.match(read(dir, '.env'), /^SERVER_TAG=e$/m);
+  // only a slow page is left: finish by hand, which restarts nothing
+  assert.match(r.out, /do NOT re-run the deploy job[\s\S]*sh rollout\.sh e e/);
+});
+
 // ---- the roll-out's record ----
 
-const T = 1_800_000_000; // 2027-01-15T08:00:00Z, the stub clock's start
 const at = seconds => new Date((T + seconds) * 1000).toISOString().replace('Z', '000000Z');
 const request = (seconds, status = 200) => `${at(seconds)} state  ${status} POST play.site.test/heartbeat [account 7, DE]\n`;
 
