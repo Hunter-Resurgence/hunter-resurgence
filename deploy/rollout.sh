@@ -1,6 +1,6 @@
 #!/bin/sh
 # Rolls the stack in the current folder (~/web: compose.yml, .env) out to the images of commit $1 (the punch-through image of commit $2, default $1: the last commit that changed server/natpt, so an unchanged natpt is not recreated) and checks it: every container running, the website and the server answering through Caddy
-# within $bound seconds of the start, then two real pages answering 200 within 1 s. Otherwise, when the server is what fails, the release's rollback level is not higher than the running one's and the previous server image opens the database, puts the WEB_TAG, SERVER_TAG and NATPT_TAG that ran before
+# within $bound seconds of the start, then two real pages answering 200 within 1 s. Otherwise, when the server is what fails, the server that ran was healthy as the roll-out began, the release's rollback level is not higher than its and the previous server image opens the database, puts the WEB_TAG, SERVER_TAG and NATPT_TAG that ran before
 # back, starts those and exits 1; in every other case it keeps the new images and exits 1 saying what failed and whether the release is in place (docs/deploy.md, "Deploys").
 # After a healthy roll-out it removes the old images (docs/deploy.md, "Images on the VPS"). With ROLLOUT_ID it also records the downtime gap, the cut hunts and the time until /stats/online
 # answers under 1 s again (docs/deploy.md, "The roll-out's record"); `rollout.sh wait <ROLLOUT_ID>` prints that record.
@@ -176,14 +176,37 @@ start_server=$(printf '%s\n' "$start_tags" | sed -n 's/^SERVER_TAG=//p')
 # (SERVER_LEVEL, also when that version failed its checks), `versions` in its fourth column the healthy ones'. Empty: unknown.
 level_of() { awk -v s="$1" '$2 == s && $4 ~ /^[0-9]+$/ {l = $4} END {print l}' versions 2> /dev/null; }
 listed() { awk -v s="$1" 'NF >= 3 && $2 == s {f = 1} END {exit !f}' versions 2> /dev/null; }
-# for a version that is listed, `versions` counts: a SERVER_LEVEL line stays behind when the tags are changed by hand or by a roll-out from before levels were recorded
-if listed "$start_server"; then start_level=$(level_of "$start_server"); else start_level=$(sed -n 's/^SERVER_LEVEL=//p' .env); fi
-back=$start_tags back_server=$start_server back_level=$start_level noback=
+# What ran directly before (#2110): `replaced` holds "<version> <the one it replaced> <its natpt> <its level or ->" of the last roll-out that changed the version, then "down" when the replaced server was not healthy as that roll-out began, then
+# "rollback" while a rollback to <version> is not healthy yet, and "<version> - - -" once the server went back to an earlier one. `versions` cannot say it: a release that was only slow is not listed there.
+was=$(cat replaced 2> /dev/null)
+read -r r_to r_from r_natpt r_level r_state <<-EOF
+	$was
+EOF
+[ -n "${r_level:-}" ] || r_to= # an incomplete note records nothing
+# written beside and moved: a full disk keeps the old one
+note() { cat > replaced.new && mv replaced.new replaced; }
+# start_level: what stays in .env with the running version. Listed: `versions` counts. known_level: the running version's level as far as it is sure, for what is compared and for the way back. A
+# version that is not listed has only the SERVER_LEVEL line, and that line stays behind when the tags are changed by hand or by a roll-out from before levels were recorded: it counts when the
+# last roll-out was of this version; the note's level when it is the one that roll-out replaced; else unknown.
+if listed "$start_server"; then start_level=$(level_of "$start_server"); known_level=$start_level
+else
+	start_level=$(sed -n 's/^SERVER_LEVEL=//p' .env)
+	if [ "${r_to:-}" = "$start_server" ]; then known_level=$start_level
+	elif [ "${r_from:-}" = "$start_server" ]; then known_level=${r_level#-}
+	else known_level=
+	fi
+fi
+# The server of the version in .env as it is now, before anything changes: only a healthy one is a way back by itself. A note on an earlier roll-out could not say it: a run may have been cut off,
+# a slow server gets healthy later, an operator starts one by hand.
+server_healthy() { docker compose ps -a --format '{{.Service}} {{.State}} {{.Health}}' | grep -qx 'server running healthy'; }
+up_now=
+if server_healthy; then up_now=1; fi
+back=$start_tags back_server=$start_server back_level=$known_level noback=
 # what the lines for the operator say about going back
 advice="the previous images only with the database copy from before the deploy when the new server migrated it"
 keep_off() { advice="do not start $1 on this data, even when the schema number is the same: go back only with the database copy from before the deploy"; }
-# `failed` lists the versions whose server did not get healthy the last time they were rolled out: no way back leads to one by itself
-passed() { ! grep -qxF "$sha" failed 2> /dev/null || sed -i "/^$sha\$/d" failed; }
+# the way back was not healthy itself: $1, the version it is, and $sha, which was rolled out over it. A rollback by tag checks no level, so the line says when the copy is needed.
+down_advice() { advice="$1 was not healthy when $sha was rolled out: go back only to an earlier version of ~/web/versions, by its tag, and to one with a lower rollback level, or none recorded, only with the database copy from before the first deploy that raised it"; }
 # the KEY=value lines on stdin and the level $1 (empty: none) into .env in one write, so that a script stopped on the way does not leave the tags of one version with the level of another
 set_env() {
 	script=
@@ -196,20 +219,11 @@ s/^$k=.*/$k=$v/"
 	done
 	sed -i "$script" .env
 }
-# What ran directly before (#2110): `replaced` holds "<version> <the one it replaced> <its natpt> <its level or ->" of the last roll-out that changed the version, with " rollback" at the end while a
-# rollback to <version> is not healthy yet, and "<version> - - -" once the server went back to an earlier one. `versions` cannot say it: a release that was only slow is not listed there.
-was=$(cat replaced 2> /dev/null)
-read -r r_to r_from r_natpt r_level r_state <<-EOF
-	$was
-EOF
-[ -n "${r_level:-}" ] || r_to= # an incomplete note records nothing
-# written beside and moved: a full disk keeps the old one
-note() { cat > replaced.new && mv replaced.new replaced; }
 if [ "$mode" = rollback ]; then
 	refuse() { echo "::error::no rollback, nothing changed: $1"; exit 1; }
 	# a rollback that was cut off, or left its target failing, goes on: the way back is still the version it started from
 	unfinished=
-	if [ "$r_state" = rollback ] && { [ "$r_to" = "$start_server" ] || [ "$r_from" = "$start_server" ]; }; then
+	if [ "${r_state%rollback}" != "$r_state" ] && { [ "$r_to" = "$start_server" ] || [ "$r_from" = "$start_server" ]; }; then
 		back_server=$r_from
 		back=$(printf '%s\n' "WEB_TAG=$r_from" "SERVER_TAG=$r_from" "NATPT_TAG=$r_natpt")
 		back_level=${r_level#-}
@@ -243,11 +257,15 @@ else
 	[ -n "$level" ] || [ "$sha" != "$start_server" ] || level=$start_level
 	[ -n "$level" ] || [ -z "${ROLLOUT_ID:-}" ] || level=$(cat rollback-level 2> /dev/null)
 	case $level in *[!0-9]*) level=;; esac
-	# .env already names $sha, which never passed its checks: a roll-out of it was cut off or left in place, and the way back is what ran before it, not itself. It may have served players
-	# for days, so only to a version whose rollback level is not lower. No level recorded for that one counts as 1, as below.
-	if [ "$sha" = "$start_server" ] && [ "${r_to:-}" = "$sha" ] && [ -z "$r_state" ] && [ "$r_from" != - ] && ! listed "$sha"; then
+	# .env already names $sha, which never passed its checks and is down now: a roll-out of it was cut off or left in place, and the way back is what ran before it, not itself. It may have served
+	# players for days, so only to a version that was healthy then and whose rollback level is not lower (none recorded for it: 1, as below; none for $sha: not on a repeated run). A healthy
+	# $sha is its own way back.
+	if [ "$sha" = "$start_server" ] && [ -z "$up_now" ] && [ "${r_to:-}" = "$sha" ] && [ "${r_state:-down}" = down ] && [ "$r_from" != - ] && ! listed "$sha"; then
 		older_level=${r_level#-}
-		if [ "${older_level:-1}" -ge "$start_level" ] 2> /dev/null; then
+		if [ "$r_state" = down ]; then
+			noback="$r_from ran before it, but its server was not healthy then, so it is no way back"
+			down_advice "$r_from"
+		elif [ "${older_level:-1}" -ge "$start_level" ] 2> /dev/null; then
 			back_server=$r_from
 			back=$(printf '%s\n' "WEB_TAG=$r_from" "SERVER_TAG=$r_from" "NATPT_TAG=$r_natpt")
 			back_level=${r_level#-}
@@ -258,16 +276,25 @@ else
 	elif [ "$sha" != "$start_server" ]; then
 		# a release with a higher level may write what the running server must not run on, so it is not put back when the release fails. No level recorded for the running version: it is
 		# from before any was, so 1, the number deploy/rollback-level began with.
-		running_level=${start_level:-1}
+		running_level=${known_level:-1}
 		if [ -n "$level" ] && [ "$level" -gt "$running_level" ]; then
 			noback="$start_server ran before it, but the rollback level of $sha ($level) is higher than the one it ran at ($running_level): it may have changed the stored data, see docs/deploy.md, \"Rollback\""
 			keep_off "$start_server"
 		fi
 	fi
 fi
-if [ -z "$noback" ] && [ "$back_server" != "$sha" ] && grep -qxF "$back_server" failed 2> /dev/null; then
-	noback="$back_server ran before it, but it had failed itself (its server did not get healthy), so it is no way back"
-	advice="$back_server had failed before: go back only to an earlier version of ~/web/versions, by its tag, after comparing the rollback levels"
+# a release that is its own way back is started again as .env has it
+[ "$back_server" != "$sha" ] || back_level=$start_level
+# The way back must have been healthy: seen now when .env names it, else what the note says of the start of the roll-out that replaced it
+if [ "$back_server" != "$sha" ]; then
+	was_down=
+	if [ "$back_server" = "$start_server" ]; then [ -n "$up_now" ] || was_down=1
+	else case $r_state in *down*) was_down=1;; esac
+	fi
+	if [ -n "$was_down" ]; then
+		noback="${noback:-$back_server ran before it, but its server was not healthy when this roll-out began, so it is no way back}"
+		down_advice "$back_server"
+	fi
 fi
 new=$(printf '%s\n' "WEB_TAG=$sha" "SERVER_TAG=$sha" "NATPT_TAG=$natpt")
 # set while the server is stopped for the probe: whatever ends the script then (an error, a cancelled job, a dropped ssh session) removes the probe and starts the server it stopped
@@ -283,7 +310,6 @@ trap 'exit 1' HUP INT TERM PIPE
 
 # the services that are not running (restarting, exited) or whose own health check says so
 bad() { docker compose ps -a --format '{{.Service}} {{.State}} {{.Health}}' | awk '$2 != "running" || $3 == "starting" || $3 == "unhealthy" {print $1}'; }
-server_healthy() { docker compose ps -a --format '{{.Service}} {{.State}} {{.Health}}' | grep -qx 'server running healthy'; }
 # Caddy answers on this host with the site's Host header and its origin certificate (not trusted here): anything but a failed dial or Caddy's 502/503/504 counts
 answers() { # host path
 	code=$(curl -ks -o /dev/null -w '%{http_code}' --max-time 5 --resolve "$1:443:127.0.0.1" "https://$1$2") || return 1
@@ -431,11 +457,13 @@ fi
 back_natpt=$(printf '%s\n' "$back" | sed -n 's/^NATPT_TAG=//p')
 unwritten() { echo "::error::cannot write .env or replaced in ~/web (a full disk?): nothing was recreated"; exit 1; }
 unstarted=1
+down=
+if [ -n "${was_down:-}" ]; then down=' down'; fi
 if [ "$mode" = rollback ]; then
-	echo "$sha $back_server $back_natpt ${back_level:--} rollback" | note || unwritten
+	echo "$sha $back_server $back_natpt ${back_level:--}$down rollback" | note || unwritten
 elif [ "$sha" != "$back_server" ]; then
 	# an earlier healthy version rolled out again is going back, so nothing is "before" it
-	if listed "$sha"; then echo "$sha - - -"; else echo "$sha $back_server $back_natpt ${back_level:--}"; fi | note || unwritten
+	if listed "$sha"; then echo "$sha - - -"; else echo "$sha $back_server $back_natpt ${back_level:--}$down"; fi | note || unwritten
 fi
 printf '%s\n' "$new" | set_env "$level"
 # a failed write must not be taken for a roll-out: compose would run what .env still names, pass the checks and report success
@@ -449,7 +477,6 @@ record_start
 unstarted=
 if start; then
 	verdict=healthy
-	passed
 	case $(cat replaced 2> /dev/null) in "$sha "*" rollback") echo "$sha - - -" | note;; esac
 	docker image prune -f
 	retain
@@ -463,11 +490,9 @@ if server_healthy; then # the new server runs (its pages may be slow) and may ha
 	else
 		echo "::error::nothing rolled back: the server of $sha runs and is healthy (it may have migrated the database), what fails is $what. On the VPS, in ~/web:"
 	fi
-	passed
 	left
 	exit 1
 fi
-grep -qxF "$sha" failed 2> /dev/null || echo "$sha" >> failed
 if [ -n "$noback" ]; then
 	verdict='failed, nothing put back (see the log of the deploy job)' # its own words: a rollback by hand is no next step here
 	echo "::error::the server of $sha fails and nothing is put back, .env stays on it: $noback. On the VPS, in ~/web:"
@@ -498,7 +523,13 @@ if [ "$status" = 0 ]; then
 	export $back
 	[ "$mode" != rollback ] || printf '%s\n' "$was" | note
 	up; stopped=
-	[ "$back_server" = "$sha" ] || verdict='rolled back to the previous images'
+	if [ "$back_server" != "$sha" ]; then
+		verdict='rolled back to the previous images'
+	else
+		# nothing checks it again, so the operator gets the commands
+		echo "  should it fail again, on the VPS, in ~/web:"
+		manual
+	fi
 	exit 1
 fi
 if printf '%s\n' "$probe" | grep -q 'the database is from a newer server'; then
@@ -508,7 +539,6 @@ else
 	printf '%s\n' "$probe" | tail -20
 fi
 if start; then
-	passed
 	echo "::error::the release $sha is in place and healthy after a second start; the first start's logs above say why it failed"
 	verdict='in place after a second start'
 	exit 1
@@ -519,5 +549,5 @@ if server_healthy; then
 else
 	echo "::error::the release $sha is NOT in place and $older_images were not put back: $what still fails $bound s after the second start. On the VPS, in ~/web:"
 fi
-if server_healthy; then passed; left; else manual; fi
+if server_healthy; then left; else manual; fi
 exit 1
