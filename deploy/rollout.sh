@@ -329,8 +329,8 @@ back=$start_tags back_server=$start_server back_level=$known_level noback=
 # what the lines for the operator say about going back
 advice="the previous images only with the database copy from before the deploy when the new server migrated it"
 keep_off() { advice="do not start $1 on this data, even when the schema number is the same: go back only with the database copy from before the deploy"; }
-# the way back was not healthy itself: $1, the version it is, and $sha, which was rolled out over it. A rollback by tag checks no level, so the line says when the copy is needed.
-down_advice() { advice="$1 was not healthy when $sha was rolled out: go back only to an earlier version of ~/web/versions, by its tag, and to one with a lower rollback level, or none recorded, only with the database copy from before the first deploy that raised it"; }
+# the way back was not healthy itself: $1, the version it is, and $2, which was rolled out over it. A rollback by tag checks no level, so the line says when the copy is needed.
+down_advice() { advice="$1 was not healthy when $2 was rolled out: go back only to an earlier version of ~/web/versions, by its tag, and to one with a lower rollback level, or none recorded, only with the database copy from before the first deploy that raised it"; }
 # the KEY=value lines on stdin and the level $1 (empty: none) into .env in one write, so that a script stopped on the way does not leave the tags of one version with the level of another
 set_env() {
 	script=
@@ -357,7 +357,6 @@ if [ "$mode" = rollback ]; then
 		choose="Healthy versions, oldest first: $(awk 'NF >= 3 {printf "%s ", $2}' versions 2> /dev/null); to go to one of them, deploy it by tag (docs/deploy.md, \"Rollback\")"
 		[ "${r_to:-}" = "$back_server" ] || refuse "it is not recorded what ran directly before $back_server (the last roll-out did not stay, or is older than this command). $choose"
 		[ "$r_from" != - ] || refuse "what ran before the running $back_server is not noted: it is an earlier version rolled out again. $choose"
-		[ "$r_state" != down ] || refuse "the server of $r_from was not healthy when $back_server was rolled out. $choose"
 		sha=$r_from
 	fi
 	case $back_server in
@@ -375,6 +374,8 @@ if [ "$mode" = rollback ]; then
 	case $level in ''|*[!0-9]*) refuse "the rollback level of $sha is not recorded, so nobody knows whether it may run on today's data (docs/deploy.md, \"Rollback\")";; esac
 	case $running_level in ''|*[!0-9]*) refuse "the rollback level of the running $back_server is not recorded (docs/deploy.md, \"Rollback\")";; esac
 	[ "$level" -ge "$running_level" ] || refuse "$sha (rollback level $level) must not run on the data of $back_server (level $running_level): see the notes of the releases in between and docs/deploy.md, \"Rollback\""
+	# after the levels, whose refusal says more; "down rollback" is about the version being left
+	[ "$r_state" != down ] || { down_advice "$sha" "$back_server"; refuse "$advice"; }
 	echo "rolling back from $back_server to $sha"
 else
 	# the file deploy.yml copied belongs to this commit only in its own run (ROLLOUT_ID); by hand, what is recorded for it
@@ -389,7 +390,7 @@ else
 		older_level=${r_level#-}
 		if [ "$r_state" = down ]; then
 			noback="$r_from ran before it, but its server was not healthy then, so it is no way back"
-			down_advice "$r_from"
+			down_advice "$r_from" "$sha"
 		elif [ "${older_level:-1}" -ge "$start_level" ] 2> /dev/null; then
 			back_server=$r_from
 			back=$(printf '%s\n' "WEB_TAG=$r_from" "SERVER_TAG=$r_from" "NATPT_TAG=$r_natpt")
@@ -418,7 +419,7 @@ if [ "$back_server" != "$sha" ]; then
 	fi
 	if [ -n "$was_down" ]; then
 		noback="${noback:-$back_server ran before it, but its server was not healthy when this roll-out began, so it is no way back}"
-		down_advice "$back_server"
+		down_advice "$back_server" "$sha"
 	fi
 fi
 new=$(printf '%s\n' "WEB_TAG=$sha" "SERVER_TAG=$sha" "NATPT_TAG=$natpt")

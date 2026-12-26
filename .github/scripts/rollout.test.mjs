@@ -661,7 +661,9 @@ test('rollback refuses what did not run directly before, or never passed its che
 });
 
 test('rollback refuses a version that was already down when the running one was rolled out', () => {
-  refused(released('c', 1, [['b', 1], ['c', 1]], { replaced: 'c b b 1 down\n' }), /the server of b was not healthy when c was rolled out[^\n]*b c/);
+  refused(released('c', 1, [['b', 1], ['c', 1]], { replaced: 'c b b 1 down\n' }), /b was not healthy when c was rolled out: go back only to an earlier version[^\n]*only with the database copy/);
+  // the level says more: b must not run on the data at all
+  refused(released('c', 2, [['b', 1], ['c', 2]], { replaced: 'c b b 1 down\n' }), /b \(rollback level 1\) must not run on the data of c \(level 2\)/);
 });
 
 test('rollback takes the higher of the two levels, when .env was left behind by hand', () => {
