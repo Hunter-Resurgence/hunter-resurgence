@@ -55,7 +55,7 @@ public class AdminApiRoutesTests : IAsyncLifetime
             ("GET", "/admin/wallet", null), ("GET", "/admin/inventory", null), ("POST", "/admin/grants/items", new { itemId = 13 }), ("POST", "/admin/grants/currency", new { currency = "gm", amount = 1 }),
             ("POST", "/admin/rescore", null), ("POST", "/admin/season/start", null), ("GET", "/admin/taxidermies", null), ("POST", "/admin/taxidermies/1/undo", null),
             ("POST", "/admin/spawn", new { reserve = 2, animal = "mule_deer", males = 1 }), ("GET", "/admin/spawn", null), ("DELETE", "/admin/spawn", null),
-            ("POST", "/admin/spawn/wake", new { populationId = 1, group = 1 }), ("GET", "/admin/diagnostics", null), ("GET", "/admin/hunting", null),
+            ("POST", "/admin/spawn/wake", new { populationId = 1, group = 1 }), ("GET", "/admin/diagnostics", null), ("GET", "/admin/hunting", null), ("GET", "/admin/hunting/daily", null),
             ("POST", "/admin/ban?who=x", null), ("POST", "/admin/unban?steam=x", null), ("POST", "/admin/ban-ip?target=203.0.113.7", null), ("POST", "/admin/unban-ip?target=203.0.113.7", null), ("GET", "/admin/ban-ip", null), ("GET", "/admin/ban-ip/preview?target=203.0.113.7", null), ("POST", "/admin/ban-ip/sync", null), ("POST", "/admin/accounts/x/message", new { text = "hello" }), ("POST", "/admin/message", new { text = "hello" }),
             ("POST", "/admin/accounts/x/rename?handle=newname", null), ("POST", "/admin/accounts/x/revoke", null), ("GET", "/admin/reports", null), ("GET", "/admin/reports/p1-abcd1234", null),
         ];

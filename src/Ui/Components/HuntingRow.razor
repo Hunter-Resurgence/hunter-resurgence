@@ -1,0 +1,50 @@
+@* One row of a ranking of the hunting statistics, the same everywhere: place, name, figure, a bar against the best, the last 30 days as a small line, and how the figure moved.
+   The word of the move is written twice, in the head (narrow) and in its own column (wide); the css shows one. *@
+<a class="row @(Whole ? "whole" : "")" href="@Href" data-id="@Id" aria-current="@(Current ? "true" : null)">
+    @if (!Whole)
+    {
+        <span class="r-p">@Place</span>
+    }
+    <span class="r-h">
+        <span class="r-t">@Name</span>
+        @if (Move is not null) { <span class="r-d in">@Move</span> }
+        <span class="r-n">@Value</span>
+    </span>
+    @if (Share is { } share)
+    {
+        <span class="r-b" aria-hidden="true"><b style="width:@(HuntingFigures.Xy(share))%"></b></span>
+    }
+    @if (Line is not null)
+    {
+        <svg class="spark" viewBox="0 0 140 28" preserveAspectRatio="none" aria-hidden="true"><path class="@(Quiet ? "quiet" : "")" d="@Spark()" /></svg>
+    }
+    @if (Move is not null) { <span class="r-d out">@Move</span> }
+</a>
+
+@code {
+    [Parameter, EditorRequired] public string Href { get; set; } = "";
+    [Parameter] public string? Id { get; set; }
+    [Parameter] public bool Current { get; set; }
+    [Parameter] public bool Whole { get; set; }
+    [Parameter] public string? Place { get; set; }
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public string Value { get; set; } = "";
+    /// <summary>The figure against the best of the ranking, 0 to 100.</summary>
+    [Parameter] public double? Share { get; set; }
+    /// <summary>One value per day of the last 30 full days, null for a hidden one.</summary>
+    [Parameter] public IReadOnlyList<double?>? Line { get; set; }
+    [Parameter] public bool Quiet { get; set; }
+    [Parameter] public RenderFragment? Move { get; set; }
+
+    /// <summary>The same scale in every row: 30% under to 30% over the line's own middle, so that only real movement shows.</summary>
+    string Spark()
+    {
+        var line = Line!;
+        double sum = 0;
+        var n = 0;
+        foreach (var v in line)
+            if (v is { } x) (sum, n) = (sum + x, n + 1);
+        var middle = n == 0 ? 0 : sum / n;
+        return middle <= 0 ? "" : HuntingFigures.Path(line.Count, i => line[i], i => 1 + i * 138d / Math.Max(1, line.Count - 1), y => 14 - 12.5 * Math.Clamp((y / middle - 1) / .3, -1, 1));
+    }
+}

@@ -43,6 +43,11 @@ case "$*" in
     [ -z "\${AGAIN:-}" ] || [ "$(grep -c 'compose up -d \\[' log)" -lt 2 ] || PS=$AGAIN
     printf '%b' "\${PS:-web running healthy\\\\nserver running healthy\\\\ncaddy running\\\\n}";;
   "ps -aq") [ -z "\${PSFAIL:-}" ] || exit 1; awk '{print $1}' containers;;
+  # the look before anything changes: file \`look\` ("<state> <health> <version of the image>" a line, one a look, the last one repeats), else the version of .env, healthy unless DOWN
+  "inspect -f {{.State"*)
+    if [ -f look ]; then read -r state health version < look; [ "$(wc -l < look)" -le 1 ] || sed -i 1d look
+    else state=running health=healthy version=$(sed -n 's/^SERVER_TAG=//p' .env); [ -z "\${DOWN:-}" ] || { state=restarting health=unhealthy; }; fi
+    echo "$state $health $(sed -n 's/^SERVER_IMAGE=//p' .env):$version";;
   "inspect "*) awk '{print $2, $3}' containers;;
   "images "*) for a; do last=$a; done; cat "images-\${last##*-}";;
   "rmi "*)
@@ -186,6 +191,8 @@ test('a failed roll-out removes no image and records no version', () => {
 /** The `docker compose up` calls of the log, in order: "server" (the server alone) or "all", with the server tag of .env at that moment. */
 const ups = dir => [...read(dir, 'log').matchAll(/^docker compose up -d( --no-deps server)? \[(\w*)\]$/gm)].map(m => `${m[1] ? 'server' : 'all'} ${m[2]}`);
 const restarting = 'web running healthy\\nserver restarting \\ncaddy running\\n';
+// a roll-out that finds the server of .env not running (by default it finds it healthy)
+const down = { DOWN: '1' };
 
 test('the server is recreated first, then the rest of the stack', () => {
   const dir = host({ files: images(['e', 'c']) });
@@ -349,13 +356,15 @@ test('by hand, the copied level file belongs to another commit: the level stays 
 /** The first deploy of `e` at rollback level `level` onto `c` at level `running` (none: from before levels were recorded), its server failing, then the same run again. */
 function failedDeploys(running, level) {
   const dir = released('c', running, [['b', running], ['c', running]], { 'rollback-level': `${level}\n` });
-  const deploy = () => {
+  const deploy = found => {
     writeFileSync(join(dir, 'log'), '');
-    const r = rollout(dir, ['e'], { ROLLOUT_ID: '12-1', PACE: '10', PS: restarting });
+    const r = rollout(dir, ['e'], { ROLLOUT_ID: '12-1', PACE: '10', PS: restarting, ...found });
     assert.equal(r.status, 1, r.out);
     return { out: r.out, env: read(dir, '.env'), log: read(dir, 'log') };
   };
-  return [deploy(), deploy()];
+  const first = deploy();
+  // the second run finds e down when it stayed
+  return [first, deploy(/^SERVER_TAG=e$/m.test(first.env) ? down : {})];
 }
 
 test('a failed release at the running rollback level is put back with that level, on every run', () => {
@@ -390,10 +399,10 @@ test('the record tells a release that nothing was put back for from an ordinary 
 });
 
 /** One deploy.yml run of `sha` at rollback level `level`; `ps` breaks it. */
-function job(dir, sha, level, ps) {
+function job(dir, sha, level, ps, found) {
   writeFileSync(join(dir, 'rollback-level'), `${level}\n`);
   writeFileSync(join(dir, 'log'), '');
-  const r = rollout(dir, [sha], { ROLLOUT_ID: '12-1', PACE: '10', ...(ps && { PS: ps }) });
+  const r = rollout(dir, [sha], { ROLLOUT_ID: '12-1', PACE: '10', ...(ps && { PS: ps }), ...found });
   assert.equal(r.status, ps ? 1 : 0, r.out);
   return r.out;
 }
@@ -403,7 +412,7 @@ test('a SERVER_LEVEL line left behind does not stand for a listed version', () =
   for (const listedAt of [1, undefined]) {
     const dir = released('c', 2, [['b', 1], ['c', listedAt]]);
     for (const run of ['first', 'second']) {
-      assert.match(job(dir, 'e', 2, restarting), /nothing is put back/, run);
+      assert.match(job(dir, 'e', 2, restarting, run === 'second' ? down : {}), /nothing is put back/, run);
       assert.equal(tag(dir), 'e', run);
     }
   }
@@ -414,30 +423,100 @@ test('a SERVER_LEVEL line left behind does not stand for a listed version', () =
   }
 });
 
-test('a release that failed and stayed is no way back for the next one', () => {
-  const dir = released('c', 1, [['b', 1], ['c', 1]]);
-  job(dir, 'e', 2, restarting);
+test('a release that is down when the next one is rolled out is no way back, however it got there', () => {
+  // e failed its checks or its run was cut off: nothing on the host tells the two apart
+  const dir = released('e', 2, [['b', 1], ['c', 1]], { replaced: 'e c c 1\n' });
   for (const run of ['first', 'second']) {
-    const out = job(dir, 'd', 2, restarting);
-    assert.match(out, run === 'first' ? /nothing is put back[^\n]*e ran before it, but it had failed itself/ : /nothing is put back/, run);
-    assert.match(out, /e had failed before: go back only to an earlier version/, run);
+    const out = job(dir, 'd', 2, restarting, down);
+    assert.match(out, /nothing is put back[^\n]*e ran before it, but its server was not healthy/, run);
+    assert.match(out, /e was not healthy when d was rolled out[^\n]*only with the database copy/, run);
     assert.doesNotMatch(out, /back to the previous images|previous server/, run);
     assert.equal(tag(dir), 'd', run);
     assert.doesNotMatch(read(dir, 'log'), /compose (stop|run)/, run);
   }
+  // one level more: both versions that failed are still named
+  assert.match(job(released('e', 2, [['c', 1]], { replaced: 'e c c 1\n' }), 'd', 3, restarting, down), /e was not healthy when d was rolled out/);
 });
 
-test('a release that passes after it failed is a way back again, and so is a good one in between', () => {
-  const fixed = released('c', 1, [['b', 1], ['c', 1]]);
-  job(fixed, 'e', 2, restarting);
-  job(fixed, 'e', 2);
-  assert.match(job(fixed, 'd', 2, restarting), /back to the previous images/);
-  runs(fixed, 'e', 2);
+test('a release that got healthy later is the way back, and so is a good one after a failed one', () => {
+  // e failed its checks and runs now: slow to start, or started by hand
+  const late = released('c', 1, [['b', 1], ['c', 1]]);
+  job(late, 'e', 2, restarting);
+  assert.match(job(late, 'd', 2, restarting), /back to the previous images/);
+  runs(late, 'e', 2);
   const between = released('c', 1, [['b', 1], ['c', 1]]);
   job(between, 'e', 2, restarting);
-  job(between, 'd', 2);
+  job(between, 'd', 2, undefined, down);
   assert.match(job(between, 'a', 2, restarting), /back to the previous images/);
   runs(between, 'd', 2);
+});
+
+test('a healthy version run again that fails once gets the commands and stays a way back', () => {
+  const dir = released('c', 1, [['b', 1], ['c', 1]]);
+  assert.match(job(dir, 'c', 1, restarting), /c opens the database: starting it again[\s\S]*should it fail again[\s\S]*docker compose restart server/);
+  assert.match(job(dir, 'e', 1, restarting), /back to the previous images/);
+  runs(dir, 'c', 1);
+  const manual = released('c', 1, [['b', 1], ['c', 1]]);
+  job(manual, 'c', 1, restarting);
+  assert.match(rollout(manual, ['rollback'], { PACE: '10', PS: restarting }).out, /back to the images of c/);
+});
+
+test('an unlisted version takes its level from .env only when the note is about it', () => {
+  // the note says e replaced c, and the tags were put back to c by hand with the line of e left
+  const stale = released('c', 2, [['b', 1]], { replaced: 'e c c 1\n' });
+  for (const run of ['first', 'second']) {
+    assert.match(job(stale, 'd', 2, restarting, run === 'second' ? down : {}), /nothing is put back/, run);
+    assert.equal(tag(stale), 'd', run);
+  }
+  // e was only slow: its own line counts
+  const slowOne = released('e', 2, [['c', 1]], { replaced: 'e c c 1\n' });
+  assert.match(job(slowOne, 'd', 2, restarting), /back to the previous images/);
+  runs(slowOne, 'e', 2);
+});
+
+test('the version that runs counts, not the one .env names', () => {
+  // up -d failed, or the power went during the pull: .env names e, the container is still the one of c
+  const stale = () => released('e', 1, [['c', 1]], { replaced: 'e c c 1\n', look: 'running healthy c\n' });
+  assert.match(job(stale(), 'e', 1, restarting), /back to the previous images/);
+  const next = stale();
+  assert.match(job(next, 'd', 1, restarting), /nothing is put back[^\n]*e ran before it, but its server was not healthy[\s\S]*docker compose restart server/);
+  assert.equal(tag(next), 'd');
+});
+
+test('a server that is just starting is waited for, a minute at most', () => {
+  const look = lines => released('c', 1, [['b', 1], ['c', 1]], { look: lines });
+  const soon = look('running starting c\nrunning starting c\nrunning healthy c\n');
+  assert.match(job(soon, 'e', 1, restarting), /back to the previous images/);
+  runs(soon, 'c', 1);
+  const stuck = look('running starting c\n');
+  assert.match(job(stuck, 'e', 1, restarting), /nothing is put back/);
+  assert.equal((read(stuck, 'log').split('docker compose up -d')[0].match(/^docker inspect -f \{\{\.State/gm) ?? []).length, 13);
+});
+
+// as the live host is before the first roll-out with levels: two healthy lines of three fields, the punch-through image of an older commit, no `replaced` and no level
+test('the first roll-out over the live state goes back to the running version with its punch-through image', () => {
+  const live = () => host({ natpt: 'f', files: { ...images(['e', 'c', 'b']), versions: 'b b f\nc c f\n', 'rollback-level': '1\n' } });
+  const run = (dir, ps) => rollout(dir, ['e', 'f'], { ROLLOUT_ID: '12-1', PACE: '10', ...(ps && { PS: ps }) });
+  const healthy = live();
+  assert.equal(run(healthy).status, 0);
+  assert.match(read(healthy, '.env'), /^SERVER_LEVEL=1$/m);
+  assert.equal(read(healthy, 'versions'), 'b b f\nc c f\ne e f 1\n');
+  assert.equal(read(healthy, 'replaced'), 'e c f -\n');
+  const failing = live();
+  assert.match(run(failing, restarting).out, /back to the previous images/);
+  assert.equal(tag(failing), 'c');
+  assert.match(read(failing, '.env'), /^NATPT_TAG=f$/m);
+});
+
+test('a rollback from a release that is down does not put it back when the target fails', () => {
+  const dir = released('d', 1, [['b', 1], ['c', 1]], { replaced: 'd c c 1\n' });
+  for (const [run, found] of [['first', down], ['second', down]]) {
+    writeFileSync(join(dir, 'log'), '');
+    const r = rollout(dir, ['rollback'], { PACE: '10', PS: restarting, ...found });
+    assert.match(r.out, /nothing is put back[^\n]*d ran before it, but its server was not healthy/, run);
+    assert.equal(tag(dir), 'c', run);
+    assert.doesNotMatch(read(dir, 'log'), /compose (stop|run)/, run);
+  }
 });
 
 test('a higher level with only the website failing still asks for the database copy', () => {
@@ -455,7 +534,7 @@ test('a release is never told not to start itself', () => {
 
 test('a repeated cut-off run counts no recorded level as 1 too', () => {
   const dir = released('e', 1, [['c']], { replaced: 'e c c -\n' });
-  assert.match(job(dir, 'e', 1, restarting), /back to the previous images/);
+  assert.match(job(dir, 'e', 1, restarting, down), /back to the previous images/);
   runs(dir, 'c');
   assert.doesNotMatch(read(dir, '.env'), /SERVER_LEVEL/);
 });
@@ -639,7 +718,7 @@ test('a deploy cut off during its pull leaves the state of what runs', () => {
 test('a deploy run again after it was cut off goes back to what ran before it, not to itself', () => {
   // .env already names d; c is what was healthy
   const dir = released('d', 1, [['c', 1]], { replaced: 'd c c 1\n' });
-  const r = rollout(dir, ['d'], { PS: 'web running healthy\\nserver restarting \\ncaddy running\\n' });
+  const r = rollout(dir, ['d'], { PS: restarting, ...down });
   assert.equal(r.status, 1, r.out);
   assert.match(r.out, /back to the previous images/);
   runs(dir, 'c', 1);
@@ -720,7 +799,7 @@ const table = [
   ['d1', ['d'], 'server fails', 'c 1', '-'],
   ['d1', ['d'], 'pages slow', 'd 1', 'c'],
   ['d1', ['e'], 'pull fails', 'd 1', 'c'],
-  ['d1', ['e'], 'server fails', 'd 1', '-'],
+  ['d1', ['e'], 'server fails', 'e', '-'], // d is down: no way back
   ['d2', ['d'], 'pull fails', 'd 2', '-'],
   ['d2', ['d'], 'pull cut off', 'd 2', '-'],
   ['d2', ['d'], 'server fails', 'd 2', '-'], // c must not run on what d wrote
@@ -755,7 +834,8 @@ test('each state a roll-out starts from, broken at each point, leaves .env on wh
     const dir = states[state]();
     if (where === 'pages slow') writeFileSync(join(dir, 'answers-news'), slow);
     const job = state.startsWith('job') || state === 'first' ? { ROLLOUT_ID: '1-1' } : {};
-    const r = rollout(dir, args, { PACE: '10', ...job, ...breaks[where] });
+    const found = /^(d1|d2|cut|level)/.test(state) ? down : {};
+    const r = rollout(dir, args, { PACE: '10', ...job, ...found, ...breaks[where] });
     const env = read(dir, '.env');
     const named = ['SERVER_TAG', 'SERVER_LEVEL'].map(k => env.match(new RegExp(`^${k}=(.*)$`, 'm'))?.[1]).filter(Boolean).join(' ');
     const last = read(dir, 'upenv').trim().split('\n').at(-1) || ups(dir).at(-1)?.split(' ')[1];
@@ -772,7 +852,7 @@ test('each state a roll-out starts from, broken at each point, leaves .env on wh
 
 test('a release run again that may not go back is left alone, and the operator is told what not to start', () => {
   const dir = states.d2();
-  const r = rollout(dir, ['d'], { PS: restarting });
+  const r = rollout(dir, ['d'], { PS: restarting, ...down });
   assert.equal(r.status, 1, r.out);
   assert.match(r.out, /nothing is put back[^\n]*rollback level \(1\)[^\n]*the one of d \(2\)/);
   assert.match(r.out, /do not start c on this data, even when the schema number is the same/);
