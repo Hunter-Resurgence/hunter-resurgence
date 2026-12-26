@@ -85,7 +85,7 @@ public sealed class Claims(State state, Archive archive, string dataDir)
 
     /// <summary>A held account did something (`action`: sign-in, start game, claim lookup): one line to the operator's alert channel with the account, the action, the time and the client address (null: unknown). Nothing for any other account,
     /// and nothing the player can see (docs/server.md#operator-holds).
-    /// The alert goes to the review channel, which keeps it past the address and log clearing; `Data.Keep.Holds` tells the players field by field what it holds.</summary>
+    /// The alert goes to the review channel, which keeps it past the address and log clearing; the privacy text tells the players only that alerts stay until the operator deletes them (`Data.Keep.Text`, `Data.Delete.Records`).</summary>
     public void Watch(long account, string action, string? ip)
     {
         if (!Store.AccountHeld(account)) return;

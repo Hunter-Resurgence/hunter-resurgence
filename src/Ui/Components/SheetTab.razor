@@ -10,8 +10,10 @@
     var single = sheet.Kind is "skull" or "weight";  // one value per row
     if (sheet.Kind == "shed")
     {
-        // a shed antler keeps no measured tines: its short sheet is the species, the type, the score, the harvest time (a link to its hunt) and the hunter
+        // a shed antler keeps no measured tines: its short sheet is the species, the type, the score, the date it was picked up (a link to its hunt) and the hunter
         var picked = sheet.When > DateTime.UnixEpoch ? Fmt.Zoned(sheet.When, Zone, DateFormat, TimeFormat) : "--";  // a time the server did not know reads 0
+        var type = L["Sheet.score_type"].Value;
+        var colon = type[type.TrimEnd(':', '\uFF1A', ' ', '\u00A0').Length..];  // Wal.Date has none: the language's own, as the labels beside it
         <div class="sheet">
             <div class="logo"><AssetSlot Name="@(Boone(sheet.Species) ? "sheet-logo-bc" : "sheet-logo")" Width="460" Height="64" /></div>
             <div class="guide shed">
@@ -21,7 +23,7 @@
             <div class="info">
                 <dl>
                     <div><dt>@L["Sheet.score_type"]</dt><dd>@L[sheet.Double ? "Board.Double" : "Board.Single"]</dd></div>
-                    <div><dt>@L["Wal.Date"]:</dt><dd>@if (sheet.ExpeditionId > 0) { <a href="/profile/@Handle/expedition/@sheet.ExpeditionId">@picked</a> } else { @picked }</dd></div>
+                    <div><dt>@L["Wal.Date"]@colon</dt><dd>@if (sheet.ExpeditionId > 0) { <a href="/profile/@Handle/expedition/@sheet.ExpeditionId">@picked</a> } else { @picked }</dd></div>
                     <div><dt>@L["Sheet.score_hunter"]</dt><dd>@Handle</dd></div>
                 </dl>
                 <div class="aside">

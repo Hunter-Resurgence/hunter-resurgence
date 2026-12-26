@@ -104,7 +104,8 @@ public sealed class LauncherStoreTests : IDisposable
         using var _ = services;
 
         Assert.Equal("Store.PriceChanged", (await store.BuyAsync(2, false, false, price: 10)).Error);
-        lock (seen) Assert.Equal(["POST /account/buy", "GET /catalog/store"], seen.Select(s => s.Line).Where(l => l != "GET /images.json"));
+        // the pictures' list and the device key's proof are fetched in the background and can arrive at any time
+        lock (seen) Assert.Equal(["POST /account/buy", "GET /catalog/store"], seen.Select(s => s.Line).Where(l => l is not ("GET /images.json" or "POST /auth/device/refresh")));
     }
 
     // the store reply is about 775 KB: it needs the compression the launcher asks for and more than the 5 s of the other calls
