@@ -2,7 +2,7 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 
 /// A dead animal falls and lies by a physics body, and the game makes a fixed number of them for each body file when a reserve loads: 8 or 12, one of them kept for the player's aim.
 /// At the last free one another dead animal of that file loses its body and stays where it is in a stiff pose, in the air too. The call that makes a file's bodies is pointed at a
-/// routine which changes the number, then makes them as before: 48 for the files of dead ducks, geese and ptarmigan, 24 for every other animal, and the people's file as it is.
+/// routine which changes the number, then makes them as before: 48 for the files of dead wild ducks, geese and ptarmigan, 24 for every other animal, and the people's file as it is.
 /// A number other than 8 or 12 is left alone. Every value is checked before anything is written.
 ///
 /// Why these numbers: ducks, geese and ptarmigan are shot in flocks, so their files need the most. A body adds no upload until a dead animal lies on it, but its memory is taken when the
