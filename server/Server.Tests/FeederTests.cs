@@ -262,6 +262,11 @@ public class FeederTests : StateTestBase
             return Feeders.Due(con, 0);
         }
         Assert.Equal([ME], Due());  // the start's one query over every account names it
+        using (var con = state.Store.Open())
+            con.Script("CREATE TRIGGER stuck BEFORE UPDATE ON items BEGIN SELECT RAISE(ABORT, 'boom'); END");
+        Assert.ThrowsAny<Exception>(() => Open(Start + 4 * Hour));  // a pass that does not finish marks nothing as looked at: the next start reads the same refills
+        using (var con = state.Store.Open())
+            con.Script("DROP TRIGGER stuck");
         for (var run = 0; run < 2; run++)  // the second start changes nothing
         {
             var restarted = Open(Start + 4 * Hour);
