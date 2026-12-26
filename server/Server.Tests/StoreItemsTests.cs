@@ -181,14 +181,14 @@ public class StoreItemsTests : StateTestBase
     [Fact]
     public void ASaleBackIsPaidOnlyAtTheAmountThePageShowed()
     {
-        using (var con = state.Store.Open(ME))
-            con.Exec("UPDATE expeditions SET end_ts = start_ts WHERE account_id = $a");
         Assert.NotNull(state.WebBuy(ME, 9001, false, 1));
-        var guid = long.Parse(Items().Single(i => (long)i.Value!["item_id"]! == 9001).Value!["guid"]!.ToString());
+        long guid;
+        using (var con = state.Store.Open(ME))  // read directly: a connect (Items) starts a hunt, during which nothing is sold
+            guid = (long)con.Scalar("SELECT MAX(guid) FROM items WHERE account_id = $a")!;
         var em = Wallet("em");
 
         Assert.Equal("price_changed", state.WebSell(ME, guid, 39).Why);
-        Assert.True(Owns(9001));
+        Assert.Equal(em, Wallet("em"));
         Assert.Equal(40, state.WebSell(ME, guid, 40).Offer!.Refund);
         Assert.Equal(em + 40, Wallet("em"));
     }
