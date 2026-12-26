@@ -101,12 +101,12 @@ PY
 if [ "${1:-}" = wait ]; then
 	record=rollout-record/${2:-}
 	n=0
-	while [ -d "$record" ] && [ ! -f "$record/summary.md" ] && [ "$n" -lt 264 ]; do sleep 5; n=$((n + 1)); done # 22 min: the measurement stops after 20
+	while [ -d "$record" ] && [ ! -f "$record/summary.md" ] && [ "$n" -lt 324 ]; do sleep 5; n=$((n + 1)); done # 27 min: the measurement stops after 25
 	cat "$record/summary.md" 2> /dev/null || echo "No roll-out record: nothing was rolled out, another roll-out started, or the measurement did not finish (docs/deploy.md)."
 	exit 0
 fi
 # `rollout.sh measure <record folder> <server container before the roll-out>`: started by record_start beside the roll-out. It follows that container's log until it stops and asks
-# /stats/online through Caddy every 2 s until the roll-out has ended and 180 s of answers came back under 1 s (20 min at most), then writes <record folder>/summary.md.
+# /stats/online through Caddy every 2 s until the roll-out has ended and 180 s of answers came back under 1 s (25 min at most), then writes <record folder>/summary.md.
 if [ "${1:-}" = measure ]; then
 	record=$2 old=$3
 	domain=$(sed -n 's/^SITE_DOMAIN=//p' .env)
@@ -121,7 +121,7 @@ if [ "${1:-}" = measure ]; then
 	mkfifo "$record/old.pipe" || exit 1 # a pipe, so the follower's process id is at hand
 	awk "$requests" < "$record/old.pipe" > "$record/old.log" &
 	filter=$!
-	timeout -k 5 1500 docker logs -f -t --since 150s "$old" > "$record/old.pipe" 2> /dev/null &
+	timeout -k 5 1800 docker logs -f -t --since 150s "$old" > "$record/old.pipe" 2> /dev/null &
 	follower=$!
 	fast=
 	while [ -d "$record" ]; do # gone: the next roll-out started its own record
@@ -131,7 +131,7 @@ if [ "${1:-}" = measure ]; then
 		case $probe in '200 0.'*) fast=${fast:-$now};; *) fast=;; esac
 		[ -e "$record/done" ] || fast=
 		if [ -n "$fast" ] && [ $((now - fast)) -ge 180 ]; then break; fi
-		[ $((now - start)) -lt 1200 ] || break
+		[ $((now - start)) -lt 1500 ] || break
 		sleep 2
 	done
 	kill "$follower" 2> /dev/null
@@ -176,14 +176,23 @@ answers() { # host path
 }
 healthy() { [ -z "$(bad)" ] && answers "$domain" / && answers "$domain" /stats/game && answers "play.$domain" /; } # the website, the server's own path, the game's direct host
 failing() { bad; for u in "$domain/" "$domain/stats/game" "play.$domain/"; do answers "${u%%/*}" "/${u#*/}" || echo "https://$u"; done; } # what healthy finds wrong
-up() { timeout $((bound + 60)) docker compose up -d; } # it waits for the server's health check
+# The server first, alone (#2101): one `up -d` stops the old server, recreates every other changed container and only then starts the new one. The second command decides (it waits for the
+# server's health check), so a failed first one does not, but the server may stay stopped until the second one starts it. -k: the server is down here, a client that ignores SIGTERM must not hold it.
+up() {
+	timeout -k 5 90 docker compose up -d --no-deps server || echo "::warning::recreating the server alone failed or took over 90 s (exit $?): the up -d of the whole stack decides"
+	timeout -k 5 $((bound + 60)) docker compose up -d
+}
 # the new tags: up -d, the Caddy reload even when up -d failed (new images that answer late run with the new Caddyfile), then the checks every 5 s until $bound s after the start
 start() {
 	end=$(($(date +%s) + bound))
 	up; ok=$?
 	stopped=
 	timeout 60 docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile || ok=1
-	[ "$ok" = 0 ] || return 1
+	if [ "$ok" != 0 ]; then
+		# a server that is still loading is not judged yet: it may be in its schema step, and only its health says whether it is what fails
+		while docker compose ps -a --format '{{.Service}} {{.State}} {{.Health}}' | grep -qx 'server running starting' && [ "$(date +%s)" -lt "$end" ]; do sleep 5; done
+		return 1
+	fi
 	until healthy; do [ "$(date +%s)" -lt "$end" ] || return 1; sleep 5; done
 }
 logs() { # what failed and the logs of the failed containers, before an up -d recreates them
@@ -274,9 +283,10 @@ if server_healthy; then # the new server runs and may have migrated the database
 	manual
 	exit 1
 fi
-# The server is what fails. The previous server image opens the database once, alone (the new server stopped, so the write lock waits for no one), with its tag in the probe's environment
-# only: .env keeps the new tags until a rollback is certain. Exit 0: the database is not migrated (the probe ran the previous image's start-up passes, which every start runs again); the
-# refusal (Store.Migrate, pinned by StoreTests): migrated; anything else (a timeout, a container that cannot start, a locked database, a settings error): unknown, so no rollback either.
+# The server is what fails. The previous server image opens the database once, alone (the new server stopped, so it waits for no one), with its tag in the probe's environment only: .env keeps
+# the new tags until a rollback is certain. The command only reads (an image from before #2201 also runs its start-up passes, which change nothing its own next start would not). Exit 0: the
+# database is not migrated; "the database is from a newer server" (the schema check in Store, pinned by AdminMigrateTests): migrated; anything else (a timeout, a container that cannot start,
+# a locked database, a settings error): unknown, so no rollback either.
 stopped=1
 timeout 60 docker compose stop server
 probe=$(SERVER_TAG=$prev_server timeout 120 docker compose run --rm --no-deps -T --name rollout-probe --entrypoint dotnet server-backup server.dll admin news list 2>&1); status=$?

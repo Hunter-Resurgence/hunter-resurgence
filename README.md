@@ -142,7 +142,7 @@ The Setup and the launcher's exes are code-signed, so Windows shows the publishe
 
 ### Is my Steam account safe?
 
-You sign in on Steam's own page: the launcher, the website and the server never see your Steam password. Your account holds your Steam id, your in-game name and your game data, and no e-mail address, real name, address or phone number. The server also keeps the backups you upload, the problem reports you send (for 30 days) and, if you link Discord, your Discord id; the [Your data](https://hunter-resurgence.com/your-data) page lists everything and for how long. To delete your data: on the website, **Restore your backup**, **Delete my data**.
+You sign in on Steam's own page: the launcher, the website and the server never see your Steam password. Your account holds your Steam id, your in-game name and your game data, and no e-mail address, real name, address or phone number. The server also keeps the backups you upload, the problem reports you send (for 30 days) and, if you link Discord, your Discord id; the [Your data](https://hunter-resurgence.com/your-data) page says what is kept and for how long. To delete your data: on the website, **Restore your backup**, **Delete my data**.
 
 ### Can I get my old profile back?
 

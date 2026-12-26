@@ -391,7 +391,7 @@ jobs:
           case "$*" in
             "compose ps"*)
               if [ "$(cat "$NOW")" -lt "$START" ]; then echo 'server running starting'
-              elif [ -n "$AGAIN" ] && [ "$(grep -c 'compose up -d' "$LOG")" -ge 2 ]; then printf '%b' "$AGAIN"
+              elif [ -n "$AGAIN" ] && [ "$(grep -c 'compose up -d \[' "$LOG")" -ge 2 ]; then printf '%b' "$AGAIN"
               else printf '%b' "$PS"; fi;;
             "compose run"*)
               [ "$*" = 'compose run --rm --no-deps -T --name rollout-probe --entrypoint dotnet server-backup server.dll admin news list' ] || echo "unexpected probe: $*" >> "$FAIL"
@@ -426,11 +426,11 @@ jobs:
             if [ -s "$FAIL" ]; then cat "$FAIL"; exit 1; fi
             return $s
           }
-          new() { grep -qx WEB_TAG=0123abc .env && grep -qx SERVER_TAG=0123abc .env && grep -qx NATPT_TAG=0123abc .env && ! grep -q 'compose up -d \[old2\]' "$LOG"; }
+          new() { grep -qx WEB_TAG=0123abc .env && grep -qx SERVER_TAG=0123abc .env && grep -qx NATPT_TAG=0123abc .env && ! grep -q 'compose up -d.*\[old2\]' "$LOG"; }
           healthy='web running healthy\nserver running healthy\ncaddy running\n'
           restarting='web running healthy\nserver restarting \ncaddy running\n'
           run "$healthy" 200
-          new && [ "$(grep -c 'compose up -d' "$LOG")" = 1 ]
+          new && [ "$(grep -c 'compose up -d \[' "$LOG")" = 1 ]
           if grep -q 'compose logs' "$LOG"; then exit 1; fi
           START=150 run "$healthy" 200
           new && [ "$(cat "$NOW")" -ge 150 ]
@@ -441,7 +441,7 @@ jobs:
           # the server fails and the previous one opens the database: rollback
           if run "$restarting" 200; then exit 1; fi
           grep -qx WEB_TAG=old1 .env && grep -qx SERVER_TAG=old2 .env && grep -qx NATPT_TAG=latest .env
-          [ "$(grep -c 'compose up -d' "$LOG")" = 2 ] && grep -q 'compose up -d \[old2\]' "$LOG"
+          [ "$(grep -c 'compose up -d \[' "$LOG")" = 2 ] && grep -q 'compose up -d \[old2\]' "$LOG"
           grep -qxF 'docker compose logs --no-color --tail 30 server [0123abc]' "$LOG" && grep -q 'not healthy: server$' out
           if grep -q 'compose start server' "$LOG"; then exit 1; fi
           # a healthy server beside a failing part: never stopped, nothing rolled back, the failing part named

@@ -907,7 +907,7 @@ Providers in some countries cut connections to the server's Cloudflare host: sta
 
 `admin traffic [--country XX] [--since <time>] [--gap <seconds>]`: a provider problem shows as one country's `failed %` and `heartbeat gaps` against the others'. A hunt silent for 120 s is closed, so gaps mostly show silences the game recovered from; longer cuts show under `no disconnect`.
 
-**Privacy promise.** Addresses are kept 14 days at most (longer for banned, locked or held accounts). Alerts in the review channel hold addresses too (held accounts, session alerts), and stay until you delete them. The privacy page says connection data goes after three months at most unless kept for security; with bucket backups an address lasts about 22 days. Check that sum before keeping anything longer. A local copy not proven to be in the bucket is never deleted, and `pre-*`/`post-*` copies have no age limit: remove hand-kept ones before 75 days ([deploy.md](deploy.md#old-copies)). Deleting an account does not reach backups.
+**Privacy promise.** Addresses are kept 14 days at most (longer for banned, locked or held accounts). Alerts in the review channel hold addresses too (held accounts, session alerts), and stay until you delete them. The privacy page says IP addresses go three months at most after their last use unless kept for security; with bucket backups an address lasts about 22 days. Check that sum before keeping anything longer. A local copy not proven to be in the bucket is never deleted, and `pre-*`/`post-*` copies have no age limit: remove hand-kept ones before 75 days ([deploy.md](deploy.md#old-copies)). Deleting an account does not reach backups.
 
 ## IP bans
 
