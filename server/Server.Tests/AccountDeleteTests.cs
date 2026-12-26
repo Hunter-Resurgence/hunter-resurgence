@@ -254,6 +254,21 @@ public class AccountDeleteTests : StateTestBase, IAsyncLifetime
         Assert.Equal(picture, kept.ToArray());
     }
 
+    [Fact]
+    public async Task AnEmptyFileAmongThePicturesDoesNotStopARewrittenArchive()
+    {
+        state.Store.HoldAccount(Steam, null);
+        store.Write(player, "avatar-reset", []);
+        Order();
+        await Worker().RunDueAsync(TestContext.Current.CancellationToken);
+        store.Write(player, "8-2.jpg", [8]);
+        now += AccountDeletes.Settle;
+        await Worker().RunDueAsync(TestContext.Current.CancellationToken);
+        Assert.False(state.Store.AccountExists(player));
+        var entries = Entries(Assert.Single(Archives()));
+        Assert.Superset(new HashSet<string> { "photos/avatar-reset", "photos/8-2.jpg" }, entries.ToHashSet());
+    }
+
     // an older server moved a closed account to another id (an approved backup): the order is for an id that is no account's, or another's
     [Fact]
     public void AnAccountClosedWithNoOrderOfItsOwnStaysClosedUntilTheOperatorOpensIt()

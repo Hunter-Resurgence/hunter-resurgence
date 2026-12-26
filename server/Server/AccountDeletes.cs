@@ -39,6 +39,7 @@ public sealed class AccountDeletes(State state, Uploads uploads, LinkedRoles? di
     readonly Dictionary<long, Task> inFlight = [];
     readonly ConcurrentDictionary<long, long> looks = new();  // a waiting order's next look at its evidence
     readonly ConcurrentDictionary<long, bool> unlinked = new();  // Discord's side done once
+    readonly ConcurrentDictionary<long, bool> unnoted = new();  // orders whose failure could not be written down: reported once until one can
 
     /// <summary>At every start, also after a rollback to an older server and back. An order whose id is another account's by now (the older server deleted the account, and a new player or a restore has the id) is
     /// dropped and changes nothing on that account. Every account with an order is closed again, whatever an older server's `admin unban` did. An account at <see cref="Flag"/> with no order stays as it is:
@@ -119,7 +120,11 @@ public sealed class AccountDeletes(State state, Uploads uploads, LinkedRoles? di
             try
             {
                 try { await Step(order); }
-                catch (Exception e) { Failed(order, e); }
+                catch (Exception e)
+                {
+                    Failed(order, e);
+                    unnoted.TryRemove(order.Account, out _);
+                }
             }
             finally
             {
@@ -127,7 +132,10 @@ public sealed class AccountDeletes(State state, Uploads uploads, LinkedRoles? di
             }
         }
         catch (OperationCanceledException) { }  // the server stops: the next start takes the order up
-        catch (Exception e) { Broke(e); }  // the failure could not be noted: the next tick
+        catch (Exception e)  // the failure could not be noted: the next tick
+        {
+            if (unnoted.TryAdd(order.Account, true)) Broke(e);
+        }
         finally
         {
             lock (inFlight) inFlight.Remove(order.Account);
@@ -198,6 +206,7 @@ public sealed class AccountDeletes(State state, Uploads uploads, LinkedRoles? di
         state.Store.EndDelete(account);
         looks.TryRemove(account, out _);
         unlinked.TryRemove(account, out _);
+        unnoted.TryRemove(account, out _);
     }
 
     void Failed(DeleteOrder order, Exception e)

@@ -106,7 +106,7 @@ public static class Locks
     }
 
     public sealed record LockResult([property: Description("The Steam id (17 digits)")] string Steam, [property: Description("The account of that Steam id that was locked or unlocked; null: it has none")] long? Account,
-        [property: Description("The account was closed with no delete order: opened, or back to banned if his Steam id is banned")] bool Opened = false);
+        [property: Description("The account was closed with no delete order: opened, or back to banned if its Steam id is banned")] bool Opened = false);
 
     public sealed record LockRow([property: Description("The Steam id (17 digits)")] string Steam, [property: Description("Its account now; null: it has none")] long? Account,
         [property: Description("That account's handle")] string? Handle, [property: Description("When it was locked, Unix seconds")] long Ts, [property: Description("The operator's reason")] string Reason);

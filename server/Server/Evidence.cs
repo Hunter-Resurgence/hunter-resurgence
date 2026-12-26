@@ -82,6 +82,7 @@ public static class Evidence
     // the CRC-32 a zip entry has: a gzip stream of the same bytes ends with it, before the length
     static uint Crc32(byte[] bytes)
     {
+        if (bytes.Length == 0) return 0;  // gzip writes nothing for no bytes
         using var gzip = new MemoryStream(bytes.Length + 1024);
         using (var to = new GZipStream(gzip, CompressionLevel.NoCompression, leaveOpen: true)) to.Write(bytes);
         return BinaryPrimitives.ReadUInt32LittleEndian(gzip.GetBuffer().AsSpan((int)gzip.Length - 8));
