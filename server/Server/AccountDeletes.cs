@@ -65,6 +65,7 @@ public sealed class AccountDeletes(State state, Uploads uploads, LinkedRoles? di
     {
         using var tick = new PeriodicTimer(Every);
         var told = false;
+        var broken = false;  // a fault that stays is reported once, not at every tick
         try
         {
             while (await tick.WaitForNextTickAsync(stop))  // the orders a stop left are taken up at the first tick
@@ -76,10 +77,12 @@ public sealed class AccountDeletes(State state, Uploads uploads, LinkedRoles? di
                         ReportClosed();
                     }
                     Start(stop);  // not awaited: an order that takes long does not hold up the next tick
+                    broken = false;
                 }
                 catch (Exception e)  // the next tick
                 {
-                    Broke(e);
+                    if (!broken) Broke(e);
+                    broken = true;
                 }
         }
         catch (OperationCanceledException) { }
