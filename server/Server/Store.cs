@@ -831,13 +831,18 @@ public sealed class Store
             ReconnectFriends(con, (long)uid[0]);
             con.Commit();
         }
-        foreach (var id in Feeders.Due(shared))
+        // The refills an earlier start has seen are not read again: found from all of them, account by account, this took most of a minute with a cold file cache (#2102). `schema_marks` 2102 keeps the last event row
+        // that was looked at; a server from before the refill rule, after a rollback, stores its refills past it
+        var seen = (long)(shared.Scalar("SELECT last_event FROM schema_marks WHERE version = 2102") ?? 0L);
+        var last = (long)shared.UncheckedRows("SELECT COALESCE(MAX(id), 0) FROM events")[0][0];
+        foreach (var id in Feeders.Due(shared, seen))
         {
             using var con = Open(id);
             con.Begin();
             Feeders.Backfill(con);
             con.Commit();
         }
+        if (last != seen) shared.Exec("INSERT OR REPLACE INTO schema_marks VALUES (2102, ?, ?)", Now(), last);
     }
 
     /// <summary>A consistent copy of the whole database beside it (`VACUUM INTO`, file name `&lt;db&gt;.bak-&lt;UTC time&gt;`); returns its path.</summary>
