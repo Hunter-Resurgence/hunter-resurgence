@@ -31,6 +31,8 @@ public sealed partial class State
     /// and the reply adds `bait_price` (0 when none was bought). The bait already owned is used first. Each bought stack is a purchase like the store's (`purchases`, so a restore keeps it, #1473). With <paramref name="maxBaitPrice"/> (the cost the page showed) a bait that costs more now is refused, nothing charged.
     /// The service is refused when it costs more than <paramref name="maxPrice"/> (the website's: what its page showed), and for the game (not <paramref name="website"/>) when it got dearer since the game started (<see cref="DearerThanShown"/>).
     /// `{"success": false}` for that, for a request that is not valid, a feeder that is not the account's, no bait (and none bought) or room, no pack, an unknown service, a bait that is not sold in the currency, over the bait's own limit or too little currency: nothing changes.</summary>
+    // A paid refill also using up the account's own bait is no double charge: the original's Refill was enabled only with bait in the inventory, and its recorded refill moved the held stock
+    // into the barrel. `price` 0 for a pack is this server's choice: the original's reply for a pack is not known.
     public byte[] RefillBarrelReply(long account, byte[] body, bool buyBait = false, long? maxBaitPrice = null, bool website = false, long? maxPrice = null)
     {
         using var pin = PinNow();

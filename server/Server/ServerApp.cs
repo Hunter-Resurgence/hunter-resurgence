@@ -38,6 +38,8 @@ public static class ServerApp
     /// is Chromium's, which writes the version as `Chrome/&lt;major&gt;.0.0.0` (`Chrome/144.0.0.0`, the old launcher `Chrome/25.0.1364.152`), never `Chrome/120`. A request with it to a `/v1/` path is refused.</summary>
     internal const string BackupToolAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36";
 
+    // Only the tool's `/v1/` reads get this, and only when the official host names reach this server: its `/auth/app/*` sign-in and `/account/*` Send are not refused.
+    // So a run by numeric id still writes a zip (the manifest and the files of an earlier run) and offers Send: near-empty zips in the review list come from that.
     static readonly Reply BackupToolRefused = new(403, [("Content-Type", "text/plain; charset=utf-8"), ("Cache-Control", "no-store")],
         "The backup tool does not work with this server: it saved a profile from the official servers, which closed on 2026-11-11.\n"u8.ToArray(), "denied", "backup tool");
 

@@ -7,6 +7,7 @@ namespace Resurgence.Services;
 /// failure of the server not before <see cref="Pause"/> (a page reads it several times, and a server that hangs would cost a time-out each).</summary>
 public sealed class ServerCache<T> where T : class
 {
+    // the store list is about 0.7 MB for a catalogue of about a thousand items, so it is not asked at each page; a price change or sale can show this much later on the website
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
     public static readonly TimeSpan Pause = TimeSpan.FromSeconds(10);
 

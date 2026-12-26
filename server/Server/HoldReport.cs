@@ -9,12 +9,22 @@ namespace Resurgence.Server;
 
 public sealed partial class State
 {
-    // the flags' rules, each written down in docs/server.md#operator-holds
+    // The flags' rules (a flag is a hint for the operator, not proof; nothing is done by itself). Server hunts: on the same reserve, at least 20 minutes long, of accounts not held, banned or locked,
+    // of the last FlagDays days as of now and not of the hunt's time, so the flags of an old hunt in `hold --report` can probably differ from those of its own line.
+    // `harvests per hour`: the hunt lasted 20 minutes or more, there are 20 server hunts or more on the reserve, and its harvests per hour are above their 95th percentile (nearest rank).
+    // `top-score trophies`: 3 harvests or more of the hunt score in the top tenth of their species' score range (`variants` of the facts file), their share more than 3 times the share in the
+    //   server's hunts, which have 50 harvests or more.
+    // `regular spacing`: 6 kills or more, on average 60 s or more apart, with a standard deviation of the gaps of at most 15 % of the average.
+    // `far apart`: 2 kills or more came 120 s or less after the one before, 600 m or more from it and faster than 30 m/s (MaxSpeed with a margin), the shots taken one heartbeat (20 s) further apart than the times say.
+    // For the spacing rules a kill is its last hit at the time the server received it: heartbeats come about every 20 s, so a gap is that rough. A fast travel to a tent or lodge looks like `far apart`.
+    // The review channel is outside the 14-day clearing of addresses and the 30-day clearing of logs: a message with a held account's address stays until the operator deletes it. The players are told so,
+    // field by field, in `Data.Keep.Holds` (src/Ui/Strings.resx and its translations); probably a new field in an alert needs that text changed too.
     const int FlagDays = 14, FlagMinSeconds = 20 * 60, FlagMinServerHunts = 20, FlagMinServerHarvests = 50, FlagMinTop = 3, FlagRegularKills = 6, FlagFarPairs = 2;
     const double TopRating = 0.9, FlagTopTimes = 3, FlagRegularGap = 60, FlagRegularSpread = 0.15, FlagFarSeconds = 120, FlagFarMetres = 600,
         FlagFarSpeed = 1.2 * MaxSpeed;  // faster than anyone drives, with a margin
 
     // the hunt lines: at most these a sweep (a Discord webhook takes 30 messages a minute, and the other alerts share it), so many tries for one that fails, and how long one line may be (Discord takes 2,000 characters)
+    // Known: a line can be posted more than once: after a crash or stop between the post and the mark, and each time the channel takes it but answers only after the 10 s timeout (up to HuntLineTries, about half an hour; a restart starts the count again).
     const int HuntLinesPerSweep = 5, HuntLineTries = 60, HuntLineMax = 1900, HuntLineSpecies = 8;
     const int HuntLineSilence = 10 * 60;  // a hunt closed for silence is reported after this many seconds of it: until then a late heartbeat may well reopen it
 

@@ -37,6 +37,7 @@ public static class Py
 
     /// <summary>json.dumps(x).encode(). With <paramref name="utf8"/> the letters outside ASCII go out as UTF-8 bytes instead of `\uXXXX` escapes: the game reads an escape as nothing, so text it draws itself
     /// (the heartbeat's toasts) must not carry one (#1395). The pages and the launcher read both the same.</summary>
+    // Only the connect and heartbeat replies use utf8 so far: set it on any other reply before putting non-ASCII text the game draws into it.
     public static byte[] DumpBytes(JsonNode? n, bool utf8 = false) => utf8 ? Encoding.UTF8.GetBytes(Dumps(n, utf8: true)) : Encoding.ASCII.GetBytes(Dumps(n));
 
     static void Write(StringBuilder sb, JsonNode? n, string item, string key, bool utf8)

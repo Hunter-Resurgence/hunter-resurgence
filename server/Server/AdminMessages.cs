@@ -48,6 +48,8 @@ public static class AdminMessages
 
     /// <summary>Puts the text in one account's inbox (account null: every account's) as an unread message from the notice sender and logs it.
     /// Returns how many accounts got it. The text is checked (<see cref="Refuse"/>) and the account exists: the caller's.</summary>
+    // The heartbeat carries no inbox message: a player in a hunt sees it when the game next asks for messages, else at the next start of the game. Don't use one for something urgent
+    // (a planned downtime has its own in-hunt notice).
     public static int Send(Store store, long? account, string text)
     {
         var now = Store.Now();
