@@ -286,8 +286,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # HEAD^1: the base of the pull request, the previous commit of main
       - name: Check the workflows
         run: docker run --rm -v "$PWD:/repo" -w /repo mirror.gcr.io/rhysd/actionlint:1.7.7 -shellcheck=
+      # docs/deploy.md, "Rollback": `rollout.sh rollback` goes back only to a version whose level is not lower, so the level never goes down and goes up with every schema step
+      - name: Check the rollback level
+        run: |
+          schema() { git show "$1:server/Server/Store.cs" | sed -n 's/.*const int Version = \([0-9]*\);.*/\1/p'; }
+          level() { git cat-file -e "$1:deploy/rollback-level" 2> /dev/null && git show "$1:deploy/rollback-level" || echo 0; }
+          old=$(level HEAD^1) new=$(level HEAD) was=$(schema HEAD^1) is=$(schema HEAD)
+          [[ $new =~ ^[1-9][0-9]*$ ]] || { echo "::error::deploy/rollback-level is not a whole number: '$new'"; exit 1; }
+          [ -n "$was" ] && [ -n "$is" ] || { echo "::error::Store.Version not found in server/Server/Store.cs"; exit 1; }
+          [ "$new" -ge "$old" ] || { echo "::error::deploy/rollback-level went down, from $old to $new"; exit 1; }
+          [ "$is" = "$was" ] || [ "$new" -gt "$old" ] || { echo "::error::Store.Version went from $was to $is: raise deploy/rollback-level above $old"; exit 1; }
       - name: Check the compose file
         run: |
           docker compose -f deploy/compose.yml --env-file deploy/.env.example config -q
@@ -389,6 +401,7 @@ jobs:
           tag=$(sed -n 's/^SERVER_TAG=//p' .env)
           echo "docker $* [$tag]" >> "$LOG"
           case "$*" in
+            "inspect -f {{.State"*) echo "running healthy repo:$tag";; # the look before anything changes
             "compose ps"*)
               if [ "$(cat "$NOW")" -lt "$START" ]; then echo 'server running starting'
               elif [ -n "$AGAIN" ] && [ "$(grep -c 'compose up -d \[' "$LOG")" -ge 2 ]; then printf '%b' "$AGAIN"
