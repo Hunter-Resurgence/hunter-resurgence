@@ -660,6 +660,10 @@ test('rollback refuses what did not run directly before, or never passed its che
   refused(released('c', 1, [['b', 1], ['c', 1]], { replaced: 'd c c 1\n' }), /it is not recorded what ran directly before c[\s\S]*b c/);
 });
 
+test('rollback refuses a version that was already down when the running one was rolled out', () => {
+  refused(released('c', 1, [['b', 1], ['c', 1]], { replaced: 'c b b 1 down\n' }), /the server of b was not healthy when c was rolled out[^\n]*b c/);
+});
+
 test('rollback takes the higher of the two levels, when .env was left behind by hand', () => {
   refused(released('c', 1, [['b', 1], ['c', 2]]), /b \(rollback level 1\) must not run on the data of c \(level 2\)/);
 });
@@ -1037,8 +1041,8 @@ test('the alert offers no rollback after a roll-out that put nothing back', () =
   assert.match(content, /roll-out failed, nothing put back/);
   assert.match(content, /was not put back, and `rollout\.sh rollback` is no way back here/);
   assert.doesNotMatch(content, /To go back to the version before/);
-  const other = alert(record({ verdict: 'failed (see the log of the deploy job)' })).sent.content;
-  assert.match(other, /sh rollout\.sh rollback ffffffffffff` \(it changes nothing and says why/);
+  for (const verdict of ['failed (see the log of the deploy job)', 'in place after a second start'])
+    assert.match(alert(record({ verdict })).sent.content, /sh rollout\.sh rollback ffffffffffff`\. Read the end of the run's roll-out log first/);
 });
 
 test('a watch ended on purpose judges what it has, without what it could not measure and without the command', () => {

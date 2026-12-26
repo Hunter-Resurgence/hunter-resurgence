@@ -255,9 +255,9 @@ Run: ${RUN_URL:-?}"
 			# the roll-out found no version that is safe to put back
 			'failed, nothing put back'*) message="$message
 The version before was not put back, and \`rollout.sh rollback\` is no way back here. The end of the run's roll-out log says why and what to do.";;
-			# the runner cannot know whether the version before may open the data, so no promise
+			# the runner cannot know whether the version before may open the data or starts at all, so no promise
 			*) message="$message
-To go back to the version before, on the VPS: \`cd ~/web && sh rollout.sh rollback $short\` (it changes nothing and says why when that version cannot be put back)";;
+To go back to the version before, on the VPS: \`cd ~/web && sh rollout.sh rollback $short\`. Read the end of the run's roll-out log first: the command stops the running server. It refuses, and says why, only when the notes on the VPS rule that version out.";;
 		esac
 	fi
 	[ -z "${DEPLOY_ALERT_TEST:-}" ] || message="TEST, nothing happened. $message"
@@ -357,6 +357,7 @@ if [ "$mode" = rollback ]; then
 		choose="Healthy versions, oldest first: $(awk 'NF >= 3 {printf "%s ", $2}' versions 2> /dev/null); to go to one of them, deploy it by tag (docs/deploy.md, \"Rollback\")"
 		[ "${r_to:-}" = "$back_server" ] || refuse "it is not recorded what ran directly before $back_server (the last roll-out did not stay, or is older than this command). $choose"
 		[ "$r_from" != - ] || refuse "what ran before the running $back_server is not noted: it is an earlier version rolled out again. $choose"
+		[ "$r_state" != down ] || refuse "the server of $r_from was not healthy when $back_server was rolled out. $choose"
 		sha=$r_from
 	fi
 	case $back_server in
