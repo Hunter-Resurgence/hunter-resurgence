@@ -32,8 +32,55 @@ sealed class BestsTable : IAggregate
             PRIMARY KEY (account_id, season, species, kind)) WITHOUT ROWID;
         """;
 
-    /// <summary>The version of what <see cref="State.Candidates"/> counts (raise it when that changes) and the variant bounds that put a restored rack on a board (<see cref="State.RestoredBoard"/>).</summary>
-    public string? Fingerprint(Db con) => "candidates-1;" + string.Join(';', Scoring.Variants.OrderBy(v => v.Key).Select(v => FormattableString.Invariant($"{v.Key}:{v.Value.Lo:R}:{v.Value.Hi:R}"))) + (con.Filtering ? ";counted" : "");
+    /// <summary>The version of what <see cref="State.Candidates"/> counts: raise it when that changes.</summary>
+    const string Counting = "candidates-1";
+
+    /// <summary><see cref="Counting"/>, the variant bounds that put a restored rack on a board (<see cref="State.RestoredBoard"/>) and whether decisions leave anything out. An older server compares the whole text
+    /// after a rollback, and <see cref="Since"/> reads the bounds of the last start back from it.</summary>
+    public string? Fingerprint(Db con) => Counting + ";" + string.Join(';', Scoring.Variants.OrderBy(v => v.Key).Select(v => FormattableString.Invariant($"{v.Key}:{v.Value.Lo:R}:{v.Value.Hi:R}"))) + (con.Filtering ? ";counted" : "");
+
+    /// <summary>Where only the variant bounds differ from <paramref name="mark"/> (most releases that add a species), the accounts to recount are those with a restored rack of a species whose
+    /// <see cref="State.RackBounds"/> changed, often none; a recount of every account takes about a minute on a large database. Null for any other difference and for a mark it cannot read.</summary>
+    public (string Change, Func<List<long>>? Accounts)? Since(Db con, string mark)
+    {
+        if (Bounds(mark, con.Filtering) is not { } before) return null;
+        var now = Scoring.Variants;
+        var changed = before.Keys.Union(now.Keys)
+            .Where(id => !before.TryGetValue(id, out var a) || !now.TryGetValue(id, out var b) || a.Lo != b.Lo || a.Hi != b.Hi).ToList();
+        var racks = changed.Select(id => (long)(id % 100)).Distinct().Where(s => State.RackBounds(before, s) != State.RackBounds(now, s)).ToList();
+        return ($"{changed.Count} species entries changed", racks.Count == 0 ? null : () => Holders(con, racks));
+    }
+
+    /// <summary>The variant bounds a mark was written with (no multiplier: it shapes no row); null when it is of another <see cref="Counting"/>, of the other answer to who is counted, or not as <see cref="Fingerprint"/> writes it.</summary>
+    static Dictionary<int, (double Lo, double Hi, double Mult)>? Bounds(string mark, bool counted)
+    {
+        var parts = mark.Split(';');
+        if (parts.Length < (counted ? 3 : 2) || parts[0] != Counting || (parts[^1] == "counted") != counted) return null;  // even a table with no variant is written as an empty part
+        var bounds = new Dictionary<int, (double Lo, double Hi, double Mult)>();
+        for (var i = 1; i < parts.Length - (counted ? 1 : 0); i++)
+        {
+            if (parts.Length == (counted ? 3 : 2) && parts[i] == "") break;  // a table with no variant
+            if (parts[i].Split(':') is not [var id, var lo, var hi]
+                || !int.TryParse(id, NumberStyles.Integer, CultureInfo.InvariantCulture, out var species)
+                || !double.TryParse(lo, NumberStyles.Float, CultureInfo.InvariantCulture, out var min)
+                || !double.TryParse(hi, NumberStyles.Float, CultureInfo.InvariantCulture, out var max)
+                || !bounds.TryAdd(species, (min, max, 0)))
+                return null;
+        }
+        return bounds;
+    }
+
+    /// <summary>The accounts whose restored trophies or mounted animals (the two sources of a restored rack, <see cref="State.Candidates"/>) name one of <paramref name="species"/>: one pass over `trophies` and `lodges`,
+    /// no harvest is read. A wider set than need be (an account with saved bests ranks neither) costs only its recount. A row that is no JSON names nobody: an account with saved bests may hold one, which
+    /// <see cref="State.Candidates"/> does not read; for an account without them it throws on such a row, and a recount of that account fails as a full one does.</summary>
+    static List<long> Holders(Db con, List<long> species)
+    {
+        var listed = string.Join(',', species);
+        return [.. con.UncheckedRows($"SELECT account_id FROM trophies WHERE source = '/game/user/trophies' AND CAST(json_extract(CASE WHEN json_valid(node) THEN node ELSE '{{}}' END, '$.species') AS INTEGER) IN ({listed})"
+                                     + $" UNION SELECT l.account_id FROM lodges l, json_each(CASE WHEN json_valid(l.node) THEN l.node ELSE '{{}}' END, '$.animal_slots') s WHERE l.source IN ('{State.LodgeOne}', '{State.LodgeList}')"
+                                     + $" AND CAST(CASE WHEN s.type = 'object' THEN json_extract(s.value, '$.trophy_details.species') END AS INTEGER) IN ({listed})")
+            .Select(r => (long)r[0])];
+    }
 
     public void OnHarvest(Db con, long kill)
     {

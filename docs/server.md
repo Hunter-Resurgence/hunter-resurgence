@@ -388,7 +388,7 @@ An entry replaces the title's conditions. Without a `reserve` it still counts on
 | `clues: <kinds or any> x<count>` | `blood`, `footprints`, `droppings`, `call`, `bedding`, `other` |
 | `presents: <colours or any> x<count>` | for `pickup` |
 | `in the hunt: <n>`, `... within <m> min`, `<n>, each within <m> min of the one before`, `<n> killed by one shot`, `<n> different animals`, `in the mission: <n> different animals` | several events (`n` from 2) |
-| `named animal near (x, z) m[, <n> animals][, otherwise place NAME]`, `named animal, no place` | animals the server places (with `spawn_named_animals`) |
+| `named animal near (x, z) m[, <n> animals[, <min> to <max> kg]][, otherwise place NAME]`, `named animal, no place` | animals the server places (with `spawn_named_animals`). A group of 2 or more may state a weight range in whole kilograms, as `spawn` does; entries naming one group must state the same range. An older server refuses the words: on a rollback put the old rules file back first |
 | `spawn <n> <species> near (x, z) m[, <min> to <max> kg]` | places a group (with `spawn_named_animals`; males unless the rule says `female`) and judges nothing by itself. With a range in whole kilograms, each animal gets a weight from it. In an event that draws the species as its own kind, the group is of that kind. A server from before the range refuses to start with these words: before a rollback, put the old rules file back |
 | `footprints of each of <species> within <r> m of (x, z)` | a clue of each species near the point |
 

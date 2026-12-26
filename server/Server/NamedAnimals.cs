@@ -23,6 +23,7 @@ public sealed partial class State
     readonly Dictionary<NamedAnimal, long> namedPopulations = [];  // each named animal's population id; objectives that name the same animal share it
     // the populations only `spawn` rules ask for, with their rule's weights: a group takes them, and an event may draw it as its kind (<see cref="AddClientSpecies"/>)
     readonly Dictionary<long, (long Min, long Max)> spawnGroups = [];
+    readonly Dictionary<long, (long Min, long Max)> namedWeights = [];  // the weights of the `named animal` groups that have a range
 
     /// <summary>The named animal an objective's rule asks for, or null when the server cannot place it and the 1000 m guess stays: not a harvest or a spot, no title place, no single species,
     /// a coat that is refused or that several coats could be, no single reserve (the rule's: the title's, else the mission's, <see cref="InReserves"/>), or a place the client reads as none or outside its map.
@@ -53,7 +54,7 @@ public sealed partial class State
     {
         var given = File.Exists(file) ? JsonSerializer.Deserialize<Dictionary<string, long>>(File.ReadAllText(file)) ?? [] : [];
         var changed = false;
-        HashSet<long> named = [];  // the populations a `named animal` rule asks for
+        Dictionary<long, (long Min, long Max)> named = [];  // the populations a `named animal` rule asks for, with its weights
         foreach (var m in missions.Values.OrderBy(m => m.Id))
             for (var i = 0; i < m.Objectives.Length; i++)
             {
@@ -74,13 +75,22 @@ public sealed partial class State
                     namedPopulations[animal] = population;
                 }
                 if (o.Rule.Tests!.FirstOrDefault(t => t.Check == Check.Spawn) is not { } spawn)
-                    named.Add(population);
-                else if (!spawnGroups.TryAdd(population, spawn.Kg) && spawnGroups[population] != spawn.Kg)
-                    throw new InvalidDataException($"mission_rules.json \"{m.Id}/{o.Id}\": the same group as an earlier entry's with other weights");
+                    Weigh(named, o.Rule.Tests!.First(t => t.Check == Check.Named).Kg);
+                else
+                    Weigh(spawnGroups, spawn.Kg);
+                void Weigh(Dictionary<long, (long Min, long Max)> groups, (long Min, long Max) kg)
+                {
+                    if (!groups.TryAdd(population, kg) && groups[population] != kg)
+                        throw new InvalidDataException($"mission_rules.json \"{m.Id}/{o.Id}\": the same group as an earlier entry's with other weights");
+                }
                 m.Objectives[i] = o with { Rule = o.Rule with { Tests = [.. o.Rule.Tests!.Select(t => t.Check == Check.Named ? t with { Ids = [population] } : t)] } };
             }
-        foreach (var population in named)
-            spawnGroups.Remove(population);
+        foreach (var (population, kg) in named)
+        {
+            spawnGroups.Remove(population);  // no event's kind: see AddClientSpecies
+            if (kg != default)
+                namedWeights[population] = kg;
+        }
         if (changed && write)  // a dry run (`admin missions-recheck`) gives the same ids in memory and keeps the file as it is
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
@@ -143,7 +153,7 @@ public sealed partial class State
             {
                 ["population_id"] = population, ["species"] = animal.Species, ["spawn_map_id"] = map,
                 ["group"] = new JsonArray(NamedGroup(0, 0, 0, 0, -1),
-                    NamedGroup(animal.Gender == 0 ? animal.Count : 0, animal.Gender == 1 ? animal.Count : 0, animal.X, animal.Z, animal.Coat ?? -1, spawnGroups.GetValueOrDefault(population))),
+                    NamedGroup(animal.Gender == 0 ? animal.Count : 0, animal.Gender == 1 ? animal.Count : 0, animal.X, animal.Z, animal.Coat ?? -1, namedWeights.GetValueOrDefault(population, spawnGroups.GetValueOrDefault(population)))),
             });
         }
         if (entries.Count == 0)

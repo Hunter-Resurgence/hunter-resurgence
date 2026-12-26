@@ -22,6 +22,10 @@ public interface IAggregate
     /// Null when this connection cannot tell (an aggregate that needs the server state, <see cref="Db.Campaign"/>, on a store opened without one): the table is then created if it is missing and otherwise left as it is.</summary>
     string? Fingerprint(Db con);
 
+    /// <summary>Where the rows filled under <paramref name="mark"/> differ from today's for some accounts only: what changed, for the log, and the accounts, looked up when called (null: no account's rows differ).
+    /// Null when it cannot tell: every account's rows are then made again.</summary>
+    (string Change, Func<List<long>>? Accounts)? Since(Db con, string mark) => null;
+
     /// <summary>A harvest was stored as <paramref name="kill"/> of the account of <paramref name="con"/>, in the harvest's transaction: update the rows it changes. Cheaper than <see cref="Rebuild"/>, and equal to it.</summary>
     void OnHarvest(Db con, long kill);
 
@@ -70,11 +74,30 @@ public static class Aggregates
 {
     public static readonly IReadOnlyList<IAggregate> All = [BestsTable.Instance, EventCountsTable.Instance, CompetitionEntriesTable.Instance];
 
-    /// <summary>Will <see cref="Migrate"/> fill a table: an aggregate whose mark is missing or differs from its fingerprint. Only reads; false for a database without the marks (a new one, or one older than them,
-    /// which a schema step is due for anyway).</summary>
+    /// <summary>Is the database worth reading ahead for <see cref="Migrate"/> (<see cref="ReadAhead"/>): it will make an aggregate again for every account, or for at least one, looked up here, before the write lock
+    /// (from a cold disk even a few accounts take longer than the whole database read ahead). Only reads; false for a database without the marks (a new one, or one older than them, which a schema step is due for anyway).</summary>
     public static bool Due(Db con) =>
         con.Scalar("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'aggregate_marks'") is not null
-        && All.Any(a => a.Fingerprint(con) is { } fingerprint && con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", a.Table) as string != fingerprint);
+        && All.Any(a => a.Fingerprint(con) is { } fingerprint && Stale(con, a, fingerprint, out var part) && (part is not { } some || some.Accounts?.Invoke().Count > 0));
+
+    /// <summary>Does <see cref="Migrate"/> have to bring <paramref name="aggregate"/> to <paramref name="fingerprint"/>; <paramref name="part"/> is what <see cref="IAggregate.Since"/> can tell about it, null when every account's rows are made again.</summary>
+    static bool Stale(Db con, IAggregate aggregate, string fingerprint, out (string Change, Func<List<long>>? Accounts)? part)
+    {
+        part = null;
+        if (!Exists(con, aggregate.Table)) return true;
+        var mark = Mark(con, aggregate);
+        if (mark == fingerprint) return false;
+        if (mark is not null && (aggregate.Own is not { } own || Exists(con, own)))
+            part = aggregate.Since(con, mark);
+        return true;
+    }
+
+    static string? Mark(Db con, IAggregate aggregate) => con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", aggregate.Table) as string;
+
+    static void Marked(Db con, IAggregate aggregate, string fingerprint) =>
+        con.Exec("INSERT OR REPLACE INTO aggregate_marks (name, fingerprint) VALUES (?, ?)", aggregate.Table, fingerprint);
+
+    static bool Exists(Db con, string table) => con.Scalar("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", table) is not null;
 
     /// <summary>A harvest was stored: <see cref="State.StoreHarvest"/>, for the account that holds it (a harvest credited to the member who shot the animal is stored for him). A banned account has no rows
     /// (a member banned during a session is still credited): nothing is updated for it, as <see cref="Rebuild"/> would leave it none.</summary>
@@ -100,7 +123,8 @@ public static class Aggregates
     }
 
     /// <summary>The schema step (every start, guarded by the tables and their fingerprints): an aggregate whose table does not exist, or whose <see cref="IAggregate.Fingerprint"/> differs from the one it was filled under
-    /// (`aggregate_marks`), is created and filled for every account, from the data its rebuild reads. The harvests after it keep it right; a change of the rules that shape its rows refills it at the next start (for a setting changed on a running server: at once).</summary>
+    /// (`aggregate_marks`), is created and filled for every account, from the data its rebuild reads; where <see cref="IAggregate.Since"/> can tell which accounts the difference touches, only those are made again,
+    /// in the same transaction as the new mark. The harvests after it keep it right; a change of the rules that shape its rows brings it up to date at the next start (for a setting changed on a running server: at once).</summary>
     public static void Migrate(Db con)
     {
         con.Script("""
@@ -109,19 +133,28 @@ public static class Aggregates
             """);
         foreach (var aggregate in All)
         {
-            var made = (long)con.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?", aggregate.Table)! > 0;
             var fingerprint = aggregate.Fingerprint(con);
-            if (made) con.Script(aggregate.Schema);  // a table added to an aggregate that is there already
-            if (made && (fingerprint is null || con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", aggregate.Table) is string mark && mark == fingerprint)) continue;
-            if (fingerprint is null)
-            {
-                con.Script(aggregate.Schema);
-                continue;
-            }
+            (string Change, Func<List<long>>? Accounts)? part = null;
+            var stale = fingerprint is not null && Stale(con, aggregate, fingerprint, out part);  // before the schema, which adds a missing table empty
+            con.Script(aggregate.Schema);  // also a table added to an aggregate that is there already
+            if (!stale) continue;
             var timer = System.Diagnostics.Stopwatch.StartNew();
-            Fill(con, aggregate, fingerprint);
+            string done;
+            if (part is { } since)
+            {
+                var accounts = since.Accounts?.Invoke() ?? [];
+                foreach (var id in accounts)
+                    aggregate.Rebuild(con.Sharing(id));
+                Marked(con, aggregate, fingerprint!);
+                done = $"{accounts.Count} accounts recounted in {timer.ElapsedMilliseconds} ms ({since.Change})";
+            }
+            else
+            {
+                Fill(con, aggregate, fingerprint!);
+                done = $"filled from every account's data in {timer.ElapsedMilliseconds} ms (new table or new rule)";
+            }
             if (con.Scalar("SELECT 1 FROM accounts LIMIT 1") is not null)  // not on an empty database, so not on the one in memory Store.Expected reads: it would end up in a command's output
-                Console.WriteLine($"{aggregate.Table}: filled from every account's data in {timer.ElapsedMilliseconds} ms (new table or new rule)");
+                Console.WriteLine($"{aggregate.Table}: {done}");
         }
     }
 
@@ -135,7 +168,7 @@ public static class Aggregates
         con.Exec("DELETE FROM aggregate_touched WHERE aggregate = ?", aggregate.Table);  // what a server killed during a swapped fill left
         foreach (var id in con.Rows("SELECT id FROM accounts ORDER BY id").Select(r => (long)r[0]).ToList())
             aggregate.Rebuild(con.Sharing(id));
-        con.Exec("INSERT OR REPLACE INTO aggregate_marks (name, fingerprint) VALUES (?, ?)", aggregate.Table, fingerprint);
+        Marked(con, aggregate, fingerprint);
     }
 
     // `aggregate_touched`, shared by every process on the database: while a swapped fill of an aggregate builds, it holds one row (account 0, `fill` = that fill's number) and the accounts whose rows a harvest or a rebuild
@@ -199,7 +232,7 @@ public static class Aggregates
                     foreach (var id in accounts)
                         aggregate.Rebuild(con.Sharing(id));
                     con.Exec("DELETE FROM aggregate_touched WHERE aggregate = ?", table);
-                    con.Exec("INSERT OR REPLACE INTO aggregate_marks (name, fingerprint) VALUES (?, ?)", table, fingerprint);
+                    Marked(con, aggregate, fingerprint);
                     con.Commit();
                     if (log) Console.WriteLine($"{table}: write lock held {held.ElapsedMilliseconds} ms by the swap");
                     return held.ElapsedMilliseconds;
