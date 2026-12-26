@@ -38,7 +38,7 @@ public sealed record StoreItem(int Id, string Name, string Variant, string Categ
 public sealed record StoreContents(int Count, string Unit);
 
 /// <summary>A bundle line; <see cref="OwnLimit"/> is 0 for unlimited.</summary>
-public sealed record BundleLine(int ItemId, string Name, int Count, int Owned, int Value, string Variant = "", int OwnLimit = 0);
+public sealed record BundleLine(int ItemId, string Name, int Count, int Owned, int Value, string Variant = "", int OwnLimit = 0, bool Sold = true);
 
 /// <summary><see cref="Price"/> is what the signed-in player pays now; <see cref="WasPrice"/> the list price when it is higher (the player owns some of the items up to their limit), else 0; <see cref="OwnedItems"/> of its <see cref="OfItems"/> items are not given again (a copy listed beyond an item's limit is not counted).
 /// <see cref="PreSale"/> is the list price before the bundle's <see cref="Sale"/> (null when it is not on sale). <see cref="Gms"/> is the same price in gm$ (0 for none), <see cref="PreSaleGms"/> the gm$ list price before the sale and <see cref="WasGms"/> the gm$ list price when the player's own items make it lower (else 0).</summary>

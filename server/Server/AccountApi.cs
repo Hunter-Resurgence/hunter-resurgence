@@ -335,15 +335,18 @@ public static class AccountApi
                 if (WriteLimited(state, account, State.Write.Store) is { } limited) return limited;
                 if (!form.TryGetValue("guid", out var guids) || !long.TryParse(guids[0], NumberStyles.None, CultureInfo.InvariantCulture, out var guid))
                     return Refuse(400, "invalid", "Selling needs the number guid of a copy.");
-                var (offer, balance, why) = state.WebSell(account, guid);
+                long refund = 0;
+                if (form.TryGetValue("refund", out var refunds) && !long.TryParse(refunds[0], NumberStyles.None, CultureInfo.InvariantCulture, out refund))
+                    return Refuse(400, "invalid", "The refund is a whole number.");
+                var (offer, balance, why) = state.WebSell(account, guid, refunds is null ? null : refund);
                 return offer is null
                     ? Refuse(409, why, "This copy cannot be sold back.")
                     : Json(200, new JsonObject { ["status"] = "sold", ["currency"] = offer.Currency, ["refund"] = offer.Refund, ["balance"] = balance });
             })
-            .WithName("AccountSell").WithSummary("Sell an unused item back to the store (form `guid`)")
+            .WithName("AccountSell").WithSummary("Sell an unused item back to the store (form `guid`, `refund`)")
             .WithDescription("The copy `guid` of `GET /account/inventory`, in the lodge and bought here or restored (docs/server.md#selling-back): it is removed and 40 % of the price paid (rounded down) is paid in the currency paid, "
-                             + "with the wallet row `Sold: <item>`. Answers `{status: sold, currency: em|gm, refund, balance}`, 409 with `status` the reason (`unknown`, `hunting`, `equipped`, `placed`, `ammunition`, `consumable`, `license`, "
-                             + "`lodge`, `service`, `start_kit`, `not_sold`, `no_proof`, `no_wallet`, `too_cheap`; nothing changes), 401 `signed_out`, or 400 `invalid`. The game gets the balance with its next heartbeat and the inventory at its next connect.")
+                             + "with the wallet row `Sold: <item>`. With `refund`, the amount the page showed, a sale that would pay another one is refused (`price_changed`). Answers `{status: sold, currency: em|gm, refund, balance}`, 409 with `status` the reason (`unknown`, `hunting`, `equipped`, `placed`, `ammunition`, `consumable`, `license`, "
+                             + "`lodge`, `service`, `start_kit`, `not_sold`, `no_proof`, `no_wallet`, `too_cheap`, `price_changed`; nothing changes), 401 `signed_out`, or 400 `invalid`. The game gets the balance with its next heartbeat and the inventory at its next connect.")
             .Produces(200, contentType: "application/json");
 
         group.MapPost("/harvests/{kill}/taxidermize", async (HttpContext ctx, string kill) =>

@@ -59,6 +59,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Sälj</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Sälja {0} tillbaka till butiken för {1} {2}? Föremålet tas bort från ditt förråd. Det går inte att ångra.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Föremålet kunde inte säljas tillbaka. Försök igen.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Priset har ändrats. Kontrollera det nya beloppet och sälj igen.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Du är på jakt: inget kan säljas tillbaka förrän du lämnar jakten, eftersom spelet håller ditt lager. Lämna jakten och ladda om sidan.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Logga ut</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Din HunterScore</value></data>

@@ -9,8 +9,8 @@ namespace Resurgence.Server;
 /// <summary>One entry of `store_items`; what is null stays as the catalogue has it.</summary>
 public sealed record StoreEntry(bool? Buyable, long? Em, long? Gm)
 {
-    /// <summary>The highest price an entry takes: 17 times it times a purchase's count is still a whole number a wallet holds.</summary>
-    public const long Most = 1_000_000_000;
+    /// <summary>The highest em$ price an entry takes, far above anything the store sells; the highest gm$ price is <see cref="State.GmPerEm"/> times it, so that a bundle's gm$ price fits too.</summary>
+    public const long Most = 1_000_000;
 
     /// <summary>The entries of the setting by id, none for a missing setting. InvalidDataException names the key that is wrong.</summary>
     public static (Dictionary<long, StoreEntry> Items, Dictionary<long, StoreEntry> Bundles) Parse(JsonNode? node)
@@ -36,8 +36,8 @@ public sealed record StoreEntry(bool? Buyable, long? Em, long? Gm)
                     entry = name switch
                     {
                         "buyable" => entry with { Buyable = Py.IsBool(value) ? Py.Truthy(value) : throw new InvalidDataException($"{where}.buyable: true or false") },
-                        "em" => entry with { Em = Price(value, $"{where}.em") },
-                        "gm" when !bundle => entry with { Gm = Price(value, $"{where}.gm") },
+                        "em" => entry with { Em = Price(value, $"{where}.em", Most) },
+                        "gm" when !bundle => entry with { Gm = Price(value, $"{where}.gm", State.GmPerEm * Most) },
                         "gm" => throw new InvalidDataException($"{where}.gm: a bundle's gm$ price is {State.GmPerEm} x its em$ price; give em"),
                         _ => throw new InvalidDataException($"{where}.{name}: unknown key (buyable, em{(bundle ? "" : ", gm")})"),
                     };
@@ -48,8 +48,8 @@ public sealed record StoreEntry(bool? Buyable, long? Em, long? Gm)
         return (items, bundles);
     }
 
-    static long Price(JsonNode? value, string where) =>
-        Py.IsInt(value) && Py.D(value) is >= 0 and <= Most ? Py.L(value) : throw new InvalidDataException($"{where}: a whole number from 0 to {Most}");
+    static long Price(JsonNode? value, string where, long most) =>
+        Py.IsInt(value) && Py.D(value) >= 0 && Py.D(value) <= most ? Py.L(value) : throw new InvalidDataException($"{where}: a whole number from 0 to {most}");
 }
 
 public sealed partial class State
@@ -84,6 +84,23 @@ public sealed partial class State
 
     /// <summary>Called as a request starts (ServerApp.cs): it sees the store in force now until it ends, whatever is loaded meanwhile.</summary>
     public void PinStore() => pinned.Value = inForce;
+
+    /// <summary>The store in force now for one purchase or sale, until disposed: taken once the request's body is read, so that a slow one is not judged by the prices of its start.</summary>
+    Pin PinNow()
+    {
+        var pin = new Pin(this, pinned.Value);
+        pinned.Value = inForce;
+        return pin;
+    }
+
+    readonly struct Pin(State state, Shelf? before) : IDisposable
+    {
+        public void Dispose() => state.pinned.Value = before;
+    }
+
+    /// <summary>Whether the item is one the server shows: not hidden, or hidden only by `store_items`. One taken out of the store is not sold, it still exists.</summary>
+    bool StillExists(long id) =>
+        items.TryGetValue(id, out var item) && (!Py.Truthy(G(item, "hidden", null)) || !Py.Truthy(G(catalogueShelf.Items[id], "hidden", null)));
 
     /// <summary>The store `store_items` makes of the catalogue (the catalogue's own for no entry). InvalidDataException: the key that is wrong and why.</summary>
     Shelf Stock(JsonNode? setting)
@@ -140,9 +157,8 @@ public sealed partial class State
             return item;  // not for sale, as before: only what it is worth changed
         if (entry.Em == 0 || entry.Gm == 0)
             throw new InvalidDataException($"{where}.{(entry.Em == 0 ? "em" : "gm")}: a price of 0 for something for sale");
-        // put on sale by this entry: an em$ price the catalogue has must be a real one, since the game buys at an em$ price of 0
-        var newly = Py.Truthy(G(was, "notbuyable", null)) || Py.Truthy(G(was, "hidden", null));
-        if (newly && Listed(item, "price") < 1 && (item["price"] is not null || Listed(item, "silver_price") < 1))
+        // `buyable: true` needs a real price: an em$ price the item has must be at least 1, since the game buys at an em$ price of 0
+        if (entry.Buyable == true && Listed(item, "price") < 1 && (item["price"] is not null || Listed(item, "silver_price") < 1))
             throw new InvalidDataException($"{where}.em: missing; the catalogue has no price for this item, so it is not put on sale without one");
         return item;
     }
@@ -164,8 +180,6 @@ public sealed partial class State
             throw new InvalidDataException($"{where}.em: a price of 0 for something for sale");
         return bundle;
     }
-
-    /// <summary>Whether `store_items` fits the catalogue: InvalidDataException names the key that does not. Nothing changes.</summary>
 
     /// <summary>Puts `store_items` in force, the whole of it or nothing (InvalidDataException). Returns one line per item and bundle that is now different, with the old and the new values.</summary>
     public string[] LoadStoreItems(JsonNode? setting)
@@ -197,10 +211,35 @@ public sealed partial class State
             if (!values.ForSale && entry.Buyable is null && (entry.Em ?? entry.Gm) is not null)
                 note += " (not for sale; \"buyable\": true sells it)";
             lines.Add($"item {id} \"{StoreName(id)}\": {Change(old, values)}{note}");
+            if (old != values)
+                lines.AddRange(AlsoAt(shelf, id));
         }
         foreach (var id in shelf.BundleEntries.Keys.Order())
             lines.Add($"bundle {id} \"{BundleLabel(id)}\": {Change(BundleValues(Bundle(catalogueShelf, id)), BundleValues(Bundle(shelf, id)))}");
         return lines;
+    }
+
+    /// <summary>For `--check`: where else a changed item's price counts. A bundle whose price the setting leaves alone, and the rewards and gifts that pay it in gm$, with what they then pay.</summary>
+    IEnumerable<string> AlsoAt(Shelf shelf, long id)
+    {
+        var lines = new List<string>();
+        var before = pinned.Value;
+        pinned.Value = shelf;
+        try
+        {
+            foreach (var b in shelf.Bundles.Where(b => BundleSale(b) is { } ids && ids.Contains(id)))
+                if (!(shelf.BundleEntries.TryGetValue(Py.L(b["id"]), out var entry) && entry.Em is not null))
+                    lines.Add($"  in bundle {Py.L(b["id"])} \"{BundleLabel(Py.L(b["id"]))}\", whose price stays {Whole(b["price"])} em$");
+            var rewards = referral.Rewards().Select(r => ("referral", r))
+                .Concat(dailyLinks.Select(l => ($"daily link {l.Key}", l.Reward)))
+                .Concat((bounty?.Levels ?? new Dictionary<string, Reward?>()).Where(l => l.Value is not null).Select(l => ($"bug bounty {l.Key}", l.Value!)));
+            foreach (var (what, reward) in rewards.Where(x => x.Item2.Items.Any(i => i.Id == id)))
+                lines.Add($"  reward item ({what}): {RewardValue(reward, id)} gm$ a copy when it is not given");
+            if (facts.EventNames.Select(facts.PresentsOf).Any(p => p?.Tiers.Any(t => t.Items.Contains(id)) == true))
+                lines.Add($"  present gift: {Listed(items[id], "silver_price") * SellBackPercent / 100} gm$ when the player owns it already");
+        }
+        finally { pinned.Value = before; }
+        return lines.Distinct();
     }
 
     static JsonObject Bundle(Shelf shelf, long id) => shelf.Bundles.First(b => Py.Eq(b["id"], id));
@@ -243,25 +282,19 @@ public sealed partial class State
     public byte[] StockedCatalogue(byte[] catalogue) =>
         !ReferenceEquals(Shop, catalogueShelf) && JsonNode.Parse(catalogue) is JsonObject parsed && Restock(parsed) ? Py.DumpBytes(parsed) : catalogue;
 
-    // What each account's game showed when it started: a purchase from the game carries no price, so one that got dearer since is refused, not charged. The game
-    // session's token names the start of the game (its first connect); a game that sends none is taken as started at each connect. Forgotten by a restart of the server.
-    readonly ConcurrentDictionary<long, (string? Session, Shelf Shelf)> onScreen = new();
+    // What each account's game showed when it started: a purchase from the game carries no price, so one that got dearer since is refused, not charged. A hunt or a tutorial
+    // started in a running game has a new session token of the same launch (Store.LaunchOf); a game that sends no token is taken as started at each connect. Forgotten by a restart of the server.
+    readonly ConcurrentDictionary<long, (string? Launch, Shelf Shelf)> onScreen = new();
 
     void NoteShown(long account, string? session)
     {
-        if (session is null || !onScreen.TryGetValue(account, out var held) || held.Session != session)
-            onScreen[account] = (session, Shop);
+        var launch = session is null ? null : Store.LaunchOf(session) ?? session;
+        if (launch is null || !onScreen.TryGetValue(account, out var held) || held.Launch != launch)
+            onScreen[account] = (launch, Shop);
     }
 
     /// <summary>Whether the item costs more now than in the store the account's game started with: today's sales on both.</summary>
-    bool DearerThanShown(long account, long itemId, string key)
-    {
-        if (!onScreen.TryGetValue(account, out var held) || held.Shelf == Shop || !held.Shelf.Items.TryGetValue(itemId, out var was) || !items.TryGetValue(itemId, out var item))
-            return false;
-        var (now, pin) = (Price(item, key), pinned.Value);
-        pinned.Value = held.Shelf;  // the sales' picks of that store
-        try { return now > Price(was, key); }
-        finally { pinned.Value = pin; }
-    }
-
+    bool DearerThanShown(long account, long itemId, string key) =>
+        onScreen.TryGetValue(account, out var held) && held.Shelf != Shop && held.Shelf.Items.TryGetValue(itemId, out var was) && items.TryGetValue(itemId, out var item)
+        && Price(item, key) > Price(was, key);
 }

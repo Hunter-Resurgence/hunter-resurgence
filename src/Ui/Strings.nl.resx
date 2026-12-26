@@ -59,6 +59,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Verkopen</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>{0} terugverkopen aan de winkel voor {1} {2}? Het voorwerp wordt uit je inventaris verwijderd. Dit kan niet ongedaan worden gemaakt.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Het voorwerp kon niet worden terugverkocht. Probeer het opnieuw.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>De prijs is gewijzigd. Controleer het nieuwe bedrag en verkoop opnieuw.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Je bent op jacht: er kan niets worden terugverkocht tot je de jacht verlaat, omdat het spel je inventaris vasthoudt. Verlaat de jacht en laad de pagina opnieuw.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Uitloggen</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Jouw HunterScore</value></data>

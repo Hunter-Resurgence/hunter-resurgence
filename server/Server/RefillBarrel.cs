@@ -33,6 +33,7 @@ public sealed partial class State
     /// `{"success": false}` for that, for a request that is not valid, a feeder that is not the account's, no bait (and none bought) or room, no pack, an unknown service, a bait that is not sold in the currency, over the bait's own limit or too little currency: nothing changes.</summary>
     public byte[] RefillBarrelReply(long account, byte[] body, bool buyBait = false, long? maxBaitPrice = null, bool website = false, long? maxPrice = null)
     {
+        using var pin = PinNow();
         JsonObject? request;
         try { request = JsonNode.Parse(body) as JsonObject; }
         catch (JsonException) { return BUY_FAILED; }

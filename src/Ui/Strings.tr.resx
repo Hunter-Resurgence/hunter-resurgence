@@ -59,6 +59,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Sat</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>{0} mağazaya {1} {2} karşılığında geri satılsın mı? Eşya envanterinizden kaldırılır. Bu geri alınamaz.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Eşya geri satılamadı. Tekrar deneyin.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Fiyat değişti. Yeni tutarı kontrol edip tekrar satın.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Bir avdasınız: oyun envanterinizi tuttuğu için avdan çıkana kadar hiçbir şey geri satılamaz. Avdan çıkın ve sayfayı yeniden yükleyin.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Oturumu Kapat</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>HunterScore'unuz</value></data>

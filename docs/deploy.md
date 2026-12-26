@@ -535,8 +535,8 @@ PY
 
 The `store_items` block of `settings.json` ([server.md](server.md#store-items)), no restart needed:
 
-1. Edit the block in a copy of `settings.json`.
-2. Check the copy: `docker compose exec server dotnet server.dll admin store-items --check <path of the copy>` prints each item's old and new values, or the wrong key and exits 1.
+1. Edit the block in a copy of `settings.json`, kept beside it (the container sees that folder as `/srv`).
+2. Check the copy: `docker compose exec server dotnet server.dll admin store-items --check /srv/<name of the copy>` prints each item's old and new values, or the wrong key and exits 1.
 3. Install the copy as `settings.json`.
 4. It worked when the log shows a `store_items:` line per changed item and the website's store shows the new prices (the website keeps the store up to 5 minutes).
 
@@ -1804,7 +1804,7 @@ What the live site (the website with `SERVER_URL`) does not do yet, and why. [we
   - the community league and the antler boards: the server has neither; the season boards (species score and range, hall of fame) are the server's ([server.md](server.md#leaderboards-and-seasons));
   - help's guides, video tutorials and community sites tabs: their content is the mock's; help keeps its support tab and its daily missions tab ([#225](https://github.com/hunter-resurgence/hunter-resurgence/issues/225));
   - bank, invite friends and welcome: the website reads no such data from the server yet, and the bank would take real money. The settings page has the avatar, the name, the header picture and the multiplayer bans. The wallet shows the player's own history only (restored and made on the server), without a bank tab.
-- **The store** is the catalogue of the server's `catalogue.json`, frozen on the day it was made: a new price or item means a new file. A sale shows only while the operator's `store_sales` setting holds one ([server.md](server.md#store-sales); the sales the original recorded are no longer read). Without the file, the server falls back to the install's items, with no categories or bundles ([server.md](server.md#the-store-catalogue)).
+- **The store** is the catalogue of the server's `catalogue.json`, frozen on the day it was made: a new item means a new file; a price or what is sold can also be set by [`store_items`](server.md#store-items). A sale shows only while the operator's `store_sales` setting holds one ([server.md](server.md#store-sales); the sales the original recorded are no longer read). Without the file, the server falls back to the install's items, with no categories or bundles ([server.md](server.md#the-store-catalogue)).
   - The pictures are the operator's files in `SERVER_DIR/images`, one per slot ([images.md](images.md)); a slot without a file is a labelled box.
   - The price a page shows can be up to 5 minutes old (the website's copy); the server charges today's.
 - **The news** is the server's ([server.md](server.md#news)): the mock website shows the project's three first posts in English; the live site shows what `admin news` published, the first three posts included (the server's migration inserts them with their translations). The three first posts keep the slide pictures they had (`competition-hero-170039`, `competition-hero-170031`, `competition-hero-170026`); a post without a picture shows `news-default`.

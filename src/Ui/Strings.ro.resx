@@ -59,6 +59,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Vindeți</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Vindeți {0} înapoi magazinului pentru {1} {2}? Obiectul este eliminat din inventarul dvs. Acțiunea nu poate fi anulată.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Obiectul nu a putut fi vândut. Încercați din nou.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Prețul s-a schimbat. Verificați noua sumă și vindeți din nou.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Sunteți într-o vânătoare: nimic nu poate fi vândut până nu o părăsiți, pentru că jocul vă ține inventarul. Părăsiți vânătoarea și reîncărcați pagina.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Deconectare</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>HunterScore-ul dvs.</value></data>
@@ -863,7 +864,7 @@
   <data name="Store.Complete" xml:space="preserve"><value>Achiziție finalizată!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Bucurați-vă de {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Ups!</value></data>
-  <data name="Store.PriceChanged" xml:space="preserve"><value>Prețul s-a schimbat. Verifică noul preț și cumpără din nou.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Prețul s-a schimbat. Verificați noul preț și cumpărați din nou.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Închideți</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Economisiți</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Portofelul meu</value></data>

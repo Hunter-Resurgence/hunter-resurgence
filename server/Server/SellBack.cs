@@ -131,8 +131,9 @@ public sealed partial class State
 
     /// <summary>The website's and the launcher's sale (`POST /account/sell`): the copy <paramref name="guid"/> of the account's own inventory is removed and its refund paid, with the wallet row `Sold: <item>`, and taken off the racks that hide it (<see cref="TakeDown"/>);
     /// the running game gets the new balance with its next heartbeat and the inventory at its next connect. The offer and the new balance, or null and the reason key (<see cref="SellCheck"/>; `unknown` for a copy the account does not hold).</summary>
-    public (SellBackOffer? Offer, JsonNode? Balance, string Why) WebSell(long account, long guid)
+    public (SellBackOffer? Offer, JsonNode? Balance, string Why) WebSell(long account, long guid, long? shown = null)
     {
+        using var pin = PinNow();
         using var con = Con(account);
         con.Begin();
         if (con.Rows("SELECT item_id, slot, metadata, units FROM items WHERE account_id = $a AND guid = ?", guid).FirstOrDefault() is not { } r)
@@ -140,6 +141,8 @@ public sealed partial class State
         var (offer, why) = SellCheck(con, new SellReads(this, con, all: false), guid, (long)r[0], (long)r[1], (string)r[2], r[3], HuntAlive(con));
         if (offer is null)
             return (null, null, why);
+        if (shown is { } said && said != offer.Refund)
+            return (null, null, "price_changed");  // the page asked to confirm another amount
         con.Exec("DELETE FROM items WHERE account_id = $a AND guid = ?", guid);
         con.Exec("DELETE FROM purchases WHERE account_id = $a AND guid = ?", guid);
         TakeDown(con, (long)r[0]);

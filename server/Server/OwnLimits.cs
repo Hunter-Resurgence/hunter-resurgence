@@ -112,7 +112,7 @@ public sealed partial class State
     sealed record BundleOffer(long[] Give, long Price, long GmPrice, int Owned, int Of);
 
     /// <summary>The bundle for this account, null when the store does not sell it at all (<see cref="BundleSale"/>). The items a bundle lists more often than their limit allows, and those the account owns up to their limit, are not given;
-    /// the price drops by their share: each item's own em$ list price (the catalogue's, whatever sale is on) over the sum of those of the bundle's items, `price × (1 − share)` rounded up to a whole em$, at least 1; `price` is the bundle's
+    /// the price drops by their share: each item's own em$ list price (whatever sale is on) over the sum of those of the bundle's items, `price × (1 − share)` rounded up to a whole em$, at least 1, worked out by the prices in force and by the catalogue's, the smaller reduction of the two; `price` is the bundle's
     /// price under a sale that lists it (<see cref="BundlePrice"/>), so the sale's percentage comes first and the share second.
     /// Nothing given (<c>Give</c> empty): not for sale, at its list price (the sale's, while one is on). Call inside a transaction.</summary>
     BundleOffer? Offer(Db con, JsonNode b)
@@ -122,12 +122,13 @@ public sealed partial class State
         var room = new Dictionary<long, long>();
         var listed = new Dictionary<long, long>();
         var give = new List<long>();
-        long total = 0, skipped = 0;
+        long total = 0, skipped = 0, catalogueTotal = 0, catalogueSkipped = 0;
         int owned = 0, of = 0;
         foreach (var id in ids)
         {
-            var value = Whole(items[id]["price"]);
+            var (value, catalogued) = (Whole(items[id]["price"]), Whole(catalogueShelf.Items[id]["price"]));
             total += value;
+            catalogueTotal += catalogued;
             var left = room.TryGetValue(id, out var r) ? r : Room(con, id);
             room[id] = left - 1;
             listed[id] = listed.GetValueOrDefault(id) + 1;
@@ -139,6 +140,7 @@ public sealed partial class State
             else
             {
                 skipped += value;
+                catalogueSkipped += catalogued;
                 if (OwnLimit(id) is not { } limit || listed[id] <= limit)  // the first copies up to the limit are the ones the player owns; a listed copy beyond it is only left out
                 {
                     owned++;
@@ -147,13 +149,16 @@ public sealed partial class State
             }
         }
         long price = BundlePrice(b), gmPrice = BundlePrice(b, true);  // the sale's percentage first, then the share of what the player owns
-        if (skipped > 0 && total > 0 && give.Count > 0)
+        if (give.Count > 0)
         {
-            price = Math.Max(1, (price * (total - skipped) + total - 1) / total);
-            gmPrice = Math.Max(1, (gmPrice * (total - skipped) + total - 1) / total);
+            // the smaller of the two reductions, by the prices in force and by the catalogue's: one item's price moved either way makes the rest of the bundle no cheaper
+            long Less(long full) => Math.Max(Reduced(full, total, skipped), Reduced(full, catalogueTotal, catalogueSkipped));
+            (price, gmPrice) = (Less(price), Less(gmPrice));
         }
         return new BundleOffer([.. give], price, gmPrice, owned, of);
     }
+
+    static long Reduced(long price, long total, long skipped) => skipped > 0 && total > 0 ? Math.Max(1, (price * (total - skipped) + total - 1) / total) : price;
 
     /// <summary>Whether the store leaves a bundle out instead of showing it as not for sale: one `store_items` took out of the store, one made only of ammunition while `unlimited_ammo` is on, or one that lists a fuel while `unlimited_fuel` is.</summary>
     bool LeftOut(JsonNode b)

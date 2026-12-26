@@ -78,6 +78,40 @@ public class CatalogTests : StateTestBase
         return (reply, [.. state.Inventory(ME).Skip(before).Select(i => (long)i!["item_id"]!)]);
     }
 
+    [Fact]
+    public async Task APurchaseThatCostsMoreThanThePageShowedIsRefusedAndNothingIsCharged()
+    {
+        var (reply, items) = await Buy("id=1&price=1");
+        Assert.Equal(409, reply.Status);
+        Assert.Equal("price_changed", (string)JsonNode.Parse(reply.Body)!["status"]!);
+        Assert.Empty(items);
+        Eq("182.0", state.Wallet(ME)["em"]);
+    }
+
+    [Fact]
+    public async Task ARequestKeepsItsStoreWhenTheSettingsAreReadAgainDuringIt()
+    {
+        await using var server = await Start(Store);
+        async Task<long> BundlePrice()
+        {
+            var reply = await server.SendAsync("GET", "web.test", "/catalog/store", [], []);
+            return (long)JsonNode.Parse(reply.Body)!["bundles"]!.AsArray().Single(b => (long)b!["id"]! == 9)!["price"]!.AsValue().GetValue<double>();
+        }
+        var (clock, reload) = (state.Clock, true);
+        state.Clock = () =>
+        {
+            if (reload)  // the first look at the time, while the request runs
+            {
+                reload = false;
+                state.LoadStoreItems(JsonNode.Parse("""{"bundles": {"9": {"em": 1}}}"""));
+            }
+            return clock();
+        };
+        Assert.NotEqual(1, await BundlePrice());
+        Assert.False(reload);
+        Assert.Equal(1, await BundlePrice());
+    }
+
     [Theory]
     [InlineData("id=1", 132L, new long[] { 1 })]              // today's price, half off
     [InlineData("id=1&count=3", 32L, new long[] { 1, 1, 1 })]

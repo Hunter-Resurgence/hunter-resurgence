@@ -59,6 +59,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Vendi</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Rivendere {0} al negozio per {1} {2}? L'oggetto viene rimosso dal tuo inventario. L'azione non può essere annullata.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Non è stato possibile rivendere l'oggetto. Riprova.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Il prezzo è cambiato. Controlla il nuovo importo e vendi di nuovo.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Sei in una caccia: non si può rivendere nulla finché non esci, perché il gioco tiene il tuo inventario. Esci dalla caccia e ricarica la pagina.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Esci</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Il tuo HunterScore</value></data>

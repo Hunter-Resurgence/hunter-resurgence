@@ -59,6 +59,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Prodat</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Prodat {0} zpět obchodu za {1} {2}? Předmět bude odebrán z vašeho inventáře. Nelze to vrátit zpět.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Předmět se nepodařilo prodat zpět. Zkuste to znovu.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Cena se změnila. Zkontrolujte novou částku a prodejte znovu.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Jste v honu: nic nelze prodat zpět, dokud ho neopustíte, protože hra drží váš inventář. Opusťte hon a načtěte stránku znovu.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Odhlásit</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Vaše HunterScore</value></data>

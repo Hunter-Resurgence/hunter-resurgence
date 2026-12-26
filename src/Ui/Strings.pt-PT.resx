@@ -59,6 +59,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Vender</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Vender {0} de volta à loja por {1} {2}? O item é removido do seu inventário. Isto não pode ser anulado.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Não foi possível vender o item. Tente novamente.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>O preço mudou. Verifique o novo valor e venda novamente.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Está numa caçada: nada pode ser vendido até sair dela, porque o jogo guarda o seu inventário. Saia da caçada e recarregue a página.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Terminar sessão</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>O seu HunterScore</value></data>

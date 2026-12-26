@@ -1868,7 +1868,7 @@ public sealed partial class State
     List<(long Item, double Xp, List<long> Finishes)> ShownWeaponSkills(Db con)
     {
         var owned = con.Rows("SELECT DISTINCT item_id FROM items WHERE account_id = $a").Select(r => Convert.ToInt64(r[0])).ToHashSet();
-        bool Shown(long id) => items.ContainsKey(id) || owned.Contains(id);
+        bool StillExists(long id) => items.ContainsKey(id) || owned.Contains(id);
         var rows = con.Rows("SELECT key, xp FROM skills WHERE account_id = $a AND kind = 'weapon'").Select(r => (Item: Convert.ToInt64(r[0]), Xp: Convert.ToDouble(r[1])));
         var listed = new List<(long, double, List<long>)>();
         foreach (var (key, xp) in WeaponTypes(rows))
@@ -2575,10 +2575,15 @@ public sealed partial class State
         var items = new JsonArray();
         var keys = new HashSet<string>();
         var names = new Dictionary<long, JsonNode?>();
+        var takenOut = new Dictionary<long, JsonObject>();  // hidden by `store_items` alone: a bundle still says what one is worth
         foreach (var item in Shop.Rows)
         {
             names[Py.L(item["id"])] = ItemTexts.Name(lang, item);  // a bundle may list an item the store does not show
-            if (Py.Truthy(G(item, "hidden", null))) continue;
+            if (Py.Truthy(G(item, "hidden", null)))
+            {
+                if (StillExists(Py.L(item["id"]))) takenOut[Py.L(item["id"])] = item;
+                continue;
+            }
             var (full, gfull, now) = (Whole(G(item, "price", null)), Listed(item, "silver_price"), Clock());
             SaleHit? emSale = SaleOn(item, "price", now), gmSale = SaleOn(item, "silver_price", now);
             long ems = emSale is null ? full : Discounted(full, emSale.Percent), gms = gmSale is null ? gfull : Discounted(gfull, gmSale.Percent);
@@ -2617,7 +2622,13 @@ public sealed partial class State
                 ["id"] = C(b["id"]), ["name"] = ItemTexts.BundleName(lang, b.AsObject()), ["description"] = ItemTexts.BundleDescription(lang, b.AsObject()) ?? "",
                 ["price"] = price, ["was"] = price < list ? list : null, ["gms"] = gprice, ["gwas"] = gprice < glist ? glist : null, ["buyable"] = BundleSale(b) is not null,
                 ["sale"] = sale is null ? null : new JsonObject { ["name"] = sale.Sale.Name, ["percent"] = (int)sale.Percent, ["until"] = RewardEvents.Iso(sale.Until) },
-                ["items"] = new JsonArray([.. Arr(b["items"]).Select(id => (JsonNode?)new JsonObject { ["id"] = C(id), ["name"] = names.TryGetValue(Py.L(id), out var n) ? C(n) : "" })]),
+                ["items"] = new JsonArray([.. Arr(b["items"]).Select(id =>
+                {
+                    var line = new JsonObject { ["id"] = C(id), ["name"] = names.TryGetValue(Py.L(id), out var n) ? C(n) : "" };
+                    if (takenOut.TryGetValue(Py.L(id), out var item))
+                        (line["ems"], line["variant"], line["limit"]) = (Whole(G(item, "price", null)), ItemTexts.Variant(lang, item) ?? "", LimitOf(item) ?? 0);
+                    return (JsonNode?)line;
+                })]),
             });
         }
         return new JsonObject { ["categories"] = categories, ["items"] = items, ["bundles"] = bundles };
@@ -2868,6 +2879,7 @@ public sealed partial class State
     /// and `add_to_backpack` flags, which are ignored. The request names no price: an item dearer than in the store the account's game started with is refused (<see cref="DearerThanShown"/>).</summary>
     public byte[] BuyReply(long account, byte[] formBody)
     {
+        using var pin = PinNow();
         var form = Py.ParseQs(Encoding.UTF8.GetString(formBody), keepBlank: true);
         var (itemId, amount, wallet) = (Form1(form, "item_id"), form.ContainsKey("amount") ? Form1(form, "amount") : "1", Form1(form, "wallet"));
         var item = Py.IsDigit(itemId) ? items.GetValueOrDefault(long.Parse(itemId)) : null;
@@ -2891,6 +2903,7 @@ public sealed partial class State
     /// <summary><see cref="WebBuy(long, long, bool, int, bool)"/> for a page that says the price it showed, for all of it (<paramref name="shown"/>): one that costs more now is not charged (<c>Rose</c>), one that costs less is.</summary>
     public (JsonNode? Balance, bool Rose) WebBuy(long account, long id, bool bundle, int count, bool gms, long? shown)
     {
+        using var pin = PinNow();
         var (currency, key) = WALLETS[gms ? "SILVER" : "GOLD"];
         if (bundle)
             return count == 1 && Shop.Bundles.FirstOrDefault(x => Py.Eq(x["id"], id)) is { } b

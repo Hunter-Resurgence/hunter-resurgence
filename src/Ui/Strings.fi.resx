@@ -59,6 +59,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Myy</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Myydäänkö {0} takaisin kauppaan hintaan {1} {2}? Esine poistetaan varastostasi. Tätä ei voi perua.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Esinettä ei voitu myydä takaisin. Yritä uudelleen.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Hinta on muuttunut. Tarkista uusi summa ja myy uudelleen.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Olet metsästyksessä: mitään ei voi myydä takaisin ennen kuin poistut siitä, koska peli pitää varastosi hallussaan. Poistu metsästyksestä ja lataa sivu uudelleen.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Kirjaudu ulos</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>HunterScoresi</value></data>

@@ -34,7 +34,7 @@
                     @foreach (var g in bundle.Lines.GroupBy(l => l.ItemId))
                     {
                         var l = g.First();
-                        <tr><td><AssetSlot Name="@Mode.ItemSlot(l.ItemId)" Width="30" Height="30" Class="thumb" /> @g.Sum(x => x.Count)x <a href="/store/item/@l.ItemId">@l.Name</a>@if (l.Variant.Length > 0) { <text> (@l.Variant)</text> }</td>@if (!Mode.Live) { <td class="own">@l.Owned</td><td>@(l.OwnLimit > 0 ? l.OwnLimit : L["Store.Unlimited"])</td> }<td>@g.Sum(x => x.Value) em$</td></tr>
+                        <tr><td><AssetSlot Name="@Mode.ItemSlot(l.ItemId)" Width="30" Height="30" Class="thumb" /> @g.Sum(x => x.Count)x @if (l.Sold) { <a href="/store/item/@l.ItemId">@l.Name</a> } else { @l.Name }@if (l.Variant.Length > 0) { <text> (@l.Variant)</text> }</td>@if (!Mode.Live) { <td class="own">@l.Owned</td><td>@(l.OwnLimit > 0 ? l.OwnLimit : L["Store.Unlimited"])</td> }<td>@g.Sum(x => x.Value) em$</td></tr>
                     }
                 </tbody>
             </table>

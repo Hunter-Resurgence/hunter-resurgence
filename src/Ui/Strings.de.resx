@@ -59,6 +59,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Verkaufen</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>{0} für {1} {2} an den Shop zurückverkaufen? Der Gegenstand wird aus Ihrem Inventar entfernt. Das kann nicht rückgängig gemacht werden.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Der Gegenstand konnte nicht zurückverkauft werden. Versuchen Sie es erneut.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Der Preis hat sich geändert. Prüfen Sie den neuen Betrag und verkaufen Sie erneut.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Sie sind in einer Jagd: Nichts kann zurückverkauft werden, bis Sie sie verlassen, weil das Spiel Ihr Inventar hält. Verlassen Sie die Jagd und laden Sie die Seite neu.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Abmelden</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Ihr HunterScore</value></data>
@@ -863,7 +864,7 @@
   <data name="Store.Complete" xml:space="preserve"><value>Kauf abgeschlossen!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Viel Spaß mit {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Hoppla.</value></data>
-  <data name="Store.PriceChanged" xml:space="preserve"><value>Der Preis hat sich geändert. Prüfe den neuen Preis und kaufe erneut.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Der Preis hat sich geändert. Prüfen Sie den neuen Preis und kaufen Sie erneut.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Schließen</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Sie sparen</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Mein Kontostand</value></data>

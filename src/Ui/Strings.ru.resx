@@ -59,6 +59,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Продать</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Продать {0} обратно в магазин за {1} {2}? Предмет будет удалён из инвентаря. Это нельзя отменить.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Не удалось продать предмет. Попробуйте ещё раз.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Цена изменилась. Проверьте новую сумму и продайте ещё раз.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Вы на охоте: пока вы её не покинете, ничего нельзя продать, потому что игра держит ваш инвентарь. Выйдите с охоты и обновите страницу.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Выйти</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Ваш HunterScore</value></data>

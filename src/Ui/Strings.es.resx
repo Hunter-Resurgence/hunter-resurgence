@@ -59,6 +59,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Vender</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>¿Vender {0} de vuelta a la tienda por {1} {2}? El objeto se elimina de tu inventario. No se puede deshacer.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>No se pudo vender el objeto. Inténtalo de nuevo.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>El precio ha cambiado. Revisa el nuevo importe y vuelve a vender.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Estás en una cacería: no se puede vender nada hasta que salgas, porque el juego tiene tu inventario. Sal de la cacería y recarga la página.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Cerrar la sesión</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Tu HunterScore</value></data>

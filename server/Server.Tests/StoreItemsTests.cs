@@ -31,7 +31,7 @@ public class StoreItemsTests : StateTestBase
         var catalogue = new JsonObject
         {
             ["species"] = new JsonArray(), ["reserves"] = new JsonArray(), ["locations"] = new JsonArray(),
-            ["items"] = new JsonArray(Item(9001, 100, 1000), Item(9002, 200, 2000), Item(9003, 300, null), Item(9004, 50, 500, hidden: 1), Item(9005, 0, 0, notbuyable: 1), Item(9006, 5, 85, type: 45)),
+            ["items"] = new JsonArray(Item(9001, 100, 1000), Item(9002, 200, 2000), Item(9003, 300, null), Item(9004, 50, 500, hidden: 1), Item(9005, 0, 0, notbuyable: 1), Item(9006, 5, 85, type: 45), Item(9007, 0, 0)),
             ["categories"] = Json("""[{"id": "all", "title": "All Items", "subcategories": [{"id": "all", "title": "All Items"}], "default": "all"}, {"id": 1, "title": "Weapons", "subcategories": [{"id": 0, "title": "Rifles"}], "default": 0}]"""),
             ["bundles"] = Json("""[{"id": 9, "name": "Test Pack", "price": 400.0, "items": [9001, 9002, 9003]}, {"id": 10, "name": "Broken", "price": 10.0, "items": [9001, 12345]}]"""),
         };
@@ -146,6 +146,68 @@ public class StoreItemsTests : StateTestBase
         Assert.DoesNotContain(Reply(state.VisibleCatalogue(CatalogueFile))["bundles"]!.AsArray(), b => (long)b!["id"]! == 9);
     }
 
+    (long Em, long Gm) OfferOfBundle9()
+    {
+        var offer = state.BundleOffers(ME)["bundles"]!.AsArray().Single(b => (long)b!["id"]! == 9)!;
+        return ((long)offer["price"]!, (long)offer["gms"]!);
+    }
+
+    [Theory]
+    [InlineData("""{"items": {"9002": {"em": 5000}}}""")]  // the owned one raised
+    [InlineData("""{"items": {"9001": {"em": 1}, "9003": {"em": 1}}}""")]  // the others lowered
+    public void TheBundleReductionIsTheSmallerOfTheTwoByThePricesInForceAndTheCatalogues(string block)
+    {
+        Assert.True(state.GrantItems(ME, 9002));
+        Set(block);
+        Assert.Equal((267, 4534), OfferOfBundle9());  // by the catalogue's 200 of 600 em$
+    }
+
+    [Fact]
+    public void TheBundleReductionHoldsAtTheHighestPrices()
+    {
+        Assert.True(state.GrantItems(ME, 9002));
+        Set("""{"items": {"9001": {"em": 1000000}, "9002": {"em": 1000000}, "9003": {"em": 1000000}}, "bundles": {"9": {"em": 1000000}}}""");
+        Assert.Equal((666667, 11333334), OfferOfBundle9());
+    }
+
+    [Fact]
+    public void ABundleLineOfAnItemTakenOutStillSaysWhatItIsWorth()
+    {
+        Set("""{"items": {"9001": {"buyable": false}}}""");
+        var line = BundleRow(9)!["items"]!.AsArray().Single(x => (long)x!["id"]! == 9001)!;
+        Assert.Equal((null, 100), (Listed(9001), (long)line["ems"]!));
+    }
+
+    [Fact]
+    public void ASaleBackIsPaidOnlyAtTheAmountThePageShowed()
+    {
+        Assert.NotNull(state.WebBuy(ME, 9001, false, 1));
+        var guid = (long)Items().Single(i => (long)i.Value!["item_id"]! == 9001).Value!["guid"]!;
+        var em = Wallet("em");
+
+        Assert.Equal("price_changed", state.WebSell(ME, guid, 39).Why);
+        Assert.True(Owns(9001));
+        Assert.Equal(40, state.WebSell(ME, guid, 40).Offer!.Refund);
+        Assert.Equal(em + 40, Wallet("em"));
+    }
+
+    [Fact]
+    public void AHuntStartedInARunningGameDoesNotCountTheNewPriceAsShown()
+    {
+        var launch = Store.NewLaunch();
+        state.ConnectReply(ME, state.Store.CreateToken(ME, launch: launch));
+        Set("""{"items": {"9001": {"em": 150}}}""");
+        state.ConnectReply(ME, state.Store.CreateToken(ME, launch: launch));  // another session token of the same start of the game
+
+        Assert.Null(GameBuy(9001));
+        state.ConnectReply(ME, state.Store.CreateToken(ME, launch: Store.NewLaunch()));
+        Assert.Equal(150, GameBuy(9001));
+    }
+
+    [Fact]
+    public void TheReportSaysWhichBundlePriceStaysForAChangedItem() =>
+        Assert.Contains("  in bundle 9 \"Test Pack\", whose price stays 400 em$", state.StoreItemsReport(Json("""{"items": {"9001": {"em": 90}}}""")));
+
     [Fact]
     public void ARunningRandomSaleKeepsItsItemsWhenPricesChange()
     {
@@ -211,6 +273,9 @@ public class StoreItemsTests : StateTestBase
     [InlineData("""{"items": {"9001": {"gm": 0}}}""", "store_items.items.9001.gm: a price of 0")]
     [InlineData("""{"items": {"9005": {"buyable": true}}}""", "store_items.items.9005.em: missing")]
     [InlineData("""{"items": {"9005": {"buyable": true, "gm": 100}}}""", "store_items.items.9005.em: missing")]
+    [InlineData("""{"items": {"9007": {"buyable": true, "gm": 100}}}""", "store_items.items.9007.em: missing")]
+    [InlineData("""{"items": {"9001": {"em": 1000001}}}""", "store_items.items.9001.em: a whole number from 0 to 1000000")]
+    [InlineData("""{"items": {"9001": {"gm": 17000001}}}""", "store_items.items.9001.gm: a whole number from 0 to 17000000")]
     [InlineData("""{"items": {"9006": {"em": 3}}}""", "store_items.items.9006: a service")]
     [InlineData("""{"bundles": {"10": {"em": 5}}}""", "store_items.bundles.10: the bundle lists item 12345, which the catalogue lacks")]
     [InlineData("""{"bundles": {"9": {"gm": 5}}}""", "store_items.bundles.9.gm: a bundle's gm$ price is 17 x its em$ price")]

@@ -59,6 +59,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Sell</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Sell {0} back to the store for {1} {2}? The item is removed from your inventory. This cannot be undone.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>The item could not be sold back. Try again.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>The price has changed. Check the new amount and sell again.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>You are in a hunt: nothing can be sold back until you leave it, because the game holds your inventory. Leave the hunt and reload this page.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Sign Out</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Your HunterScore</value></data>

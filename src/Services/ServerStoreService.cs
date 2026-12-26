@@ -148,7 +148,7 @@ public sealed class ServerStoreService(HttpClient http, ServerCookie cookie, Ser
     {
         BundleLine[] lines = [.. b.Items.Select(x => s.Items.FirstOrDefault(i => i.Id == x.Id) is { } i
             ? new BundleLine(i.Id, i.Name, 1, 0, i.Was ?? i.Ems, i.Variant, i.Limit)
-            : new BundleLine(x.Id, x.Name, 1, 0, 0))];
+            : new BundleLine(x.Id, x.Name, 1, 0, x.Ems ?? 0, x.Variant ?? "", x.Limit, x.Ems is null))];  // one taken out of the store has its worth here and no page
         var sale = b.Sale is { } bs ? new StoreSale(bs.Name, bs.Percent, bs.Until) : null;
         return offers.TryGetValue(b.Id, out var o)
             ? new StoreBundle(b.Id, b.Name, b.Description, o.Price, b.Buyable && o.Buyable, lines, o.Price < b.Price ? b.Price : 0, o.Owned, o.Of, b.Was, sale, o.Gms, b.Gwas, o.Gms < b.Gms ? b.Gms : 0)

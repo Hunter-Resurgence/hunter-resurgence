@@ -59,6 +59,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Sprzedaj</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Sprzedać {0} z powrotem sklepowi za {1} {2}? Przedmiot zostanie usunięty z ekwipunku. Tego nie można cofnąć.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Nie udało się sprzedać przedmiotu. Spróbuj ponownie.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Cena uległa zmianie. Sprawdź nową kwotę i sprzedaj ponownie.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Jesteś na polowaniu: nic nie można sprzedać, dopóki go nie opuścisz, bo gra przechowuje twój ekwipunek. Opuść polowanie i odśwież stronę.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Wyloguj się</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Twój HunterScore</value></data>
