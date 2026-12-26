@@ -12,7 +12,7 @@ pub struct LodgeFloor {
 
 impl LodgeFloor {
     pub const KNOWN: Self = Self {
-        // 12000.0
+        // 12000.0. The price holds for the whole hunt, not only in lodges: objects up to 6 km from the player stay in the calculation, and the steps each object's outline is stored in grow from about 12 to 18 cm
         write: (11_104_224, "00 80 3B 46"),
         checks: &[
             // the only place that reads the constant, when the physics starts: its address, then the value is passed to the call that sets the square's width

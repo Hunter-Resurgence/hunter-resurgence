@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 /// (the content folder of the launcher, below the player's local application data), then goes on at the instruction after the replaced ones. The game's own folder for downloaded content is no longer walked.
 /// A page holds the path as the game's calls need it: the ANSI code page, absolute, no ending backslash, NUL-ended; the game never lets go of it. A folder that does not exist or holds no archive changes nothing.
 /// Every place is checked before anything is written; on any other exe or any other value nothing is written.
+/// The game's folder for update archives stays mounted, ranking below the content folder. The downloaded content folder is not mounted at that start; nothing of this project puts files there.
 #[derive(Debug, Clone, Copy)]
 pub struct ContentFolder {
     /// Offset of the 7 bytes that pick the folder to walk.

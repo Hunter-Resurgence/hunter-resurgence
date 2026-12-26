@@ -2,7 +2,7 @@
 @inject ISessionService Sessions
 @inject ModalService Modal
 
-@* where the game is not found (docs/launcher.md#install-with-steam): Steam's install dialog (only an account with the licence gets the game from it), what the server knows of the licence, and a new look for the game *@
+@* where the game is not found (docs/launcher.md#install-with-steam): Steam's install dialog (only an account with the licence gets the game from it), what the server knows of the licence, and a new look for the game, only on "Check again", not on window focus: one place starts the look *@
 <div class="steam-install">
     @if (licence == "owned") { <p class="licence" id="steam-licence">@L["SteamInstall.Owned"]</p> }
     else if (licence == "not_owned") { <p class="licence" id="steam-licence">@L["SteamInstall.NotOwned"] <a href="/help#steam-licence" id="steam-faq" @onclick="Modal.Close">@L["SteamInstall.Faq"]</a></p> }

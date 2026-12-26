@@ -16,6 +16,7 @@ static class DpiCompat
     /// <summary>
     /// Appends <c>HIGHDPIAWARE</c> to the flags of <paramref name="exe"/> (<c>~ HIGHDPIAWARE</c> when it has none), keeping the text already there. A scaling choice of the player's (<c>HIGHDPIAWARE</c>, <c>DPIUNAWARE</c>, <c>GDIDPISCALING</c>),
     /// in HKCU or, read only, in HKLM, is left alone. Null when done or not needed, else the error of a key that could not be written (the picture stays as it was).
+    /// The flag is never removed (not on a Fullscreen start, not on the uninstall): it is a setting of the game's exe, and can only help a later windowed start.
     /// </summary>
     /// <param name="user">HKCU in the launcher; a temporary key in the tests.</param>
     /// <param name="machine">HKLM in the launcher (read only); a temporary key in the tests.</param>

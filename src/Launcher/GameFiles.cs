@@ -33,7 +33,7 @@ public sealed record GraphicsSettings
     public bool Vsync { get; set; }
     /// <summary>The contextual help line (10th): the number the file holds, 0 off; null when the line is missing or holds no number. The game applies it over the options file's key.</summary>
     public int? ContextualHelp { get; set; }
-    /// <summary>The extended audio memory line (11th): the number the file holds, 0 off; null when the line is missing or holds no number.</summary>
+    /// <summary>The extended audio memory line (11th): the number the file holds, 0 off; null when the line is missing or holds no number. On, the game's sound pool is 250 MB instead of 220 MB and it uses about 30 MB more memory (#974).</summary>
     public int? ExtendedAudio { get; set; }
 }
 
@@ -340,7 +340,7 @@ public static class GameFiles
     }
 
     /// <summary>Writes a new graphics file in the game's format: 12 lines, CRLF; the three after vertical sync are contextual help (1, the game's built-in default, unless the caller says otherwise), extended audio memory (0 unless the caller has the switch) and one unknown (0).
-    /// Never replaces a file: one that appeared in the meantime is an IOException.</summary>
+    /// Never replaces a file: one that appeared in the meantime is an IOException. Older launchers wrote 0 on the contextual help line; such files are not repaired, so help stays off until the player ticks it.</summary>
     public static void CreateGraphics(string path, GraphicsSettings g)
     {
         string[] lines = [$"{Marker}", $"{(g.Fullscreen ? 1 : 0)}", $"{g.Width} {g.Height} {g.Hz}", $"{g.Scene}", $"{g.Texture}", $"{g.Shadow}", $"{g.Msaa}", $"{g.Aniso}", $"{(g.Vsync ? 1 : 0)}", $"{g.ContextualHelp ?? 1}", $"{g.ExtendedAudio ?? 0}", "0"];
