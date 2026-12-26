@@ -50,6 +50,8 @@ To shrink the live folder:
 
 Never upload a folder of originals as it is: run `shrink.py` on it first, or the large files are served again.
 
+When the avatar list gains ids, copy their 256-pixel pictures from a saved copy of the avatar host into `<images_dir>/avatars/256/` (or add `avatar-<id>.png`, which wins on the game's host); no restart is needed, and the missing-pictures list does not report them.
+
 The landing page's video has its own tool, which needs ffmpeg:
 
 ```
@@ -97,7 +99,7 @@ Which picture of the original fills which slot. **original** means the original'
 | `reserve-<NN>` | the coloured row of the original's permit sprite, its cells in the order of the reserve ids |
 | `reserve-<NN>-<event>` | not recorded. For `halloween_2026` the reserves are `01`, `02`, `03`, `09` and `10` (file `reserve-01-halloween-2026`); a reserve without a file keeps the normal badge |
 | `event-<event>-banner`, `-background`, `-scene` | not recorded. The Christmas event's key has no year (`event-christmas-banner`), so a later year shows the same files until you replace them. Without a `-scene` file the background is used. Sizes: banner 1220×220, background 1000×701, scene 1920×1080 |
-| `event-<event>-animal-<key>` | not recorded; the keys are in [launcher.md](launcher.md#seasonal-events) |
+| `event-<event>-animal-<key>` | not recorded; the keys are the ones of the event's `animals` list ([server.md](server.md#seasonal-events)), and `src/Ui/AssetSlots.cs` lists the slots |
 | `event-christmas-present-<colour>` | not recorded; colours `red`, `green`, `blue`, `silver`, `purple`, `golden` |
 | `trophy-halloween-2026-campaign-<turquoise, hematite, bronze, silver, gold>`, `trophy-halloween-2026-mission` | not recorded. The window lays them out at 188×188 (campaign), 116×116 (mission) and enlarges them on large screens, so use square pictures at least that large. The profile's trophies tab draws them at 147×147, so make none smaller than that |
 | `trophy-halloween-2026-comp-bronze`, `-comp-silver` | none: not in the operator's files |

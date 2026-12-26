@@ -24,7 +24,8 @@ public sealed partial class State
         public List<long> Left { get; init; } = [];
     }
 
-    /// <summary>The copies the account bought or got here, or null when it has none. Read before <see cref="PlayerRows.ClearModel"/>, inside the restore's transaction.</summary>
+    /// <summary>The copies the account bought or got here, or null when it has none. Read before <see cref="PlayerRows.ClearModel"/>, inside the restore's transaction.
+    /// A lodge with an id below 10,000,000 (granted before #1337) is never kept: the lodge pass after the restore makes the lodge of a kept item again, new and empty.</summary>
     internal BoughtHere? BoughtBefore(Db con)
     {
         List<Bought> copies = [.. con.Rows("SELECT i.guid, i.item_id, i.metadata, i.units, p.currency, p.paid, p.ts FROM items i JOIN purchases p ON p.guid = i.guid AND p.item_id = i.item_id"
@@ -84,7 +85,8 @@ public sealed partial class State
 
     /// <summary>The copies a restore brought that stand for one the account got here: of an item with an ownership limit a backup's copy takes the place of the given or bought one, and the next backup may lack it. As many as <see cref="OwnedHere"/> says the
     /// account has, less the copies <paramref name="kept"/> already; never what is counted or used up. A lodge item has no limit, but the backup's lodges of its type take the place of those got here (<see cref="KeepBought"/>): while the account holds a
-    /// lodge of the type a restore brought or an item of it, as many as <see cref="OwnedHere"/> says are read, with or without a copy of the item; each one put back gets a new, empty lodge after the restore (<see cref="BackfillLodges"/>).</summary>
+    /// lodge of the type a restore brought or an item of it, as many as <see cref="OwnedHere"/> says are read, with or without a copy of the item; each one put back gets a new, empty lodge after the restore (<see cref="BackfillLodges"/>).
+    /// Known limit: with several lodges of one type got here, one can be missing after a restore whose backup brings fewer of them without their items, until a later backup without a lodge of the type.</summary>
     IEnumerable<Bought> Swapped(Db con, List<Bought> kept)
     {
         var brought = con.Rows("SELECT i.guid, i.item_id, i.metadata, i.units FROM items i JOIN purchases p ON p.guid = i.guid AND p.item_id = i.item_id WHERE i.account_id = $a AND p.account_id = $a AND p.restored = 1 ORDER BY i.item_id, i.guid DESC")
@@ -113,7 +115,8 @@ public sealed partial class State
     static readonly string GiftSummaries = new JsonArray(ReferralSummary, BugBountySummary, DailyLinkSummary, GrantSummary, SpecialRewardSummary).ToJsonString();
 
     /// <summary>How many copies of each item with an ownership limit, and of each lodge item, the account has from here: its gifts, rewards and purchases (+) and its sales and refunds (-) since a revoke, taken in time order with the count held between 0 and the limit, so a gift
-    /// recorded but not handed over (the account had it) adds nothing to a later sale, and the sale of a backup's copy takes nothing from a later gift. Of one second what adds comes first.</summary>
+    /// recorded but not handed over (the account had it) adds nothing to a later sale, and the sale of a backup's copy takes nothing from a later gift. Of one second what adds comes first.
+    /// Known limits: the count does not cover a copy given by hand without a record; and a refund of a later purchase can cancel an older gift of the same item that an old restore lost, as the two count as one (`admin restore-repair` still lists that gift).</summary>
     Dictionary<long, long> OwnedHere(Db con)
     {
         var revoked = RevokedAt(con);
@@ -140,7 +143,8 @@ public sealed partial class State
             .GroupBy(c => c.ItemId);
 
     /// <summary>How many of an item's `count` copies without a row are the start kit's (its oldest), asked once per account: before the first restore that keeps what was got here. That restore takes the kit's copy off, and the kit a restore adds back is marked
-    /// restored, so later ones have none to take. None when the account holds a copy a restore brought; never more than the kit holds, nor than the copies the records do not explain (<paramref name="given"/>).</summary>
+    /// restored, so later ones have none to take. None when the account holds a copy a restore brought; never more than the kit holds, nor than the copies the records do not explain (<paramref name="given"/>).
+    /// Known limit: a start item given by hand with no record, held in place of the kit's copy, is taken for it and goes at the account's first restore (`admin grant` writes a record).</summary>
     Func<long, int, int> KitCopies(Db con, Dictionary<long, long> given)
     {
         // the latest restore that replaced the items: after a rollback the older server's kit copy has no mark, and is taken off again
@@ -155,7 +159,8 @@ public sealed partial class State
     /// <summary>The items whose copies without a row may be an old restore's. When `purchases` was made, the copies restores had brought were marked, except of the items the account had also paid for (<see cref="Store.RestoredBackfill"/>).
     /// So while the account got its whole set of items from a backup no later than the keeping rules (`restore_keep.since`), a copy of such an item without a row may be that backup's. A backup's items came into an account by a restore that created it (`account: created`)
     /// or replaced its profile (`account: profile replaced`). A claim filling what the account lacked stores items only when it holds none and a merge brings none, so neither counts. `At` is the time of the latest create or replace before the rules; null when there is no such doubt:
-    /// none was made before them, one since replaced or created the items, or the latest one is a claim that put won or given items back (made since `purchases` exists, so its copies are marked).</summary>
+    /// none was made before them, one since replaced or created the items, or the latest one is a claim that put won or given items back (made since `purchases` exists, so its copies are marked).
+    /// The doubt errs one way, keep it so: no copy too many is given, but a player can lose a copy given by hand without a record since that restore, or one bought before the server recorded which copy was bought (a restore already dropped those before #1924).</summary>
     static (long At, HashSet<long> Items)? Unmarked(Db con)
     {
         if (con.Rows("SELECT ts, report FROM restore_audit WHERE account_id = $a AND mode <> 'merge' AND report NOT LIKE ? AND ts < (SELECT since FROM restore_keep) ORDER BY ts DESC, id DESC LIMIT 1", "%account: profile kept%") is not [var r]
@@ -171,7 +176,8 @@ public sealed partial class State
         Math.Max(RevokedAt(con), (long)con.Scalar("SELECT COALESCE(MAX(ts), 0) FROM restore_audit WHERE account_id = $a AND report LIKE ? AND report NOT LIKE ? AND report NOT LIKE ?",
                                                   "%account: profile replaced%", $"%{GotHerePutBack}%", "%items won or given here, put back: %")!);
 
-    /// <summary>When an operator last revoked a restore of the account, 0 for never: what was given before it is taken away for good. A revoke writes it as the `restore_repairs` row of payment 0; an older claim revoke left it on the claim's row.</summary>
+    /// <summary>When an operator last revoked a restore of the account, 0 for never: what was given before it is taken away for good. A revoke writes it as the `restore_repairs` row of payment 0; an older claim revoke left it on the claim's row.
+    /// Known limit: a revoke of a backup made before the got-here rule (#1924) left no record of its time, so what was given before that revoke can still count as got here.</summary>
     static long RevokedAt(Db con) =>
         (long)con.Scalar("SELECT MAX(COALESCE((SELECT ts FROM restore_repairs WHERE account_id = $a AND payment = 0), 0), COALESCE((SELECT decided_ts FROM claims WHERE account_id = $a AND state = 'revoked'), 0))")!;
 
@@ -179,7 +185,8 @@ public sealed partial class State
     bool Counted(long item) => Unlimited(item) || Box(item) is not null;
 
     /// <summary>The copies of each item the server's records say it gave the account after `after` up to `until`: the reward items of its event missions (`mission_rewards`), the present gifts given as items (`present_prizes` with `gm` 0) and the items on the wallet rows of
-    /// referrals, the bug bounty, daily links and admin grants.</summary>
+    /// referrals, the bug bounty, daily links and admin grants.
+    /// Known limit: a copy of a counted item (ammunition, license, fuel, item with units) with no record (an admin grant from before grants wrote a wallet row, or the reward of a mission the facts file no longer holds) is replaced by a restore, as nothing tells it from a free one.</summary>
     Dictionary<long, long> GivenHere(Db con, long after, long until = long.MaxValue)
     {
         var given = GivenUntil(con, until);
@@ -239,6 +246,7 @@ public sealed partial class State
                 foreach (var key in new[] { POSITION, DIRECTION, RESERVE, CLONE })  // the restored placements win: a copy comes back to the lodge
                     metadata.Remove(key);
                 var guid = NextId(con, "items", "guid");
+                // a kept stack stays its own row: merged into the restored one, the game would lose units, as it reads no stack larger than the item's box
                 PlayerRows.AddItem(con, guid, c.ItemId, 0, c.Units is DBNull ? null : c.Units, metadata);  // the units as stored (a whole number or a fraction)
                 if (c.Currency is { } currency)
                 {
@@ -251,6 +259,7 @@ public sealed partial class State
             if (lodge is { } type) result.Types[g.Key] = (put, type.Name);
         }
         lines.Add($"bought here, put back: {kept} kept, {dropped} {(refund ? $"refunded ({em} em, {gm} gm)" : "dropped, not refunded (the zip's wallet replaced the account's)")}");
+        // the line also names the free starting ammunition, which no record names: the game gives it again, so it is no loss
         if (held.Left.Count > 0)
             lines.Add("left out: " + string.Join(", ", held.Left.GroupBy(i => i).OrderBy(g => g.Key).Select(g => $"{ItemName(g.Key)} x{g.Count()}")));
         return result with { GotHere = got };
@@ -312,12 +321,14 @@ public sealed partial class State
     /// <summary>The items some bundle holds, built once for a walk over payments.</summary>
     HashSet<long> BundleItems() => [.. Arr(G(application, "bundles", null)).SelectMany(b => Arr(b!["items"])).Select(x => Py.L(x))];
 
-    /// <summary>A payment of one item that the catalogue's bundles list too, paid something else than that item's list price times the count: a bundle that gave one item (the others were owned) or one item several times, not a purchase of the item alone.</summary>
+    /// <summary>A payment of one item that the catalogue's bundles list too, paid something else than that item's list price times the count: a bundle that gave one item (the others were owned) or one item several times, not a purchase of the item alone.
+    /// So a purchase on sale of such an item is read as a bundle too: the repair leaves it, counted, and does not give it back.</summary>
     bool LooksLikeBundle(HashSet<long> inBundles, long item, string currency, double paid, int count) =>
         inBundles.Contains(item)
         && items.GetValueOrDefault(item) is { } def && Math.Abs(paid - count * Listed(def, currency == "gm" ? "silver_price" : "price")) > 0.5;
 
-    /// <summary>Per item the copies without a row that no record explains, on an account a restore has kept what was got here for: each may stand for a payment (a backup's copy took its place), so the repair gives none again for it.</summary>
+    /// <summary>Per item the copies without a row that no record explains, on an account a restore has kept what was got here for: each may stand for a payment (a backup's copy took its place), so the repair gives none again for it.
+    /// After a new restore such a copy can hold back an owed payment of the same item with no line in the output: run the repair soon after the deploy that brings it.</summary>
     Dictionary<long, int> Unexplained(Db con)
     {
         if (con.Scalar("SELECT 1 FROM restore_audit WHERE account_id = $a AND report LIKE ?", $"%{GotHerePutBack}%") is null) return [];
@@ -328,7 +339,7 @@ public sealed partial class State
 
     /// <summary>The repair of one account, read in its connection (<see cref="RepairRestores"/>). The payments are the account's `wallet_log` rows `In-game payment.` before its latest restore that replaced the profile (`restore_audit`, `account: profile replaced`) made before this rule started (`restore_keep.since`: a later restore kept what was bought, so it lost nothing);
     /// a row that bought one item `n` times is `n` copies, each at the price of its share. A `Sold: ` row before that restore takes the oldest copy of its item bought in the same currency at the price whose sell-back is that amount (<see cref="SellBackPercent"/>); a sale of a restored
-    /// or bundle copy matches none, so no bought copy is dropped for it. A payment that lists more than one item, or looks like a bundle (<see cref="LooksLikeBundle"/>), is a bundle: not a purchase of the rule, counted. An item with no catalogue entry, a paid service
+    /// or bundle copy matches none, except that a restored copy sells for the same amount as a gm$ copy bought at the list price, so that sale can take the bought one (the player gets less back, never more). A payment that lists more than one item, or looks like a bundle (<see cref="LooksLikeBundle"/>), is a bundle: not a purchase of the rule, counted. An item with no catalogue entry, a paid service
     /// (<see cref="IsPaidService"/>) and what is counted or used up (ammunition, consumables, licenses and fuel: a copy used up leaves no trace) are left, counted too. A payment the repair handled before (`restore_repairs`) is not given again.
     /// The copies of an item are given back oldest first while the account is within the item's limit and has no lodge of that type; the rest are left (<see cref="Repair.OverLimit"/>), and nothing is refunded.</summary>
     Plan? RepairPlan(Db con)
@@ -397,7 +408,9 @@ public sealed partial class State
     /// <summary>The items got here (#1924) that the latest restore made before they were kept dropped, or null without such a restore or once it was repaired. Owed is what the records say was given up to that restore (<see cref="GivenHere"/>) less the
     /// copies without a row that the account holds, the start kit's aside: so a copy a later restore kept, or an operator gave back by hand, is not given twice. Where the records since that restore may explain the copies held, or an old restore's copies may
     /// have no row (<see cref="Unmarked"/>), the difference cannot be decided: it is listed and not given. A consumable, an ammunition, a license, a fuel and a paid service are left and counted; an item over its limit (with <paramref name="planned"/>, the
-    /// copies the purchases' repair gives) or of a lodge type the account has too.</summary>
+    /// copies the purchases' repair gives) or of a lodge type the account has too.
+    /// Never recovered, and never listed: copies with no record, rewards and gifts whose records an earlier own-backup restore (or a claim before #2199) removed, trophies, and skills a past claim replaced (only from a database backup, by hand;
+    /// `admin restore-skills` estimates tracking and spotting).</summary>
     GotPlan? RepairGotHere(Db con, Plan? planned)
     {
         if (con.Rows("SELECT id, ts, zip_sha256, mode, report FROM restore_audit WHERE account_id = $a AND report LIKE ? AND report NOT LIKE ? ORDER BY id DESC LIMIT 1", "%account: profile replaced%", $"%{GotHerePutBack}%") is not [var last]

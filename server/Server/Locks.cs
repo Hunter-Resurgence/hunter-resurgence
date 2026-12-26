@@ -70,7 +70,8 @@ public static class Locks
 
     /// <summary>Lock the Steam id (again: the time and the reason are replaced) and, in the same transaction, its current account, if any: the flag (a banned account keeps the ban's), its game tokens and web sessions
     /// deleted (a running game is refused at its next request, a signed-in page at its next read) and its board rows dropped (<see cref="Aggregates.Rebuild"/>, which <see cref="UnlockSteam"/> makes again from its data).
-    /// Nothing else of the account changes. Returns that account.</summary>
+    /// Nothing else of the account changes. Returns that account.
+    /// A display link or imported avatar that a CDN or browser kept may still be served from there for up to 4 hours (the server clears no cache), which matters for a legal request.</summary>
     public static long? LockSteam(this Store store, string steam, string? reason, long at)
     {
         using var con = store.Open();

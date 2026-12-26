@@ -106,6 +106,12 @@ public sealed class MissionTexts
     public static string? RequestLanguage(Req r) =>
         Replay.RequestParams(r.Query, r.Body, r.Header("Content-Type")).FirstOrDefault(p => p.Name is "lang" or "locale").Values?.FirstOrDefault();
 
+    // Added by hand to `<lang>.mt.json`: they are in neither en.json nor `todo`, so the translation tool never asks for them; without one the player sees English.
+    // `k<competition id>.name` a competition; `kplace.<n>` the trophy of place n, {0} the competition; `t.<English trophy name>` a trophy that is no competition place; `coat.<id>` a coat in a competition's rule;
+    // `colour.<Red|Green|Blue|Silver|Purple|Golden>` a present; `label.<label>` the presents' label in the gift toast.
+    // Toasts: `toast.present` {0} colour, {1} amounts, {2} standing; `toast.and` joins two amounts and must hold its own spaces; `toast.stand.below|equal|above` {0} the player's pickups, {1} the number needed (`below` only);
+    // `toast.gift` {0} label, {1} tier, {2} gifts; `toast.refund` {0} gm$, {1} item; `toast.comp` {0} competition; `toast.comp.place` {0} place, added when the place changed.
+    // No key on purpose for the mission reward bonus's name (shown nowhere) and the store sales' names (none needed yet).
     static readonly System.Text.RegularExpressions.Regex OperatorKeys = new(@"^(k\d+\.name|kplace\.\d+|t\..+|coat\.\d+|colour\..+|label\..+|toast\..+)$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     /// <summary>A key of the operator's names (competitions, trophies, coats, colours, event labels, toasts of the event): the texts have no English file entry for it, the English being in the code or the settings.</summary>
@@ -153,6 +159,7 @@ public sealed class MissionTexts
 
     // The welcome notice of the connect and the level-up notices (#2127), in the same 18 languages: the welcome, then "{0}: level {1} reached" and the skill's name for tracking and spotting a species.
     static readonly (string Welcome, string LevelUp, string Tracking, string Spotting) EnglishNotice = (State.TOAST_TEXT, "{0}: level {1} reached", "{0} Tracking", "{0} Spotting");
+    // The welcome is two short lines to fit the game's toast: keep translations as short.
     static readonly Dictionary<string, (string Welcome, string LevelUp, string Tracking, string Spotting)> Notices = new()
     {
         ["cs"] = ("Komunitní server Hunter Resurgence\nPostup se ukládá na komunitním serveru", "{0}: dosažena úroveň {1}", "{0} (stopování)", "{0} (pozorování)"),
@@ -294,6 +301,7 @@ public sealed class MissionTexts
 
     // #1291: the Halloween 2026 event's objectives 17 and 26 of mission 1201 ask for a harvest from less than 3 m (10 ft); they ask less than 4 m (13 ft) instead. Their title says so in every
     // language, whoever wrote it (the original's, ours, the recorded English one): the 3 and the 10 are the only numbers of it that are not a percentage. Delete with the event (ends 2026-12-15).
+    // An operator's mission_rules.json entry for these must state its own distance: the shorter one comes from the code only for the built-in reading.
     public static readonly (long Mission, long Objective)[] NearerObjectives = [(1201, 17), (1201, 26)];
     static readonly Regex Metres = new(@"(?<!\d)3(?!\d)", RegexOptions.CultureInvariant), Feet = new(@"(?<!\d)10(?!\d)", RegexOptions.CultureInvariant);
 
