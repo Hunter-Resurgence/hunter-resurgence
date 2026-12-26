@@ -194,6 +194,18 @@
     --neutral-solid-hover: #707070; /* white 5.0:1 */
     --neutral-solid-edge: #8c8c8c;  /* its edge against the inset row surface (#333): 3.6:1 */
     --danger-solid: #8a1c1c;       /* an error line: white 9.3:1 */
+
+    /* the hunting statistics' charts (/statistics): a line that carries meaning is 3:1 or more on --bg-block, text on it 4.5:1 */
+    --dim: #999;
+    --chart-line: #A9D1FF;
+    --chart-quiet: #808080;        /* a steady row's small line */
+    --chart-track: #262626;
+    --chart-grid: #3a3a3a;
+    --chart-axis: #777;
+    --chart-hatch: #666;           /* days or hours under the floor */
+    --chart-band: #2b2b2b;         /* a bonus period; a stronger one (x2 and more): white on it 8:1 */
+    --chart-band-strong: #505050;
+    --chart-cold: #222830;         /* the hour map's fewest hours */
 }
 
 html { overflow-y: scroll; overflow-x: auto; }
@@ -323,7 +335,7 @@ a { transition: color var(--t-fast) var(--ease); }
     .dialog-card { animation-name: dialog-fade; }
 }
 
-/* #1171: while a game the launcher started runs (shell.js gameRunning), nothing animates: the page is drawn on the GPU the game uses, and an endless animation (the online dot,
+/* #1171: while a game the launcher started runs (shell.js gameRunning), no animation runs (transitions stay): the page is drawn on the GPU the game uses, and an endless animation (the online dot,
    a spinner) has it draw and copy a frame 60 times a second. Elements show their end state at once */
 .game-running *, .game-running ::before, .game-running ::after { animation: none !important; }
 

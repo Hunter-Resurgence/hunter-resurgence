@@ -1,5 +1,6 @@
 // The bug bounty (#1560, docs/server.md#bug-bounty): when a GitHub issue that came from a player's report in the Discord forum is closed as completed, the reporter is paid once, by the issue's priority label.
 // The repository's webhook (POST /hooks/github) triggers it; the ledger `bug_bounty` and its two unique keys (the issue, the forum post) decide what was paid. Every reward is a setting, none ships.
+// It is paid by the webhook at the moment the issue is closed, never by a timer, a poll or the release workflow: that workflow's log is public and must not show anything about payments.
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -15,7 +16,8 @@ namespace Resurgence.Server;
 /// <see cref="Secret"/> is the webhook's shared secret: it is never printed (<see cref="ToString"/>).</summary>
 public sealed class BugBountyConfig
 {
-    /// <summary>The level only `admin bounty pay` uses: a label is never matched to it.</summary>
+    /// <summary>The level only `admin bounty pay` uses: a label is never matched to it. It is for a private report of a duplication, of cheating or of another player's data, paid with `--no-thread` under the
+    /// number of the issue or pull request that fixes it, probably so that nothing public links the payment to the hole.</summary>
     public const string ExploitLevel = "exploit";
     /// <summary>The label that keeps an issue from paying.</summary>
     public const string NoBountyLabel = "no-bounty";
@@ -31,6 +33,7 @@ public sealed class BugBountyConfig
     public required string[] Closers { get; init; }
     public required string[] SkipReporters { get; init; }
     public required string Secret { get; init; }
+    // The role bot needs Manage Threads also without this tag: writing in an archived post unarchives it and only that permission archives it again; a locked post takes the message only with it.
     public string? RewardedTag { get; init; }
 
     /// <summary>The same settings with `f` applied to every level's reward (the bundles expanded).</summary>
@@ -184,7 +187,8 @@ public sealed partial class State
     }
 
     /// <summary>`admin bounty pay`: pays the level's reward for the issue to the account `who` names (a Discord id: the account linked to it; else a user id or handle), once; the forum post `thread` is recorded with it (and, like the issue,
-    /// paid once). Without `apply` only says what it would pay. Done is false when nothing was or would be paid; the message says why. `onOutcome` gets the level's key, what was paid (or would be, in a dry run) and the account.</summary>
+    /// paid once). Without `apply` only says what it would pay. Done is false when nothing was or would be paid; the message says why. `onOutcome` gets the level's key, what was paid (or would be, in a dry run) and the account.
+    /// Operator rule: for a report from the forum always give `--thread`, also by hand: one thread is one reward, so a later issue linking it pays nothing.</summary>
     public (bool Done, string Message) PayBountyByHand(long issue, string who, string level, string? thread, bool apply, Action<string, BountyOutcome, long>? onOutcome = null)
     {
         if (bounty is not { } cfg) return (false, "bug_bounty is not set in settings.json");
@@ -319,6 +323,8 @@ public sealed class BugBountyHook(State state, LinkedRoles discord)
         }
         if (Text(issue["state_reason"]) != "completed") return Skip(number, $"closed as {Printable(Text(issue["state_reason"]) ?? "no reason")}, not completed");
         if (!string.Equals(Text(Get(body["repository"], "full_name")), cfg.Repository, StringComparison.OrdinalIgnoreCase)) return Skip(number, "not of the repository of the settings");
+        // Why these checks: an issue's author can close it himself. The priority label counts as the maintainer's approval, since only people with triage rights can set it. The author is checked because he can
+        // still edit the body, and so the thread that is paid, after the label was set.
         var closer = Text(Get(body["sender"], "login"));
         if (closer is null || !cfg.Closers.Contains(closer, StringComparer.OrdinalIgnoreCase)) return Skip(number, $"closed by {Printable(closer ?? "nobody")}, who is not one of the closers");
         var author = Text(Get(issue["user"], "login"));  // the body is the author's to edit after a maintainer approved the issue: only a closer's own issue names the payee
@@ -349,6 +355,7 @@ public sealed class BugBountyHook(State state, LinkedRoles discord)
         var (owner, notOwner) = PostOwner(channel, cfg.Forum);
         if (owner is null) return Skip(number, notOwner!);
         if (!DateTimeOffset.TryParse(Text(issue["created_at"]), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var opened)) return Skip(number, "no time of creation");
+        // Older than the issue: a player who reports a bug that already has an issue may be linked in it (`Discord report:`) to get the release reply, and gets no bounty.
         if (CreatedMs(threadId) >= opened.ToUnixTimeMilliseconds()) return Skip(number, "its thread is not older than the issue");
         if (cfg.SkipReporters.Contains(owner)) return Skip(number, "its thread is a skipped reporter's");
         if (state.DiscordAccount(owner) is not { } account) return Skip(number, "the owner of its thread has no account with Discord linked");
@@ -366,6 +373,7 @@ public sealed class BugBountyHook(State state, LinkedRoles discord)
                 _ = Announce(number, thread, level, paid, cfg.RewardedTag, cfg.Forum, account, channel);  // after the reply: GitHub waits 10 s, Discord may take longer; a failure is only logged
                 return Answer(200, "paid");
             case BountyResult.Already: return Skip(number, "already paid: it was paid before");
+            // Nothing else records this debt: only this log line, which is cleared after 30 days (the level is on the GitHub issue).
             case BountyResult.Banned: return Skip(number, $"account {account} is banned or locked");
             case BountyResult.NoLevel: return Failed(number, $"the level {level} has no reward now: the settings changed during the delivery", "settings");
             default: return Failed(number, $"account {account} is no longer linked to that Discord id: it changed during the delivery", "account");
@@ -414,6 +422,7 @@ public sealed class BugBountyHook(State state, LinkedRoles discord)
     /// <summary>After a payment for a forum post: the role bot posts one message in it (<see cref="State.BountyThreadText"/>), then adds the "Rewarded" tag when `tag` is set, keeping the tags the post has. Only a post of `forum` owned by the player
     /// of `account` gets either (<see cref="PostOwner"/>); otherwise nothing is posted and Why says so. An archived post (the release's replies archive it, and an idle one archives itself) is archived again after what was written; the tag is edited while
     /// the same request unarchives it. `channel` is the post as the hook read it; null: it is read here. Every failure is logged with the issue number and never undoes the payment.
+    /// A message that failed is not posted later: the operator writes it in the post by hand.
     /// Returns whether the message was posted, whether the post has the tag now and why nothing was done, if so.</summary>
     internal async Task<(bool Posted, bool Tagged, string? Why)> Announce(long issue, string thread, string level, BountyOutcome paid, string? tag, string forum, long account, JsonObject? channel = null)
     {

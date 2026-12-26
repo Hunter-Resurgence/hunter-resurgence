@@ -12,6 +12,7 @@ public interface IAggregate
     string Table { get; }
 
     /// <summary>`CREATE TABLE` and `CREATE INDEX` statements, each with IF NOT EXISTS.</summary>
+    // No foreign key to `accounts`: deleting an account clears its rows through Aggregates.Rebuild, like every other hook point, not through a second delete path.
     string Schema { get; }
 
     /// <summary>A second table of the same columns, made by <see cref="Schema"/> and written by <see cref="Rebuild"/>: the rows an account sees of itself where they differ from what others see (Withheld.cs); null for none.</summary>
@@ -26,6 +27,8 @@ public interface IAggregate
 
     /// <summary>Write the account's rows again from its data, in the caller's transaction, replacing what it had: the one way to put right whatever changed whether a harvest counts. The account is that of <paramref name="con"/>;
     /// one that does not exist (deleted) or is banned has no rows. Its cost is the account's own data, once (no scan of the others').</summary>
+    // It runs under the write lock and blocks every heartbeat: keep it linear in the account's own rows (find its events through an index, never scan once per harvest).
+    // `admin boards-check` on a copy of the database prints the slowest rebuild.
     void Rebuild(Db con);
 }
 
@@ -37,7 +40,7 @@ public interface ICampaignCount
     /// <summary>The event of the campaign that runs (null: none).</summary>
     string? Event { get; }
 
-    /// <summary>The rule that shapes the counts: the event, its window, the campaign's animal and its possessed coats, and the version of the counting code. A change of it refills the table at the next start.</summary>
+    /// <summary>The rule that shapes the counts: the event, its window, the campaign's animal and its possessed coats, and the version of the counting code. A change of it refills the table at the next start, or at once when the event setting changes on a running server.</summary>
     string Rule { get; }
 
     /// <summary>How many of the harvests of the account of <paramref name="con"/> count for <see cref="Event"/>: all of them, or only the kill <paramref name="kill"/>; with <paramref name="own"/> false without those left out for others.</summary>
@@ -97,7 +100,7 @@ public static class Aggregates
     }
 
     /// <summary>The schema step (every start, guarded by the tables and their fingerprints): an aggregate whose table does not exist, or whose <see cref="IAggregate.Fingerprint"/> differs from the one it was filled under
-    /// (`aggregate_marks`), is created and filled for every account, from the data its rebuild reads. The harvests after it keep it right; a change of the rules that shape its rows refills it at the next start.</summary>
+    /// (`aggregate_marks`), is created and filled for every account, from the data its rebuild reads. The harvests after it keep it right; a change of the rules that shape its rows refills it at the next start (for a setting changed on a running server: at once).</summary>
     public static void Migrate(Db con)
     {
         con.Script("""

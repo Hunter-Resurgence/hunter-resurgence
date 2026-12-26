@@ -50,6 +50,12 @@ public static class ServerSessionApi
     public const string Leaderboards = "/leaderboards";
     /// <summary>GET with the cookie (401 when signed out): 200 <see cref="HuntingStats"/>, the server-wide hunting statistics.</summary>
     public const string HuntingStatistics = "/stats/hunting";
+    /// <summary>GET with the cookie (401 when signed out), optional <c>?from=&lt;date&gt;&amp;to=&lt;date&gt;&amp;reserve=&lt;id&gt;&amp;species=&lt;id&gt;</c>: 200 <see cref="HuntingDaily"/>; 404 from an older server.</summary>
+    public const string HuntingDays = HuntingStatistics + "/daily";
+    /// <summary>GET with the cookie: 200 <see cref="HuntingNow"/>; 404 from an older server.</summary>
+    public const string HuntingLastWeek = HuntingStatistics + "/now";
+    /// <summary>GET with the cookie: 200 <see cref="HuntingMore"/>; 404 from an older server.</summary>
+    public const string HuntingMoreViews = HuntingStatistics + "/more";
 }
 
 /// <summary>The JSON of <see cref="ServerSessionApi.Me"/>: <c>ems</c> and <c>gms</c> are the wallet, <c>imperial</c> whether the player chose imperial units, <c>timeZone</c> the time zone the player chose for the pages' times (empty: the browser's), <c>dateFormat</c> how the pages write a date and <c>timeFormat</c> a time (null from an older server: the default), <c>discordLinked</c> whether the hunter linked a Discord account,

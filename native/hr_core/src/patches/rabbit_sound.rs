@@ -4,6 +4,9 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// Points the start of the game's function that plays an animal's sounds at a small function: the rabbit's honk is kept for animals with one of the event's behaviour profiles
 /// and becomes the stomp from the game's own table of sounds for any other (or any animal that cannot be identified); the goose's flight honk plays one time in 7,
 /// counted in the function's own writable page. Every other sound runs the game's code unchanged. Nothing is written unless every check passed.
+/// A flying goose asks for its honk about three times a second and the game's sound pool holds only 15 copies of that honk, so flocks cut each other's honks off. 1 in 7 (a prime, so that the goose heard changes through the flock) plays every honk in full
+/// for up to about 6 geese; 12 geese or a second flock still lose about a quarter, and a flock over 300 m away stays silent, as without the fix.
+/// Each player's game chooses the rabbit's honk or stomp itself, so a guest without the event hears the stomp. The rabbits' own call stays unheard: they have no call animation.
 pub struct RabbitSound {
     /// Offset from the image base of the start of the game's function that plays an animal's sounds: its first six bytes become a jump to the function and a filler.
     pub site: u32,

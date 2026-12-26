@@ -76,6 +76,9 @@ public sealed class LeaderboardSeasonsTests : UiContext
         public Task<Ranked?> MyRankAsync(string kind, int id, int season) => Task.FromResult<Ranked?>(null);
         public Task<IReadOnlyList<HallEntry>> HallAsync(int season) => Task.FromResult<IReadOnlyList<HallEntry>>([.. Names.Select(n => new HallEntry(n, One, One))]);
         public Task<HuntingStats> HuntingAsync() => Task.FromResult(new HuntingStats([], [], []));
+        public Task<HuntingDaily?> HuntingDailyAsync(DateOnly? from = null, DateOnly? to = null, int? reserve = null, int? species = null) => Task.FromResult<HuntingDaily?>(null);
+        public Task<HuntingNow?> HuntingNowAsync() => Task.FromResult<HuntingNow?>(null);
+        public Task<HuntingMore?> HuntingMoreAsync() => Task.FromResult<HuntingMore?>(null);
     }
 
     /// <summary>The typical and the non-typical rack of a deer are two boards of the server, named apart.</summary>
@@ -89,6 +92,9 @@ public sealed class LeaderboardSeasonsTests : UiContext
         public Task<Ranked?> MyRankAsync(string kind, int id, int season) => Task.FromResult<Ranked?>(null);
         public Task<IReadOnlyList<HallEntry>> HallAsync(int season) => Task.FromResult<IReadOnlyList<HallEntry>>([]);
         public Task<HuntingStats> HuntingAsync() => Task.FromResult(new HuntingStats([], [], []));
+        public Task<HuntingDaily?> HuntingDailyAsync(DateOnly? from = null, DateOnly? to = null, int? reserve = null, int? species = null) => Task.FromResult<HuntingDaily?>(null);
+        public Task<HuntingNow?> HuntingNowAsync() => Task.FromResult<HuntingNow?>(null);
+        public Task<HuntingMore?> HuntingMoreAsync() => Task.FromResult<HuntingMore?>(null);
     }
 
     /// <summary>A service whose boards come when the test says, or fail: the page's states while it waits and after.</summary>
@@ -106,6 +112,9 @@ public sealed class LeaderboardSeasonsTests : UiContext
         public Task<Ranked?> MyRankAsync(string kind, int id, int season) => Task.FromResult<Ranked?>(null);
         public Task<IReadOnlyList<HallEntry>> HallAsync(int season) => Task.FromResult<IReadOnlyList<HallEntry>>([]);
         public Task<HuntingStats> HuntingAsync() => Task.FromResult(new HuntingStats([], [], []));
+        public Task<HuntingDaily?> HuntingDailyAsync(DateOnly? from = null, DateOnly? to = null, int? reserve = null, int? species = null) => Task.FromResult<HuntingDaily?>(null);
+        public Task<HuntingNow?> HuntingNowAsync() => Task.FromResult<HuntingNow?>(null);
+        public Task<HuntingMore?> HuntingMoreAsync() => Task.FromResult<HuntingMore?>(null);
         public void Again() => Answer = new();
     }
 

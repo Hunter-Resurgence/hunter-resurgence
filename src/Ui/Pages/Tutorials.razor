@@ -49,7 +49,7 @@
         {
             if (!await Modal.SetUpFirst(GameSettings) || !await Modal.ModsFirst(Bridge) || !await Modal.LowDiskFirst(Bridge, L) || !await Modal.ClockFirst(Bridge, L) || !await Modal.MaintenanceFirst(Maintenance, L)) return;
             var r = await Service.StartTutorialAsync(t.Id);
-            // watched for a direct start's mark and the failure dialogs; a normal exit opens nothing (docs/launcher.md#direct-connection)
+            // watched for the direct connection's verdict and the failure dialogs; a normal exit opens nothing (docs/launcher.md#direct-connection)
             if (r.Ok) Modal.GameStarted(Bridge, tutorial: true); else Modal.StartFailed(r);
         }
         finally { starting = false; }

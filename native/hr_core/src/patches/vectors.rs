@@ -1,6 +1,6 @@
 //! The fixes against the recorded cases in `tests_data/vectors`: synthetic images that satisfy each fix's checks, then the same image with one byte changed, no page,
-//! fewer writes allowed and writes that do not land, plus whole starts. Each case holds what the launcher's own patching did on that image, and the fix must do exactly
-//! the same: the same outcome and reason, the same writes in the same order, the same allocations.
+//! fewer writes allowed and writes that do not land, plus whole starts. The cases were recorded from the launcher's C# fixes, last at commit f0b29c4a: a fix must give the same outcome and reason, writes in order and allocations.
+//! The recorder is not in the repository, so a change to a recorded fix means editing its cases by hand and adding tests of its own (done for `shot_weapon_name.json` and its part of `full.json`). Later fixes have no cases.
 
 use serde::Deserialize;
 
@@ -294,7 +294,7 @@ fn a_start_writes_nothing_for_a_skipped_fix() {
     assert_eq!(skipped.writes, host_only.writes);
 }
 
-/// Whole starts on one image that holds every fix's places: the same writes in the same order, and a refused host patch stops the start with its reason.
+/// Whole starts on one image that holds the recorded fixes' places (later fixes stay unapplied on it): the same writes in the same order, and a refused host patch stops the start with its reason.
 #[test]
 fn full() {
     let cases = cases(include_str!(concat!(

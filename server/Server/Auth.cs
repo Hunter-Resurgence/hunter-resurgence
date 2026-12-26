@@ -125,7 +125,7 @@ public sealed class GameTokens(Store store, string webHost)
     /// <summary>The languages the in-game page has text files for (the mirror's `locale/<code>.js`: the launcher's 19), a subset of <see cref="GameLanguages"/>: Estonian, Croatian and Georgian have none. `Me/me` and the connect only name one of these as the player's language (#1320).</summary>
     public static readonly string[] PageLanguages = [.. GameLanguages.Where(c => c is not ("et_EE" or "hr_HR" or "ka_KA"))];
 
-    /// <summary>The three languages the game's own language list spells differently: ours, then the game's. The server keeps ours everywhere; only what the game reads (the launch URL, the connect's language list) is spelled its way, and what it sends back is read as ours (#2173).</summary>
+    /// <summary>The three languages the game's own language list spells differently: ours, then the game's. The server keeps ours everywhere; only what the game reads (the launch URL, the connect's language list) is spelled its way, and what it sends back is read as ours (#2173). Given our code the game shows English; translating on the server fixes every installed launcher.</summary>
     public static readonly (string Ours, string Game)[] GameSpellings = [("sv_SE", "se_SV"), ("nb_NO", "no_NO"), ("sl_SI", "si_SI")];
 
     /// <summary>The game's spelling of one of our codes.</summary>
@@ -301,6 +301,8 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     static string Rand(int bytes = 16) => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(bytes));
 
     /// <summary>This request's own origin: the host the client named (the direct host's for a page loaded from it).</summary>
+    // `web_host` must be the name players open the website by: the website passes the browser's `Host` on and the Steam return address is built from it, so a proxy that rewrites Host
+    // breaks every sign-in.
     static string Origin(Req r) => "https://" + (r.DirectHost ?? r.Host);
 
     static string ReturnTo(Req r, string login) => Origin(r) + "/auth/steam/return?login=" + login;
@@ -356,6 +358,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     }
 
     /// <summary>The problem page of a banned Steam id. The ban's reason is the operator's: it reaches no page, URL or answer of the player.</summary>
+    // (a reason, such as the check that fired, would tell a cheater what was detected)
     Reply Banned(Req r, Login login, string steamId)
     {
         login.Steam = steamId;
@@ -812,7 +815,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         if (state.Ips.Banned(r.Ip)) return Json(403, new JsonObject { ["error"] = "banned" });  // before the session is looked up: the website's middleware signed the player out already
         if (Account(r) is not { } account)
             return CookieOf(r, SessionCookie) is { } cookie && Store.EndLockedSession(cookie) ? Json(403, new JsonObject { ["error"] = "locked" }) : Json(401, new JsonObject { ["error"] = "signed out" });
-        if (!StatsApi.LauncherAtLeast(r.Header("User-Agent"), state.MinLauncher)) return Json(400, new JsonObject { ["error"] = "launcher_too_old" });  // no version counts as too old: launchers before 0.41.1 send none (docs/server.md#the-minimum-launcher)
+        if (!StatsApi.LauncherAtLeast(r.Header("User-Agent"), state.MinLauncher)) return Json(400, new JsonObject { ["error"] = "launcher_too_old" });  // no version counts as too old: launchers before 0.41.1 send none; up to v0.67.0 they show this answer as a generic failed start (docs/server.md#the-minimum-launcher)
         state.Ips.Seen(account, r.Ip);
         var form = Py.ParseQs(Encoding.UTF8.GetString(r.Body));
         string F(string key) => form.TryGetValue(key, out var v) ? v[0] : "";

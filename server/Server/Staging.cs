@@ -51,7 +51,8 @@ public static class Staging
             throw new InvalidDataException("staging: offline_mode must be false");
     }
 
-    /// <summary>Whether the copy's `expires-at` stamp (one line, UTC, `YYYY-MM-DDTHH:MM:SSZ`, in the data folder) is in the future; InvalidDataException says why not.</summary>
+    /// <summary>Whether the copy's `expires-at` stamp (one line, UTC, `YYYY-MM-DDTHH:MM:SSZ`, in the data folder) is in the future; InvalidDataException says why not.
+    /// Checked at the start of `serve` only: the wipe job, not the server, stops a running copy. Admin commands do not check it, so a stopped copy can still be looked at.</summary>
     public static void CheckNotExpired(string dataDir, DateTimeOffset now)
     {
         var file = Path.Combine(dataDir, ExpiryFile);

@@ -1,6 +1,6 @@
 // Named mission animals: the animal a title names is no animal the game marks, so the server places it. When a hunt starts, the reply's `spawn` gets one entry (one animal of the
 // objective's species, gender and coat, at its coordinates) for each open named-animal objective of the account's active missions in that reserve; the harvest or the spot of an animal
-// of that population meets the objective, whatever its distance (docs/server.md, "Named animals"). An operator's `spawn <n> <species> near (<x>, <z>) m` places a group the same way
+// of that population meets the objective, whatever its distance (docs/server.md#missions). An operator's `spawn <n> <species> near (<x>, <z>) m` places a group the same way
 // for a rule of any kind and judges nothing. Only with the setting `spawn_named_animals`.
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -48,7 +48,8 @@ public sealed partial class State
     /// <summary>Give every objective that names an animal the server can place its population: the rule's named condition then holds for an animal of that population only. Called at the start,
     /// after the operator's rules are in. An animal takes the next free place of its reserve the first time it is placed and keeps it in `file` (`named_animals.json` in the data folder), so
     /// an id never moves when a rule or the catalogue changes: harvests already stored stay judged by it, and an animal that is no longer named still holds its place. A reserve has
-    /// <see cref="NamedSlots"/> places; an objective past them keeps the guess.</summary>
+    /// <see cref="NamedSlots"/> places; an objective past them keeps the guess.
+    /// Keep the file with the database, `backup` copies only state.db. Without it, or with a line deleted, ids are given again, and harvests already stored could then count for another animal.</summary>
     void PlaceNamedAnimals(string file, bool write = true)
     {
         var given = File.Exists(file) ? JsonSerializer.Deserialize<Dictionary<string, long>>(File.ReadAllText(file)) ?? [] : [];
@@ -129,7 +130,8 @@ public sealed partial class State
     /// <summary>Add to the reply of a hunt in `reserve` (the catalogue's number) a `spawn` entry for each named animal of an open objective of the account's active missions there
     /// (<see cref="OpenNamedAnimals"/>). The entry is a new population of the reserve (its id is the objective's, <see cref="PlaceNamedAnimals"/>) of one
     /// animal after the client's dummy record 0 (it never applies that one); its species must live on the reserve (its population row names the density map the client loads), and
-    /// not be unlicensed (2). Nothing is added, and the reply stays as it was, when there is none.</summary>
+    /// not be unlicensed (2): the game drops a `spawn` entry of such a species. Nothing is added, and the reply stays as it was, when there is none.
+    /// The missions that place an animal are single-player ones, so a multiplayer harvest does not finish them (#2000).</summary>
     // In a multiplayer hunt a guest gets a mission's named animal only if the host has that mission open, because the host's game creates the animals.
     void AddNamedAnimals(long account, long reserve, JsonObject reply, int version)
     {

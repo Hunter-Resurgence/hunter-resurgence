@@ -12,6 +12,7 @@ public sealed partial class State
     /// <summary>Is the point (x, y, z in metres) in a shape? `y` is the height, null when the event has none.</summary>
     delegate bool Holds(double x, double? y, double z);
 
+    // A name shared by several reserves needs no reserve in the file: the reserves lie at different coordinates, so a shape matches in its own only.
     readonly Dictionary<string, List<Holds>> missionAreas = [];  // by the place's name; a name with several shapes is all of them
 
     /// <summary>How many shapes the operator's file gives.</summary>

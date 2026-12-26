@@ -179,7 +179,8 @@ public sealed partial class State
 
     /// <summary>Warnings, one line each, where a rule disagrees with the data its mission carries beside the titles; a lead to look at, not an error. In order: `weapons` (the mission's `weapons`
     /// list has a weapon of the family of one the objectives accept, which none accepts), `description` (the `desc` names a weapon or an ammunition no objective accepts while the
-    /// objectives name others), `species` (a rule accepts no species of the mission's `species` list), `never met` (a condition no event can meet) and, with `spawn_named_animals`, `spawn` (a `spawn` clause that places nothing); each by mission, then objective.</summary>
+    /// objectives name others), `species` (a rule accepts no species of the mission's `species` list), `never met` (a condition no event can meet) and, with `spawn_named_animals`, `spawn` (a `spawn` clause that places nothing); each by mission, then objective.
+    /// A `weapons` warning must not be fixed blindly: a mission's `weapons` is the missions page's filter and is wider than the titles for some missions.</summary>
     public IEnumerable<string> RuleWarnings()
     {
         var found = new List<(long Mission, long Objective, int Kind, string Text)>();

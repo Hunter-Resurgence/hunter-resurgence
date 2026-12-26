@@ -6,15 +6,16 @@ namespace Resurgence.Launcher;
 /// <summary>What <see cref="Dxvk.Prepare"/> decided for one start: <paramref name="On"/> the game runs on DXVK, <paramref name="Text"/> the state and why, for launcher.log, runs.json and the problem report; <paramref name="Blocked"/> the game must not start (the player is told to try again).</summary>
 public sealed record DxvkPlan(bool On, string Text, bool Blocked = false, bool PlayersDll = false)
 {
-    /// <summary>The game goes through a DXVK <c>d3d9.dll</c> at this start: the launcher's (<c>On</c>), or the player's own identical one that stays in the game folder (<c>PlayersDll</c>, in a plan that is <c>On</c> false). #1679 holds the graphics file to 4x MSAA then.</summary>
+    /// <summary>The game goes through a DXVK <c>d3d9.dll</c> at this start: the launcher's (<c>On</c>), or the player's own identical one that stays in the game folder (<c>PlayersDll</c>, in a plan that is <c>On</c> false). #1679 holds the graphics file to 4x MSAA then. Any other <c>d3d9.dll</c>, even another DXVK, cannot be told from a mod's and is not capped.</summary>
     public bool RunsOnDxvk => On || PlayersDll;
 }
 
 /// <summary>
 /// The Vulkan renderer (docs/launcher.md#vulkan-renderer-dxvk, #1637): DXVK's 32-bit <c>d3d9.dll</c> next to the game's exe replaces the game's Direct3D 9, which keeps a system-memory copy of every texture inside the 4 GB of the 32-bit game.
-/// On by default (<see cref="Prefs.Dxvk"/>), when the PC can run it: before each start the PC is asked for a Vulkan 1.4 device (<see cref="Vulkan.ProbeOnce"/>), the DLL shipped with the launcher is the pinned one (<see cref="Sha256"/>, the official
+/// Off by default (<see cref="Prefs.Dxvk"/>); on, it runs when the PC can: before each start the PC is asked for a Vulkan 1.4 device (<see cref="Vulkan.ProbeOnce"/>), the DLL shipped with the launcher is the pinned one (<see cref="Sha256"/>, the official
 /// release's) and the game folder has no other <c>d3d9.dll</c>. Then the two files are put there (a <c>dxvk.conf</c> of the player's stays and DXVK runs with it); in any other case the files this launcher wrote are taken away again, and the game starts on its own Direct3D 9.
 /// A game that closes while it starts with DXVK on turns it off for this PC (<see cref="Fallback"/>); the player turns it on again in the Game settings.
+/// OBS Game Capture records at the size of the drawing surface, which in exclusive Fullscreen can differ from the screen (a 160x28 recording was seen; cause unknown).
 /// </summary>
 /// <param name="prefs">The player's choices: <see cref="Prefs.Dxvk"/>, what the fallback wrote and the record of the files written (<see cref="Prefs.DxvkWritten"/>).</param>
 /// <param name="save">Writes <paramref name="prefs"/>.</param>
@@ -26,6 +27,7 @@ public sealed record DxvkPlan(bool On, string Text, bool Blocked = false, bool P
 /// <param name="afterCopy">Called with the DLL's path right after it was written and before it is read back (a test damages it here).</param>
 public sealed class Dxvk(Prefs prefs, Action save, string source, string data, Func<VulkanCheck>? vulkan = null, ILogger? log = null, DxvkPin? pin = null, TimeSpan? within = null, Action<string>? afterCopy = null)
 {
+    // A new version changes Version, Size and Sha256 here and DxvkVersion and DxvkSha256 in Resurgence.Launcher.csproj; DxvkTests compares only the two hashes.
     public const string Version = "3.2.1";
     public const string Dll = "d3d9.dll";
     public const string Conf = "dxvk.conf";
@@ -124,10 +126,10 @@ public sealed class Dxvk(Prefs prefs, Action save, string source, string data, F
 
     static bool SameFolder(string? a, string? b) => a is not null && b is not null && string.Equals(Path.GetFullPath(a).TrimEnd('\\'), Path.GetFullPath(b).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The device the PC check picked at the last <see cref="Prepare"/>; null when none was asked (DXVK's files were already there) or none fits.</summary>
+    /// <summary>The device the PC check picked at the last <see cref="Prepare"/>; null when none was asked (the start did not get to the check) or none fits.</summary>
     string? device;
 
-    /// <summary>The environment DXVK runs with: its log and its shader cache go to the launcher's data folder (<c>dxvk</c>), not into the game folder; it runs on the device the PC check picked, not on the one it lists first (a hybrid laptop's old discrete GPU, #1663).</summary>
+    /// <summary>The environment DXVK runs with: its log and its shader cache go to the launcher's data folder (<c>dxvk</c>), not into the game folder; it runs on the device the PC check picked, not on the one it lists first (a hybrid laptop's old discrete GPU, #1663). DXVK matches the device name as a substring.</summary>
     public IReadOnlyDictionary<string, string> Env
     {
         get
@@ -220,7 +222,7 @@ public sealed class Dxvk(Prefs prefs, Action save, string source, string data, F
         try
         {
             Directory.CreateDirectory(Logs);
-            // the conf first: a DXVK without it crashes, a conf without DXVK does nothing. A conf that is there is the player's (or an older one's): it stays. Never over a file that appeared meanwhile
+            // the conf first: a DXVK without it crashes, a conf without DXVK does nothing. A conf that is there is the player's (or an older one's): it stays, even without the descriptor heap line, though the game may then crash at its start: the fallback then turns the renderer off. Never over a file that appeared meanwhile
             if (!File.Exists(conf))
             {
                 var text = System.Text.Encoding.UTF8.GetBytes(ConfText);
