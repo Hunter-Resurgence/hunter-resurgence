@@ -45,7 +45,7 @@ pub mod flags {
     pub const STAGING: u32 = 32;
     /// No content folder is looked at (the launcher's tests run in a sandbox that must not read the Windows user's folders): the content folder fix reports off.
     pub const NO_CONTENT: u32 = 64;
-    /// Leaves out the antler colour place of the species built on another (`species_kin`): their antlers get the generic colours.
+    /// Leaves out the antler colour place of the reindeer's kin (`species_kin`): their antlers get the generic colours. The roe deer's colour places, which decide its colour score, and the moose's white antlers are always written. No launcher setting sets it.
     pub const NO_ANTLER_COLOUR: u32 = 128;
     /// The hunt starts in a seasonal event's evening hours: the end of day fix (`day_end`) moves the game's end of day past midnight.
     pub const NO_DAY_END: u32 = 256;

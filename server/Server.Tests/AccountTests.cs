@@ -524,7 +524,7 @@ public class AccountRequestTests : StateTestBase, IAsyncLifetime
 
     void HarvestOf8() => state.HeartbeatReply(8, Events(AccountIsolationTests.Harvest(71, 72270)));
 
-    /// <summary>The status of one request of its own: <see cref="Loopback.SendAsync"/> answers with the last reply of the server, whichever request it was.</summary>
+    /// <summary>The status of one upload as the game sees it on the wire.</summary>
     async Task<int> Status(string path, string session, byte[] body)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "http://gameserver.test" + path) { Content = new ByteArrayContent(body) };

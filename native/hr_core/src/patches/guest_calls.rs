@@ -4,6 +4,9 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// The jump that game takes when its own player is too far is pointed at a routine that still gives the animal the calling pose (through the game's own function), when the call is an ordinary one, more than one player is in the hunt and this game runs the animal;
 /// it then goes on where the game went, so this player still hears nothing and gets no clue.
 /// Every value is checked before anything is written; on any other value nothing is written.
+/// The fix belongs in the game that runs the animal, not in the listener's: a patched host helps an unpatched guest and the other way round.
+/// Not covered: a call on its own, or an answering greeting call, of an animal over the hearing range (220 m) from the player whose game runs it (the game picks another).
+/// Calls on their own while a guest's game runs the animal go the same way, except a wolf pack's howl (not tested).
 #[derive(Debug, Clone, Copy)]
 pub struct GuestCalls {
     /// Offset from the image base of the jump taken when the own player is too far: only its 4-byte target is changed.

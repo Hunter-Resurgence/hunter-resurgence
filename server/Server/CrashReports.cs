@@ -1,5 +1,6 @@
 // The game's crash and error reports: what the crash host receives is read, reduced to what helps an operator and kept per account for
 // 30 days (docs/server.md#crash-reports). Everything else of a report (device, user name, machine, install paths) is dropped.
+// The reports stay in the server's database: never forward them to error tracking, which would send player data to a third party.
 using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -57,7 +58,7 @@ public static class CrashReports
         : DateTimeOffset.TryParse(T(n), CultureInfo.InvariantCulture, DateTimeStyles.None, out var t) ? t.ToUnixTimeSeconds() : null;
 
     /// <summary>The items of an envelope (header line, then per item a header line and its payload, `length` bytes or the rest of the line):
-    /// the fatal and error events and the abnormal sessions with an account id; everything else is noise.</summary>
+    /// the fatal and error events and the abnormal sessions with an account id; everything else is noise. A redirected report holds the player's id and also the session segment of the launch URL.</summary>
     static List<Entry> Parse(byte[] body)
     {
         var found = new List<Entry>();
@@ -130,7 +131,9 @@ public static class CrashReports
             : null;
 
     /// <summary>Keep the reports of a crash-host request (`received`: epoch seconds): one row per event id, for the account in the event
-    /// (an unknown account or an older report than 30 days is dropped; an account keeps its newest 200). Returns the rows added.</summary>
+    /// (an unknown account or an older report than 30 days is dropped; an account keeps its newest 200). Returns the rows added.
+    /// A report is no proof: anyone can post one for any account id, on the direct host and through the website's domain with `X-Game-Host: &lt;crash_host&gt;`, and a flood of forged ones can push the real ones out.
+    /// Only the rate limit at Cloudflare on the envelope path caps it, on both ways in, so the path must not change without that rule.</summary>
     public static int Keep(Store store, byte[] body, long received)
     {
         var added = 0;

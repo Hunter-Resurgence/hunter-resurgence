@@ -3,6 +3,8 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// The snowshoe hare's coat tables are filed under a name whose letter case differs from the one its model uses, so the game finds no group and picks one of the three skins at random.
 /// Points the two calls of the game's exact name comparison in the coat choice (the group lookup and the layer match) at a small function that calls the game's own `_memicmp`
 /// with the same arguments, so letter case is ignored there only; the comparison that groups the tables at load stays exact. Nothing is written unless every check passed.
+/// The seasonal event's own tables have the right case, so the fault shows only without the event: about a third of the hares wore its skin and a third were albino. The mule deer has two tables whose names differ only in case, hence the exact grouping.
+/// A game started without the launcher keeps the fault; the server judges the ammunition of such a kill by whether the hunt has the event, not by the coat, but a mission's Halloween coat counts it by the coat.
 pub struct CoatTable {
     /// Offset from the image base of the call in the table lookup, pointed at the function.
     pub lookup: u32,

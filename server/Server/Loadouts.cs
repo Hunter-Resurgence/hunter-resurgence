@@ -71,6 +71,7 @@ public sealed partial class State
             var groups = new int[LoadoutGroups.Length];
             foreach (var s in (list ?? []).OfType<JsonObject>())
                 if (IntOf(s["slot_id"], out var slot) && LoadoutGroup(slot) is var g and >= 0) groups[g]++;
+            // The only trace of a failed save: the in-game page shows no result, and on the web API host a refusal is HTTP 200 with an `errorCode` in the body, so the request log cannot tell it from a success.
             Console.WriteLine($"loadout save: account {account} loadout {id} {(status == 400 ? $"400 {refusal}" : $"{status}")} entries {list?.Count ?? 0} "
                               + $"({string.Join(", ", LoadoutGroups.Select((label, i) => $"{label} {groups[i]}"))})"
                               + (skipped.Count > 0 ? $" skipped {skipped.Count} ({string.Join(", ", skipped)})" : ""));
@@ -130,7 +131,8 @@ public sealed partial class State
     /// Every owned item goes to slot 0 (a placed one stays), then each entry in order takes the owned row of its `item_guid`, else the first row of its `item_id` still in
     /// slot 0, and gives it the entry's slot; an entry with no such row is skipped. Without unlimited ammunition, an ammunition box with no rounds, or a named one that no longer exists, gives way to the oldest box of its item with rounds in slot 0 (#2344). While unlimited ammunition is on (<see cref="UnlimitedAmmo"/>, or the connect template has it), an ammunition entry with no
     /// free row clones a row the account owns of it. An ammunition entry for the ammunition slot (8 to 10, or 40 to 42 on a combination gun) of a weapon the loadout puts in the slot below that it does not fit (<see cref="Suits"/>, the slot's barrel included, #1680) is skipped (#1009).
-    /// 0, a loadout of another account or none: nothing changes and the answer is null, else the loadout's id.</summary>
+    /// 0, a loadout of another account or none: nothing changes and the answer is null, else the loadout's id.
+    /// The slots set stay after the hunt (they are the equipment last saved); a tutorial start puts no loadout on.</summary>
     long? ApplyLoadout(Db con, string loadoutId)
     {
         if (!long.TryParse(loadoutId, out var id) || con.Scalar("SELECT entries FROM loadouts WHERE account_id = $a AND id = ?", id) is not string list)

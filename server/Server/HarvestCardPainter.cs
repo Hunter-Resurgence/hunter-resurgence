@@ -23,6 +23,7 @@ static class HarvestCardPainter
     const string MarkText = "Hunter Resurgence";
 
     // the upright Roboto subsets in the order a character is looked for: the first one that has its glyph draws it
+    // One Roboto weight only: the bold texts look lighter than in the website's viewer. A known difference, the layout is the same.
     static readonly Lazy<SKTypeface[]> Faces = new(() => [.. new[] { "latin", "latin-ext", "cyrillic", "cyrillic-ext" }.Select(subset =>
     {
         var stream = typeof(HarvestCardPainter).Assembly.GetManifestResourceStream($"fonts/roboto-{subset}.ttf") ?? throw new InvalidOperationException($"the embedded font roboto-{subset}.ttf is missing");

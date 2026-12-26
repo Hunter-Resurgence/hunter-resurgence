@@ -232,6 +232,7 @@ public static class HuntersApi
                 // a gallery picture is never kept by the browser: the next read asks again, with the session it has then; the imported avatar and a picture's display link (#1573) are everyone's, so they are kept 4 hours, by the browser and the CDN, which give a picture file that long whatever a shorter max-age says (docs/deploy.md, #1290)
                 if (status == 302 && bytes is not null)  // a card link of an older key: the current one, which a later change of the settings can make another: kept by nobody
                     return new Reply(302, [("Location", Encoding.UTF8.GetString(bytes)), ("Cache-Control", "no-store")], [], "state");
+                // the CDN keeps a picture's reply with the headers it had, for up to 4 hours: a header added to the public replies is missing on cached pictures until then (#1961, the CORS header)
                 return bytes is not null
                     ? new Reply(200, [("Content-Type", "image/jpeg"), ("Cache-Control", isPublic ? "public, max-age=14400" : "no-store"), ("X-Content-Type-Options", "nosniff"), ("Content-Security-Policy", "sandbox"), .. isPublic ? new[] { ("Access-Control-Allow-Origin", "*") } : []], bytes, "state")
                     : status switch
@@ -265,6 +266,7 @@ public static class HuntersApi
                              + "else the mirror. Served to anyone, with `Cache-Control: public, max-age=14400`; 404 for a species or organ the archive has no picture of.")
             .Produces(200, contentType: "image/png").Produces(404);
 
+        // the replies are `no-store` because each is made for one signed-in player (his place, and who he may see): a shared cache would show one player's view to another
         var boards = app.MapGroup("/leaderboards").RequireHost(game.Web).WithGroupName("game").WithTags("Hunters (web_host)")
             .AddEndpointFilter(async (f, next) => SignedIn(f.HttpContext) is null ? SignedOut : await next(f));
 

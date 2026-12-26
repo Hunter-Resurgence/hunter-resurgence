@@ -315,7 +315,7 @@ public abstract class MissionCaseBase : MissionTestBase, IClassFixture<MissionCa
         ["clue"] = ["clue", "kind", "gender", "coat", "place", "at", "animal"],
     };
 
-    // the `animal_state` of a hit by name (docs/server.md, "Conditions of a harvest"); a number is the state itself
+    // the `animal_state` of a hit by name; a number is the state itself
     static readonly Dictionary<string, long> States = new()
     {
         ["standing"] = 3, ["walking"] = 4, ["running"] = 5, ["flying"] = 6, ["swimming"] = 7, ["charging"] = 9, ["trotting"] = 10, ["flying unspooked"] = 11, ["burrow"] = 13,

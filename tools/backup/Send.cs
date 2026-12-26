@@ -8,7 +8,7 @@ using System.Web;
 
 namespace Backup;
 
-/// <summary>"Send to the community server": signs in by the native-app flow (RFC 8252 loopback redirect, RFC 7636 PKCE; docs/server.md, "The loopback sign-in": the tool listens once on 127.0.0.1, the player signs in with Steam in the browser,
+/// <summary>"Send to the community server": signs in by the native-app flow (RFC 8252 loopback redirect, RFC 7636 PKCE; docs/server/sign-in.md: the tool listens once on 127.0.0.1, the player signs in with Steam in the browser,
 /// the browser comes back to the tool with a one-time code, which only this tool can trade for the session), then uploads a saved zip in parts with that session (POST /account/restore/start, /&lt;id&gt;/&lt;part&gt;, /&lt;id&gt;/finish). Runs only when the player presses the button.</summary>
 static class Send
 {

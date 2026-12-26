@@ -6,6 +6,8 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// for the current default device before the update, on the thread and under the lock of the update, where the library allows it. The loaded sounds stay. It asks up to four times, a second apart, and
 /// the last time takes the first device in the list that opens, which need not be the one it played on (a game started in surround sound can only play on a device with as many channels). Then it waits for the next message, so a PC without a device costs nothing.
 /// Every place is checked before anything is written; on any other exe or any other value nothing is written.
+/// Windows' change of the default device sends the library no message, so a new default is followed only when a device comes or goes; a game started without any sound device stays silent until the next start.
+/// A surround start can only move to as many channels (not 5.1 to 7.1), a stereo start not to a one-channel device (a Bluetooth headset's call device). Every message reopens the sound, also one about a microphone.
 #[derive(Debug, Clone, Copy)]
 pub struct SoundDevice {
     /// The offset of the address of the game's answer in the call that gives it to the library: the four bytes replaced.
@@ -61,6 +63,8 @@ impl SoundDevice {
     };
 
     /// How often the default device is asked for after a message.
+    /// With a default that does not fit, the sound is off 3 to 4 s at every device message, also for a player whose own device stayed. The library opens the device inside the game's update, so the whole game stands still
+    /// meanwhile: mostly 11 to 40 ms, longer when openings are slow; a driver that never answers hangs the game, as without the fix.
     pub const TRIES: u8 = 4;
     /// Milliseconds from a message to the first try, and between two tries.
     pub const FIRST: u32 = 500;

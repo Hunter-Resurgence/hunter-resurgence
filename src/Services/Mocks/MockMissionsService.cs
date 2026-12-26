@@ -2,7 +2,7 @@ namespace Resurgence.Services.Mocks;
 
 /// <summary>
 /// One active and 19 available missions and 71 packs; activating, favouriting, the two automatic settings and the broken daily streak are kept for as long as the
-/// service lives. The streak is active; the resume item is always offered, none owned. Mock "missions:resume" breaks the streak with one item owned, "missions:noresume" with none, "missions:owned" owns one with nothing broken,
+/// service lives. The streak runs; the resume item is always offered, none owned. Mock "missions:resume" has a broken streak that can be resumed with one item owned, "missions:noresume" with none, "missions:owned" owns one with nothing broken,
 /// "missions:done" has today's mission done, "missions:streak" is an active streak on its 9th day whose 8th was protected, "missions:soon" ends the day in a few seconds.
 /// </summary>
 public sealed class MockMissionsService(string? mock = null) : IMissionsService
@@ -39,8 +39,9 @@ public sealed class MockMissionsService(string? mock = null) : IMissionsService
     readonly List<MissionPack> packs = Names.Species.Select(s => (Name: s.Name + " Missions", Species: (string?)s.Name)).Concat(Enumerable.Range(1, 20).Select(n => (Name: $"Special Pack {n:00}", Species: (string?)null))).OrderBy(n => n.Name)
         .Select((n, i) => Pack(i + 1, n.Name, i % 7 == 0 ? 5 : 10, n.Species, mock == "missionitems:many")).ToList();
 
-    // the streak is active unless a mock breaks it: then it waits frozen for Resume (the item) or ACTIVATE
-    bool auto, onlyFavourite, hideCompletedFavourite, broken = mock is "missions:resume" or "missions:noresume", frozen = mock is "missions:resume" or "missions:noresume";
+    // a broken streak that can be resumed: its last date
+    DateOnly? resumeUntil = mock is "missions:resume" or "missions:noresume" ? DateOnly.FromDateTime(DateTime.UtcNow).AddDays(13) : null;
+    bool auto, onlyFavourite, hideCompletedFavourite;
     int resumeOwned = mock is "missions:resume" or "missions:owned" ? 1 : 0;
     DateTime dayEnd = DateTime.UtcNow.AddSeconds(mock == "missions:soon" ? 8 : 17407);
 
@@ -48,8 +49,8 @@ public sealed class MockMissionsService(string? mock = null) : IMissionsService
 
     // only today's mission is opened (the server gives no other day's): the other days have none
     static readonly DailyMission Today = new("Spot a male Rusa Deer", "Hello, I need a hand with a small job. Help me and you will be rewarded.",
-        ["Spot a male Rusa Deer", "Harvest 3 different Rusa Deer", "Harvest a male Rusa Deer"], "Hirschfelden", ["100 gm$"], false, Species: "RUSA_DEER", Giver: "vera_herzschlag");
-    static readonly DailyMission None = new("", "", [], "", [], false);
+        ["Spot a male Rusa Deer", "Harvest 3 different Rusa Deer", "Harvest a male Rusa Deer"], "Hirschfelden", ["100 gm$"], Species: "RUSA_DEER", Giver: "vera_herzschlag");
+    static readonly DailyMission None = new("", "", [], "", []);
 
     public Task<DailyCalendar> DailyAsync()
     {
@@ -59,11 +60,10 @@ public sealed class MockMissionsService(string? mock = null) : IMissionsService
         return Task.FromResult(new DailyCalendar(today, Enumerable.Range(first, 7).Select(d => new DailyDay(d, d % 4 == 0 ? 2 : 1, d % 4 == 0 ? 500 : 100, mock == "missions:streak" && d == 8)).ToList(),
             Enumerable.Range(first, 7).Select(d => d == today ? Today with
             {
-                Frozen = frozen,
                 Done = mock == "missions:done",
                 ObjectivesDone = [true, mock == "missions:done", mock == "missions:done"],
-                ObjectiveCounts = frozen || mock == "missions:done" ? null : [null, new(1, 3), null]
-            } : None).ToList(), (int)(dayEnd - DateTime.UtcNow).TotalSeconds, new(1051, "Resume Streak", resumeOwned), broken,
+                ObjectiveCounts = mock == "missions:done" ? null : [null, new(1, 3), null]
+            } : None).ToList(), (int)(dayEnd - DateTime.UtcNow).TotalSeconds, new(1051, "Resume Streak", resumeOwned), resumeUntil,
             ProtectionFrom: mock == "missions:streak" ? DateOnly.FromDateTime(DateTime.UtcNow).AddDays(13) : null));
     }
 
@@ -75,10 +75,8 @@ public sealed class MockMissionsService(string? mock = null) : IMissionsService
 
     public Task<Result> ActivateAsync(int id)
     {
-        if (id == -1) (frozen, broken) = (false, false);
-        else
-            for (var i = 0; i < missions.Count; i++)
-                if (missions[i].State == "available" && (id == 0 || missions[i].Id == id)) missions[i] = missions[i] with { State = "active" };
+        for (var i = 0; i < missions.Count; i++)
+            if (missions[i].State == "available" && (id == 0 || missions[i].Id == id)) missions[i] = missions[i] with { State = "active" };
         return Task.FromResult(Result.Success);
     }
 
@@ -105,9 +103,9 @@ public sealed class MockMissionsService(string? mock = null) : IMissionsService
 
     public Task<Result> ResumeStreakAsync()
     {
-        if (!broken || resumeOwned == 0) return Task.FromResult(Result.Fail("Mis.Failed"));
+        if (resumeUntil is null || resumeOwned == 0) return Task.FromResult(Result.Fail("Mis.Failed"));
         resumeOwned--;
-        (frozen, broken) = (false, false);
+        resumeUntil = null;
         return Task.FromResult(Result.Success);
     }
 }

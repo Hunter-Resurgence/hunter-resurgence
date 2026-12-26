@@ -449,7 +449,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
     static DirId? IdOf(string path) => Directory.Exists(path) ? OpenDirectory(path, shared: 7).Use(d => d.Id) : null;
 
     /// <summary>
-    /// The event content is optional: a missing or empty content folder only means the game has none until a sync brings it, so an old set is never restored. At the start of every sync what earlier swaps left is deleted, best effort and never blocking (a link as a link): the retired
+    /// The event content is optional: a missing or empty content folder only means the game has none until a sync brings it, so an old set is never restored: a signed empty list is a real update, and restoring would bring back content the operator withdrew. At the start of every sync what earlier swaps left is deleted, best effort and never blocking (a link as a link): the retired
     /// folders of <paramref name="target"/>, which are directories named exactly after it with <c>.old-</c> and eight lower-case hex digits (the form <see cref="Swap"/> makes, different every time so that a leftover can never stand in the way of a later swap); no other entry of the profile's folder is looked at, however its name starts.
     /// The staging folder is kept: its files and parts are what a sync builds on.
     /// </summary>

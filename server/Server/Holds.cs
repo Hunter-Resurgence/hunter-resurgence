@@ -4,6 +4,8 @@ using System.Globalization;
 
 namespace Resurgence.Server;
 
+// A held profile or account looks to the player like any waiting item: the same reply, inbox notice and `waiting` state as a claim of 10,000 or more. Only the operator's alert and `review list` say `held`.
+// A new route that treats a held account differently must keep this.
 public static class Holds
 {
     // held_profiles: the archived uids whose claims wait. held_accounts: the Steam ids watched (not tied to an account row, so a delete of the account or a new account of the same Steam id stays held, as banned_steam).
@@ -22,10 +24,12 @@ public static class Holds
 
     /// <summary>At every start: make the tables, and turn the hand-written placeholder rows of `claims` (state `held`, written before the holds existed) into profile holds and delete them.
     /// A real claim is never in that state, so the check is the state alone; a second run finds none.</summary>
+    // A rollback to an older image lifts the profile holds made from placeholder rows (it does not know `held_profiles`, and the rows are gone): the start's log line is the only record of the account id.
     public static void Migrate(Db con)
     {
         con.Script(Tables);
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('handle_history') WHERE name = 'asked_ts'")! == 0)
+            // Two different starts for one rename: the old handle is reserved `rename_cooldown_days` from `ts` (the approval), the player's cooldown runs from `asked_ts` (his request).
             con.Script("ALTER TABLE handle_history ADD COLUMN asked_ts INTEGER");  // additive, an older server ignores it: when the player asked for a rename the operator approved later (`ts` is when the name changed)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'held_reported'")! == 0)
             con.Script("ALTER TABLE expeditions ADD COLUMN held_reported REAL");  // additive too, the hunt lines of held accounts (State.ReportHeldHunts): 0 not posted, else the end the posted line had; NULL never to be posted
@@ -85,6 +89,7 @@ public static class Holds
     }
 
     /// <summary>Lift the hold of the profile named by archived user id or by handle (any case) as it was held; the archive is not needed. The held handle, else null: it was not held.</summary>
+    // A claim that waited under the hold stays `waiting` (only a new claim restores itself again): decide it by hand. Another account's waiting or rejected claim of this profile still sends a later one to review.
     public static string? UnholdProfile(this Store store, string who)
     {
         using var con = store.Open();

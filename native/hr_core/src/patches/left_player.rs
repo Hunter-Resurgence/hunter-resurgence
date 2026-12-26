@@ -3,6 +3,7 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// A player who leaves a hunt is taken off the player list, but his figure was only removed with his player object, and every dead animal he shared the hunt with, of those the other PC runs itself, holds that object until it is harvested or despawns: he stayed standing on that PC.
 /// Just after the game has marked him as leaving, one instruction is replaced by a jump to a routine that switches his character off with the game's own call for a player who is far away, which hides his body and the items he wears or holds (hiding alone would not do: the figure is animated apart from the player list, so a change of weapon under way would finish and show the weapon again, and a switched-off character gets no animation updates), has the game put away what he wields (only that hides the ammunition on a weapon and in a quiver), and does the replaced instruction. The mark itself stays where it is: the lost page fix checks it. Nothing is freed: his player, character and items stay in memory until the game drops the player object. Things he placed in the world are untouched.
 /// Every checked place must match before anything is written; on any other exe or any other value nothing is written.
+/// It changes only what this PC shows, so each player needs it.
 #[derive(Debug, Clone, Copy)]
 pub struct LeftPlayer {
     pub site: u32,

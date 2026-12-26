@@ -67,8 +67,7 @@ public class MockMissionsServiceTests
         Assert.Equal(1, calendar.Today);
         Assert.NotEmpty(calendar.TodayMission!.Title);
         Assert.Equal(1, calendar.Missions.Count(m => m.Title.Length > 0));
-        Assert.False(calendar.Broken);
-        Assert.False(calendar.TodayMission.Frozen);
+        Assert.Null(calendar.ResumeUntil);
         Assert.InRange(calendar.EndsIn, 17000, 17407);
     }
 
@@ -96,17 +95,17 @@ public class MockMissionsServiceTests
         Assert.InRange((await new MockMissionsService("missions:soon").DailyAsync()).EndsIn, 1, 8);
 
     [Fact]
-    public async Task ABrokenStreakWaitsFrozenAndTheResumeItemContinuesItOnce()
+    public async Task TheResumeItemContinuesAResumableStreakOnce()
     {
         var service = new MockMissionsService("missions:resume");
         var broken = await service.DailyAsync();
-        Assert.True(broken.Broken && broken.TodayMission!.Frozen);
+        Assert.NotNull(broken.ResumeUntil);
         Assert.Equal(1, broken.Resume!.Owned);
 
         Assert.True((await service.ResumeStreakAsync()).Ok);
 
         var resumed = await service.DailyAsync();
-        Assert.False(resumed.Broken || resumed.TodayMission!.Frozen);
+        Assert.Null(resumed.ResumeUntil);
         Assert.Equal(0, resumed.Resume!.Owned);
         Assert.Equal(Result.Fail("Mis.Failed"), await service.ResumeStreakAsync());
     }
@@ -117,18 +116,6 @@ public class MockMissionsServiceTests
     [InlineData(null)]
     public async Task TheResumeItemIsRefusedWithoutABrokenStreakOrWithoutOneOwned(string? mock) =>
         Assert.Equal(Result.Fail("Mis.Failed"), await new MockMissionsService(mock).ResumeStreakAsync());
-
-    [Fact]
-    public async Task ActivatingTheFrozenStreakWithoutAResumeItemUnfreezesIt()
-    {
-        var service = new MockMissionsService("missions:noresume");
-        Assert.True((await service.DailyAsync()).Broken);
-
-        Assert.True((await service.ActivateAsync(-1)).Ok);
-
-        var calendar = await service.DailyAsync();
-        Assert.False(calendar.Broken || calendar.TodayMission!.Frozen);
-    }
 
     [Fact]
     public async Task APackOfASpeciesHoldsMissionsOfThatSpecies()

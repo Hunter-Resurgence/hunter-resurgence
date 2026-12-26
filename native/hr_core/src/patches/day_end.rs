@@ -4,6 +4,8 @@ use crate::game::{Game, Outcome, check_all, d};
 /// and the guests are told to do the same. A seasonal event that starts its hunts in the evening needs the day to go on. The game compares the hour with the limit in two places, the host's
 /// update and the retire page's own test; both are pointed at the game's own constant 24.0 instead, which the hour (always below 24, it wraps at midnight) never passes. The limit itself is
 /// left as it is, for its other reader (the fog's default). Every value is checked before anything is written.
+/// Only the host or a single player ends the day; the retire page's own test is also reached from the border timer, a lodge heal and fainting, so both compares move.
+/// Both writes fail with the same reason: a refused second one leaves half the fix in place while it reads as not applied.
 #[derive(Debug, Clone, Copy)]
 pub struct DayEnd {
     /// Offsets of the two 4-byte addresses to change: the limit's address in each compare.

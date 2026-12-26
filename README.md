@@ -23,7 +23,7 @@ Also searched as theHunter (2009), the Hunter Classic, theHunter private server.
 ## How to play
 
 1. Download `HunterResurgence-win-Setup.exe` from the website's [Download page](https://hunter-resurgence.com/download) and run it. It installs for your Windows user only, with no admin prompt. Windows may still say "Windows protected your PC" for a new version: choose **More info**, then **Run anyway** (the Setup is code-signed; see [Is it safe?](#is-it-safe-does-it-change-my-game)).
-2. The Setup starts the launcher. There is nothing to set up: the launcher connects the game to the community server by itself.
+2. The Setup starts the launcher. There is nothing to set up: the launcher connects the game to the community server by itself. It needs Microsoft's WebView2 Runtime, which Windows 11 has; on a PC without it, it shows a message with the download.
 3. The launcher offers to take over Steam's **Play** button: accept, and **Play** in Steam opens the launcher from then on. Until you do, **Play** opens the game's own launcher, which cannot connect; start ours from its Start menu shortcut or the website's **Hunt now**. The offer comes back at most once a day, until you accept or tick **Don't ask again**.
 4. Sign in with Steam, pick a reserve, a start and the time of day, and press **Start Game**. The first time, choose **Allow** when Windows Firewall asks about the game. Keep the launcher open while you play: closing it closes the game, and it tells you what went wrong when a start fails.
 
@@ -89,16 +89,16 @@ Either way works even if you already hunted on the community server: hunts, kill
 
 ## Game bugs the launcher fixes
 
-When you start the game from the launcher, the launcher fixes these bugs of the game in its memory, at every start; the files on disk stay untouched, so Steam's file check stays clean. The fixes need the current version of the game from Steam: on any other copy the game starts without them.
+When you start the game from the launcher, the launcher fixes these bugs of the game in its memory, at every start; the files on disk stay untouched, so Steam's file check stays clean. The fixes need the current version of the game from Steam; the launcher does not start any other copy on the community server.
 
 - **Crashes:** in hunts, most often with the inventory or the mission list open; when a dog carries a bird that has just been harvested; in multiplayer, when another player faints or dies on your screen, and when you leave a lodge you entered from a far door.
 - **Multiplayer:** an animal the host kills also dies for you and can be harvested; a guest's dog retrieves a bird at the first command; joining another player's lodge works, and the players in a lodge see each other.
-- **Animals:** the Snow Goose's call can be identified as a clue, so missions that ask for it can be finished; rabbits no longer honk all the time; only one in 7 Snow Goose flight honk requests reaches the game's sound code (every 7th, which keeps a flock of up to about 6 geese audible; larger flocks and a second flock in range still have some honks cut); snowshoe hares no longer get the albino or the Halloween coat at random (a hare taken for an event animal got silver-ammunition kills disqualified); the Halloween polar bear charges; a goat, wild sheep, ibex or wolf killed while it rests or lies down now dies instead of staying as it is; tracks and blood trails near you no longer vanish for good where many animals fled, and far more of their prints are drawn.
+- **Animals:** the Snow Goose's call can be identified as a clue, so missions that ask for it can be finished; rabbits no longer honk all the time; only one in 7 Snow Goose flight honk requests reaches the game's sound code (every 7th, which keeps a flock of up to about 6 geese audible; larger flocks and a second flock in range still have some honks cut); snowshoe hares no longer get the albino or the Halloween coat at random (a hare taken for an event animal got silver-ammunition kills disqualified); the Halloween polar bear charges; a goat, wild sheep, ibex or wolf killed while it rests or lies down now dies instead of staying as it is; the HunterMate takes the track you look at, and more tracks show a red hint; tracks and blood trails near you no longer vanish for good where many animals fled, and far more of their prints are drawn.
 - **Trophies:** each trophy keeps one rack (antlers, horns): a new kill looks the same in the hunt and on its wall and full-body mounts, and an older wall mount may change once, then stays. The Confirm kill outline of a shotgun kill colours every organ hit, and the Confirm kill page shows the score instead of waiting on "Calculating score".
 - **Hints and keys:** in trophy shot mode, the trophy lodge and the profile photo mode, the help hint names your **Make sound** key instead of H. With the direct connection, keys can be rebound in the game's options page.
 - **Slow internet:** with the direct connection, the game asks for compressed replies, so its first connection is much faster on a slow line.
 
-How each one works: [docs/launcher.md](docs/launcher.md#game-bug-fixes).
+More: [docs/launcher.md](docs/launcher.md#game-bug-fixes).
 
 ## Help and support
 
@@ -136,13 +136,13 @@ Yes, on Steam. The game is no longer sold, so only an account that already has i
 
 ### Is it safe? Does it change my game?
 
-The game's files are never changed. When the launcher starts the game, it changes the game's server name in memory, so the game connects directly to the community server, and it [fixes some of the game's bugs](#game-bugs-the-launcher-fixes) the same way; nothing on disk changes. Older launchers used Windows hosts file entries and a local certificate good only for the game's server names instead; this launcher removes them by itself, once, after a hunt that connected (Windows asks for your permission; Settings, **Remove the old connection setup**, does it later). What it changes: [docs/launcher.md](docs/launcher.md#direct-connection).
+The game's files are never changed. When the launcher starts the game, it changes the game's server name in memory, so the game connects directly to the community server, and it [fixes some of the game's bugs](#game-bugs-the-launcher-fixes) the same way; nothing on disk changes. Older launchers used Windows hosts file entries and a local certificate good only for the game's server names instead; this launcher removes them by itself, once, after a hunt that connected (Windows asks for your permission; Settings, **Remove the old connection setup**, does it later). Everything it writes on your PC: [docs/launcher.md](docs/launcher.md#what-it-promises).
 
 The Setup and the launcher's exes are code-signed, so Windows shows the publisher instead of "Unknown publisher". Windows SmartScreen can still warn about a new release until enough people have installed it, and an antivirus program may still flag a new file. The Download page can serve the Setup of an earlier release than the latest one: the file's version is in its Properties, under Details. The notes of that version, on the [releases page](https://github.com/hunter-resurgence/hunter-resurgence/releases), list the SHA-256 of its Setup, to compare with your download, and its VirusTotal results. The source is here for anyone to read, and the releases are built from it on GitHub. A release can also run signed code that the server hands the launcher at the start of the game, and that code is not in this repository: [docs/hr-core.md](docs/hr-core.md#the-payload) says what the launcher checks before it runs it.
 
 ### Is my Steam account safe?
 
-You sign in on Steam's own page: the launcher, the website and the server never see your Steam password. Your account holds your Steam id, your in-game name and your game data, and no e-mail address, real name, address or phone number. The server also keeps the backups you upload, the problem reports you send (for 30 days) and, if you link Discord, your Discord id; the [Your data](https://hunter-resurgence.com/your-data) page lists everything and for how long. To delete your data: on the website, **Restore your backup**, **Delete my data**.
+You sign in on Steam's own page: the launcher, the website and the server never see your Steam password. Your account holds your Steam id, your in-game name and your game data, and no e-mail address, real name, address or phone number. The server also keeps the backups you upload, the problem reports you send (for 30 days) and, if you link Discord, your Discord id; the [Your data](https://hunter-resurgence.com/your-data) page says what is kept and for how long. To delete your data: on the website, **Restore your backup**, **Delete my data**.
 
 ### Can I get my old profile back?
 

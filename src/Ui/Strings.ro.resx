@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Vindeți</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Vindeți {0} înapoi magazinului pentru {1} {2}? Obiectul este eliminat din inventarul dvs. Acțiunea nu poate fi anulată.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Obiectul nu a putut fi vândut. Încercați din nou.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Prețul s-a schimbat. Verificați noua sumă și vindeți din nou.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Sunteți într-o vânătoare: nimic nu poate fi vândut până nu o părăsiți, pentru că jocul vă ține inventarul. Părăsiți vânătoarea și reîncărcați pagina.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Deconectare</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>HunterScore-ul dvs.</value></data>
@@ -674,15 +675,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>Trebuie să finalizați următoarele misiuni pentru a debloca {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Rezervații</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Recompense</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Inactivă</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Finalizată</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Activă</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Continuă ultima serie întreruptă.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Continuă seria întreruptă.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Aveți: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Nimic de reluat</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>ACTIVAȚI</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Seria dvs. s-a întrerupt. Apăsați ACTIVAȚI pentru a începe una nouă sau CUMPĂRAȚI/FOLOSIȚI „Reluare serie” pentru a continua ultima serie.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Misiunile zilnice vor rămâne inactive până când alegeți să activați sau să reluați o serie.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Seria dumneavoastră a fost întreruptă și este în curs una nouă. Puteți relua seria veche până la sfârșitul zilei de {0} (UTC).</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Activare finalizată!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Bucurați-vă de serviciu!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Activați toate</value></data>
@@ -865,6 +864,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Achiziție finalizată!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Bucurați-vă de {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Ups!</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Prețul s-a schimbat. Verificați noul preț și cumpărați din nou.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Acest articol nu mai este de vânzare.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Închideți</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Economisiți</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Portofelul meu</value></data>
@@ -1481,7 +1482,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>În fiecare zi, fiecare jucător primește o nouă misiune zilnică de îndeplinit. Jucători diferiți vor primi misiuni zilnice diferite (MZ, în continuare).</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Finalizarea unei MZ crește seria dvs. de MZ cu 1. O {0}serie{1} este definită ca un șir de MZ consecutive finalizate.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Sărirea peste o MZ sau nefinalizarea ei va „întrerupe seria” și vă va readuce la ziua unu.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Dacă întrerupeți seria, misiunile zilnice vor deveni inactive până când le activați pentru a începe o serie nouă sau reluați ultima serie. O serie întreruptă poate fi recuperată cu ajutorul serviciului {0}Reluare serie{1} din magazin, pentru a continua de la ultima misiune zilnică finalizată.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Dacă întrerupeți seria, una nouă începe de la sine. Timp de 14 zile o mai puteți recupera pe cea întreruptă cu serviciul {0}Reluare serie{1} din magazin: aceasta continuă de la ultima misiune zilnică finalizată, iar zilele seriei noi se adaugă la ea.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Protecția seriei</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>O dată la 14 zile, o MZ ratată nu vă întrerupe seria: ziua respectivă contează ca protejată, nu aduce nicio recompensă și nu este numărată ca finalizată, iar seria dvs. continuă cu ziua următoare. Două zile ratate la rând sau o a doua zi ratată în 14 zile de la una protejată vă întrerup seria, așa cum este descris mai sus. Pagina Misiuni zilnice arată dacă protecția este pregătită și, dacă nu, de la ce dată.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Niveluri de dificultate</value></data>
@@ -1534,9 +1535,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Trofeu unic ({0} MZ Grele)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Trofeu unic (1 an)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>După cum sugerează și numele, acest serviciu vă permite să reluați seria unei MZ. De exemplu, dacă aveți o serie lungă de MZ finalizate și apoi ați ratat sau nu ați reușit o MZ, puteți folosi acest serviciu pentru a vă relua seria și a continua de la ultima MZ finalizată.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Partea bună este că nu contează cât timp a trecut de când ați întrerupt seria; o puteți relua oricând, chiar dacă ați întrerupt-o, să zicem, în urmă cu un an.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Aveți 14 zile, numărate din ziua în care începe seria nouă, inclusiv acea zi; după aceea seria întreruptă se pierde. Dacă în acest timp se întrerupe și seria nouă, puteți relua pe cea mai lungă dintre cele două serii întrerupte.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Acest serviciu poate fi cumpărat în avans și activat când este nevoie. Nu există nicio limită pentru câte astfel de carduri puteți cumpăra sau deține.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Puteți cumpăra acest serviciu direct din pagina MZ: imediat ce vă întrerupeți seria, va apărea un buton în stânga MZ „Ziua 1”, care vă invită să-l cumpărați (sau să-l folosiți, dacă dețineți deja cel puțin unul).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Puteți cumpăra acest serviciu direct din pagina MZ: butonul din stânga primei MZ de pe rând vă invită să-l cumpărați (sau să-l folosiți, dacă dețineți deja cel puțin unul).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Alternativ, îl puteți cumpăra din {0}magazin{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>După achiziție, veți putea folosi acest serviciu direct din pagina MZ:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Cum jucați pe Hunter Resurgence</value></data>
@@ -1643,11 +1644,13 @@
   <data name="Restore.Next.claimRejected" xml:space="preserve"><value>Puteți revendica un singur profil. Dacă aveți un zip de backup, încărcați-l în loc.</value></data>
   <data name="Restore.Next.empty" xml:space="preserve"><value>Alegeți zip-ul de backup și încărcați-l.</value></data>
   <data name="Restore.Delete.Title" xml:space="preserve"><value>Ștergeți datele mele</value></data>
-  <data name="Restore.Delete.Text" xml:space="preserve"><value>Aceasta șterge contul dvs. de pe acest server și tot ce este stocat împreună cu el: numele, datele de joc, zip-urile de backup păstrate și fotografiile. Doar ID-ul dvs. Steam și ora ștergerii rămân 24 de ore, pentru ca un cont nou să nu poată revendica imediat un profil vechi; dacă operatorul ține o înregistrare de securitate despre ID-ul dvs. Steam (un ban, o supraveghere sau o blocare), rămâne și această înregistrare. Veți fi deconectat, iar autentificarea din launcher nu va mai funcționa. Acțiunea nu poate fi anulată.</value></data>
-  <data name="Restore.Delete.Discord" xml:space="preserve"><value>Dacă ați conectat Discord, mai rămâne un lucru: o amprentă cu cheie a ID-ului dvs. Discord, fără cont, nume sau dată, pentru ca recompensa pentru conectare să nu fie plătită niciodată de două ori. ID-ul dvs. Discord și tokenurile sunt șterse.</value></data>
-  <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Am înțeles, ștergeți totul</value></data>
+  <data name="Restore.Delete.Text" xml:space="preserve"><value>Aceasta șterge contul dvs. de pe acest server: numele, datele de joc, zip-urile de backup și imaginile.</value></data>
+  <data name="Restore.Delete.SignedOut" xml:space="preserve"><value>Veți fi deconectat. Acțiunea nu poate fi anulată.</value></data>
+  <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Am înțeles, ștergeți datele mele</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Ștergeți datele mele</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Datele nu au putut fi șterse. Încercați din nou.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Contul dvs. este închis</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Datele dvs. sunt în curs de ștergere. După ce se termină, vă puteți înscrie din nou.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Contul și tot ce ați făcut pe acest server (vânători, trofee, cabane, bani, poze) vor fi șterse definitiv.&#10;Nu se poate anula.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Revendicați vechiul profil</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Vechiul dvs. nume de vânător</value></data>
@@ -1668,21 +1671,31 @@
   <data name="Claim.State.rejected" xml:space="preserve"><value>Cererea dvs. pentru {0} (făcută {1}) a fost respinsă.</value></data>
   <data name="Claim.Result.restored" xml:space="preserve"><value>Vechiul dvs. profil a fost restaurat.</value></data>
   <data name="Claim.Result.review" xml:space="preserve"><value>Un operator va verifica cererea; veți primi un mesaj în inbox.</value></data>
+  <data name="Page.Updated" xml:space="preserve"><value>Ultima actualizare: {0}</value></data>
   <data name="Data.Title" xml:space="preserve"><value>Datele dvs.</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>Ce păstrează acest server despre dvs. și cum puteți scăpa de aceste date.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Ce este stocat</value></data>
-  <data name="Data.Stored.Text" xml:space="preserve"><value>Contul și datele dvs. de joc (vânători, scoruri, mesaje), imaginile dvs. (și copiile lor cu cartonașul dvs. de vânătoare pentru linkurile de partajare, șterse din stocarea noastră odată cu imaginea; previzualizările păstrate în cache de alte site-uri expiră acolo de la sine), zip-urile de backup și rapoartele de probleme pe care le trimiteți, id-ul dvs. Discord dacă îl asociați și datele de conexiune. Ceilalți vânători vă văd numele, vânătorile, scorurile și imaginile.</value></data>
-  <data name="Data.Stored.Hang" xml:space="preserve"><value>Dacă jocul se blochează, un raport de problemă poate conține și o mică înregistrare tehnică: fișierele de program încărcate în joc (nume, versiune, mărime, sumă de control, marcă temporală, loc în memorie, precum și numele și ID-ul fișierului lor de simboluri), firele de execuție ale jocului și locul din program în care se afla fiecare, procesorul și versiunea dvs. de Windows, precum și câteva numere din memoria jocului. Este făcută să lase deoparte textele, numele și parolele dvs. Rapoartele de problemă se șterg după 30 de zile; cât timp un cont are ban sau este sub supraveghere (hold), rapoartele lui se păstrează mai mult.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>ID-ul dvs. Steam, numele de vânător, datele de joc (vânători, scoruri, mesaje, prieteni), imaginile dvs., zip-urile de backup și rapoartele de probleme pe care le trimiteți și id-ul dvs. Discord dacă îl asociați. De asemenea, date de conexiune: adresa IP, țara și browserul sau PC-ul cu care vă autentificați.</value></data>
+  <data name="Data.Stored.Others" xml:space="preserve"><value>Ceilalți vânători autentificați vă pot vedea numele, vânătorile, scorurile și imaginile. Oricine poate deschide avatarul dvs. și imaginile pe care le partajați prin link. Trofeele speciale sunt postate pe serverul nostru Discord; puteți dezactiva acest lucru în setările cartonașului dvs. de vânătoare. Într-o vânătoare multiplayer, jocurile jucătorilor își pot vedea reciproc adresele IP.</value></data>
+  <data name="Data.Stored.Report" xml:space="preserve"><value>Un raport de probleme conține jurnale și detalii despre PC-ul dvs. După o blocare cu închidere a jocului, poate conține și o parte din memoria jocului, care poate include date private, cum ar fi autentificarea dvs. Puteți dezactiva rapoartele automate în launcher. Jocul ne trimite și propriile rapoarte de blocare. Comutatorul pentru rapoarte automate nu le oprește. Rapoartele sunt șterse după 30 de zile; cât timp un cont este banat sau supravegheat, sunt păstrate mai mult.</value></data>
+  <data name="Data.Stored.Archive" xml:space="preserve"><value>Păstrăm și o arhivă de profiluri publice din jocul original, pentru ca jucătorii să îl poată revendica pe cel vechi.</value></data>
+  <data name="Data.Stored.Cookies" xml:space="preserve"><value>Cookie-urile vă țin autentificat și vă rețin setările. Nu folosim niciunul pentru urmărire.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Ștergerea datelor dvs.</value></data>
-  <data name="Data.Delete.Text" xml:space="preserve"><value>Conectați-vă, deschideți „Restaurați backup-ul” și folosiți „Ștergeți datele mele”. Se șterg contul, datele de joc, imaginile și zip-urile dvs., iar sunteți deconectat. Câteva înregistrări rămân pentru scurt timp sau din motive de securitate (de exemplu o interdicție), iar datele dvs. ies din backup-urile noastre când cele vechi sunt șterse.</value></data>
+  <data name="Data.Delete.Text" xml:space="preserve"><value>Conectați-vă, deschideți „Restaurați backup-ul” și folosiți „Ștergeți datele mele”.</value></data>
+  <data name="Data.Delete.Records" xml:space="preserve"><value>Unele înregistrări rămân: ID-ul dvs. Steam timp de 24 de ore, sau definitiv dacă ați introdus vreodată un cod de recomandare; marcaje fără numele dvs., pentru ca nicio recompensă să nu fie plătită de două ori; înregistrările de securitate; jurnalele serverului cu numele dvs., timp de cel mult 30 de zile; și alertele de pe Discord cu numele și ID-ul dvs. Steam, până când operatorul le șterge. O imagine pe care ați făcut-o animalului altui jucător rămâne la acel jucător, fără numele dvs. Datele unui cont banat sau supravegheat pot fi păstrate ca dovadă, doar pentru operator. Copiile de siguranță și copiile de test conțin în continuare datele dvs. până când sunt înlocuite sau șterse.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Termeni de utilizare</value></data>
   <data name="Terms.Intro" xml:space="preserve"><value>Hunter Resurgence este un proiect gratuit și neoficial al fanilor. Nu are legătură cu editorul jocului.</value></data>
   <data name="Terms.AsIs" xml:space="preserve"><value>Serviciul este oferit așa cum este, fără garanția că funcționează, rămâne disponibil sau vă păstrează datele.</value></data>
-  <data name="Terms.Change" xml:space="preserve"><value>Serviciul și conturile sale se pot schimba sau opri în orice moment.</value></data>
+  <data name="Terms.Change" xml:space="preserve"><value>Serviciul, conturile sale și acești termeni se pot schimba sau opri oricând. Anunțăm modificările acestor termeni la știri.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Reguli de conduită</value></data>
   <data name="Terms.Conduct.Text" xml:space="preserve"><value>Nu hărțuiți și nu insultați alți vânători, nu folosiți contul altei persoane și nu lăsați pe altcineva să-l folosească pe al dvs. (asta include partajarea datelor de conectare, a cookie-urilor sau a token-urilor), nu revendicați profilul arhivat al altei persoane și nu încărcați backupul altei persoane, și nu atacați și nu suprasolicitați serviciul.</value></data>
-  <data name="Terms.Cheats" xml:space="preserve"><value>Nu folosiți coduri de înșelăciune, editarea memoriei sau fișiere de joc modificate.</value></data>
-  <data name="Terms.Suspend" xml:space="preserve"><value>Operatorul poate suspenda sau bana toate conturile implicate atunci când aceste reguli sunt încălcate.</value></data>
+  <data name="Terms.Cheats" xml:space="preserve"><value>Nu folosiți coduri de înșelăciune, editarea memoriei sau fișiere de joc modificate. Modificările făcute de propriul nostru launcher sunt permise.</value></data>
+  <data name="Terms.Suspend" xml:space="preserve"><value>Operatorul poate suspenda sau bana toate conturile implicate atunci când aceste reguli sunt încălcate. Dacă credeți că a fost o greșeală, scrieți-ne pe Discord sau la adresa de contact.</value></data>
+  <data name="Terms.Trade" xml:space="preserve"><value>Nu vindeți și nu cumpărați conturi sau bani din joc.</value></data>
+  <data name="Terms.Abuse" xml:space="preserve"><value>Nu abuzați de erori sau de recompensele pentru recomandări. Raportați erorile în schimb.</value></data>
+  <data name="Terms.Offensive" xml:space="preserve"><value>Nu folosiți nume sau imagini jignitoare.</value></data>
+  <data name="Terms.Money" xml:space="preserve"><value>Em$ și gm$ sunt bani de joacă. Nu au valoare reală și nu pot fi încasați. O donație nu cumpără nimic.</value></data>
+  <data name="Terms.Uploads" xml:space="preserve"><value>Numele și imaginile pe care le încărcați rămân ale dvs. Le putem afișa pe site, în launcher, în joc și pe serverul nostru Discord.</value></data>
   <data name="Terms.Game" xml:space="preserve"><value>Jocul în sine rămâne sub propria licență; acești termeni nu o schimbă.</value></data>
   <data name="Terms.Data" xml:space="preserve"><value>Modul în care sunt tratate datele dvs. este explicat pe pagina {0}.</value></data>
   <data name="Data.Who.Title" xml:space="preserve"><value>Cine administrează acest serviciu</value></data>
@@ -1690,12 +1703,9 @@
   <data name="Data.Why.Title" xml:space="preserve"><value>De ce sunt păstrate</value></data>
   <data name="Data.Why.Text" xml:space="preserve"><value>Pentru a rula serverul de joc și site-ul și pentru a le păstra sigure. Nimic nu se vinde și nu se folosește pentru publicitate.</value></data>
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Cine ne ajută</value></data>
-  <data name="Data.Helpers.Text" xml:space="preserve"><value>Furnizorii noștri de găzduire, rețea, stocare și urmărire a erorilor. Ei prelucrează datele doar pentru noi.</value></data>
+  <data name="Data.Helpers.Text" xml:space="preserve"><value>Furnizorii noștri de găzduire, rețea, stocare și urmărire a erorilor. Steam vă autentifică. Discord primește trofeele postate acolo și alertele trimise operatorului. Dacă asociați Discord, acesta primește și numele dvs. de vânător, HunterScore și rolurile.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Cât timp sunt păstrate</value></data>
-  <data name="Data.Keep.Text" xml:space="preserve"><value>Până le ștergeți. Datele de conexiune, de securitate și de erori dispar automat după câteva săptămâni, cel mult trei luni, dacă nu sunt păstrate din motive de securitate (de exemplu o interdicție).</value></data>
-  <data name="Data.Keep.Holds" xml:space="preserve"><value>Operatorul poate ține o înregistrare de securitate despre un id Steam: un ban sau o supraveghere (hold), folosită pentru a urmări un cont în caz de abuz fără a-l bana. O înregistrare de supraveghere este id-ul Steam, ora, motivul operatorului și notele datate ale acestuia; rămâne până când operatorul o ridică și rămâne și după ștergerea contului. Pentru un cont supravegheat, canalul privat de alerte al operatorului primește un rând cu contul și numele lui la fiecare autentificare, pornire a jocului și căutare de profil (cu ora și adresa IP), la fiecare cerere de schimbare a numelui (cu numele nou), la o cerere pentru un profil arhivat care așteaptă operatorul (cu numele, id-ul și scorul acelui profil, un link către profilul Steam, dacă a fost restaurată o copie de rezervă și datele calendaristice ale unui ban anterior care a fost ridicat) și după fiecare vânătoare, și din nou dacă acea vânătoare continuă după rândul ei (cu rezervația, numărul, ora de încheiere și durata vânătorii, animalele ucise și vânatul recoltat, gm$ plătiți, cel mai bun trofeu și indicii despre cifre neobișnuite, obținute prin compararea vânătorii cu vânătorile altor jucători și din locul și momentul în care s-au tras focurile). Dacă un cont supravegheat sau banat este șters, sau ștergerea lui eșuează, canalul privat de alerte al operatorului primește un rând cu numărul contului. Niciunul dintre aceste mesaje nu este șters după 14 sau 30 de zile: rămân până când operatorul le șterge. Spre deosebire de ce se spune mai sus, operatorul păstrează o arhivă a datelor unui astfel de cont, inclusiv imaginile, arhivele zip de rezervă și id-ul Discord asociat, ca dovadă până când operatorul o șterge, și după ridicarea unei supravegheri.</value></data>
-  <data name="Data.Keep.Bounty" xml:space="preserve"><value>Dacă unul dintre rapoartele dvs. de eroare a fost recompensat, păstrăm un semn codificat al acelui raport, pentru ca acesta să nu poată fi recompensat de două ori. Semnul nu conține cont, nume sau sumă și nu poate fi transformat înapoi în raport fără cheia secretă a serverului.</value></data>
-  <data name="Data.Keep.Terms" xml:space="preserve"><value>Datele necesare pentru a trata o încălcare a Termenilor de utilizare pot fi păstrate după o ștergere, doar pentru operator.</value></data>
+  <data name="Data.Keep.Text" xml:space="preserve"><value>Până când le ștergeți. Adresele IP, datele de autentificare și datele despre erori sunt șterse automat, la cel mult trei luni după ultima utilizare, cu excepția celor păstrate din motive de securitate (de exemplu, un ban). Alertele sunt șterse manual de operator.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Browserul este deschis. Conectați-vă acolo cu Steam.</value></data>
   <data name="Signin.LinkCopy" xml:space="preserve"><value>Browserul nu s-a deschis? Copiați această adresă în browserul dvs.</value></data>
   <data name="Signin.LinkNotOpened" xml:space="preserve"><value>Browserul dvs. nu a putut fi deschis: copiați această adresă în browserul dvs.</value></data>
@@ -1781,11 +1791,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Acest cont Steam este banat și nu se poate conecta.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Acest formular nu provine de la acest server.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Această conectare a fost deja confirmată.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Contul dvs. este în curs de ștergere. După ce se termină, vă puteți înscrie din nou. Încercați din nou mai târziu.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Acest cont este blocat. Contactați-ne pe Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Conectat</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Contul dvs. Discord este conectat la vânătorul dvs. și ați primit 5000 gm$ și 250 em$. Rolurile dvs. de pe serverul Discord urmează HunterScore-ul dvs.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Contul dvs. Discord este conectat la vânătorul dvs. Ați primit deja cei 5000 gm$ și 250 em$ pentru conectare, deci nu există o nouă recompensă. Rolurile dvs. de pe serverul Discord urmează HunterScore-ul dvs.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Acest cont Discord este conectat la alt vânător. Un cont Discord poate fi conectat la un singur vânător.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Acest cont Discord este încă conectat la un cont în curs de ștergere. Încercați din nou mai târziu.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Vânătorul dvs. este deja conectat la alt cont Discord. Un vânător poate fi conectat la un singur cont Discord.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Conectarea nu a reușit. Reveniți la Discord și încercați din nou.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Rolul dvs. pe Discord: {0}</value></data>
@@ -1817,11 +1829,12 @@
   <data name="Report.Offer" xml:space="preserve"><value>Ceva nu a mers bine? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Trimiteți rapoarte de probleme?</value></data>
   <data name="Report.ConsentIntro" xml:space="preserve"><value>Dacă jocul nu pornește, launcherul ne poate trimite jurnalul propriu, jurnalele jocului, evenimentele de blocare Windows ale jocului, ale launcherului și ale WebView2 și ultimul dump de blocare al jocului ca să remediem problema. Dacă jocul s-a blocat, poate trimite și o mică înregistrare a memoriei jocului.</value></data>
+  <data name="Report.Dump" xml:space="preserve"><value>Un fișier de crash dump poate conține date private, cum ar fi autentificarea dvs.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Arătați fișierele</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Trimiteți automat</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Întrebați-mă de fiecare dată</value></data>
   <data name="Report.NoticeTitle" xml:space="preserve"><value>Noutate în rapoartele automate</value></data>
-  <data name="Report.NoticeText" xml:space="preserve"><value>Ați permis launcherului să trimită singur rapoarte de problemă. Nou: dacă jocul s-a blocat, un astfel de raport conține acum și un mic dump de memorie al jocului. Arată, printre altele, ce părți ale jocului rulau și numele fișierelor de program încărcate în el. Este făcut să lase deoparte textele, numele și parolele dvs. Pagina „{0}” spune tot ce conține și cât timp se păstrează.</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Ați permis launcherului să trimită singur rapoarte de problemă. Nou: dacă jocul s-a blocat, un astfel de raport conține acum și un mic dump de memorie al jocului. Arată, printre altele, ce părți ale jocului rulau și numele fișierelor de program încărcate în el. Este făcut să lase deoparte textele, numele și parolele dvs. Pagina „{0}” spune cât timp sunt păstrate rapoartele.</value></data>
   <data name="Report.NoticeWith" xml:space="preserve"><value>Trimite-l și pe el</value></data>
   <data name="Report.NoticeWithout" xml:space="preserve"><value>Trimite rapoarte fără el</value></data>
   <data name="Report.NoticeOff" xml:space="preserve"><value>Oprește rapoartele automate</value></data>
@@ -2098,6 +2111,7 @@ Dezactivat: launcherul îl pornește direct.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Reumpleți pentru {0} em$ +{1} (cumpărați {2} {3} pentru {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Reumpleți pentru {0} gm$ +{1} (cumpărați {2} {3} pentru {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Hrănitorul nu a putut fi reumplut. Încercați din nou.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Prețul s-a schimbat. Verificați noul preț și reumpleți din nou.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Activ</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inactiv</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Penalizare</value></data>

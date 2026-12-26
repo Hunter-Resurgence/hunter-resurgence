@@ -208,6 +208,6 @@ public class ServerServicesWithoutAnswerTests
     {
         Assert.Empty(await new ServerInventoryService(Off, Cookie(), NullLogger<ServerInventoryService>.Instance).ItemsAsync());
         Assert.Empty(await new ServerInventoryService(Garbage(), Cookie(), NullLogger<ServerInventoryService>.Instance).ItemsAsync());
-        Assert.Equal(Result.Fail("Inv.SellFailed"), await new ServerInventoryService(Off, Cookie(), NullLogger<ServerInventoryService>.Instance).SellAsync(11));
+        Assert.Equal(Result.Fail("Inv.SellFailed"), await new ServerInventoryService(Off, Cookie(), NullLogger<ServerInventoryService>.Instance).SellAsync(11, 0));
     }
 }

@@ -151,7 +151,7 @@ public sealed class DeviceKey : IDisposable
         }
     }
 
-    /// <summary>Deletes the key named <paramref name="name"/> from every store of <paramref name="providers"/> (default: both) that keeps one, and makes none (the uninstall when the player deletes the launcher's data). Never throws.</summary>
+    /// <summary>Deletes the key named <paramref name="name"/> from every store of <paramref name="providers"/> (default: both) that keeps one, and makes none (the uninstall when the player deletes the launcher's data). Never throws. Sign out does not call it: the key belongs to the PC, not to the session.</summary>
     public static void Forget(string name, IReadOnlyList<CngProvider>? providers = null)
     {
         foreach (var provider in providers ?? Providers)

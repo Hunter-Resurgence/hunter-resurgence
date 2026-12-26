@@ -8,6 +8,8 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// Inside the walls is less than 3 m from the blind's middle and, along both of its axes, less than the first dog place plus 0.45 m. That reaches past the outer wall of some blinds, so a dog standing close outside can be moved too.
 /// The routine returns "no place", so the retrieve goes on as for a dog outside. It keeps `ebx`, `esi`, `edi`, `ebp` and the stack; the game loads the other registers again before it reads them.
 /// Every place is checked before anything is written; on any other value nothing is written.
+/// It acts only when the dog is sent for a bird (one set inside at the hunt start stands there until then), and each player needs it for his own dog.
+/// Another placed blind in the way can still keep a dog from coming back with the bird.
 #[derive(Debug, Clone, Copy)]
 pub struct DogInBlind {
     /// Offset from the image base of the call that asks whether the dog has a place: only its 4-byte target is changed.

@@ -114,7 +114,7 @@ public class RestoreLockTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
-    public async Task TestAPlayersDeleteDoesNotWaitForARestoreNorSayDeletedForAnAccountThatMoved()
+    public async Task TestAPlayersDeleteDoesNotWaitForARestoreNorTakeAnAccountThatMoved()
     {
         var (player, cookie) = SignedIn("player", "76561190000000000");
         var id = await Keep(player, cookie, "mine.zip");
@@ -130,9 +130,11 @@ public class RestoreLockTests : StateTestBase, IAsyncLifetime
         held.Wait();
         try
         {
-            // what the web delete does inside the Discord gate: it refuses at once instead of holding it for the restore
-            await Assert.ThrowsAsync<AccountBusyException>(() => Task.Run(() => Uploads.Delete(player, request: true)).WaitAsync(TimeSpan.FromSeconds(20)));
-            Assert.True(state.Store.AccountExists(player));
+            // the web delete refuses at once instead of waiting for the restore
+            var refused = await server.SendAsync("POST", "web.test", "/account/delete",
+                [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "x"), ("Cookie", "hr_session=" + cookie)], "confirm=delete"u8.ToArray()).WaitAsync(TimeSpan.FromSeconds(20));
+            Assert.Equal(429, refused.Status);
+            Assert.False(state.Store.DeletePending(player));
         }
         finally
         {
@@ -140,8 +142,8 @@ public class RestoreLockTests : StateTestBase, IAsyncLifetime
             restore.Join();
         }
         Assert.Equal("restored", Uploads.Approve(id).Kind);  // the account is 1001 now
-        Assert.Throws<AccountBusyException>(() => Uploads.Delete(player, request: true));
-        Assert.True(state.Store.AccountExists(1001));
+        Assert.False(state.Store.OrderDelete(player, (long)state.Clock()));  // a delete that read the old id before the move orders nothing
+        Assert.False(state.Store.DeletePending(1001));
     }
 
     [Fact]

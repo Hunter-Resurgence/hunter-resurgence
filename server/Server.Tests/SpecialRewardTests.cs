@@ -31,12 +31,12 @@ public class SpecialRewardTests : StateTestBase
         On(D0);
     }
 
-    State New(params long[] missing)
+    State New(Facts? facts = null, params long[] missing)
     {
         var app = DailyMissionTests.Application();
         foreach (var id in RewardItems.Except(missing))
             app["items"]!.AsArray().Add(O($$$"""{"id": {{{id}}}, "name": "Reward {{{id}}}", "price": 0, "silver_price": 0, "notbuyable": 1, "inventory": {"slots": [], "weight": 0, "capacity": 0}, "fit": {}}"""));
-        return new(Path.Combine(tmp, "state.db"), Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: SpecialFacts);
+        return new(Path.Combine(tmp, "state.db"), Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: facts ?? SpecialFacts);
     }
 
     void On(DateOnly date) => state.Clock = () => (date.DayNumber - DateOnly.FromDateTime(DateTime.UnixEpoch).DayNumber) * 86400.0 + 43200;
@@ -137,7 +137,6 @@ public class SpecialRewardTests : StateTestBase
         Toasts();
         On(D0.AddDays(10));  // days were skipped: the streak broke
         state.DailyCalendarReply(ME);
-        state.DailyActivate(ME);
         var em = Em();
         for (var n = 1; n <= 4; n++)
         {
@@ -147,7 +146,7 @@ public class SpecialRewardTests : StateTestBase
         }
         Assert.Equal(em, Em());
         Assert.Empty(Toasts());
-        HardDay(5, D0.AddDays(20));
+        HardDay(5, D0.AddDays(15));  // the next date: the streak goes on
         Spot();
         Assert.Equal([1100L], Items());
     }
@@ -355,14 +354,49 @@ public class SpecialRewardTests : StateTestBase
     public void TestADayJudgedAfterTheDateChangedGivesTheStepOnce()
     {
         HardDay(1, D0);
-        Sql("UPDATE daily_missions SET body = json_set(body, '$.frozen', json('true'), '$.has_broken', json('true')) WHERE account_id = $a");
+        Sql("UPDATE daily_missions SET body = json_set(body, '$.done', json('true')) WHERE account_id = $a");
         Spot();  // stored, not counted
-        Sql("UPDATE daily_missions SET body = json_set(body, '$.frozen', json('false'), '$.has_broken', json('false'), '$.since', 0, '$.from', 0) WHERE account_id = $a");
+        Sql("UPDATE daily_missions SET body = json_set(body, '$.done', json('false'), '$.since', 0, '$.from', 0) WHERE account_id = $a");
         var em = Em();
         On(D0.AddDays(1));
         state.DailyCalendarReply(ME);
         state.DailyCalendarReply(ME);
         Assert.Equal(em + 50, Em());
+    }
+
+    [Fact]
+    public void TestAResumeKeepsTheCountPaysNoStepAgainAndPaysAStepTheTwoStreaksReachTogether()
+    {
+        // every day Hard: the new streak has Hard days within the 14 dates the broken one is resumable
+        state = New(facts: Facts.Parse("""
+            {"format": 1,
+             "daily_missions": {"cycle": [3], "difficulties": [{"id": 3, "title": "Hard", "alias": "HARD", "cooldown": 10, "color": "red", "reward_id": 132, "reward": 1000}],
+              "templates": [{"id": 14, "difficulty": 3, "title": "Spot a male Test Deer", "giver": {"id": 15, "alias": "TEST_GIVER"}, "objectives": ["Spot a male Test Deer"]}],
+              "special_rewards": #}}
+            """.Replace("#", JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json")))!["daily_missions"]!["special_rewards"]!.ToJsonString())));
+        var (em, gm) = (Em(), Gm());
+        for (var day = 0; day < 3; day++)
+        {
+            On(D0.AddDays(day));
+            Spot();
+        }
+        for (var day = 5; day < 7; day++)  // broken; a new streak of 2 Hard days, which repeat steps 1 and 2
+        {
+            On(D0.AddDays(day));
+            Spot();
+        }
+        Assert.Equal((em + 150, gm + 5400, 2L), (Em(), Gm(), Count()));  // every day of this cycle pays 10 % more: 1000, 1100, 1200, then 1000, 1100
+        Assert.Empty(Items());
+        Assert.True(state.GrantItems(ME, 1051, 1));
+        Assert.True(state.DailyResume(ME));
+        // 5 Hard days in one streak now: step 4 (50 em$) and step 5 (the cap) are due, no earlier one
+        Assert.Equal((em + 200, gm + 5400, 5L), (Em(), Gm(), Count()));
+        Assert.Equal([1100L], Items());
+        On(D0.AddDays(7));
+        Spot();
+        Assert.Equal(6L, Count());
+        Assert.Equal(gm + 5400 + 1500, Gm());  // the 6th day of the one streak
+        Assert.Equal([1100L], Items());
     }
 
     [Fact]

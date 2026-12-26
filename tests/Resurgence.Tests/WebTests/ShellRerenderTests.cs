@@ -24,7 +24,7 @@ public sealed class ShellRerenderTests : UiContext
         public Task<StoreBundle?> BundleAsync(int id) => Task.FromResult<StoreBundle?>(null);
         public Task<StoreProblem> ProblemAsync(bool again = false) => Task.FromResult(StoreProblem.None);
         public void RefreshOwned() { }
-        public Task<Result> BuyAsync(int id, bool bundle, bool gms, int count = 1) => Task.FromResult(Result.Success);
+        public Task<Result> BuyAsync(int id, bool bundle, bool gms, int count = 1, int? price = null) => Task.FromResult(Result.Success);
     }
 
     static readonly TimeZoneInfo Paris = TimeZoneInfo.FindSystemTimeZoneById("Europe/Paris");

@@ -31,7 +31,7 @@ static class GameLog
 
     /// <summary>
     /// A netlog's last state is <c>CGameStateNetworkStartup</c>: it logged <c>OnEnter()</c> and no <c>OnExit()</c> after it. The state looks for the router (UPnP, <c>UPNP_GetValidIGD</c>: up to ~30 s with the window not responding) and then
-    /// waits for the punch-through server. The game logs the search's lines only when it is done, so a run closed during the search has none of them: the state is the evidence, not the UPnP lines.
+    /// waits for the punch-through server. The game logs the search's lines only when it is done, so a run closed during the search has none of them: the state is the evidence, not the UPnP lines. The game takes a close only when it answers again; when the search has just ended its log is already in <c>CGameStateLoad</c>, and that close is not recognised.
     /// </summary>
     public static bool InNetworkStartup(string text)
     {
@@ -48,7 +48,7 @@ static class GameLog
     /// <summary>
     /// The game's connect call in a netlog's text: <c>V1 -&gt; POST https://&lt;host&gt;/…/connect</c>, answered by <c>V1 &lt;- &lt;status&gt;: https://&lt;host&gt;/…/connect | body: …</c> (status 0: no reply). The game's threads
     /// interleave their lines, so a request line may be lost, cut short or logged after its answer: an answer counts by itself. Asked: a connect request or answer is there. Status: 200 when any connect answer is 200, else the
-    /// last connect answer's; null when there is none.
+    /// last connect answer's; null when there is none. <c>body_size=zu</c> in such a line is the game's own formatting bug, not a size.
     /// </summary>
     public static (bool Asked, int? Status) Connect(string text)
     {
@@ -82,6 +82,7 @@ static class GameLog
     /// The hunt ended on the game's heartbeat failure as a network that cuts traffic ends it (issue #1662): the netlog has <c>STATUS_HEARTBEAT_FAILED</c> and every heartbeat that failed since the last good one (200 to 399)
     /// got no reply (status 0) for a time-out or a broken secure connection, the error the game logs after the answer (<c>ERROR_WINHTTP_TIMEOUT</c>, <c>ERROR_WINHTTP: 12175</c>). Any other error (a refused connection,
     /// a name not found: a router or Wi-Fi drop) or any other answer (a 5xx while the server restarts, a 401 or 403 that ends the session) means no, and so does a good answer later: the game carried on.
+    /// After the failure the game does not exit: it shows its lost-connection page, keeps trying and can recover; a player who quits ends it with exit code 0.
     /// </summary>
     public static bool HeartbeatLost(string text)
     {
@@ -129,7 +130,7 @@ static class GameLog
         return timedOut;
     }
 
-    /// <summary>The time a netlog line starts with (<c>HH:mm:ss.fff</c> and a tab); null when it has none.</summary>
+    /// <summary>The time a netlog line starts with (<c>HH:mm:ss.fff</c> and a tab); null when it has none. The times are UTC, without a date (the netlog's file name has the UTC date).</summary>
     static TimeSpan? Time(ReadOnlySpan<char> line) =>
         line.IndexOf('\t') is var tab and > 0 && TimeSpan.TryParseExact(line[..tab], @"hh\:mm\:ss\.fff", CultureInfo.InvariantCulture, out var time) ? time : null;
 
@@ -150,6 +151,7 @@ static class GameLog
     /// The game's connect waited its whole 60 s receive time-out (<c>V1 WAITING: https://&lt;host&gt;/…/connect | 60000 ms elapsed...</c>) and nothing in the netlog shows that the reply was read: the game never left its first state
     /// (<c>CGameStateInit::OnExit()</c>), never parsed the reply (<c>read_from_json:</c>) and sent no other request (a hunt's heartbeat, a tutorial's <c>heartbeatScenario</c> or ping). The server answered 200 or not at all (#1118) and the reply did not get through,
     /// which is what a network that stops large transfers to the CDN does. A connect that took less than the time-out has no such line; one that answered 401 or 500 to 599 at any time is the server's own answer, never a cut.
+    /// Not recognised: a reply cut before that time-out and followed by a quick quit, which leaves no such line.
     /// </summary>
     public static bool ReplyCut(string text)
     {
@@ -211,6 +213,7 @@ static class GameLog
     /// Moves the root's <c>*.netlog</c> files into <see cref="LogsFolder"/>, then deletes all but the newest <see cref="Keep"/> there (by write time). A file that is open (the game still runs, or another copy) or was written within
     /// <see cref="Settled"/> stays for the next pass: the age is read while the file is held, and it is moved still held. Nothing but <c>*.netlog</c> is touched; a <see cref="LogsFolder"/> that is a junction or link is left alone.
     /// A failure is logged, never thrown: it runs on the exit path and at the launcher's start. True: a netlog is still in the root (<see cref="TidyLater"/> looks again).
+    /// The game never deletes them and writes a new one at each start, with session tokens in plain text.
     /// </summary>
     public static bool Tidy(string folder, ILogger? log = null)
     {

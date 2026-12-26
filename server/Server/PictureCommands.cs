@@ -57,6 +57,7 @@ public sealed class PictureCommand(bool writes, PictureCommand.Load load, Func<P
 
     static PictureCommand? Admin(string[] a)
     {
+        // With the server stopped, `revoke --delete` runs alone and posts no Discord alert or evidence line (that Uploads has no Alert): read its output, a missing alert is no proof that nothing failed.
         if (a is ["revoke", .. var revocation])
         {
             if (AdminApi.ParseRevokeArgs(revocation) is not var (target, delete, force, apply, reason)) return null;
@@ -163,7 +164,7 @@ public sealed class PictureCommand(bool writes, PictureCommand.Load load, Func<P
         }
         if (a is ["reject", var r, .. var why] && Id(r)) reason = string.Join(' ', why);
         else if (!(a is ["list"] || (a is ["approve", var n, .. var opt] && opt is [] or ["--keep-handle"] && Id(n)))) return null;
-        // only an approval of a kept zip or a claim writes pictures
+        // writes pictures: an approval of a kept zip or a claim, and every reject but that of a waiting rename
         return Of(a[0] == "approve" && renameOf is null && refusedId is null || a[0] == "reject" && renameOf is null, c =>
         {
             var state = c.State;

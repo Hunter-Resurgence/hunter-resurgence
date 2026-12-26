@@ -120,8 +120,6 @@ public class ServerMissionsServiceTests
         Assert.True((await missions.ActivateAsync(0)).Ok);
         Assert.Equal([("POST", "/account/missions/activate", "mission_id=2", true), ("POST", "/account/missions/activate_all_available", "", true)],
             fake.Seen.Select(s => (s.Method.Method, s.Path, s.Body, s.Ajax)));
-        Assert.True((await missions.ActivateAsync(-1)).Ok);  // the daily streak
-        Assert.Equal(("POST", "/account/missions/daily/activate", "", true), (fake.Seen[2].Method.Method, fake.Seen[2].Path, fake.Seen[2].Body, fake.Seen[2].Ajax));
     }
 
     [Fact]
@@ -145,9 +143,9 @@ public class ServerMissionsServiceTests
         Assert.Equal(["/account/missions?lang=pt-BR", "/account/missions/daily?lang=pt-BR", "/account/missions"], asked);  // no culture: no language, the server answers English
     }
 
-    // made-up: day 2 is today, frozen, and holds the only mission; the other days have none
+    // made-up: day 2 is today and holds the only mission; the other days have none
     const string Daily = """
-        {"today": 2, "ends_in": 4000, "frozen": true,
+        {"today": 2, "ends_in": 4000,
          "days": [{"number": 1, "stars": 1, "gms": 100}, {"number": 2, "stars": 1, "gms": 100}, {"number": 3, "stars": 2, "gms": 500}],
          "missions": [{"title": "", "desc": "", "objectives": [], "reserve": "", "rewards": [], "done": false},
                       {"title": "Test Daily", "desc": "Do it.", "objectives": ["Spot a Test Deer"], "objectives_done": [true], "reserve": "Test Reserve", "rewards": ["100 gm$"], "species": "TEST_DEER", "gender": 1, "giver": "test_giver", "done": true},
@@ -155,14 +153,14 @@ public class ServerMissionsServiceTests
         """;
 
     [Fact]
-    public async Task TheDailyCalendarIsTheServersAndOnlyTodayIsFrozen()
+    public async Task TheDailyCalendarIsTheServers()
     {
         var fake = new Fake(_ => Json(HttpStatusCode.OK, Daily));
         var d = await Make(fake).DailyAsync();
         Assert.Equal(("GET", "/account/missions/daily"), (fake.Seen[0].Method.Method, fake.Seen[0].Path));
-        Assert.Equal((2, 4000, null), (d.Today, d.EndsIn, d.Resume));  // no card in this server's catalogue: none is offered
+        Assert.Equal((2, 4000, null, null), (d.Today, d.EndsIn, d.Resume, d.ResumeUntil));  // no card in this server's catalogue: none is offered
         Assert.Equal([(1, 1, 100), (2, 1, 100), (3, 2, 500)], d.Days.Select(x => (x.Number, x.Stars, x.Gms)));
-        Assert.Equal([("", false, false), ("Test Daily", true, true), ("", false, false)], d.Missions.Select(m => (m.Title, m.Frozen, m.Done)));
+        Assert.Equal([("", false), ("Test Daily", true), ("", false)], d.Missions.Select(m => (m.Title, m.Done)));
         Assert.Equal([(null, false, null), ("TEST_DEER", true, "test_giver"), (null, false, null)], d.Missions.Select(m => (m.Species, m.Female, m.Giver)));
         Assert.Equal(("Do it.", "Test Reserve", "Spot a Test Deer", "100 gm$"), (d.Missions[1].Description, d.Missions[1].Reserve, d.Missions[1].Objectives.Single(), d.Missions[1].Rewards.Single()));
         Assert.Equal([true], d.Missions[1].ObjectivesDone);
@@ -176,17 +174,16 @@ public class ServerMissionsServiceTests
         var d = await Make(new Fake(_ => Json(HttpStatusCode.OK, day9))).DailyAsync();
         Assert.Equal(9, d.Today);
         Assert.Equal([8, 9, 10], d.Days.Select(x => x.Number));
-        Assert.Equal([false, true, false], d.Missions.Select(m => m.Frozen));
         Assert.Equal("Test Daily", d.TodayMission!.Title);
     }
 
     [Fact]
     public async Task AProtectedDayAndTheDateTheProtectionIsReadyAgainAreTheServers()
     {
-        var protectedDay = Daily.Replace("\"number\": 1, \"stars\": 1, \"gms\": 100", "\"number\": 1, \"stars\": 1, \"gms\": 100, \"protected\": true").Replace("\"frozen\"", "\"protection_from\": \"2031-03-25\", \"frozen\"");
+        var protectedDay = Daily.Replace("\"number\": 1, \"stars\": 1, \"gms\": 100", "\"number\": 1, \"stars\": 1, \"gms\": 100, \"protected\": true").Replace("\"ends_in\"", "\"protection_from\": \"2031-03-25\", \"resume_until\": \"2031-03-20\", \"ends_in\"");
         var d = await Make(new Fake(_ => Json(HttpStatusCode.OK, protectedDay))).DailyAsync();
         Assert.Equal([true, false, false], d.Days.Select(x => x.Protected));
-        Assert.Equal(new DateOnly(2031, 3, 25), d.ProtectionFrom);
+        Assert.Equal((new DateOnly(2031, 3, 25), new DateOnly(2031, 3, 20)), (d.ProtectionFrom, d.ResumeUntil));
         Assert.Null((await Make(new Fake(_ => Json(HttpStatusCode.OK, Daily))).DailyAsync()).ProtectionFrom);  // ready
     }
 

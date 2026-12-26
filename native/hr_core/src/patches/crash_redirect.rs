@@ -5,6 +5,7 @@ use crate::patches::host_patch;
 /// The one call that starts the reporter is pointed at a routine in a page of the game's memory: it finds the reporter's DLL, checks four values of its code, points the reports at `https://<key>@<direct host>/34`
 /// (a key of zeros) and changes the text the reporter looks for in the command line to one that never occurs there, then runs the reporter's start unchanged; a failed check returns 0 without starting it, the same as `-nosentry`.
 /// Every launcher-side value is checked before anything is written, the page is read back, and the call is written last (#1122).
+/// An applied patch means only that the call was retargeted: nothing reports a failed check of the routine inside the game, and the only sign is that the game folder gets no `.sentry-native` run folder.
 #[derive(Debug, Clone, Copy)]
 pub struct CrashRedirect {
     /// Offset of the call that starts the reporter (`call [slot]`, six bytes), pointed at the routine.

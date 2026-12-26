@@ -302,7 +302,7 @@ public sealed class GameSettingsModalTests : UiContext
         Assert.Equal(125, (await Services.GetRequiredService<IGameSettingsService>().ReadAsync()).Options.PageSize);
     }
 
-    // #1637: the Vulkan renderer's box is checked by default, explains itself and is saved with the other settings
+    // #1637: the Vulkan renderer's box (checked here: the mock starts with it on) explains itself and is saved with the other settings
     [Fact]
     public async Task TheVulkanRendererBoxIsCheckedByDefaultAndSaved()
     {
