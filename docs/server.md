@@ -511,10 +511,10 @@ Signed-in players also see the figures per UTC day, the last week against the we
 
 - **A hunt across midnight** has its hours split between the two days. A harvest counts on the day of its kill.
 - **Privacy.** A figure built from fewer than 5 different hunters (under the reserve and species asked for) is not sent: the day shows as hidden. The floor counts the day's hunters, not those of each figure, so a day's harvest figures (harvests, their gm$, gm$ per harvest) can come from fewer of them.
-- **A species' hours** of a day are those of the hunters who harvested it that day, on the reserves where they did; its gm$ per hour is over those hours. The page's figures of a species since the server opened add up the same days, so they differ from `GET /stats/hunting`, which counts all of those hunters' hours on the reserves where they ever harvested it.
+- **A species' hours** of a day are those of the hunters who harvested it that day, on the reserves where they did; its gm$ per hour is over those hours. The page's figures of a species since the server opened add up the same days, so they differ from the totals on the public statistics, which count all of those hunters' hours on the reserves where they ever harvested it.
 - **Playtime by hour of the week** covers the last 28 full days, so every weekday counts four times.
 - **Cache.** A day that is over is computed once and kept in memory; today is computed again at most once an hour. A ban or a removed account counts everything again. gm$ paid later for an old harvest (`admin rescore`) shows after the server restarts.
-- **The operator** reads the daily figures without the floor at `GET /admin/hunting/daily`, or writes them to a file for a spreadsheet: `admin hunting daily --csv <file>` (`--help` lists the filters).
+- **The operator** reads the daily figures without the floor through the admin API, or writes them to a file for a spreadsheet: `admin hunting daily --csv <file>` (`--help` lists the filters).
 
 **Markers** are the changes drawn on the timeline so that their effect can be judged. Every bonus period, event and [store sale](#store-sales) of the settings appears by itself. Add one for a change that nothing records, such as a species' payout or behaviour that ships with a deploy:
 
