@@ -232,7 +232,7 @@ It must print six lines, each with the number of findings in that commit: `/lang
 
 When a line is missing, scan that commit by hand, and ask again when the run is green: `gh workflow run codeql.yml --ref main -f sha=$sha`. The results of an older commit then count as the newest of `main` and can reopen or close alerts there, so scan the newest commit afterwards: `gh workflow run codeql.yml --ref main`.
 
-**Rewards changed?** When the deploy alters what a hunt pays, add a stats marker once it is live: `admin stats-marker add <date> <kind> "<title>"`. The kind is `payout` (a species' reward, the base rewards, a new reward source), `behaviour` (spawns, flocks, AI), `missions`, `store` or `other` ([Statistics over time](server.md#statistics-over-time)).
+**Rewards changed?** When the deploy alters what a hunt pays, add an entry to `stats_markers` of `settings.json` once it is live, with `at` the time it went live. The `kind` is `payout` (a species' reward, the base rewards, a new reward source), `behaviour` (spawns, flocks, AI), `missions`, `store` or `other` ([Statistics over time](server.md#statistics-over-time)).
 
 `git log server-1.0.0..main --oneline` lists what the next deploy takes. The run first checks, and fails without rolling anything out, that the tag has that form, that its commit is on `main` (a commit of an unmerged branch is refused), and that the `ci` run of that commit's push to `main` succeeded; a tag pushed while that `ci` still runs waits for it, up to 30 minutes. Deploys run one at a time, in the order the tags were pushed: push one tag at a time. Forks get no secrets. Then the deploy:
 

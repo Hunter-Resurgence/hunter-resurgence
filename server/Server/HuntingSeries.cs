@@ -303,18 +303,17 @@ public sealed partial class State
         return new(DateOf(from), DateOf(to), DateOf(since), days, StatsMarkersIn(from, to, query.Reserve, query.Species));
     }
 
-    /// <summary>The markers of the days <paramref name="from"/> to <paramref name="to"/>, up to now: the operator's (`stats_markers`; with a filter, those for everyone or for that species or reserve),
+    /// <summary>The markers of the days <paramref name="from"/> to <paramref name="to"/>, up to now: the operator's (the settings' `stats_markers`; with a filter, those for everyone or for that species or reserve),
     /// every bonus period and event (`events_log`) and every store sale of the settings that overlaps them.</summary>
     List<StatsMarker> StatsMarkersIn(long from, long to, long? reserve, long? species)
     {
         long start = from * DaySeconds, end = Math.Min((to + 1) * DaySeconds, (long)Clock() + 1);
         if (end <= start) return [];
         static DateTimeOffset At(long unix) => DateTimeOffset.FromUnixTimeSeconds(unix);
-        var markers = new List<StatsMarker>();
+        var markers = new List<StatsMarker>(statsMarkers.Where(m => m.At >= start && m.At < end && (species is null || m.Species is null || m.Species == species) && (reserve is null || m.Reserve is null || m.Reserve == reserve))
+            .Select(m => new StatsMarker(At(m.At), null, m.Kind, m.Title, null, m.Species, m.Reserve, m.Issue, m.Id)));
         using (var con = Store.Open())
         {
-            markers.AddRange(StatsMarkers.Read(con, start, end).Where(m => (species is null || m.Species is null || m.Species == species) && (reserve is null || m.Reserve is null || m.Reserve == reserve))
-                .Select(m => new StatsMarker(At(m.Ts), null, m.Kind, m.Title, null, m.Species, m.Reserve, m.Issue, m.Id)));
             markers.AddRange(con.Rows("SELECT name, start_ts, end_ts, multiplier FROM events_log WHERE end_ts > ? AND start_ts < ?", start, end)
                 .Select(r => new StatsMarker(At((long)r[1]), At((long)r[2]), "bonus", (string)r[0], r[3] as double?)));
         }
@@ -323,12 +322,6 @@ public sealed partial class State
         return [.. markers.OrderBy(m => m.At).ThenBy(m => m.Title, StringComparer.Ordinal)];
     }
 
-    /// <summary>Whether the catalogue knows the id, for what the operator types (`admin stats-marker add`).</summary>
-    public bool CataloguesSpecies(long id) => species.ContainsKey(id);
-
-    /// <summary>As <see cref="CataloguesSpecies"/>, for a reserve.</summary>
-    public bool CataloguesReserve(long id) => reserves.ContainsKey(id);
-
     /// <summary>Base gm$ per hour of the last <see cref="WeekDays"/> full days against the <see cref="WeekDays"/> before, for the server, each reserve and each species, with a line of the last <see cref="LineDays"/> full days;
     /// each species in a reserve over the last week; and each species' figures since the server opened. A row for every reserve and species with hunts or a marker, so ids resolve to names; a figure with fewer than
     /// <see cref="HuntingMinPlayers"/> hunters is null.</summary>
@@ -336,8 +329,8 @@ public sealed partial class State
     {
         var answer = KeptSeries().LastWeek.Value;
         // not part of the kept answer: the species or reserve of a marker set since then resolves to its name at once
-        List<StatsMarkerRow> marked;
-        using (var con = Store.Open()) marked = StatsMarkers.Read(con, 0, (long)Clock() + 1);
+        var now = (long)Clock() + 1;
+        var marked = statsMarkers.Where(m => m.At < now).ToList();
         var reserveRows = WithMarked(answer.Reserves, marked.Select(m => m.Reserve), id => ReserveName(JsonValue.Create(id)));
         var speciesRows = WithMarked(answer.Species, marked.Select(m => m.Species), id => BoardName(JsonValue.Create(id)));
         return reserveRows == answer.Reserves && speciesRows == answer.Species ? answer : answer with { Reserves = reserveRows, Species = speciesRows };

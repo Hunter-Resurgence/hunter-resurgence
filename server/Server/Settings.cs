@@ -102,6 +102,7 @@ public sealed class Settings
         cfg["harvest_gm_bonus"] = ParseHarvestGmBonus(root["harvest_gm_bonus"], at);
         cfg["mission_reward_bonus"] = ParseMissionRewardBonus(root["mission_reward_bonus"], at);  // the same for the rewards of missions (docs/server.md#mission-reward-bonus)
         cfg["store_sales"] = ParseStoreSales(root["store_sales"]);  // the store's sales (docs/server.md#store-sales), read again by State.LoadStoreSales and when the file changes
+        cfg["stats_markers"] = ParseStatsMarkers(root["stats_markers"]);  // the operator's markers of the hunting statistics (docs/server.md#statistics-over-time), read again by State.LoadStatsMarkers and when the file changes
         cfg["referral"] = ParseReferral(root["referral"]);  // the referral codes' rules and rewards (docs/server.md#referrals), read again by State.LoadReferral and when the file changes
         cfg["bug_bounty"] = ParseBugBounty(root["bug_bounty"]);  // the bug bounty's levels, repository, forum, closers and secret (docs/server.md#bug-bounty), read again by State.LoadBugBounty and when the file changes
         cfg["daily_links"] = ParseDailyLinks(root["daily_links"]);  // the operator's links with a daily reward (docs/server.md#daily-links), read again by State.LoadDailyLinks and when the file changes
@@ -397,6 +398,13 @@ public sealed class Settings
     public static JsonNode? ParseBugBounty(JsonNode? node)
     {
         BugBountyConfig.Parse(node);
+        return node?.DeepClone();
+    }
+
+    /// <summary>`stats_markers`: checked as <see cref="StatsMarkerSetting.Parse"/> does (InvalidDataException says what is wrong); returns the setting as it is, absent: null.</summary>
+    public static JsonNode? ParseStatsMarkers(JsonNode? node)
+    {
+        StatsMarkerSetting.Parse(node);
         return node?.DeepClone();
     }
 
