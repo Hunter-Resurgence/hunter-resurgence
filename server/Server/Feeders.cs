@@ -62,6 +62,21 @@ public static class Feeders
 
     /// <summary>Feeders refilled by event 23 before the refill rule existed kept their old fields: for each, the refills newer than its `start_bait_ts` are applied again, in order, at their own times
     /// (a feeder the rule handled has `start_bait_ts` at its last refill, so it is left alone and a second run changes nothing). Runs at every start; `con` is one account's. The number of feeders changed.</summary>
+    /// <summary>The accounts <see cref="Backfill"/> would change, from one query over every account: nearly always none. `con` belongs to no account.</summary>
+    public static List<long> Due(Db con)
+    {
+        var due = new HashSet<long>();
+        // the refills and eaten reports newer than each feeder's last refill; `Refill` decides which of them would change it
+        foreach (var r in con.UncheckedRows("SELECT a.id, e.ts, json_extract(e.body, '$.metadata.bait_amount'), i.metadata FROM accounts a"
+                                            + " CROSS JOIN events e ON e.account_id = a.id AND e.event = 23"
+                                            + " CROSS JOIN items i ON i.account_id = a.id AND i.guid = CAST(json_extract(e.body, '$.item') AS INTEGER)"
+                                            + " WHERE e.body LIKE '%\"bait_amount\"%' AND json_type(e.body, '$.metadata.bait_amount') IN ('integer', 'real')"
+                                            + " AND e.ts >= COALESCE(json_extract(i.metadata, '$.start_bait_ts'), 0) + 1"))
+            if (!due.Contains((long)r[0]) && Refill(JsonNode.Parse((string)r[3])!.AsObject(), Math.Clamp(Convert.ToInt64(r[2]), 0, MaxAmount), Convert.ToDouble(r[1])) is not null)
+                due.Add((long)r[0]);
+        return [.. due];
+    }
+
     public static int Backfill(Db con)
     {
         var changed = 0;

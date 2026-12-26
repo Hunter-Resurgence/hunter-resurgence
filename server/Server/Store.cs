@@ -816,20 +816,22 @@ public sealed class Store
     /// transaction, these are not part of it. Only the server's start runs them (`serve`: `upkeep`); an admin command opens the store without them.
     /// The edges that name the old user id of a restored zip or claim are moved to the account that holds it (a claim or restore made before the edges were resolved left them so); driven by those ids,
     /// not by a scan of the friends table; idempotent. A feeder refilled before the refill rule existed gets its fields from its refill events (<see cref="Feeders.Backfill"/>); it only touches a feeder
-    /// whose last refill is newer than its start time.</summary>
+    /// whose last refill is newer than its start time.
+    /// Both run before the ports open, as a request before them would miss a friend or read a feeder's old fields. Nearly every start has nothing to move, so one query each says what there is
+    /// (a transaction for every restored id and every account was what these cost, #2102): an id no account has that an edge still names, and the accounts with a feeder a refill would change.</summary>
     void Upkeep()
     {
         using var shared = Open();
-        var restored = shared.Rows("SELECT user_id FROM restored_ids UNION SELECT archived_uid FROM claims WHERE state = 'restored'").Select(r => (long)r[0]).ToList();
-        var accounts = shared.Rows("SELECT id FROM accounts").Select(r => (long)r[0]).ToList();
-        foreach (var uid in restored)
+        var moved = shared.UncheckedRows("SELECT uid FROM (SELECT user_id AS uid FROM restored_ids UNION SELECT archived_uid FROM claims WHERE state = 'restored')"
+                                         + " WHERE NOT EXISTS (SELECT 1 FROM accounts WHERE id = uid) AND (EXISTS (SELECT 1 FROM friends WHERE account_id = uid) OR EXISTS (SELECT 1 FROM friends WHERE other_id = uid))");
+        foreach (var uid in moved)
         {
             using var con = Open();
             con.Begin();
-            ReconnectFriends(con, uid);
+            ReconnectFriends(con, (long)uid[0]);
             con.Commit();
         }
-        foreach (var id in accounts)
+        foreach (var id in Feeders.Due(shared))
         {
             using var con = Open(id);
             con.Begin();
@@ -2510,9 +2512,13 @@ public sealed class Store
         var cutoff = now - (IpDays - 1) * 86400L;
         con.Exec($"DELETE FROM account_ips WHERE last_ts < ? AND NOT {KeptForBan} AND NOT {KeptForHold}", cutoff);
         con.Exec($"DELETE FROM account_ips WHERE account_id < 0 AND NOT {KeptForBan}");  // what a deleted account's ban kept goes at the first purge after the ban ends, young or old
-        // ponytail: one statement over every account (Db refuses that for a per-player table, `Unchecked` does not look): it only blanks a column, and it is cheaper than a call per account
+        // ponytail: statements over every account (Db refuses that for a per-player table, `Unchecked` does not look): they only blank a column, and they are cheaper than a call per account
         // ponytail: the purge runs once a day, so the cutoff is a day short of the promise: an address is at most IpDays old when it goes. Run it more often (and cut at IpDays) if a day's slack ever matters
-        return con.Unchecked($"UPDATE expeditions SET ip = NULL WHERE ip IS NOT NULL AND start_ts < {cutoff} AND account_id NOT IN ({KeptAddresses})");  // the cutoff is a number, formatted in
+        // No index names the hunts that still have an address, so they are all read: without the write lock, which this would otherwise hold for seconds while players' writes wait (it runs beside them).
+        // The update reads each found row again by its id, with every condition: an account may be banned, or a hunt's id used again, meanwhile.
+        var due = $"ip IS NOT NULL AND start_ts < {cutoff} AND account_id NOT IN ({KeptAddresses})";  // the cutoff is a number, formatted in
+        var ids = con.UncheckedRows($"SELECT id FROM expeditions WHERE {due}");
+        return ids.Count == 0 ? 0 : con.Unchecked($"UPDATE expeditions SET ip = NULL WHERE id IN ({string.Join(',', ids.Select(r => (long)r[0]))}) AND {due}");
     }
 
     /// <summary>The addresses stored for the account (<see cref="IpBans.Seen"/>): address, first and last seen, newest first.</summary>

@@ -256,12 +256,19 @@ public class FeederTests : StateTestBase
         using (var con = state.Store.Open(ME))
             foreach (var (at, amount) in new[] { (Start, 30), (Start + 60, 40), (Start + 120, 50) })  // the game's three refills, which the server stored as `bait_amount` alone
                 con.Exec("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 23, ?, ?)", """{"event": 23, "item": "300", "metadata": {"bait_amount": """ + amount + "}}", (double)at + 0.5);
+        List<long> Due()
+        {
+            using var con = state.Store.Open();
+            return Feeders.Due(con);
+        }
+        Assert.Equal([ME], Due());  // the start's one query over every account names it
         for (var run = 0; run < 2; run++)  // the second start changes nothing
         {
             var restarted = Open(Start + 4 * Hour);
             var md = Items(restarted)["300"]!["metadata"]!;
             Eq("""["Active", 49, 100, 0]""", Shown(md));  // warm-up from the first add, bait from the last
             Eq($"[{Start}, {Start + 120}, 50, 100]", T(md["delay_start_ts"], md["start_bait_ts"], md["bait_amount_org"], md["bait_attractiveness_org"]));
+            Assert.Empty(Due());
         }
     }
 
@@ -270,6 +277,10 @@ public class FeederTests : StateTestBase
     {
         Place(O(Broken));
         Hb(O("""{"event": 23, "item": "300", "metadata": {"bait_amount": 50}}"""));
+        using (var con = state.Store.Open(ME))  // bait eaten later: a lower amount, which the rule leaves alone
+            con.Exec("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 23, ?, ?)", """{"event": 23, "item": "300", "metadata": {"bait_amount": 10}}""", (double)Start + 600);
+        using (var all = state.Store.Open())
+            Assert.Empty(Feeders.Due(all));  // nearly every start: no account to open a transaction for
         var before = Meta().ToJsonString();
         var restarted = Open(Start);
         Assert.Equal(before, Items(restarted)["300"]!["metadata"]!.ToJsonString());

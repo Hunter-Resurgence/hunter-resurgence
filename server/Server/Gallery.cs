@@ -44,28 +44,25 @@ public sealed partial class State
     /// only a row with an old name does. A picture is copied to its new name before the old one is deleted, so a stop in between leaves both and the next start finishes.</summary>
     public void MigratePhotoNames()
     {
-        List<long> accounts;
+        // one query over every account's rows, as nearly none has an old name (a query of each account was nearly all this cost at a start); `OldPhotoName` decides
+        List<(long Account, long Id, string File)> rows;
         using (var all = Store.Open())
-            accounts = [.. all.Rows("SELECT id FROM accounts").Select(r => (long)r[0])];
-        foreach (var account in accounts)
+            rows = [.. all.UncheckedRows("SELECT account_id, id, file FROM photos WHERE file GLOB '[0-9]*-[0-9]*.jpg' AND file NOT GLOB '*-*-*'").Select(r => ((long)r[0], (long)r[1], (string)r[2]))];
+        foreach (var (account, id, old) in rows)
         {
+            if (OldPhotoName.Match(old) is not { Success: true } m)
+                continue;
             using var con = Con(account);
-            foreach (var r in con.Rows("SELECT id, file FROM photos WHERE account_id = $a AND file IS NOT NULL").ToList())
+            var name = PhotoName(account, id, m.Groups[1].Value);
+            lock (PhotoLock(account))
             {
-                var old = (string)r[1];
-                if (OldPhotoName.Match(old) is not { Success: true } m)
-                    continue;
-                var name = PhotoName(account, (long)r[0], m.Groups[1].Value);
-                lock (PhotoLock(account))
-                {
-                    foreach (var (from, to) in new[] { (old, name), (ThumbName(old), ThumbName(name)) })
-                        if (Photos.Read(account, from) is { } bytes)
-                        {
-                            Photos.Write(account, to, bytes);
-                            Photos.Delete(account, from);
-                        }
-                    con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", name, (long)r[0]);
-                }
+                foreach (var (from, to) in new[] { (old, name), (ThumbName(old), ThumbName(name)) })
+                    if (Photos.Read(account, from) is { } bytes)
+                    {
+                        Photos.Write(account, to, bytes);
+                        Photos.Delete(account, from);
+                    }
+                con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", name, id);
             }
         }
     }
