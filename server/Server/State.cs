@@ -107,6 +107,32 @@ public sealed partial class State
 
     /// <summary>The next id of a table keyed (account_id, id): ids are per account, and restored rows keep the zip's.
     /// Call inside a transaction.</summary>
+    /// <summary>The longest a hunting tower takes to build or to come down, in real seconds. It must equal the build time of the tower in the signed content: the game sends the end it computed from that value, and content
+    /// from before the change sends 24 hours.</summary>
+    const long TowerSeconds = 4 * 60 * 60;
+
+    /// <summary>The deployable hunting towers (`DEPLOYABLE_HUNTING_TOWER_01` and `_02`).</summary>
+    static readonly long[] TowerItems = [357, 526];
+
+    /// <summary>A start's pass: a stored tower that is building (`is_constructing` 1) or coming down (-1) and ends more than <see cref="TowerSeconds"/> from now ends then instead. Reports are cut to the same length, so only towers
+    /// stored before that change; no end ever moves later.</summary>
+    void ShortenTowerTimes()
+    {
+        var latest = (long)Clock() + TowerSeconds;
+        var sql = $"""
+            UPDATE items SET metadata = json_set(metadata, '$.deployable_timestamp', ?1)
+            WHERE account_id = $a AND item_id IN ({string.Join(", ", TowerItems)}) AND json_extract(metadata, '$.is_constructing') IN (1, -1) AND json_extract(metadata, '$.deployable_timestamp') > ?1
+            """;
+        var shortened = 0;
+        foreach (var id in Store.AccountIds())
+        {
+            using var con = Store.Open(id);
+            shortened += con.Exec(sql, latest);
+        }
+        if (shortened > 0)
+            Console.WriteLine($"hunting towers: {shortened} end time(s) shortened");
+    }
+
     static long NextId(Db con, string table, string column) =>
         (long)con.Scalar($"SELECT COALESCE(MAX({column}), 0) + 1 FROM {table} WHERE account_id = $a")!;
 
@@ -330,7 +356,22 @@ public sealed partial class State
             }
             else if (Is(e["event"], 23) && Py.IsDigit(Py.Str(G(e, "item", ""))) && e["metadata"] is JsonObject metadata)
             {
-                var dog = con.Rows("SELECT item_id, json_extract(metadata, '$.experience') FROM items WHERE account_id = $a AND guid = ?", long.Parse(Py.Str(e["item"]))).FirstOrDefault();
+                var dog = con.Rows("SELECT item_id, json_extract(metadata, '$.experience'), json_extract(metadata, '$.is_constructing'), json_extract(metadata, '$.deployable_timestamp') FROM items WHERE account_id = $a AND guid = ?",
+                                   long.Parse(Py.Str(e["item"]))).FirstOrDefault();
+                if (dog is not null && TowerItems.Contains(Convert.ToInt64(dog[0]))
+                    && metadata["is_constructing"] is { } constructing && Py.IsNum(constructing) && Py.L(constructing) is 1 or -1
+                    && metadata["deployable_timestamp"] is { } end && Py.IsNum(end))
+                {
+                    var latest = (long)now + TowerSeconds;
+                    // the same report again (its answer was lost, #2375) must not move the running end later
+                    if (dog[2] is long state && state == Py.L(constructing) && dog[3] is long stored && stored > now)
+                        latest = Math.Min(latest, stored);
+                    if (Py.D(end) > latest)
+                    {
+                        metadata = metadata.DeepClone().AsObject();
+                        metadata["deployable_timestamp"] = latest;
+                    }
+                }
                 if (dog is not null && isDog(Convert.ToInt64(dog[0])) && metadata.ContainsKey("experience"))
                 {
                     metadata = metadata.DeepClone().AsObject();
@@ -1485,6 +1526,8 @@ public sealed partial class State
             AddMissingAddonSkills();
         if (upkeep)
             MarkHardDaysPaidByHand();
+        if (upkeep)
+            ShortenTowerTimes();
         // `recount` false (the serving start, which runs it after it listens, or not at all while nothing it reads changed: <see cref="StartPasses"/>): the hunterscores are left as stored
         if (upkeep && recount)
             RecountHunterscores();
