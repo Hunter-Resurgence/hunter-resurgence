@@ -1342,6 +1342,77 @@ public class DailyMissionTests : StateTestBase
         Assert.Equal("2031-03-30", (string)state.WebDaily(ME)!["protection_from"]!);
     }
 
+    /// <summary>A row as a server before #2521 froze it, the broken streak `larger` days long.</summary>
+    void Frozen(int larger)
+    {
+        using var con = state.Store.Open(ME);
+        con.Exec("INSERT INTO daily_missions (account_id, body) VALUES ($a, ?1) ON CONFLICT (account_id) DO UPDATE SET body = ?1",
+                 """{"frozen": true, "day": 0, "date": "2031-02-01", "done": false, "objectives": [], "has_broken": true, "larger": LENGTH, "days": {}}""".Replace("LENGTH", larger.ToString()));
+    }
+
+    [Fact]
+    public void TestAResumeAfterTodaysMissionWasDoneKeepsItShownAsItWasPaid()
+    {
+        BreakAfterThreeDays(1);
+        var gm = Gm();
+        Hb(Easy());  // the new streak's first day: easy, 100 gm$
+        Assert.True(state.DailyResume(ME));  // streak day 4, a medium one of 500 gm$
+        var today = TodayOf(Calendar());
+        Eq("""[4, "EASY", 100]""", T(today["day_number"], today["difficulty"]!["alias"], today["rewards"]![0]!["amount"]));
+        Assert.Equal(gm + 100, Gm());
+        On(D0.AddDays(6));
+        Eq("""[5, "EASY"]""", T(TodayOf(Calendar())["day_number"], TodayOf(Calendar())["difficulty"]!["alias"]));  // the count goes on from the 4th day
+    }
+
+    [Fact]
+    public void TestADayShieldedInTheBrokenStreakKeepsItsShieldWhenResumed()
+    {
+        state.DailyActivate(ME);
+        Hb(Easy());  // D0
+        On(D0.AddDays(2));  // D1 was missed: protected
+        Hb(Easy());
+        On(D0.AddDays(5));  // two dates missed: broken
+        Calendar();
+        Assert.True(state.GrantItems(ME, 1051, 1));
+        Assert.True(state.DailyResume(ME));
+        Eq("""[4, "-, P, -, -, -, -, -"]""", T(TodayOf(Calendar())["day_number"], Flags(Calendar())));
+    }
+
+    [Fact]
+    public void TestAResumeJudgesTheRunningHuntOnTheMissionItsEventsWereMadeOn()
+    {
+        state.DailyActivate(ME);
+        state.ConnectReply(ME);
+        Hb(Easy());  // a running hunt with a spot of today; then the row as if an older server had it frozen all along
+        Frozen(3);
+        Assert.True(state.GrantItems(ME, 1051, 1));
+        var gm = Gm();
+        Assert.True(state.DailyResume(ME));  // the first contact: the hunt's events count for the new streak's mission, then the streak day moves
+        Assert.Equal(gm + 100, Gm());
+        Eq("""[4, "EASY"]""", T(TodayOf(Calendar())["day_number"], TodayOf(Calendar())["difficulty"]!["alias"]));
+    }
+
+    [Fact]
+    public void TestAResumeToACountedMissionShowsWhatWasTrackedToday()
+    {
+        Frozen(15);
+        Assert.True(state.GrantItems(ME, 1051, 1));
+        Hb(Spawn(1, 0), Track());  // the new streak's first day: a deer's track counts for nothing there
+        Assert.True(state.DailyResume(ME));  // streak day 16: two tracks of a deer
+        var counts = state.WebDaily(ME)!["missions"]!.AsArray()[(16 - 1) % 7]!["objective_counts"]!.AsArray();
+        Eq("[1, 2]", T(counts[0]!["count"], counts[0]!["target"]));
+    }
+
+    [Fact]
+    public void TestABrokenStreakOfNoDaysIsNotKeptAndNoCardIsUsedOnIt()
+    {
+        Frozen(0);
+        Assert.True(state.GrantItems(ME, 1051, 1));
+        Assert.False(state.DailyResume(ME));
+        Assert.Null(state.WebDaily(ME)!["resume_until"]);
+        Assert.Equal(1, Cards());
+    }
+
     [Theory]
     [InlineData(2, 3, "2031-03-28")]  // the new streak was shorter: the old one stays, with its own dates
     [InlineData(3, 3, "2031-04-02")]  // as long: the newer one

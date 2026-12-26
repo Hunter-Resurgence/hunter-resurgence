@@ -676,7 +676,7 @@
   <data name="Mis.Rewards" xml:space="preserve"><value>Palkinnot</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Suoritettu</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Aktiivinen</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Jatkaa viimeksi katkennutta putkeasi.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Jatkaa katkennutta putkeasi.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Sinulla on: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Ei jatkettavaa</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>AKTIVOI</value></data>

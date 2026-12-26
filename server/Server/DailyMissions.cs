@@ -257,17 +257,24 @@ public sealed partial class State
         if (dailies.Count == 0 || con.Scalar("SELECT body FROM daily_missions WHERE account_id = $a") is not string text)
             return;
         var s = Parse(text).AsObject();
+        if (Recount(con, s))
+            SaveDaily(con, s);
+    }
+
+    /// <summary>The counts of the row's mission taken from the day's stored events; true when the row changed (not saved here).</summary>
+    bool Recount(Db con, JsonObject s)
+    {
         // a row with `since` has its day judged, and counted, at its next event (<see cref="DailyJudge"/>)
         if (Py.Truthy(s["frozen"]) || Py.Truthy(s["done"]) || s["since"] is not null || MissionOf(s) is not { } d || !d.Def.Objectives.Any(o => CountOf(o.Rule) is not null))
-            return;
+            return false;
         var from = Math.Max(DayStartEvent(con, s), s["from"] is { } first ? Py.L(first) : 0);
         var (begun, hunt) = (BeginOf(s), LatestHunt(con));
         var seen = RecordedOf(con, from, spots: true).Where(e => e.Ts >= begun && e.Ts < begun + 86400).ToList();
         var counts = CountsFrom(d.Def, Ids(s["objectives"]).ToList(), from, hunt, kind => Enumerable.Reverse(seen).Where(e => e.Kind == kind));
         if (Py.Dumps(counts) == Py.Dumps(DailyCounts(s)))
-            return;
+            return false;
         SetDailyCounts(s, counts);
-        SaveDaily(con, s);
+        return true;
     }
 
     /// <summary>The last event stored before the row's day began (0 before any).</summary>
@@ -359,13 +366,16 @@ public sealed partial class State
     void KeepBroken(JsonObject s, DateOnly today)
     {
         var length = Py.L(s["larger"]);
-        if (s["resume"] is JsonObject old && Py.L(old["larger"]) > length)
+        if (length <= 0 || s["resume"] is JsonObject old && Py.L(old["larger"]) > length)  // a row from before #1518 can hold a broken streak of no days
             return;
-        s["resume"] = new JsonObject
+        var kept = new JsonObject
         {
             ["larger"] = length, ["hard"] = facts.Special is { } special ? HardDone(s, length, special.Difficulty) : 0,
             ["until"] = today.AddDays(ResumeDays - 1).ToString(DateFormat),
         };
+        if (s["protected_day"] is { } shielded && Py.IsNum(shielded) && Py.L(shielded) < length)
+            kept["protected_day"] = shielded.DeepClone();
+        s["resume"] = kept;
     }
 
     /// <summary>A new streak at its first day, today, with no protected day (the date of the last one stays for the 14 days): the mission it shows stays.</summary>
@@ -438,12 +448,17 @@ public sealed partial class State
             s["day"] = day;
             if (s["protected_day"] is { } shielded)
                 s["protected_day"] = Py.L(shielded) + length;
+            else if (kept["protected_day"] is { } before)
+                s["protected_day"] = before.DeepClone();
+            if (done)  // what today's mission was paid as: today's card shows that, not the resumed day's difficulty and gm$ (<see cref="Calendar"/>)
+                s["paid"] = new JsonObject { ["date"] = s["date"]!.DeepClone(), ["day"] = ran };
             // another difficulty is another mission; a day already done keeps the one it was done on
             if (!done && MissionOf(s)?.Template.Difficulty != DifficultyAt(day).Id)
             {
                 s["mission"] = DailyOf(con, DayOf(now), DayOf(now), DifficultyAt(day).Id)?.Template.Id;
                 s["objectives"] = new JsonArray();
                 s.Remove("counts");
+                Recount(con, s);  // what was tracked today counts for the new mission too
             }
             ResumeHardCount(con, s, Py.L(kept["hard"]), ran + (done ? 1 : 0), Pending(con));
             SaveDaily(con, s);
@@ -499,13 +514,16 @@ public sealed partial class State
         var day = Py.L(s["day"]);
         var finished = Ids(s["objectives"]);
         var protectedDay = s["protected_day"] is { } shielded && Py.IsNum(shielded) ? Py.L(shielded) : -1;
+        // a day done before a Resume Streak moved the streak day shows what it was paid as
+        var paidAs = Py.Truthy(s["done"]) && s["paid"] is JsonObject paid && Py.Str(paid["date"]) == Py.Str(s["date"]) ? Py.L(paid["day"]) : day;
         var calendar = new JsonArray();
         for (var number = 1; number <= CalendarDays; number++)
         {
             var index = day - day % CalendarDays + number - 1;
-            var difficulty = DifficultyAt(index);
+            var pays = index == day ? paidAs : index;
+            var difficulty = DifficultyAt(pays);
             // what a mission bonus makes of it, shown as it is paid: for today (not done yet) by the bonus running now, for a day to come by the one running when that UTC day starts; a day that is past, or done today, was paid at its time
-            var (reward, mark) = index > day ? Boosted(DailyReward(index), BeginOf(s) + (index - day) * 86400.0, Pays.Daily) : index == day && !Py.Truthy(s["done"]) ? Boosted(DailyReward(index), now, Pays.Daily) : (DailyReward(index), "");
+            var (reward, mark) = index > day ? Boosted(DailyReward(index), BeginOf(s) + (index - day) * 86400.0, Pays.Daily) : index == day && !Py.Truthy(s["done"]) ? Boosted(DailyReward(index), now, Pays.Daily) : (DailyReward(pays), "");
             var entry = new JsonObject
             {
                 ["day_number"] = index + 1, ["today"] = index == day, ["protected"] = index == protectedDay, ["date"] = null, ["species"] = null, ["image"] = null,

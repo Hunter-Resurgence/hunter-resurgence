@@ -676,7 +676,7 @@
   <data name="Mis.Rewards" xml:space="preserve"><value>Belöningar</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Avklarat</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Aktiv</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Fortsätter din senast brutna svit.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Fortsätter din brutna svit.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Du har: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Inget att återuppta</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>AKTIVERA</value></data>

@@ -676,7 +676,7 @@
   <data name="Mis.Rewards" xml:space="preserve"><value>Ödüller</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Tamamlandı</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Etkin</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Son bozulan serinizi devam ettirir.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Bozulan serinizi devam ettirir.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Sahip olduğunuz: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Sürdürülecek bir şey yok</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>ETKİNLEŞTİR</value></data>

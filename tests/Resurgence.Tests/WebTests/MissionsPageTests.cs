@@ -388,7 +388,7 @@ public sealed class DailyMissionsPageTests : UiContext
     {
         var cut = Open(live: true, broken: false, cards: 1);
 
-        Assert.Equal(("Continues your last broken streak.", "You own: 1", "Nothing to resume"), (cut.Find(".resume .what").TextContent, cut.Find(".resume .owned").TextContent, cut.Find(".resume .nothing").TextContent));
+        Assert.Equal(("Continues your broken streak.", "You own: 1", "Nothing to resume"), (cut.Find(".resume .what").TextContent, cut.Find(".resume .owned").TextContent, cut.Find(".resume .nothing").TextContent));
         Assert.Empty(cut.FindAll("#buy-resume-streak, #bottom-block-resume-streak"));
     }
 
