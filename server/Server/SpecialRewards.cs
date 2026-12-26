@@ -61,7 +61,25 @@ public sealed partial class State
             return;
         var step = HardDone(s, day, special.Difficulty) + 1;
         s["hard"] = step;
-        if (step <= HardPaid(s))
+        PayStep(con, s, step, now);
+    }
+
+    /// <summary>A resumed streak's count of Hard missions: the broken one's `before` and the ones the running streak did in its `ran` days. A step the two reach together and no streak was rewarded for is paid now.
+    /// (With the shipped cycle a streak has no Hard day within the days a broken one stays resumable.) Call inside the transaction that saves the row.</summary>
+    void ResumeHardCount(Db con, JsonObject s, long before, long ran, Action<JsonObject> now)
+    {
+        if (facts.Special is not { } special)
+            return;
+        var added = HardDone(s, ran, special.Difficulty);
+        s["hard"] = before + added;
+        for (var step = before + 1; step <= before + added; step++)
+            PayStep(con, s, step, now);
+    }
+
+    /// <summary>The reward of the streak's `step`-th Hard mission, unless a step as high was rewarded before.</summary>
+    void PayStep(Db con, JsonObject s, long step, Action<JsonObject> now)
+    {
+        if (facts.Special is not { } special || step <= HardPaid(s))
             return;
         Func<string?, string> name;
         if (special.Steps.GetValueOrDefault(step) is { Trophy: { } trophy })
@@ -106,10 +124,10 @@ public sealed partial class State
 
     static long HardPaid(JsonObject s) => Py.IsNum(s["hard_paid"]) ? Py.L(s["hard_paid"]) : 0;
 
-    /// <summary>The website's line for the next step that pays (above the streak's count and every step rewarded before) and the Hard missions left to it; null when the streak is frozen (ACTIVATE starts the count again) or none is left.</summary>
+    /// <summary>The website's line for the next step that pays (above the streak's count and every step rewarded before) and the Hard missions left to it; null when none is left.</summary>
     string? NextSpecialReward(JsonObject s, string? lang)
     {
-        if (facts.Special is not { } special || Py.Truthy(s["frozen"]))
+        if (facts.Special is not { } special)
             return null;
         var done = HardDone(s, Py.L(s["day"]) + (Py.Truthy(s["done"]) ? 1 : 0), special.Difficulty);
         for (var step = Math.Max(done, HardPaid(s)) + 1; step <= special.Steps.Keys.Max(); step++)

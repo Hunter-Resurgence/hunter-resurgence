@@ -461,11 +461,11 @@ A community server gives each player one mission a day (facts file, `daily_missi
 
 <a id="event-dailies"></a>**Event templates.** While a seasonal event runs (on whole UTC days), its templates replace the year-round ones for every player, also those who switched events off. A template with `needs_content` is offered only to an account that plays events and whose newest launch reported the event's content. Completing enough event days earns the event's daily trophy.
 
-<a id="the-streak"></a>**The streak** starts by itself at the first read. A day ending without its mission done, or a date skipped, breaks a streak of at least one day, and the account waits until the player resumes it or starts a new one (ACTIVATE).
+<a id="the-streak"></a>**The streak** starts by itself at the first read. A day ending without its mission done, or a date skipped, breaks a streak of at least one day, and a new one starts by itself.
 
 <a id="streak-protection"></a>**Streak protection.** One missed date is free when no day was protected in the 14 days before. The protected day pays nothing and counts for no statistic.
 
-<a id="resume-streak"></a>**Resume Streak** (store item 1051) puts a broken streak back at the day after the last one reached; without a broken streak nothing is used.
+<a id="resume-streak"></a>**Resume Streak** (store item 1051) brings a broken streak back for 14 days from the day the new one starts, with the new one's days added; without one to bring back, nothing is used. Of two broken streaks the longer is kept.
 
 <a id="special-rewards"></a>**Special rewards** (`daily_missions.special_rewards`) pay items, trophies or em$ for the Hard missions of a streak, once above the best earlier streak.
 

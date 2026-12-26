@@ -105,32 +105,17 @@ public class EventDailyTests : StateTestBase
     }
 
     [Fact]
-    public void TestAnEventTemplateIsNotKeptPastTheEventByAnAccountFrozenOnIt()
+    public void TestAnEventTemplateIsNotKeptPastTheEventByAStreakThatBreaks()
     {
         New(FactsOf(Full, EventEasy));  // the event's template is the only easy one
         var march = (int d) => new DateOnly(2031, 3, d);
         At(march(16), 50000);
         Assert.Equal(15, (long)Today()["mission"]!["id"]!);
         Hb(Easy());
-        At(march(19), 43200);  // two dates missed: the streak breaks and the account waits, showing the mission of the day
-        var frozen = Reply(state.DailyCalendarReply(ME)!);
-        Assert.Equal((1, 15), ((int)frozen["is_frozen"]!, (int)(long)TodayOf(frozen)["mission"]!["id"]!));
+        At(march(19), 43200);  // two dates missed: the streak breaks and a new one shows the mission of the day
+        Assert.Equal(15, (long)Today()["mission"]!["id"]!);
         At(march(27), 43200);  // the event is over: no easy template is left, so none is shown
         Assert.Null(Today()["mission"]);
-    }
-
-    [Fact]
-    public void TestAnAccountFrozenOnAYearRoundMissionBeforeTheEventGetsTheEventsOneAfterActivatingOnAnEventDay()
-    {
-        New(FactsOf(Full, Global + EventEasy));
-        Assert.Equal(0, DoDay(new DateOnly(2031, 3, 10), 43200));  // a year-round day done: a streak to break
-        At(new DateOnly(2031, 3, 13), 43200);  // two dates missed before the event: the account waits on a year-round mission
-        var frozen = Reply(state.DailyCalendarReply(ME)!);
-        Assert.Equal((1, true), ((int)frozen["is_frozen"]!, (long)TodayOf(frozen)["mission"]!["id"]! is 11 or 12));
-        At(new DateOnly(2031, 3, 17), 43200);  // the event runs now
-        Assert.Equal(1, (int)Reply(state.DailyCalendarReply(ME)!)["is_frozen"]!);
-        state.DailyActivate(ME);
-        Assert.Equal(15, (long)Today()["mission"]!["id"]!);
     }
 
     static JsonNode TodayOf(JsonNode calendar) => calendar["calendar"]!.AsArray().Single(e => (bool)e!["today"]!)!;

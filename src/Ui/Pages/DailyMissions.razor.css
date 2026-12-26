@@ -30,8 +30,7 @@
 .box { display: inline-block; width: 9px; height: 9px; margin: 0 4px 0 2px; border: 1px solid #ccc; border-radius: var(--r-1); }
 .box.ticked { box-sizing: border-box; width: 14px; height: 14px; margin: 0 4px 0 2px; font-size: 12px; line-height: 12px; text-align: center; color: #fff; vertical-align: -1px; }
 .indent { margin: 0 0 30px 15px; }
-.broken { margin: 0 0 10px; font-size: 14px; line-height: 20px; color: var(--accent-text); }
-#activate-dm { padding: 6px 12px; font-size: 14px; line-height: 20px; }
+.streak-note { margin: 10px 0 0; font-size: 14px; line-height: 20px; color: var(--accent-text); }
 .ribbon { position: absolute; right: -52px; top: 28px; z-index: 1; width: 220px; padding: 4px 0; transform: rotate(45deg); background: #aaa; font-size: 24px; line-height: 40px; text-align: center; color: #fff; } /* above the species picture, which comes later and is also positioned */
 .ribbon.on { background: #4f9a1e; }
 .ribbon.done { background: #f9370d; } /* the original's Completed colour; Inactive stays grey */
@@ -68,5 +67,4 @@
     .web .who { flex-direction: column; align-items: center; }
     .web .who > div { align-self: stretch; }
     .web .detail ol, .web .detail ul { padding-inline-start: 22px; }
-    .web #activate-dm { min-height: 44px; }
 }

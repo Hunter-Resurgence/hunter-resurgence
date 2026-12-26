@@ -22,13 +22,12 @@ public sealed record RegularMissions(IReadOnlyList<Mission> Missions, IReadOnlyL
 /// <param name="Protected">The streak's protection carried this day over: it was missed, pays nothing and is not counted.</param>
 public sealed record DailyDay(int Number, int Stars, int Gms, bool Protected = false);
 
-/// <param name="Frozen">The streak is broken: the mission is inactive until the player activates it.</param>
 /// <param name="Done">Every objective of the day is finished.</param>
 /// <param name="Species">The species define of the mission (RUSA_DEER); null when it names none: no picture.</param>
 /// <param name="Female">The mission's gender picks the female picture of the species.</param>
 /// <param name="Giver">The alias of the character who gives the mission, in lower case (vera_herzschlag); null when it has none: no portrait.</param>
 /// <param name="ObjectiveCounts">One entry per objective, null for one that counts nothing; null as a whole when no open objective of the mission is counted.</param>
-public sealed record DailyMission(string Title, string Description, IReadOnlyList<string> Objectives, string Reserve, IReadOnlyList<string> Rewards, bool Frozen, bool Done = false, string? Species = null, bool Female = false, string? Giver = null, IReadOnlyList<bool>? ObjectivesDone = null, IReadOnlyList<ObjectiveCount?>? ObjectiveCounts = null);
+public sealed record DailyMission(string Title, string Description, IReadOnlyList<string> Objectives, string Reserve, IReadOnlyList<string> Rewards, bool Done = false, string? Species = null, bool Female = false, string? Giver = null, IReadOnlyList<bool>? ObjectivesDone = null, IReadOnlyList<ObjectiveCount?>? ObjectiveCounts = null);
 
 /// <summary>The item that continues a broken streak and how many of it the player owns.</summary>
 public sealed record ResumeItem(int Id, string Name, int Owned);
@@ -36,10 +35,10 @@ public sealed record ResumeItem(int Id, string Name, int Owned);
 /// <param name="Today">The streak day of today: the <see cref="DailyDay.Number"/> of one of the seven days.</param>
 /// <param name="Missions">The mission of each day, in the order of <paramref name="Days"/>.</param>
 /// <param name="EndsIn">Seconds until the day ends; the page is read again at 0.</param>
-/// <param name="Resume">Null when the player has no resume item to offer (the frozen streak then shows only ACTIVATE).</param>
-/// <param name="Broken">The frozen streak was broken (a new player's was never started): the page says so.</param>
+/// <param name="Resume">Null when the player has no resume item to offer.</param>
+/// <param name="ResumeUntil">A broken streak can be resumed up to and including this date (UTC) while a new one runs; null when there is none.</param>
 /// <param name="ProtectionFrom">The date the streak's protection is ready again; null while it is ready.</param>
-public sealed record DailyCalendar(int Today, IReadOnlyList<DailyDay> Days, IReadOnlyList<DailyMission> Missions, int EndsIn, ResumeItem? Resume, bool Broken = true, DateOnly? ProtectionFrom = null)
+public sealed record DailyCalendar(int Today, IReadOnlyList<DailyDay> Days, IReadOnlyList<DailyMission> Missions, int EndsIn, ResumeItem? Resume, DateOnly? ResumeUntil = null, DateOnly? ProtectionFrom = null)
 {
     /// <summary>The mission of the day numbered <see cref="Today"/>; null when the calendar has none.</summary>
     public DailyMission? TodayMission
@@ -58,7 +57,7 @@ public interface IMissionsService
     Task<IReadOnlyList<Mission>> ActiveAsync();
     Task<DailyCalendar> DailyAsync();
     Task<RegularMissions> RegularAsync();
-    /// <summary>Activates the mission, every available mission (id 0), or the frozen daily streak (id -1). Fake in the mock.</summary>
+    /// <summary>Activates the mission, or every available mission (id 0). Fake in the mock.</summary>
     Task<Result> ActivateAsync(int id);
     Task<Result> SetFavouriteAsync(int pack, bool favourite);
     /// <param name="setting">auto or onlyfavourite</param>

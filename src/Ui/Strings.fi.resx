@@ -674,15 +674,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>Sinun on suoritettava seuraavat tehtävät avataksesi tehtävän {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Alueet</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Palkinnot</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Passiivinen</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Suoritettu</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Aktiivinen</value></data>
   <data name="Mis.ResumeWhat" xml:space="preserve"><value>Jatkaa viimeksi katkennutta putkeasi.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Sinulla on: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Ei jatkettavaa</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>AKTIVOI</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Putkesi on katkennut. Aloita uusi painamalla AKTIVOI tai jatka edellistä putkeasi valitsemalla OSTA tai KÄYTÄ (”Jatka putkea”).</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Päivittäistehtävät pysyvät passiivisina, kunnes päätät aktivoida tai jatkaa putkea.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Putkesi katkesi, ja uusi on jo käynnissä. Voit jatkaa vanhaa päivän {0} loppuun asti (UTC).</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Aktivointi valmis!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Nauti palvelustasi!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Aktivoi kaikki</value></data>
@@ -1481,7 +1479,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Joka päivä jokainen pelaaja saa uuden päivittäistehtävän suoritettavaksi. Eri pelaajat saavat eri päivittäistehtäviä.</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Päivittäistehtävän suorittaminen kasvattaa päivittäistehtäväputkeasi yhdellä. {0}Putki{1} tarkoittaa peräkkäin suoritettujen päivittäistehtävien sarjaa.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Päivittäistehtävän ohittaminen tai suorittamatta jättäminen ”katkaisee putkesi” ja palauttaa sinut päivään yksi.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Jos katkaiset putkesi, päivittäistehtävät muuttuvat passiivisiksi, kunnes joko aktivoit ne aloittaaksesi uuden putken tai jatkat edellistä putkeasi. Katkenneen putken voi palauttaa kaupan {0}Jatka putkea{1} -palvelulla, jolloin jatkat viimeksi suorittamastasi päivittäistehtävästä.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Jos katkaiset putkesi, uusi alkaa itsestään. Katkenneen putken voit vielä 14 päivän ajan palauttaa kaupan {0}Jatka putkea{1} -palvelulla: se jatkuu viimeksi suorittamastasi päivittäistehtävästä, ja uuden putken päivät lisätään siihen.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Putken suoja</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>Kerran 14 päivässä yksi väliin jäänyt päivittäistehtävä ei katkaise putkeasi: päivä lasketaan suojatuksi, siitä ei makseta palkkiota eikä sitä lasketa suoritetuksi, ja putkesi jatkuu seuraavalla päivällä. Kaksi väliin jäänyttä päivää peräkkäin tai toinen väliin jäänyt päivä 14 päivän sisällä suojatusta päivästä katkaisee putkesi edellä kuvatulla tavalla. Päivittäistehtävät-sivu näyttää, onko suojasi valmis, ja jos ei, mistä päivästä alkaen.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Vaikeustasot</value></data>
@@ -1534,9 +1532,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Ainutlaatuinen trofeo ({0} vaikeaa päivittäistehtävää)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Ainutlaatuinen trofeo (1 vuosi)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Kuten nimi kertoo, tämä palvelu antaa sinun jatkaa päivittäistehtäväputkeasi. Jos esimerkiksi sinulla on pitkä putki suoritettuja päivittäistehtäviä ja sitten jätät yhden suorittamatta tai epäonnistut siinä, voit käyttää tätä palvelua putkesi jatkamiseen viimeksi suorittamastasi päivittäistehtävästä.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Hyvä puoli on, että putken katkeamisesta kuluneella ajalla ei ole väliä: voit aina jatkaa sitä, vaikka katkaisit sen vaikkapa vuosi sitten.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Aikaa on 14 päivää uuden putken alkamispäivästä, se päivä mukaan lukien; sen jälkeen katkennut putki on menetetty. Jos uusikin putki katkeaa sinä aikana, voit jatkaa näistä kahdesta katkenneesta pidempää.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Palvelun voi ostaa etukäteen ja aktivoida tarvittaessa. Ostettavien tai omistettavien korttien määrää ei ole rajoitettu.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Voit ostaa palvelun suoraan päivittäistehtäväsivulta: heti kun katkaiset putkesi, ”Päivä 1” -päivittäistehtävän vasemmalle puolelle ilmestyy painike, joka kehottaa ostamaan sen (tai käyttämään, jos omistat jo vähintään yhden).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Voit ostaa palvelun suoraan päivittäistehtäväsivulta: rivin ensimmäisen päivittäistehtävän vasemmalla puolella oleva painike kehottaa ostamaan sen (tai käyttämään, jos omistat jo vähintään yhden).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Vaihtoehtoisesti voit ostaa sen {0}kaupasta{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Oston jälkeen voit käyttää palvelua suoraan päivittäistehtäväsivulla:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Näin pelaat Hunter Resurgencessa</value></data>

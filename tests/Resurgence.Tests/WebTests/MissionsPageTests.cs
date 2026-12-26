@@ -284,14 +284,14 @@ public sealed class DailyMissionsPageTests : UiContext
         }
     }
 
-    // made-up: day 1 is today and frozen with the only mission; the other days have none
+    // made-up: day 1 is today with the only mission; the other days have none. broken: a broken streak that can be resumed
     static string Server(bool broken, int gender = 1, int? cards = null, int first = 1) => """
-        {"today": FIRST, "ends_in": 4000, "frozen": true, "broken": BROKEN,
+        {"today": FIRST, "ends_in": 4000, "resume_until": UNTIL,
          "days": [{"number": FIRST, "stars": 1, "gms": 100}, {"number": NEXT, "stars": 1, "gms": 100}],
          "missions": [{"title": "Test Daily", "desc": "Do it.", "objectives": ["Spot a Test Deer"], "reserve": "Test Reserve", "rewards": ["100 gm$"], "species": "TEST_DEER", "gender": GENDER, "giver": "test_giver", "done": false},
                       {"title": "", "desc": "", "objectives": [], "reserve": "", "rewards": [], "done": false}],
          "resume": RESUME}
-        """.Replace("BROKEN", broken ? "true" : "false").Replace("GENDER", $"{gender}").Replace("FIRST", $"{first}").Replace("NEXT", $"{first + 1}")
+        """.Replace("UNTIL", broken ? "\"2031-03-25\"" : "null").Replace("GENDER", $"{gender}").Replace("FIRST", $"{first}").Replace("NEXT", $"{first + 1}")
            .Replace("RESUME", cards is { } n ? $$"""{"id": 1051, "name": "Test Resume", "owned": {{n}}}""" : "null");
 
     IRenderedComponent<DailyMissions> Open(bool live, bool broken, int gender = 1, int? cards = null, int first = 1) => OpenJson(live, Server(broken, gender, cards, first));
@@ -308,7 +308,7 @@ public sealed class DailyMissionsPageTests : UiContext
 
     // made-up: an active streak on its 9th day; the 8th went by protected
     static string Active(string protectionFrom) => """
-        {"today": 9, "ends_in": 4000, "frozen": false, "broken": false, "protection_from": FROM,
+        {"today": 9, "ends_in": 4000, "protection_from": FROM,
          "days": [{"number": 8, "stars": 1, "gms": 100, "protected": true}, {"number": 9, "stars": 1, "gms": 100, "protected": false}],
          "missions": [{"title": "", "desc": "", "objectives": [], "reserve": "", "rewards": [], "done": false},
                       {"title": "Test Daily", "desc": "Do it.", "objectives": ["Spot a Test Deer"], "reserve": "Test Reserve", "rewards": ["100 gm$"], "species": "TEST_DEER", "gender": 0, "giver": "test_giver", "done": false}]}
@@ -336,24 +336,25 @@ public sealed class DailyMissionsPageTests : UiContext
     }
 
     [Fact]
-    public void TheLiveSiteShowsTheServersMissionWithItsSpeciesCardAndANewStreakIsNotBroken()
+    public void TheLiveSiteShowsTheServersMissionWithItsSpeciesCardAndANewStreakHasNoNote()
     {
         var cut = Open(live: true, broken: false);
 
         Assert.Equal("Test Daily", cut.Find(".detail h2").TextContent);
         Assert.Single(cut.FindAll("[aria-label='mission-giver-test-giver']"));
         Assert.Single(cut.FindAll("[aria-label='mission-species-test-deer-f']"));  // the server's gender 1: the female picture
-        Assert.Empty(cut.FindAll("p.broken").Where(p => p.TextContent.StartsWith("Your streak is broken")));
-        Assert.NotEmpty(cut.FindAll("#activate-dm"));
+        Assert.Empty(cut.FindAll(".streak-note"));
+        Assert.Equal("Active", cut.Find(".detail .ribbon").TextContent);
         Assert.Empty(cut.FindAll(".resume"));  // a catalogue without the card offers none
     }
 
     [Fact]
-    public void ABrokenStreakSaysSo()
+    public void ABrokenStreakSaysUntilWhenItCanBeResumedWhileTheNewOneRunsActive()
     {
-        var cut = Open(live: true, broken: true);
+        var cut = Open(live: true, broken: true, cards: 0);
 
-        Assert.Equal(2, cut.FindAll("p.broken").Count);  // the broken note and the notice
+        Assert.Equal("Your streak was broken and a new one is running. You can resume the old one until the end of 2031-03-25 (UTC).", cut.Find(".streak-note").TextContent);
+        Assert.Equal("Active", cut.Find(".detail .ribbon").TextContent);
         Assert.Equal(2, cut.FindAll(".calendar button.card").Count);
     }
 
@@ -398,15 +399,6 @@ public sealed class DailyMissionsPageTests : UiContext
 
         Assert.Equal(("You own: 0", "BUY"), (cut.Find(".resume .owned").TextContent, cut.Find("#buy-resume-streak").TextContent));
         Assert.Empty(cut.FindAll(".resume .nothing"));
-    }
-
-    [Fact]
-    public void AnActiveStreakThatKeepsABrokenOneInfoOffersNoUseBecauseTheServerRefusesIt()
-    {
-        var cut = OpenJson(live: true, Active("null").Replace("\"broken\": false", "\"broken\": true, \"resume\": {\"id\": 1051, \"name\": \"Test Resume\", \"owned\": 2}"));
-
-        Assert.Empty(cut.FindAll("#bottom-block-resume-streak"));
-        Assert.Equal("Nothing to resume", cut.Find(".resume .nothing").TextContent);
     }
 
     [Fact]
@@ -475,12 +467,6 @@ public sealed class DailyMissionsPageTests : UiContext
             """["A", "B", "C"], "objectives_done": [false, true, false], "objective_counts": [{"count": 1, "target": 3}, {"count": 1, "target": 2}]"""));
 
         Assert.Equal(["Progress: 1 of 3", "", ""], cut.FindAll(".detail ol > li").Select(l => l.QuerySelector(".progress")?.TextContent ?? ""));
-    }
-
-    [Fact]
-    public void AFrozenStreakShowsInactiveAndNeverActive()
-    {
-        Assert.Equal("Inactive", Open(live: true, broken: true).Find(".detail .ribbon").TextContent);
     }
 
     [Fact]

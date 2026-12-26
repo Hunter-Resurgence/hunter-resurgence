@@ -674,15 +674,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>Чтобы разблокировать миссию {0}, нужно выполнить следующие миссии:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Охотугодья</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Награды</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Неактивно</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Выполнено</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Активна</value></data>
   <data name="Mis.ResumeWhat" xml:space="preserve"><value>Продолжает вашу последнюю прерванную серию.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>У вас: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Нечего возобновлять</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>АКТИВИРОВАТЬ</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Ваша серия прервана. Нажмите АКТИВИРОВАТЬ, чтобы начать новую, или КУПИТЬ/ИСПОЛЬЗОВАТЬ («Возобновить серию»), чтобы продолжить прежнюю.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Ежедневные миссии останутся неактивными, пока вы не решите активировать их или возобновить серию.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Ваша серия прервана, и уже идёт новая. Старую можно возобновить до конца дня {0} (UTC).</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Активация завершена!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Удачной охоты!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Активировать все</value></data>
@@ -1481,7 +1479,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Каждый день каждый игрок получает новую ежедневную миссию. Разные игроки получают разные ежедневные миссии (далее — ЕМ).</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Выполнение ЕМ увеличивает вашу серию ЕМ на 1. {0}Серия{1} — это ряд выполненных подряд ЕМ.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Пропуск или невыполнение ЕМ «прервёт вашу серию» и вернёт вас к первому дню.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Если вы прервали серию, ежедневные миссии станут неактивными, пока вы не активируете их, чтобы начать новую серию, или не возобновите последнюю. Прерванную серию можно восстановить с помощью услуги «{0}Возобновить серию{1}» из магазина и продолжить с последней выполненной ежедневной миссии.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Если вы прервёте серию, новая начнётся сама. Прерванную ещё 14 дней можно вернуть с помощью услуги «{0}Возобновить серию{1}» из магазина: она продолжится с последней выполненной ежедневной миссии, и к ней прибавятся дни новой серии.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Защита серии</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>Раз в 14 дней один пропущенный день не прерывает вашу серию: он считается защищённым, не приносит награды и не засчитывается как выполненный, а серия продолжается со следующего дня. Два пропущенных дня подряд или второй пропущенный день в течение 14 дней после защищённого прерывают серию, как описано выше. Страница «Ежедневные миссии» показывает, готова ли ваша защита, а если нет — с какой даты.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Уровни сложности</value></data>
@@ -1534,9 +1532,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Уникальный трофей ({0} сложных ЕМ)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Уникальный трофей (1 год)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Как следует из названия, эта услуга позволяет возобновить серию ЕМ. Например, если у вас длинная серия выполненных ЕМ, а затем вы пропустили или не выполнили ЕМ, с помощью этой услуги можно возобновить серию и продолжить с последней выполненной ЕМ.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Что хорошо: неважно, сколько времени прошло с момента прерывания серии — вы всегда сможете её возобновить, даже если прервали её, скажем, год назад.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>У вас есть 14 дней, считая со дня начала новой серии, включая этот день; после этого прерванная серия пропадает. Если за это время прервётся и новая серия, возобновить можно более длинную из двух прерванных.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Эту услугу можно купить заранее и активировать, когда понадобится. Количество таких карточек, которое можно купить или иметь, не ограничено.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Услугу можно купить прямо на странице ЕМ: как только вы прервёте серию, слева от вашей ЕМ «День 1» появится кнопка с предложением купить её (или использовать, если у вас уже есть хотя бы одна).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Услугу можно купить прямо на странице ЕМ: кнопка слева от первой ЕМ в ряду предлагает купить её (или использовать, если у вас уже есть хотя бы одна).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Также её можно купить в {0}магазине{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>После покупки услугу можно будет использовать прямо на странице ЕМ:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Как играть на Hunter Resurgence</value></data>

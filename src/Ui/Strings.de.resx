@@ -674,15 +674,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>Sie müssen die folgenden Missionen abschließen, um {0} freizuschalten:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Reviere</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Belohnungen</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Inaktiv</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Abgeschlossen</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Aktiv</value></data>
   <data name="Mis.ResumeWhat" xml:space="preserve"><value>Setzt Ihre zuletzt unterbrochene Serie fort.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Im Besitz: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Nichts fortzusetzen</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>AKTIVIEREN</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Ihre Missions-Serie ist unterbrochen. Wählen Sie AKTIVIEREN, um eine neue zu starten, oder KAUFEN/BENUTZEN Sie die Serien-Wiederaufnahme, um Ihre letzte Serie fortzusetzen.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Tägliche Missionen bleiben inaktiv, bis Sie eine Serie aktivieren oder fortsetzen.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Ihre Serie wurde unterbrochen und eine neue läuft. Sie können die alte bis zum Ende des {0} (UTC) wieder aufnehmen.</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Aktivierung abgeschlossen!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Viel Spaß mit Ihrem Service!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Alle aktivieren</value></data>
@@ -1481,7 +1479,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Jeden Tag erhält jeder Spieler eine neue Tägliche Mission zum Abschließen. Verschiedene Spieler erhalten verschiedene Tägliche Missionen (ab jetzt TM).</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Das Abschließen einer TM erhöht Ihre TM-Serie um 1. Eine {0}Serie{1} ist eine ununterbrochene Folge abgeschlossener TMs.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Wenn Sie eine TM auslassen oder nicht abschließen, „unterbrechen Sie Ihre Serie“ und beginnen wieder bei Tag eins.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Wenn Ihre Serie unterbrochen ist, werden Tägliche Missionen inaktiv, bis Sie sie aktivieren, um eine neue Serie zu starten, oder Ihre letzte Serie fortsetzen. Eine unterbrochene Serie lässt sich mit dem Service {0}Serien-Wiederaufnahme{1} aus dem Shop wiederherstellen, sodass Sie ab Ihrer letzten abgeschlossenen Täglichen Mission weitermachen können.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Wenn Ihre Serie unterbrochen wird, startet von selbst eine neue. Die unterbrochene können Sie noch 14 Tage lang mit dem Service {0}Serien-Wiederaufnahme{1} aus dem Shop zurückholen: Sie wird ab Ihrer letzten abgeschlossenen Täglichen Mission fortgesetzt, und die Tage der neuen Serie kommen hinzu.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Serienschutz</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>Alle 14 Tage unterbricht eine verpasste TM Ihre Serie nicht: Dieser Tag gilt als geschützt, bringt keine Belohnung und zählt nicht als abgeschlossen, und Ihre Serie geht mit dem nächsten Tag weiter. Zwei verpasste Tage hintereinander oder ein zweiter verpasster Tag innerhalb von 14 Tagen nach einem geschützten unterbrechen Ihre Serie wie oben beschrieben. Die Seite „Tägliche Missionen“ zeigt, ob Ihr Schutz bereit ist und, falls nicht, ab welchem Datum.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Schwierigkeitsgrade</value></data>
@@ -1534,9 +1532,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Einzigartige Trophäe ({0} schwere TMs)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Einzigartige Trophäe (1 Jahr)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Wie der Name schon sagt, können Sie mit diesem Service die Serie einer TM wieder aufnehmen. Wenn Sie zum Beispiel eine lange Serie abgeschlossener TMs haben und dann eine TM verpassen oder nicht schaffen, können Sie mit diesem Service Ihre Serie fortsetzen und ab Ihrer letzten abgeschlossenen TM weitermachen.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Das Gute daran: Es spielt keine Rolle, wie viel Zeit seit der Unterbrechung Ihrer Serie vergangen ist – Sie können sie immer wieder aufnehmen, selbst wenn sie zum Beispiel vor einem Jahr unterbrochen wurde.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Sie haben dafür 14 Tage ab dem Tag, an dem die neue Serie beginnt, diesen Tag mitgezählt; danach ist die unterbrochene Serie verloren. Wird in dieser Zeit auch die neue Serie unterbrochen, können Sie die längere der beiden unterbrochenen Serien wieder aufnehmen.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Dieser Service kann im Voraus gekauft und bei Bedarf aktiviert werden. Es gibt keine Begrenzung, wie viele dieser Karten Sie kaufen oder besitzen können.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Sie können diesen Service direkt auf der TM-Seite kaufen: Sobald Ihre Serie unterbrochen ist, erscheint links neben Ihrer TM „Tag 1“ eine Schaltfläche, die Sie zum Kauf auffordert (oder zur Nutzung, falls Sie bereits mindestens einen besitzen).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Sie können diesen Service direkt auf der TM-Seite kaufen: Die Schaltfläche links neben der ersten TM der Reihe fordert Sie zum Kauf auf (oder zur Nutzung, falls Sie bereits mindestens einen besitzen).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Alternativ können Sie ihn im {0}Shop{1} kaufen.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Nach dem Kauf können Sie diesen Service direkt auf der TM-Seite nutzen:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>So spielen Sie auf Hunter Resurgence</value></data>

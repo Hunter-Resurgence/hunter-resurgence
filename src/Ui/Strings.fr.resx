@@ -674,15 +674,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>Vous devez terminer les missions suivantes pour débloquer {0} :</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Réserves</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Récompenses</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Inactive</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Accomplie</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Active</value></data>
   <data name="Mis.ResumeWhat" xml:space="preserve"><value>Poursuit votre dernière série brisée.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Vous en avez : {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Rien à reprendre</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>ACTIVER</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Votre série est brisée. Appuyez sur ACTIVER pour en commencer une nouvelle, ou sur ACHETER/UTILISER (« Reprendre la série ») pour poursuivre votre dernière série.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Les missions quotidiennes resteront inactives tant que vous n’aurez pas choisi d’activer ou de reprendre une série.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Votre série a été brisée et une nouvelle est en cours. Vous pouvez reprendre l’ancienne jusqu’à la fin du {0} (UTC).</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Activation terminée !</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Bonne chasse !</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Tout activer</value></data>
@@ -1481,7 +1479,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Chaque jour, chaque joueur reçoit une nouvelle mission quotidienne à accomplir. Des joueurs différents reçoivent des missions quotidiennes différentes (MQ dans la suite du texte).</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Accomplir une MQ augmente votre série de MQ de 1. Une {0}série{1} est une suite de MQ accomplies consécutivement.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Manquer ou échouer une MQ « brise votre série » et vous ramène au premier jour.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Si vous brisez votre série, les missions quotidiennes deviennent inactives jusqu’à ce que vous les activiez pour commencer une nouvelle série ou que vous repreniez votre dernière série. Une série brisée peut être récupérée grâce au service {0}Reprendre la série{1} de la boutique, pour continuer à partir de votre dernière mission quotidienne accomplie.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Si vous brisez votre série, une nouvelle commence d’elle-même. Pendant 14 jours, vous pouvez encore récupérer la série brisée grâce au service {0}Reprendre la série{1} de la boutique : elle continue à partir de votre dernière mission quotidienne accomplie, et les jours de la nouvelle série s’y ajoutent.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Protection de série</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>Une fois tous les 14 jours, une MQ manquée ne brise pas votre série : ce jour compte comme protégé, ne rapporte aucune récompense et n’est pas compté comme terminé, et votre série continue avec le jour suivant. Deux jours manqués de suite, ou un deuxième jour manqué dans les 14 jours suivant un jour protégé, brisent votre série comme décrit plus haut. La page Missions quotidiennes indique si votre protection est prête et, sinon, à partir de quelle date.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Niveaux de difficulté</value></data>
@@ -1534,9 +1532,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Trophée unique ({0} MQ difficiles)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Trophée unique (1 an)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Comme son nom l’indique, ce service permet de reprendre la série d’une MQ. Par exemple, si vous avez une longue série de MQ accomplies puis manquez ou échouez une MQ, vous pouvez utiliser ce service pour reprendre votre série et continuer à partir de votre dernière MQ accomplie.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Le plus beau, c’est que peu importe le temps écoulé depuis que vous avez brisé votre série : vous pourrez toujours la reprendre, même si vous l’avez brisée il y a, disons, un an.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Vous disposez de 14 jours à compter du jour où commence la nouvelle série, ce jour compris ; ensuite, la série brisée est perdue. Si la nouvelle série est elle aussi brisée pendant ce délai, c’est la plus longue des deux séries brisées que vous pouvez reprendre.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Ce service peut être acheté à l’avance et activé en cas de besoin. Il n’y a aucune limite au nombre de ces cartes que vous pouvez acheter ou posséder.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Vous pouvez acheter ce service directement sur la page des MQ : dès que vous brisez votre série, un bouton apparaît à gauche de votre MQ « Jour 1 », vous invitant à l’acheter (ou à l’utiliser si vous en possédez déjà au moins un).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Vous pouvez acheter ce service directement sur la page des MQ : le bouton à gauche de la première MQ de la rangée vous invite à l’acheter (ou à l’utiliser si vous en possédez déjà au moins un).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Vous pouvez aussi l’acheter dans la {0}boutique{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Une fois acheté, vous pourrez utiliser ce service directement sur la page des MQ :</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Comment jouer sur Hunter Resurgence</value></data>

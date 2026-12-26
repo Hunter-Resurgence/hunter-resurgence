@@ -674,15 +674,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>Du skal gennemføre følgende missioner for at låse {0} op:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Jagtområder</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Belønninger</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Inaktiv</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Gennemført</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Aktiv</value></data>
   <data name="Mis.ResumeWhat" xml:space="preserve"><value>Fortsætter din seneste brudte serie.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Du har: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Intet at genoptage</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>AKTIVÉR</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Din serie er brudt. Tryk på AKTIVÉR for at starte en ny, eller KØB/BRUG Genoptag serie for at fortsætte din seneste serie.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Daglige missioner forbliver inaktive, indtil du vælger at aktivere eller genoptage en serie.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Din serie blev brudt, og en ny er i gang. Du kan genoptage den gamle til og med {0} (UTC).</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Aktivering gennemført!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>God fornøjelse!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Aktivér alle</value></data>
@@ -1481,7 +1479,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Hver dag får hver spiller en ny daglig mission, der skal gennemføres. Forskellige spillere får forskellige daglige missioner (herefter DM).</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Når du gennemfører en DM, øges din DM-serie med 1. En {0}serie{1} er defineret som en række gennemførte DM'er i træk.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Hvis du springer en DM over eller ikke gennemfører den, »brydes din serie«, og du starter igen fra dag 1.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Hvis du bryder din serie, bliver daglige missioner inaktive, indtil du enten aktiverer dem for at starte en ny serie eller genoptager din seneste serie. En brudt serie kan genoprettes med tjenesten {0}Genoptag serie{1} fra butikken, så du kan fortsætte fra din senest gennemførte daglige mission.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Hvis du bryder din serie, starter en ny af sig selv. I 14 dage kan du stadig hente den brudte tilbage med tjenesten {0}Genoptag serie{1} fra butikken: den fortsætter fra din senest gennemførte daglige mission, og dagene fra den nye serie lægges til.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Seriebeskyttelse</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>Én gang hver 14. dag bryder en sprunget DM ikke din serie: dagen tæller som beskyttet, giver ingen belønning og tæller ikke som gennemført, og din serie fortsætter med næste dag. To mistede dage i træk, eller en ny mistet dag inden for 14 dage efter en beskyttet, bryder din serie som beskrevet ovenfor. Siden Daglige missioner viser, om din beskyttelse er klar, og hvis ikke, fra hvilken dato.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Sværhedsgrader</value></data>
@@ -1534,9 +1532,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Unikt trofæ ({0} svære DM'er)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Unikt trofæ (1 år)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Som navnet antyder, lader denne tjeneste dig genoptage en DM-serie. Hvis du for eksempel har en lang serie af gennemførte DM'er og derefter går glip af eller fejler en DM, kan du bruge tjenesten til at genoptage din serie og fortsætte fra din senest gennemførte DM.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Det gode er, at det er ligegyldigt, hvor lang tid der er gået, siden du brød din serie – du kan altid genoptage den, selv om du for eksempel brød den for et år siden.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Du har 14 dage, regnet fra den dag den nye serie starter, den dag medregnet; derefter er den brudte serie væk. Hvis den nye serie også brydes inden for den tid, er det den længste af de to brudte serier, du kan genoptage.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Tjenesten kan købes på forhånd og aktiveres, når der er brug for den. Der er ingen grænse for, hvor mange af disse kort du kan købe eller eje.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Du kan købe tjenesten direkte på DM-siden: Så snart du bryder din serie, vises en knap til venstre for din »Dag 1«-DM, der opfordrer dig til at købe den (eller bruge den, hvis du allerede ejer mindst én).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Du kan købe tjenesten direkte på DM-siden: knappen til venstre for rækkens første DM opfordrer dig til at købe den (eller bruge den, hvis du allerede ejer mindst én).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Du kan også købe den i {0}butikken{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Når du har købt den, kan du bruge tjenesten direkte på DM-siden:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Sådan spiller du på Hunter Resurgence</value></data>
