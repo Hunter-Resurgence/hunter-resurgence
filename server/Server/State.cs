@@ -1400,9 +1400,8 @@ public sealed partial class State
         Store = new Store(dbPath, this, upkeep, migrate, startLog);  // the aggregates of its connections, and the fill of the schema step, judge the campaign's harvests by this state's ammunition rule (EventCountsTable)
         games.Hidden = Store.HiddenAmong;
         games.Solo = Solo;
-        if (upkeep)
+        if (upkeep)  // what has expired is deleted by the purges after the ports open (ServerApp.Build): every read tests expiry itself
         {
-            Store.PurgeExpired();
             if (Store.RetireLegacyRefresh() is var (gone, live) && gone > 0)  // #1764, once: an older server's 30-day refresh tokens
                 Console.WriteLine($"tokens: {gone} refresh tokens of older launches deleted, {live} live refresh tokens kept");
         }
@@ -1413,7 +1412,7 @@ public sealed partial class State
             Store.CreateAccount(LocalAccount, Py.Str(G(local, "handle", "")), (JsonObject)local.DeepClone(), seed: con => Seed(con, connect));
         // an account whose kit is older than the facts file's (0: from before the start kit, schema 22) gets the start items it lacks, once (not a banned one: it gets them at
         // its first start after the ban is lifted)
-        // `upkeep` false (an admin command, #1199): the passes of the server's start that write (this one, the expired rows above, the hunterscores below, the store's data passes) are left to `serve`, which
+        // `upkeep` false (an admin command, #1199): the passes of the server's start that write (this one, the old refresh tokens above, the hunterscores below, the store's data passes) are left to `serve`, which
         // holds the write lock a player's request waits for only in short transactions; the command opens the database and writes only what it was asked to
         var kit = this.facts.StartVersion();  // the field: the parameter may be null
         using (var all = Store.Open())

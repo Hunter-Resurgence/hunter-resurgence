@@ -38,7 +38,8 @@ public class StartPurgeTests : StateTestBase
         return ((long)con.Scalar("SELECT COUNT(*) FROM tokens")!, (long)con.Scalar("SELECT COUNT(*) FROM web_sessions")!, (long)con.UncheckedRows("SELECT COUNT(*) FROM account_ips")[0][0]);
     }
 
-    Task<Loopback> Start(bool awaitStartPurges = true) => Loopback.StartAsync(new Replay.Game(Cfg, state, tmp), tmp, awaitStartPurges: awaitStartPurges);
+    Task<Loopback> Start(bool awaitStartPurges = true, TimeSpan? purgeEvery = null) =>
+        Loopback.StartAsync(new Replay.Game(Cfg, state, tmp), tmp, awaitStartPurges: awaitStartPurges, purgeEvery: purgeEvery);
 
     /// <summary>Another writer: the purges cannot write while it is held, reads go on (WAL).</summary>
     SqliteConnection WriteLock()
@@ -83,26 +84,49 @@ public class StartPurgeTests : StateTestBase
 
     [Fact]
     [Trait("Category", "Integration")]
-    public async Task APurgeThatFailsIsReportedTheServerGoesOnAndTheNextStartDoesIt()
+    public async Task AFailedClearingOfAddressesStopsNeitherTheStartNorTheOtherPurgesAndTheNextRoundTriesItAgain()
     {
-        Run("CREATE TRIGGER stuck BEFORE DELETE ON web_sessions BEGIN SELECT RAISE(ABORT, 'boom'); END");
+        Run("CREATE TRIGGER stuck BEFORE DELETE ON account_ips BEGIN SELECT RAISE(ABORT, 'boom'); END");
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false);
+        Assert.Equal((1L, 2L, 1L), Stored());  // nothing before the ports deletes what has expired
         var (old, error) = (Console.Error, new StringWriter());
         Console.SetError(TextWriter.Synchronized(error));
         try
         {
-            await using var server = await Start();
-            Assert.Contains("purge of read counts, device keys, expired sessions and anti-cheat decisions: ", error.ToString());
+            await using var server = await Start(purgeEvery: TimeSpan.FromSeconds(2));  // a day is 24 of these: 48 s
+            Assert.Contains("clearing of old addresses: ", error.ToString());
             Assert.Contains("boom", error.ToString());
-            // the expired session is still stored, and refused by the read itself
+            Assert.Equal((0L, 1L, 1L), Stored());  // the later purges ran
             Assert.Equal(401, await Me(server, expiredCookie));
             Assert.Equal(200, await Me(server, cookie));
-            Assert.Equal(2L, Stored().Sessions);
-            Assert.Equal(0L, Stored().Addresses);  // the other purges ran
+            state.Store.CreateWebSession(5, TimeSpan.FromMinutes(-1));
+            await Until(() => Stored().Sessions == 1);  // so does the next round
+            Run("DROP TRIGGER stuck");
+            var clock = Stopwatch.StartNew();
+            await Until(() => Stored().Addresses == 0);
+            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(30), $"the address waited {clock.Elapsed}, as for the daily round");
         }
         finally { Console.SetError(old); }
-        Run("DROP TRIGGER stuck");
-        await using var again = await Start();
-        Assert.Equal(1L, Stored().Sessions);
+    }
+
+    [Fact]
+    public void AnAccountBannedBetweenTheSearchAndTheClearingKeepsItsAddress()
+    {
+        state.CreateAccount(6, "banned", "99999999999999981");
+        Run("INSERT INTO expeditions (account_id, start_ts, ip) VALUES (6, 0, '2001:db8::8'), (5, 0, '2001:db8::9')");
+        Assert.Equal(1, state.Store.ClearOldIps(Store.Now(), found: () => state.Store.Ban("99999999999999981", "r", Store.Now())));
+        using var con = state.Store.Open();
+        Assert.Equal("2001:db8::8", Assert.Single(con.UncheckedRows("SELECT ip FROM expeditions WHERE ip IS NOT NULL"))[0]);
+    }
+
+    /// <summary>The game's session asks whether its launch is the latest one: a later launch whose tokens have all expired is none, though no purge has deleted them yet.</summary>
+    [Fact]
+    public void AnExpiredLaterLaunchIsNotTheLatest()
+    {
+        var running = state.Store.CreateToken(5, TimeSpan.FromHours(1), launch: "earlier");
+        state.Store.CreateToken(5, TimeSpan.FromMinutes(-1), launch: "later");
+        using var con = state.Store.Open(5);
+        Assert.True(state.Store.IsLatestLaunch(con, 5, running));
     }
 
     [Fact]

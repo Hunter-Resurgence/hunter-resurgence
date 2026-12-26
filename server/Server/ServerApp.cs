@@ -27,7 +27,7 @@ public sealed record ServerOptions(Replay.Game Game, string? WorkDir, bool Conso
     IReadOnlyList<(IPAddress Address, int Port)>? AdminListeners = null,
     HttpClient? SteamHttp = null, HttpClient? DiscordHttp = null, HttpClient? LicenceHttp = null, HttpClient? CloudflareHttp = null,
     IReadOnlyList<IPNetwork>? WebsitePeers = null, Sentry.Extensibility.ITransport? SentryTransport = null,
-    HttpClient? SeamHttp = null, Action<string>? SeamLog = null, StartLog? Start = null, Action? StartPurged = null);
+    HttpClient? SeamHttp = null, Action<string>? SeamLog = null, StartLog? Start = null, Action? StartPurged = null, TimeSpan? PurgeEvery = null);
 
 public static class ServerApp
 {
@@ -453,16 +453,23 @@ public static class ServerApp
                 catch (OperationCanceledException) { }
             }));
         // crash reports and problem reports are kept 30 days, a hunt's address 14 days, a Steam id's deletion record 24 h: purged when the ports have opened and once a day.
-        // The start's purges wait for no listener (#2102): every read of a token, a cookie, a device key or a deletion time tests its age itself, and the rest of what they delete
-        // only the operator reads. They write beside players' requests as the hourly ones always have
+        // The start's purges wait for no listener (#2102): every read of a token, a cookie or a deletion time tests its age itself, and the rest of what they delete
+        // only the operator reads. A device key past its 90 days is the exception: it stays bound to its session until PurgeDevices has run, as between two hourly purges.
+        // They write beside players' requests as the hourly ones always have
         if (o.Game.State is { } kept)
         {
             var keepDays = SeamSettings.KeepDays(o.Game.Cfg);  // read at the start, as the setting says
+            var addressesLeft = false;
             void ClearAddresses()
             {
-                try { kept.Store.ClearOldIps(Store.Now()); }  // on its own: a failure of the others never skips the privacy rule
-                catch (Exception e)  // retried the next day
+                try  // on its own: a failure of the others never skips the privacy rule
                 {
+                    kept.Store.ClearOldIps(Store.Now());
+                    addressesLeft = false;
+                }
+                catch (Exception e)  // retried within the hour: the days an address is kept are a promise to players
+                {
+                    addressesLeft = true;
                     Console.Error.WriteLine("clearing of old addresses: " + e.Message);
                     ErrorReports.Capture(e, "clearing of old addresses");
                 }
@@ -506,7 +513,8 @@ public static class ServerApp
             app.Lifetime.ApplicationStarted.Register(() => purging = Task.Run(async () =>
             {
                 var stopping = app.Lifetime.ApplicationStopping;
-                using var hourly = new PeriodicTimer(TimeSpan.FromHours(1));
+                if (o.Start is { } log) await log.Listened;  // the lines below follow the start's own in the log
+                using var hourly = new PeriodicTimer(o.PurgeEvery ?? TimeSpan.FromHours(1));
                 // one loop runs the start's purges and the timer's, so never two at once
                 foreach (var (name, purge) in new (string, Action)[] { ("old addresses", ClearAddresses), ("reports and deletion records", Purge), ("sessions, device keys, decisions", PurgeSessions) })
                 {
@@ -521,11 +529,8 @@ public static class ServerApp
                     for (var tick = 1; await hourly.WaitForNextTickAsync(stopping); tick++)
                     {
                         PurgeSessions();
-                        if (tick % 24 == 0)
-                        {
-                            ClearAddresses();
-                            Purge();
-                        }
+                        if (tick % 24 == 0 || addressesLeft) ClearAddresses();
+                        if (tick % 24 == 0) Purge();
                         await seam!.HourlyAsync();
                     }
                 }
@@ -595,12 +600,12 @@ public sealed class Loopback : IAsyncDisposable
 
     public static async Task<Loopback> StartAsync(Replay.Game game, string? workDir = null, IReadOnlyList<IPNetwork>? trustedProxies = null, long maxBodyBytes = Settings.DefaultMaxBodyBytes,
         IReadOnlyList<(IPAddress Address, int Port)>? adminListeners = null, HttpClient? steamHttp = null, HttpClient? discordHttp = null, HttpClient? licenceHttp = null, bool console = false, HttpClient? cloudflareHttp = null,
-        IReadOnlyList<IPNetwork>? websitePeers = null, Sentry.Extensibility.ITransport? sentryTransport = null, HttpClient? seamHttp = null, Action<string>? seamLog = null, bool awaitStartPurges = true)
+        IReadOnlyList<IPNetwork>? websitePeers = null, Sentry.Extensibility.ITransport? sentryTransport = null, HttpClient? seamHttp = null, Action<string>? seamLog = null, bool awaitStartPurges = true, TimeSpan? purgeEvery = null)
     {
         // the purges run after the ports open; a caller that then writes what they would delete waits for them
         var purged = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var app = ServerApp.Build(new ServerOptions(game, workDir, Console: console, trustedProxies, MaxBodyBytes: maxBodyBytes, AdminListeners: adminListeners, SteamHttp: steamHttp, DiscordHttp: discordHttp, LicenceHttp: licenceHttp, CloudflareHttp: cloudflareHttp,
-            WebsitePeers: websitePeers, SentryTransport: sentryTransport, SeamHttp: seamHttp, SeamLog: seamLog, StartPurged: purged.SetResult), k => k.Listen(IPAddress.Loopback, 0));
+            WebsitePeers: websitePeers, SentryTransport: sentryTransport, SeamHttp: seamHttp, SeamLog: seamLog, StartPurged: purged.SetResult, PurgeEvery: purgeEvery), k => k.Listen(IPAddress.Loopback, 0));
         await app.StartAsync();
         if (awaitStartPurges && game.State is not null) await purged.Task;
         var port = new Uri(app.Urls.First()).Port;

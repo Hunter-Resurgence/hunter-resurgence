@@ -60,8 +60,6 @@ public static class Feeders
         return new JsonObject(Written.Where(row.ContainsKey).Select(k => KeyValuePair.Create(k, row[k]!.DeepClone())));
     }
 
-    /// <summary>Feeders refilled by event 23 before the refill rule existed kept their old fields: for each, the refills newer than its `start_bait_ts` are applied again, in order, at their own times
-    /// (a feeder the rule handled has `start_bait_ts` at its last refill, so it is left alone and a second run changes nothing). Runs at every start; `con` is one account's. The number of feeders changed.</summary>
     /// <summary>The accounts <see cref="Backfill"/> would change, from one query over every account: nearly always none. `con` belongs to no account.</summary>
     public static List<long> Due(Db con)
     {
@@ -77,6 +75,8 @@ public static class Feeders
         return [.. due];
     }
 
+    /// <summary>Feeders refilled by event 23 before the refill rule existed kept their old fields: for each, the refills newer than its `start_bait_ts` are applied again, in order, at their own times
+    /// (a feeder the rule handled has `start_bait_ts` at its last refill, so it is left alone and a second run changes nothing). Runs at every start; `con` is one account's. The number of feeders changed.</summary>
     public static int Backfill(Db con)
     {
         var changed = 0;

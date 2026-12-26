@@ -2159,7 +2159,9 @@ public sealed class Store
     public bool IsLatestLaunch(Db con, long account, string token)
     {
         var launch = con.Scalar("SELECT t.launch FROM tokens t JOIN accounts a ON a.id = t.account_id WHERE t.hash = ? AND t.account_id = ? AND (t.expires_ts IS NULL OR t.expires_ts > ?) AND a.banned = 0", Hash(token), account, Now()) as string;
-        return launch is not null && launch == con.Scalar("SELECT launch FROM tokens WHERE account_id = ? AND launch IS NOT NULL GROUP BY launch ORDER BY MIN(created_ts) DESC, MIN(rowid) DESC LIMIT 1", account) as string;
+        // a launch with no token left to use is not the latest, whether or not a purge has deleted its rows yet; the order is still of each launch's first token
+        return launch is not null && launch == con.Scalar("SELECT launch FROM tokens WHERE account_id = ? AND launch IS NOT NULL GROUP BY launch HAVING MAX(expires_ts IS NULL OR expires_ts > ?)"
+                                                          + " ORDER BY MIN(created_ts) DESC, MIN(rowid) DESC LIMIT 1", account, Now()) as string;
     }
 
     /// <summary>The launch of a game token credential (null: none, a cookie session, or no credential).</summary>
@@ -2504,9 +2506,9 @@ public sealed class Store
     /// <summary>Days an address is kept: a hunt's (`expeditions.ip`; its country and network stay with the hunt) and an account's (`account_ips`), except for an account whose ban lasts or that is held.</summary>
     public const int IpDays = 14;
 
-    /// <summary>Clears the address of every hunt that started, and deletes every account address last seen, more than <c>IpDays - 1</c> days before <paramref name="now"/> (at startup and in the daily purge), so that with a purge a day apart no address is older than <see cref="IpDays"/> days;
+    /// <summary>Clears the address of every hunt that started, and deletes every account address last seen, more than <c>IpDays - 1</c> days before <paramref name="now"/> (at startup and in the daily purge; a failed run is tried again within the hour), so that with a purge a day apart no address is older than <see cref="IpDays"/> days;
     /// the addresses of an account that is banned or held now stay (the next purge after its unban or unhold clears them). The number of hunts cleared.</summary>
-    public int ClearOldIps(long now)
+    public int ClearOldIps(long now, Action? found = null)
     {
         using var con = Open();
         var cutoff = now - (IpDays - 1) * 86400L;
@@ -2518,6 +2520,7 @@ public sealed class Store
         // The update reads each found row again by its id, with every condition: an account may be banned, or a hunt's id used again, meanwhile.
         var due = $"ip IS NOT NULL AND start_ts < {cutoff} AND account_id NOT IN ({KeptAddresses})";  // the cutoff is a number, formatted in
         var ids = con.UncheckedRows($"SELECT id FROM expeditions WHERE {due}");
+        found?.Invoke();  // a test's look at the gap between the search and the update
         return ids.Count == 0 ? 0 : con.Unchecked($"UPDATE expeditions SET ip = NULL WHERE id IN ({string.Join(',', ids.Select(r => (long)r[0]))}) AND {due}");
     }
 
