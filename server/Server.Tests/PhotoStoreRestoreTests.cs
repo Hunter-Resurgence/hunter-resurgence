@@ -163,6 +163,102 @@ public class PhotoStoreRestoreTests : StateTestBase
         Assert.Single(photos.List(-1001));
     }
 
+    string[] GalleryRows(long account)
+    {
+        using var con = state.Store.Open(account);
+        return [.. con.Rows("SELECT id, photo_type, saved, file FROM photos WHERE account_id = $a ORDER BY id").Select(r => string.Join('|', r))];
+    }
+
+    [Fact]
+    public void ImportPicturesAfterAStoreFailureFillsTheEmptyEntries()
+    {
+        var zip = Zip(TestZip.Own().Pictures());
+        photos.Fail(nameof(MemoryPhotoStore.Write), new IOException("bucket down"), skip: 1);  // the first gallery picture is stored, no other
+        Assert.ThrowsAny<IOException>(() => Restorer.Import(state, zip, null, tmp));
+        photos.Heal(nameof(MemoryPhotoStore.Write));
+        var rows = GalleryRows(1001);
+        Assert.Equal(2, rows.Length);
+
+        var report = Restorer.ImportPictures(state, zip, 1001, tmp).Report;
+
+        Assert.Contains("empty gallery entries filled: 1", report);
+        Assert.Equal(rows, GalleryRows(1001));
+        Assert.Equal(Sorted(new[] { "a", "b" }.Select(s => Convert.ToHexString(TestZip.Jpeg(s)))), Sorted(Gallery(1001).Select(f => Convert.ToHexString(photos.Read(1001, f)!))));
+        var stored = Names(1001);
+        Restorer.ImportPictures(state, zip, 1001, tmp);
+        Assert.Equal(rows, GalleryRows(1001));
+        Assert.Equal(stored, Names(1001));
+    }
+
+    /// <summary>What an earlier `import pictures` left after a store failure: the first entry (picture a) and `copies` more of its details, those with no file.</summary>
+    void EmptyCopies(long account, int copies)
+    {
+        using var con = state.Store.Open(account);
+        for (var id = 900; id < 900 + copies; id++)
+            con.Exec($"INSERT INTO photos (id, account_id, photo_type, saved, ts, file) SELECT {id}, $a, photo_type, saved, ts, '{id}-empty.jpg' FROM photos WHERE account_id = $a ORDER BY id LIMIT 1");
+    }
+
+    [Theory]
+    [InlineData(false)]  // the picture is stored in the first entry
+    [InlineData(true)]   // and stored nowhere
+    public void ImportPicturesLeavesNoEmptyEntryAfterOneRunAndARepeatChangesNothing(bool storedNowhere)
+    {
+        var zip = Zip(TestZip.Own().Pictures());
+        Restorer.Import(state, zip, null, tmp);
+        var rows = GalleryRows(1001);
+        if (storedNowhere) photos.Delete(1001, Gallery(1001)[0]);
+        EmptyCopies(1001, storedNowhere ? 1 : 2);
+        using (var con = state.Store.Open(1001))
+            con.Exec("""INSERT INTO photos (id, account_id, photo_type, saved, ts, file) VALUES (950, $a, 2, '{"label": "other"}', 1, '950-empty.jpg')""");  // details the zip has no entry for
+
+        var report = Restorer.ImportPictures(state, zip, 1001, tmp).Report;
+
+        Assert.Contains($"empty gallery entries removed: {(storedNowhere ? 1 : 2)}", report);
+        var after = GalleryRows(1001);
+        Assert.Equal(rows, after[..^1]);
+        Assert.StartsWith("950|", after[^1]);
+        Assert.NotNull(photos.Read(1001, Gallery(1001)[0]));
+        var (stored, token) = (Names(1001), state.Store.CardToken(1001));
+        for (var run = 2; run <= 3; run++)
+        {
+            Restorer.ImportPictures(state, zip, 1001, tmp);
+            Assert.Equal(after, GalleryRows(1001));
+            Assert.Equal(stored, Names(1001));
+            Assert.Equal(token, state.Store.CardToken(1001));
+        }
+    }
+
+    [Fact]
+    public void ImportPicturesKeepsEmptyEntriesOfDetailsItLacksAPictureOf()
+    {
+        // two camera photos with the same details, the second's picture in no zip
+        var zip = Zip(TestZip.Own().Gallery("""[{"type":3,"url":"https://photos.example/p/x.jpg"},{"type":3,"url":"https://photos.example/p/a.jpg"}]""")
+            .Media("photos/photos.example_p_a.jpg", TestZip.Jpeg("a")));
+        Restorer.Import(state, zip, null, tmp);
+        EmptyCopies(1001, 1);
+        var rows = GalleryRows(1001);
+
+        Restorer.ImportPictures(state, zip, 1001, tmp);
+
+        Assert.Equal(rows, GalleryRows(1001));
+    }
+
+    [Fact]
+    public void ImportPicturesOfAnotherSaveOnlyAddsAndNamesIt()
+    {
+        Restorer.Import(state, Zip(TestZip.Own().Pictures()), null, tmp);
+        photos.Delete(1001, Gallery(1001)[0]);
+        var rows = GalleryRows(1001);
+
+        var report = Restorer.ImportPictures(state, Zip(TestZip.Own(uid: "1002", handle: "other").Pictures(), "other.zip"), 1001, tmp).Report;
+
+        Assert.Contains("user id 1002, name other; no gallery entry was filled or removed", report);
+        var after = GalleryRows(1001);
+        Assert.Equal(rows, after[..rows.Length]);
+        Assert.Equal(rows.Length + 1, after.Length);  // the picture the store lost is added anew
+        Assert.Null(photos.Read(1001, Gallery(1001)[0]));
+    }
+
     [Fact]
     public void ImportPicturesOnlyAddsAndAnotherRunAddsNothingMore()
     {

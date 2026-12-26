@@ -23,7 +23,7 @@ Restores the zip and prints the report: what was restored, what was dropped and 
 dotnet run --project server/Server -c Release -- import pictures <zip> --account <id>
 ```
 
-Adds only the pictures of a zip to an existing account and sets its avatar. Nothing else changes, and no picture is removed or added twice. Run it with the kept zip after a restore that said not all pictures were stored, or for an account restored before the server stored pictures that has played since.
+Adds only the pictures of a zip to an existing account and sets its avatar. No picture is removed or added twice. With a zip that was restored on this account it also fills the gallery entries a failed restore left without a picture, and removes the ones left over ([Pictures](../restore.md#pictures)). Nothing else changes. Run it with the kept zip after a restore that said not all pictures were stored, or for an account restored before the server stored pictures that has played since.
 
 ```
 dotnet run --project server/Server -c Release -- admin gallery-details [--account <id or handle>]
