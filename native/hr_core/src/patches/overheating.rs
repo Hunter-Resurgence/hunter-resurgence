@@ -7,6 +7,7 @@ use crate::game::{Game, Outcome, check_all, d};
 /// is given the game's own constant 150.0 as the overheating limit, and the half becomes the game's own constant one third, so the start stays exactly 50 (in `f32`, 150 * 1/3 rounds to 50)
 /// and the cold side, 50 down to 0, is what it was, while the hot side grows from 50 to 100 units. Only both together do that (the limit alone moves the start to 75, the third alone to 33),
 /// so a second write that fails puts the first one back. The level is each player's own and is never sent, so players with and without this can hunt together.
+/// With this, the overheating limit of the player's settings is no longer used, and the start stays at 50 only while the settings' undercooling limit is 0.
 #[derive(Debug, Clone, Copy)]
 pub struct Overheating {
     /// Offset of the end of the instruction that loads the overheating limit from the player's settings: its addressing byte and displacement, which become a load from `limit`.
