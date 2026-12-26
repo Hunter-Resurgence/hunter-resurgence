@@ -219,6 +219,7 @@ public sealed partial class State
 
     /// <summary>The player enters a code (POST /account/referral/code): `ok` with the recruiter's handle and the reward paid at once (null: none is set), or why not: `already`, `expired`, `unknown`, `own`
     /// or `banned` (the code's owner); a refusal is written to the log. His hunterscore and server playtime now are the start of what the qualification counts.
+    /// Only a player's own code is refused: two players may recruit each other.
     /// After <see cref="CodeRefusalsPerHour"/> refusals in the last hour of the account, or <see cref="AddressCodeRefusalsPerHour"/> of `address` (an IPv6 one as its /64): `wait`, the code is not looked at and nothing is written, a log line says which of the two is at the limit (one an hour per account) and the review channel is alerted (#1786).</summary>
     public (string Status, string? Recruiter, Reward? Reward) EnterReferralCode(long account, string? raw, string? website = null, string? address = null)
     {
