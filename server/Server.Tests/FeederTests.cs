@@ -276,9 +276,9 @@ public class FeederTests : StateTestBase
             Assert.Empty(Due());
         }
         using (var con = state.Store.Open(ME))  // a server from before the rule, after a rollback, stored a later refill: past what the last start looked at
-            con.Exec("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 23, ?, ?)", """{"event": 23, "item": "300", "metadata": {"bait_amount": 60}}""", (double)Start + 180);
+            con.Exec("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 23, ?, ?)", """{"event": 23, "item": "300", "metadata": {"bait_amount": 50}}""", (double)(Start + 3 * Hour));
         var again = Items(Open(Start + 4 * Hour))["300"]!["metadata"]!;
-        Eq($"[{Start + 180}, 60]", T(again["start_bait_ts"], again["bait_amount_org"]));
+        Eq($"[{Start + 3 * Hour}, 50]", T(again["start_bait_ts"], again["bait_amount_org"]));  // a unit was eaten by then
     }
 
     [Fact]
