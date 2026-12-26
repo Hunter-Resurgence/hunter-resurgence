@@ -20,4 +20,7 @@ public sealed class StartLog(TextWriter output)
     }
 
     public void Listening() => output.WriteLine(FormattableString.Invariant($"start: listening {Elapsed.TotalMilliseconds:0} ms after the process started"));
+
+    /// <summary>A step that runs after the ports are open: beside others, so it is timed on its own, from `since` (<see cref="Stopwatch.GetTimestamp"/>).</summary>
+    public void After(string name, long since) => output.WriteLine(FormattableString.Invariant($"start: after listening: {name}: {Stopwatch.GetElapsedTime(since).TotalMilliseconds:0} ms"));
 }

@@ -1,5 +1,6 @@
 // The server's web host: the game hosts (GameApi, replay fallback) and, on localhost only, the admin API, the
 // OpenAPI documents (/openapi/game.json, /openapi/admin.json) and Swagger UI (/swagger).
+using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
@@ -26,7 +27,7 @@ public sealed record ServerOptions(Replay.Game Game, string? WorkDir, bool Conso
     IReadOnlyList<(IPAddress Address, int Port)>? AdminListeners = null,
     HttpClient? SteamHttp = null, HttpClient? DiscordHttp = null, HttpClient? LicenceHttp = null, HttpClient? CloudflareHttp = null,
     IReadOnlyList<IPNetwork>? WebsitePeers = null, Sentry.Extensibility.ITransport? SentryTransport = null,
-    HttpClient? SeamHttp = null, Action<string>? SeamLog = null, StartLog? Start = null);
+    HttpClient? SeamHttp = null, Action<string>? SeamLog = null, StartLog? Start = null, Action? StartPurged = null);
 
 public static class ServerApp
 {
@@ -451,25 +452,30 @@ public static class ServerApp
                 }
                 catch (OperationCanceledException) { }
             }));
-        // crash reports and problem reports are kept 30 days, a hunt's address 14 days, a Steam id's deletion record 24 h: purged before the server serves and once a day
+        // crash reports and problem reports are kept 30 days, a hunt's address 14 days, a Steam id's deletion record 24 h: purged when the ports have opened and once a day.
+        // The start's purges wait for no listener (#2102): every read of a token, a cookie, a device key or a deletion time tests its age itself, and the rest of what they delete
+        // only the operator reads. They write beside players' requests as the hourly ones always have
         if (o.Game.State is { } kept)
         {
             var keepDays = SeamSettings.KeepDays(o.Game.Cfg);  // read at the start, as the setting says
-            void Purge()
+            void ClearAddresses()
             {
-                try { kept.Store.ClearOldIps(Store.Now()); }  // first and on its own: a failure of the others never skips the privacy rule
-                catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException)  // retried the next day
+                try { kept.Store.ClearOldIps(Store.Now()); }  // on its own: a failure of the others never skips the privacy rule
+                catch (Exception e)  // retried the next day
                 {
                     Console.Error.WriteLine("clearing of old addresses: " + e.Message);
                     ErrorReports.Capture(e, "clearing of old addresses");
                 }
+            }
+            void Purge()
+            {
                 try
                 {
                     CrashReports.Purge(kept.Store, Store.Now());
                     app.Services.GetService<ProblemReports>()?.Purge(Store.Now());
                     kept.Store.PurgeDeletions(Store.Now());
                 }
-                catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException)  // retried the next day
+                catch (Exception e)  // retried the next day
                 {
                     Console.Error.WriteLine("purge of reports and deletion records: " + e.Message);
                     ErrorReports.Capture(e, "purge");
@@ -486,26 +492,40 @@ public static class ServerApp
                     kept.Store.PurgeExpired();
                     Decisions.Purge(kept.Store, Store.Now(), keepDays);
                 }
-                catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException)  // retried within the hour
+                catch (Exception e)  // retried within the hour
                 {
                     Console.Error.WriteLine("purge of read counts, device keys, expired sessions and anti-cheat decisions: " + e.Message);
                     ErrorReports.Capture(e, "session purge");
                 }
             }
             o.Start?.Step("server routes");
-            Purge();
-            PurgeSessions();
-            o.Start?.Step("purges");
             app.Lifetime.ApplicationStopping.Register(kept.FlushReadDays);  // a restart loses at most what the day counted since the last purge if the process is killed
-            app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
+            var purging = Task.CompletedTask;
+            // the stop gives the step under way a moment and no more: each statement is a transaction of its own, and the next start does the rest
+            app.Lifetime.ApplicationStopped.Register(() => purging.Wait(TimeSpan.FromSeconds(2)));
+            app.Lifetime.ApplicationStarted.Register(() => purging = Task.Run(async () =>
             {
+                var stopping = app.Lifetime.ApplicationStopping;
                 using var hourly = new PeriodicTimer(TimeSpan.FromHours(1));
+                // one loop runs the start's purges and the timer's, so never two at once
+                foreach (var (name, purge) in new (string, Action)[] { ("old addresses", ClearAddresses), ("reports and deletion records", Purge), ("sessions, device keys, decisions", PurgeSessions) })
+                {
+                    if (stopping.IsCancellationRequested) return;
+                    var since = Stopwatch.GetTimestamp();
+                    purge();
+                    o.Start?.After(name, since);
+                }
+                o.StartPurged?.Invoke();
                 try
                 {
-                    for (var tick = 1; await hourly.WaitForNextTickAsync(app.Lifetime.ApplicationStopping); tick++)
+                    for (var tick = 1; await hourly.WaitForNextTickAsync(stopping); tick++)
                     {
                         PurgeSessions();
-                        if (tick % 24 == 0) Purge();
+                        if (tick % 24 == 0)
+                        {
+                            ClearAddresses();
+                            Purge();
+                        }
                         await seam!.HourlyAsync();
                     }
                 }
@@ -575,11 +595,14 @@ public sealed class Loopback : IAsyncDisposable
 
     public static async Task<Loopback> StartAsync(Replay.Game game, string? workDir = null, IReadOnlyList<IPNetwork>? trustedProxies = null, long maxBodyBytes = Settings.DefaultMaxBodyBytes,
         IReadOnlyList<(IPAddress Address, int Port)>? adminListeners = null, HttpClient? steamHttp = null, HttpClient? discordHttp = null, HttpClient? licenceHttp = null, bool console = false, HttpClient? cloudflareHttp = null,
-        IReadOnlyList<IPNetwork>? websitePeers = null, Sentry.Extensibility.ITransport? sentryTransport = null, HttpClient? seamHttp = null, Action<string>? seamLog = null)
+        IReadOnlyList<IPNetwork>? websitePeers = null, Sentry.Extensibility.ITransport? sentryTransport = null, HttpClient? seamHttp = null, Action<string>? seamLog = null, bool awaitStartPurges = true)
     {
+        // the purges run after the ports open; a caller that then writes what they would delete waits for them
+        var purged = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var app = ServerApp.Build(new ServerOptions(game, workDir, Console: console, trustedProxies, MaxBodyBytes: maxBodyBytes, AdminListeners: adminListeners, SteamHttp: steamHttp, DiscordHttp: discordHttp, LicenceHttp: licenceHttp, CloudflareHttp: cloudflareHttp,
-            WebsitePeers: websitePeers, SentryTransport: sentryTransport, SeamHttp: seamHttp, SeamLog: seamLog), k => k.Listen(IPAddress.Loopback, 0));
+            WebsitePeers: websitePeers, SentryTransport: sentryTransport, SeamHttp: seamHttp, SeamLog: seamLog, StartPurged: purged.SetResult), k => k.Listen(IPAddress.Loopback, 0));
         await app.StartAsync();
+        if (awaitStartPurges && game.State is not null) await purged.Task;
         var port = new Uri(app.Urls.First()).Port;
         var http = new HttpClient(new SocketsHttpHandler
         {
