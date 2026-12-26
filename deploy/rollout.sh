@@ -1,6 +1,6 @@
 #!/bin/sh
 # Rolls the stack in the current folder (~/web: compose.yml, .env) out to the images of commit $1 (the punch-through image of commit $2, default $1: the last commit that changed server/natpt, so an unchanged natpt is not recreated) and checks it: every container running, the website and the server answering through Caddy
-# within $bound seconds of the start. Otherwise, when the server is what fails and the previous server image opens the database, puts the WEB_TAG, SERVER_TAG and NATPT_TAG that ran before
+# within $bound seconds of the start, then two real pages answering 200 within 1 s. Otherwise, when the server is what fails and the previous server image opens the database, puts the WEB_TAG, SERVER_TAG and NATPT_TAG that ran before
 # back, starts those and exits 1; in every other case it keeps the new images and exits 1 saying what failed and whether the release is in place (docs/deploy.md, "Deploys").
 # After a healthy roll-out it removes the old images (docs/deploy.md, "Images on the VPS"). With ROLLOUT_ID it also records the downtime gap, the cut hunts and the time until /stats/online
 # answers under 1 s again (docs/deploy.md, "The roll-out's record"); `rollout.sh wait <ROLLOUT_ID>` prints that record.
@@ -152,6 +152,8 @@ sha=${1:-}
 natpt=${2:-$sha}
 case $sha in '') echo "usage: rollout.sh <commit sha> [<natpt commit sha>]" >&2; exit 2;; esac
 case $sha$natpt in *[!0-9a-f]*) echo "usage: rollout.sh <commit sha> [<natpt commit sha>]" >&2; exit 2;; esac
+# typed into a terminal on the VPS, `docker compose exec -T` and `run -T` under `timeout` would read the terminal and be stopped
+exec < /dev/null
 domain=$(sed -n 's/^SITE_DOMAIN=//p' .env)
 [ -n "$domain" ] || { echo "SITE_DOMAIN is not set in .env" >&2; exit 2; }
 prev=$(grep -E '^(WEB|SERVER|NATPT)_TAG=' .env)
@@ -175,7 +177,24 @@ answers() { # host path
 	case $code in 000|502|503|504) return 1;; esac
 }
 healthy() { [ -z "$(bad)" ] && answers "$domain" / && answers "$domain" /stats/game && answers "play.$domain" /; } # the website, the server's own path, the game's direct host
-failing() { bad; for u in "$domain/" "$domain/stats/game" "play.$domain/"; do answers "${u%%/*}" "/${u#*/}" || echo "https://$u"; done; } # what healthy finds wrong
+# what healthy, and then ready, finds wrong
+failing() { bad; for u in "$domain/" "$domain/stats/game" "play.$domain/"; do answers "${u%%/*}" "/${u#*/}" || echo "https://$u"; done; [ -z "$slow" ] || echo "$slow"; }
+# Ready for players (#2108): /news, which reads the database on every request, and /stats/online, the page players see, each answer 200 within 1 s, three rounds in a row, 5 s apart. It asks
+# until $end; rounds in a row that began before it may finish. $slow names the pages of the last round that did not.
+ready() {
+	good=0
+	while :; do
+		slow=
+		for path in /news /stats/online; do
+			probe=$(curl -ks -o /dev/null -w '%{http_code} %{time_total}' --max-time 5 --resolve "$domain:443:127.0.0.1" "https://$domain$path")
+			case $probe in '200 0.'*) ;; *) slow="$slow${slow:+ }https://$domain$path (status ${probe% *} after ${probe#* } s)";; esac
+		done
+		if [ -z "$slow" ]; then good=$((good + 1)); else good=0; echo "not ready yet: $slow"; fi # a line a round, so a slow server is not minutes of silence
+		[ "$good" -lt 3 ] || return 0
+		[ "$good" -gt 0 ] || [ "$(date +%s)" -lt "$end" ] || return 1
+		sleep 5
+	done
+}
 # The server first, alone (#2101): one `up -d` stops the old server, recreates every other changed container and only then starts the new one. The second command decides (it waits for the
 # server's health check), so a failed first one does not, but the server may stay stopped until the second one starts it. -k: the server is down here, a client that ignores SIGTERM must not hold it.
 up() {
@@ -185,6 +204,7 @@ up() {
 # the new tags: up -d, the Caddy reload even when up -d failed (new images that answer late run with the new Caddyfile), then the checks every 5 s until $bound s after the start
 start() {
 	end=$(($(date +%s) + bound))
+	slow=
 	up; ok=$?
 	stopped=
 	timeout 60 docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile || ok=1
@@ -194,6 +214,7 @@ start() {
 		return 1
 	fi
 	until healthy; do [ "$(date +%s)" -lt "$end" ] || return 1; sleep 5; done
+	ready
 }
 logs() { # what failed and the logs of the failed containers, before an up -d recreates them
 	what=$(failing | tr '\n' ' ')
@@ -208,6 +229,12 @@ manual() {
 	echo "  docker compose ps && docker compose logs --tail 100 <service>   # why it fails"
 	echo "  docker compose up -d && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile   # the new images again once that is fixed"
 	echo "  the previous images only with the database copy from before the deploy when the new server migrated it: docs/deploy.md, \"Rollback\""
+}
+# what the operator does with a release that runs: when only slow pages are left, finishing needs no restart, while running the deploy job again can restart the server (it rebuilds the images)
+left() {
+	if [ -z "$slow" ] || [ "$what" != "$slow" ]; then manual; return; fi
+	echo "  do NOT re-run the deploy job: it can restart the server. Once the pages are fast, finish without a restart, then run the discord-release-threads workflow with the tag:"
+	echo "  cd ~/web && sh rollout.sh $sha $natpt"
 }
 
 # Of each of the three repositories, the images of the running version and of the two that ran before it stay; its other tags go. Only after a healthy roll-out, and nothing here fails it.
@@ -278,9 +305,9 @@ if start; then
 	exit 0
 fi
 logs
-if server_healthy; then # the new server runs and may have migrated the database: it stays, and so do the images that fail beside it
+if server_healthy; then # the new server runs (its pages may be slow) and may have migrated the database: it stays, and so do the images that fail beside it
 	echo "::error::nothing rolled back: the server of $sha runs and is healthy (it may have migrated the database), what fails is $what. On the VPS, in ~/web:"
-	manual
+	left
 	exit 1
 fi
 # The server is what fails. The previous server image opens the database once, alone (the new server stopped, so it waits for no one), with its tag in the probe's environment only: .env keeps
@@ -310,6 +337,10 @@ if start; then
 	exit 1
 fi
 logs
-echo "::error::the release $sha is NOT in place and the previous images were not put back: $what still fails $bound s after the second start. On the VPS, in ~/web:"
-manual
+if server_healthy; then
+	echo "::error::the release $sha runs, and the previous images were not put back, but $what still fails $bound s after the second start. On the VPS, in ~/web:"
+else
+	echo "::error::the release $sha is NOT in place and the previous images were not put back: $what still fails $bound s after the second start. On the VPS, in ~/web:"
+fi
+if server_healthy; then left; else manual; fi
 exit 1

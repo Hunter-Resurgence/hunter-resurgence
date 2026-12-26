@@ -405,7 +405,7 @@ jobs:
               esac;;
           esac
           EOF
-          printf '%s\n' '#!/bin/sh' 'case "$*" in *://play.*) echo "${PLAY:-$CODE}";; *) echo "$CODE";; esac' > "$dir/curl"
+          printf '%s\n' '#!/bin/sh' 'case "$*" in *time_total*) echo "$CODE 0.010";; *://play.*) echo "${PLAY:-$CODE}";; *) echo "$CODE";; esac' > "$dir/curl"
           printf '%s\n' '#!/bin/sh' 'cat "$NOW"' > "$dir/date"
           printf '%s\n' '#!/bin/sh' 'echo $(($(cat "$NOW") + $1)) > "$NOW"' > "$dir/sleep"
           chmod +x "$dir"/*
