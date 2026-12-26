@@ -152,6 +152,8 @@ public sealed class DiscordLinkEntryTests : UiContext
         var nav = Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>();
         nav.NavigateTo("/signin/discord?result=rewarded");
         Assert.Empty(Render<DiscordLink>().FindAll("a.btn"));
+        nav.NavigateTo("/signin/discord?result=deleting");
+        Assert.Contains("being deleted", Render<DiscordLink>().Markup);
         nav.NavigateTo("/signin/discord?result=taken");
         var taken = Render<DiscordLink>();
         Assert.Empty(taken.FindAll(".score, .role, .bar"));

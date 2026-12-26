@@ -96,6 +96,17 @@ public class RestoreTests : StateTestBase
         Assert.Empty(state.Store.BannedBy(106).Where(h => h == 105));
     }
 
+    [Fact]
+    public void ABackupZipCannotBringInWhatARunningGameWasShown()
+    {
+        TestZip Planted() => TestZip.Own().Reply("ShownStore.json", "v1/Planted/one", "{}").Reply("Planted.json", "v1/Planted/two", "{}");
+        var created = Restorer.Import(state, Zip(Planted()), null, tmp);
+        Restorer.Import(state, Zip(Planted(), "into.zip"), created.Account, tmp);  // and into a player's account
+        using var con = state.Store.Open(created.Account);
+        Assert.NotNull(con.Scalar("SELECT body FROM extras WHERE account_id = $a AND path = 'Planted.json'"));  // an unknown file is kept
+        Assert.Null(con.Scalar("SELECT body FROM extras WHERE account_id = $a AND path = 'ShownStore.json'"));
+    }
+
     string Zip(TestZip zip, string name = "backup.zip") => zip.Write(tmp, name);
 
     /// <summary>Every row of the account's profile tables, as text.</summary>

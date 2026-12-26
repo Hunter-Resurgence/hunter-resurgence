@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Selg</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Selge {0} tilbake til butikken for {1} {2}? Gjenstanden fjernes fra inventaret ditt. Dette kan ikke angres.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Gjenstanden kunne ikke selges tilbake. Prøv igjen.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Prisen er endret. Sjekk det nye beløpet og selg på nytt.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Du er på jakt: ingenting kan selges tilbake før du forlater jakten, fordi spillet holder inventaret ditt. Forlat jakten og last siden på nytt.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Logg ut</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Din HunterScore</value></data>
@@ -674,15 +675,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>Du må fullføre følgende oppdrag for å låse opp {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Reservat</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Belønninger</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Inaktiv</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Fullført</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Aktiv</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Fortsetter den siste brutte rekken din.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Fortsetter den brutte rekken din.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Du har: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Ingenting å gjenoppta</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>AKTIVER</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Rekken din er brutt. Trykk AKTIVER for å starte en ny, eller KJØP/BRUK Gjenoppta rekke for å fortsette den forrige.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Daglige oppdrag forblir inaktive til du velger å aktivere eller gjenoppta en rekke.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Rekken din ble brutt, og en ny er i gang. Du kan gjenoppta den gamle til og med {0} (UTC).</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Aktiveringen er fullført!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Nyt tjenesten din!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Aktiver alle</value></data>
@@ -865,6 +864,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Kjøpet er fullført!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Nyt {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Uff da.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Prisen er endret. Sjekk den nye prisen og kjøp på nytt.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Denne gjenstanden selges ikke lenger.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Lukk</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Du sparer</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Min lommebok</value></data>
@@ -1481,7 +1482,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Hver dag får hver spiller et nytt daglig oppdrag å fullføre. Ulike spillere får ulike daglige oppdrag (heretter DO).</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Når du fullfører et DO, øker DO-rekken din med 1. En {0}rekke{1} er en serie fullførte DO-er på rad.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Hvis du hopper over eller ikke fullfører et DO, «bryter du rekken din», og du er tilbake på dag én.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Hvis du bryter rekken din, blir daglige oppdrag inaktive til du enten aktiverer dem for å starte en ny rekke eller gjenopptar den forrige. En brutt rekke kan gjenopprettes med tjenesten {0}Gjenoppta rekke{1} i butikken, slik at du fortsetter fra det siste fullførte daglige oppdraget ditt.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Hvis du bryter rekken din, starter en ny av seg selv. I 14 dager kan du fortsatt hente tilbake den brutte med tjenesten {0}Gjenoppta rekke{1} i butikken: den fortsetter fra det siste fullførte daglige oppdraget ditt, og dagene fra den nye rekken legges til.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Rekkebeskyttelse</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>Én gang hver 14. dag bryter ikke ett hoppet over DO rekken din: dagen regnes som beskyttet, gir ingen belønning og telles ikke som fullført, og rekken din fortsetter med neste dag. To tapte dager på rad, eller en ny tapt dag innen 14 dager etter en beskyttet, bryter rekken din som beskrevet ovenfor. Siden Daglige oppdrag viser om beskyttelsen din er klar, og hvis ikke, fra hvilken dato.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Vanskelighetsgrader</value></data>
@@ -1534,9 +1535,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Unikt trofé ({0} vanskelige DO-er)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Unikt trofé (1 år)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Som navnet antyder, lar denne tjenesten deg gjenoppta rekken i DO-ene dine. Hvis du for eksempel har en lang rekke fullførte DO-er og så går glipp av et DO eller ikke klarer det, kan du bruke denne tjenesten til å gjenoppta rekken og fortsette fra ditt siste fullførte DO.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Det fine er at det ikke spiller noen rolle hvor lang tid som har gått siden du brøt rekken din. Du kan alltid gjenoppta den, selv om du for eksempel brøt den for et år siden.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Du har 14 dager fra den dagen den nye rekken starter, den dagen medregnet; deretter er den brutte rekken borte. Hvis den nye rekken også brytes innen den tiden, er det den lengste av de to brutte rekkene du kan gjenoppta.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Tjenesten kan kjøpes på forhånd og aktiveres når du trenger den. Det er ingen grense for hvor mange av disse kortene du kan kjøpe eller eie.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Du kan kjøpe tjenesten direkte på DO-siden: så snart du bryter rekken din, dukker det opp en knapp til venstre for «Dag 1»-DO-et ditt som ber deg kjøpe den (eller bruke den, hvis du allerede eier minst én).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Du kan kjøpe tjenesten direkte på DO-siden: knappen til venstre for det første DO-et i raden ber deg kjøpe den (eller bruke den, hvis du allerede eier minst én).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Alternativt kan du kjøpe den i {0}butikken{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Når du har kjøpt den, kan du bruke tjenesten direkte på DO-siden:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Slik spiller du på Hunter Resurgence</value></data>
@@ -1648,6 +1649,8 @@
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Jeg forstår, slett alt</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Slett dataene mine</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Dataene kunne ikke slettes. Prøv igjen.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Kontoen din er stengt</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Dataene dine blir slettet. Når det er gjort, kan du registrere deg på nytt.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Kontoen din og alt du har gjort på denne serveren (jakter, trofeer, jakthytter, penger, bilder) slettes for godt.&#10;Det kan ikke angres.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Krev din gamle profil</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Ditt gamle jegernavn</value></data>
@@ -1781,11 +1784,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Denne Steam-kontoen er utestengt og kan ikke logge inn.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Dette skjemaet kommer ikke fra denne serveren.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Denne påloggingen er allerede bekreftet.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Kontoen din blir slettet. Når det er gjort, kan du registrere deg på nytt. Prøv igjen senere.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Denne kontoen er låst. Kontakt oss på Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Koblet</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Discord-kontoen din er koblet til jegeren din, og du har fått 5000 gm$ og 250 em$. Rollene dine på Discord-serveren styres av HunterScore.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Discord-kontoen din er koblet til jegeren din. Du har allerede fått de 5000 gm$ og 250 em$ for å koble til, så det blir ingen ny belønning. Rollene dine på Discord-serveren styres av HunterScore.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Denne Discord-kontoen er koblet til en annen jeger. En Discord-konto kan bare kobles til én jeger.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Denne Discord-kontoen er fortsatt koblet til en konto som blir slettet. Prøv igjen senere.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Jegeren din er allerede koblet til en annen Discord-konto. En jeger kan bare kobles til én Discord-konto.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Koblingen mislyktes. Gå tilbake til Discord og prøv igjen.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Rollen din på Discord: {0}</value></data>
@@ -2098,6 +2103,7 @@ Av: starteren starter det direkte.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Fyll på for {0} em$ +{1} (kjøp {2} {3} for {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Fyll på for {0} gm$ +{1} (kjøp {2} {3} for {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Fôrautomaten kunne ikke fylles på. Prøv igjen.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Prisen er endret. Sjekk den nye prisen og fyll på nytt.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Aktiv</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inaktiv</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Straff</value></data>

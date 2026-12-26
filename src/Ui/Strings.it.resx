@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Vendi</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Rivendere {0} al negozio per {1} {2}? L'oggetto viene rimosso dal tuo inventario. L'azione non può essere annullata.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Non è stato possibile rivendere l'oggetto. Riprova.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Il prezzo è cambiato. Controlla il nuovo importo e vendi di nuovo.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Sei in una caccia: non si può rivendere nulla finché non esci, perché il gioco tiene il tuo inventario. Esci dalla caccia e ricarica la pagina.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Esci</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Il tuo HunterScore</value></data>
@@ -674,15 +675,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>Devi completare le seguenti missioni per sbloccare {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Riserve</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Ricompense</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Inattiva</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Completata</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Attiva</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Continua l’ultima serie interrotta.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Continua la serie interrotta.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Ne possiedi: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Niente da riprendere</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>ATTIVA</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>La tua serie è interrotta. Premi ATTIVA per iniziarne una nuova oppure ACQUISTA/USA Riprendi serie per continuare l’ultima serie.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Le missioni giornaliere resteranno inattive finché non sceglierai di attivare o riprendere una serie.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>La tua serie si è interrotta e ne è in corso una nuova. Puoi riprendere quella vecchia fino alla fine del {0} (UTC).</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Attivazione completata!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Buona caccia!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Attiva tutte</value></data>
@@ -865,6 +864,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Acquisto completato!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Goditi {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Ops.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Il prezzo è cambiato. Controlla il nuovo prezzo e acquista di nuovo.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Questo articolo non è più in vendita.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Chiudi</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Risparmi</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Il mio portafoglio</value></data>
@@ -1481,7 +1482,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Ogni giorno ogni giocatore riceve una nuova Missione giornaliera da completare. Giocatori diversi riceveranno Missioni giornaliere diverse (d’ora in poi MG).</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Completare una MG aumenta di 1 la tua serie di MG. Una {0}serie{1} è una sequenza di MG consecutive completate.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Saltare o non completare una MG «interrompe la tua serie» e ti riporta al giorno uno.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Se interrompi la tua serie, le Missioni giornaliere diventeranno inattive finché non le attiverai per iniziare una nuova serie o non riprenderai l’ultima. Una serie interrotta può essere recuperata con il servizio {0}Riprendi serie{1} del Negozio, per continuare dall’ultima Missione giornaliera completata.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Se interrompi la tua serie, ne inizia da sola una nuova. Per 14 giorni puoi ancora recuperare quella interrotta con il servizio {0}Riprendi serie{1} del Negozio: continua dall’ultima Missione giornaliera completata e vi si aggiungono i giorni della nuova serie.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Protezione della serie</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>Una volta ogni 14 giorni, una MG saltata non interrompe la tua serie: quel giorno conta come protetto, non dà ricompensa e non viene contato come completato, e la tua serie prosegue con il giorno successivo. Due giorni persi di fila, o un secondo giorno perso entro 14 giorni da uno protetto, interrompono la tua serie come descritto sopra. La pagina Missioni giornaliere mostra se la tua protezione è pronta e, in caso contrario, da quale data.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Livelli di difficoltà</value></data>
@@ -1534,9 +1535,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Trofeo unico ({0} MG difficili)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Trofeo unico (1 anno)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Come suggerisce il nome, questo servizio ti permette di riprendere la serie di una MG. Ad esempio, se hai una lunga serie di MG completate e poi ne salti o ne fallisci una, puoi usare questo servizio per riprendere la tua serie e continuare dall’ultima MG completata.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Il bello è che non importa quanto tempo sia passato da quando hai interrotto la serie: potrai sempre riprenderla, anche se l’hai interrotta, diciamo, un anno prima.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Hai 14 giorni dal giorno in cui inizia la nuova serie, quel giorno compreso; dopo, la serie interrotta è persa. Se entro quel termine si interrompe anche la nuova serie, puoi riprendere la più lunga delle due serie interrotte.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Questo servizio può essere acquistato in anticipo e attivato quando serve. Non c’è limite al numero di queste carte che puoi acquistare o possedere.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Puoi acquistare questo servizio direttamente nella pagina delle MG: non appena interrompi la tua serie, a sinistra della tua MG «Giorno 1» comparirà un pulsante che ti invita ad acquistarlo (o a usarlo, se ne possiedi già almeno uno).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Puoi acquistare questo servizio direttamente nella pagina delle MG: il pulsante a sinistra della prima MG della fila ti invita ad acquistarlo (o a usarlo, se ne possiedi già almeno uno).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>In alternativa, puoi acquistarlo dal {0}Negozio{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Una volta acquistato, potrai usare questo servizio direttamente nella pagina delle MG:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Come giocare su Hunter Resurgence</value></data>
@@ -1648,6 +1649,8 @@
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Ho capito, elimina tutto</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Elimina i miei dati</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Impossibile eliminare i dati. Riprova.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Il tuo account è chiuso</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>I tuoi dati sono in fase di eliminazione. Al termine potrai registrarti di nuovo.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Il tuo account e tutto ciò che hai fatto su questo server (cacce, trofei, lodge, soldi, foto) vengono eliminati per sempre.&#10;Non si può annullare.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Rivendica il tuo vecchio profilo</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Il tuo vecchio nome da cacciatore</value></data>
@@ -1781,11 +1784,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Questo account Steam è bannato e non può accedere.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Questo modulo non proviene da questo server.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Questo accesso è già stato confermato.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Il tuo account è in fase di eliminazione. Al termine potrai registrarti di nuovo. Riprova più tardi.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Questo account è bloccato. Contattaci su Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Collegato</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Il tuo account Discord è collegato al tuo cacciatore e hai ricevuto 5000 gm$ e 250 em$. I tuoi ruoli sul server Discord seguono il tuo HunterScore.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Il tuo account Discord è collegato al tuo cacciatore. Hai già ricevuto i 5000 gm$ e 250 em$ per il collegamento, quindi non c'è una nuova ricompensa. I tuoi ruoli sul server Discord seguono il tuo HunterScore.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Questo account Discord è collegato a un altro cacciatore. Un account Discord può essere collegato a un solo cacciatore.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Questo account Discord è ancora collegato a un account in fase di eliminazione. Riprova più tardi.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Il tuo cacciatore è già collegato a un altro account Discord. Un cacciatore può essere collegato a un solo account Discord.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Il collegamento non è riuscito. Torna su Discord e riprova.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Il tuo ruolo su Discord: {0}</value></data>
@@ -2098,6 +2103,7 @@ Disattivo: il launcher lo avvia direttamente.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Riempi per {0} em$ +{1} (compra {2} {3} per {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Riempi per {0} gm$ +{1} (compra {2} {3} per {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Impossibile riempire la mangiatoia. Riprova.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Il prezzo è cambiato. Controlla il nuovo prezzo e riempi di nuovo.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Attiva</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inattiva</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Penalità</value></data>

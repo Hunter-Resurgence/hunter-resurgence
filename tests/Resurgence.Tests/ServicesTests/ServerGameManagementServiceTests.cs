@@ -100,12 +100,12 @@ public class ServerGameManagementServiceTests
     {
         var fake = new Canned(HttpStatusCode.OK, """{"success": true, "price": 5, "bait_price": 30, "bait_amount": 50, "empty_at": 1900000500}""");
 
-        var result = await Make(fake.Client()).RefillAsync("f1", "em", 50, baitCost: 30);
+        var result = await Make(fake.Client()).RefillAsync("f1", "em", 50, baitCost: 30, price: 5);
 
         Assert.True(result.Ok);
         Assert.Equal(new RefillReply(true, 5, 30, 50, 1900000500), result.Value);
         var seen = Assert.Single(fake.Requests);
-        Assert.Equal((HttpMethod.Post, "/account/feeders/f1/refill", true, """{"currency":"em","max_amount":50,"buy_bait":true,"max_bait_price":30}"""), (seen.Method, seen.Path, seen.Marked, seen.Body));
+        Assert.Equal((HttpMethod.Post, "/account/feeders/f1/refill", true, """{"currency":"em","max_amount":50,"buy_bait":true,"max_bait_price":30,"max_price":5}"""), (seen.Method, seen.Path, seen.Marked, seen.Body));
     }
 
     [Theory]
@@ -115,6 +115,10 @@ public class ServerGameManagementServiceTests
     [InlineData(HttpStatusCode.NotFound, "{}")]
     public async Task ARefillTheServerDoesNotConfirmFails(HttpStatusCode status, string body) =>
         Assert.Equal(Result<RefillReply>.Fail("GM.RefillFailed"), await Make(new Canned(status, body).Client()).RefillAsync("f1", "gm", 50));
+
+    [Fact]
+    public async Task ARefillRefusedForAChangedPriceSaysSo() =>
+        Assert.Equal(Result<RefillReply>.Fail("GM.PriceChanged"), await Make(new Canned(HttpStatusCode.OK, """{"success": false, "status": "price_changed"}""").Client()).RefillAsync("f1", "gm", 50));
 
     [Fact]
     public async Task ARefillWithNoAnswerFails() =>

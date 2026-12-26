@@ -85,12 +85,18 @@ public static class Locks
 
     /// <summary>Lift the lock of the Steam id and of its current account, if any: the flag goes (a ban's stays) and its board rows are made again. Its sessions and tokens are ended once more in the same transaction, so a credential
     /// made during the lock (a race with it, an older server's) does not come alive with the flag gone. False: it was not locked.</summary>
-    public static bool UnlockSteam(this Store store, string steam)
+    public static bool UnlockSteam(this Store store, string steam, out bool opened)
     {
+        opened = false;
         using var con = store.Open();
         con.Begin();
-        if (con.Exec("DELETE FROM locked_accounts WHERE steam_id64 = ?", steam) == 0) return false;
-        if (con.Scalar("SELECT id FROM accounts WHERE steam_id64 = ?", steam) is long id)
+        var unlocked = con.Exec("DELETE FROM locked_accounts WHERE steam_id64 = ?", steam) > 0;
+        var account = con.Scalar("SELECT id FROM accounts WHERE steam_id64 = ?", steam) as long?;
+        // also an account closed with no delete order (AccountDeletes.ReportClosed)
+        opened = account is { } closed && con.Exec("UPDATE accounts SET banned = CASE WHEN steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL) THEN 1 ELSE 0 END"
+                                                      + " WHERE id = ?1 AND banned = ?2 AND id NOT IN (SELECT account_id FROM account_deletions)", closed, AccountDeletes.Flag) > 0;
+        if (!unlocked && !opened) return false;
+        if (account is { } id)
         {
             con.Exec("UPDATE accounts SET banned = 0 WHERE id = ? AND banned = ?", id, Flag);
             Store.EndSessions(con, id);
@@ -100,7 +106,8 @@ public static class Locks
         return true;
     }
 
-    public sealed record LockResult([property: Description("The Steam id (17 digits)")] string Steam, [property: Description("The account of that Steam id that was locked or unlocked; null: it has none")] long? Account);
+    public sealed record LockResult([property: Description("The Steam id (17 digits)")] string Steam, [property: Description("The account of that Steam id that was locked or unlocked; null: it has none")] long? Account,
+        [property: Description("The account was closed with no delete order: opened, or back to banned if its Steam id is banned")] bool Opened = false);
 
     public sealed record LockRow([property: Description("The Steam id (17 digits)")] string Steam, [property: Description("Its account now; null: it has none")] long? Account,
         [property: Description("That account's handle")] string? Handle, [property: Description("When it was locked, Unix seconds")] long Ts, [property: Description("The operator's reason")] string Reason);
@@ -118,7 +125,7 @@ public static class Locks
     {
         var (steam, status, error) = Holds.Target(state, who, "unlock");
         if (steam is null) return (null, status, error, false);
-        return state.Store.UnlockSteam(steam) ? (new LockResult(steam, state.Store.AccountBySteam(steam)), 200, null, false) : (null, 404, $"Steam id {steam} is not locked", true);
+        return state.Store.UnlockSteam(steam, out var opened) ? (new LockResult(steam, state.Store.AccountBySteam(steam), opened), 200, null, false) : (null, 404, $"Steam id {steam} is not locked", true);
     }
 
     /// <summary>The locks, oldest first.</summary>

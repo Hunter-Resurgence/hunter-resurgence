@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Revendre</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Revendre {0} à la boutique pour {1} {2} ? L'objet est retiré de votre inventaire. Cette action est irréversible.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>L'objet n'a pas pu être revendu. Réessayez.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Le prix a changé. Vérifiez le nouveau montant et vendez à nouveau.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Vous êtes en pleine chasse : rien ne peut être revendu tant que vous ne l'avez pas quittée, car le jeu garde votre inventaire. Quittez la chasse et rechargez la page.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Déconnexion</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Votre HunterScore</value></data>
@@ -674,15 +675,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>Vous devez terminer les missions suivantes pour débloquer {0} :</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Réserves</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Récompenses</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Inactive</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Accomplie</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Active</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Poursuit votre dernière série brisée.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Poursuit votre série brisée.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Vous en avez : {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Rien à reprendre</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>ACTIVER</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Votre série est brisée. Appuyez sur ACTIVER pour en commencer une nouvelle, ou sur ACHETER/UTILISER (« Reprendre la série ») pour poursuivre votre dernière série.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Les missions quotidiennes resteront inactives tant que vous n’aurez pas choisi d’activer ou de reprendre une série.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Votre série a été brisée et une nouvelle est en cours. Vous pouvez reprendre l’ancienne jusqu’à la fin du {0} (UTC).</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Activation terminée !</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Bonne chasse !</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Tout activer</value></data>
@@ -865,6 +864,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Achat effectué !</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Profitez de votre achat : {0} !</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Oups.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Le prix a changé. Vérifiez le nouveau prix et achetez à nouveau.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Cet article n'est plus en vente.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Fermer</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Vous économisez</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Porte-monnaie</value></data>
@@ -1481,7 +1482,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Chaque jour, chaque joueur reçoit une nouvelle mission quotidienne à accomplir. Des joueurs différents reçoivent des missions quotidiennes différentes (MQ dans la suite du texte).</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Accomplir une MQ augmente votre série de MQ de 1. Une {0}série{1} est une suite de MQ accomplies consécutivement.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Manquer ou échouer une MQ « brise votre série » et vous ramène au premier jour.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Si vous brisez votre série, les missions quotidiennes deviennent inactives jusqu’à ce que vous les activiez pour commencer une nouvelle série ou que vous repreniez votre dernière série. Une série brisée peut être récupérée grâce au service {0}Reprendre la série{1} de la boutique, pour continuer à partir de votre dernière mission quotidienne accomplie.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Si vous brisez votre série, une nouvelle commence d’elle-même. Pendant 14 jours, vous pouvez encore récupérer la série brisée grâce au service {0}Reprendre la série{1} de la boutique : elle continue à partir de votre dernière mission quotidienne accomplie, et les jours de la nouvelle série s’y ajoutent.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Protection de série</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>Une fois tous les 14 jours, une MQ manquée ne brise pas votre série : ce jour compte comme protégé, ne rapporte aucune récompense et n’est pas compté comme terminé, et votre série continue avec le jour suivant. Deux jours manqués de suite, ou un deuxième jour manqué dans les 14 jours suivant un jour protégé, brisent votre série comme décrit plus haut. La page Missions quotidiennes indique si votre protection est prête et, sinon, à partir de quelle date.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Niveaux de difficulté</value></data>
@@ -1534,9 +1535,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Trophée unique ({0} MQ difficiles)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Trophée unique (1 an)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Comme son nom l’indique, ce service permet de reprendre la série d’une MQ. Par exemple, si vous avez une longue série de MQ accomplies puis manquez ou échouez une MQ, vous pouvez utiliser ce service pour reprendre votre série et continuer à partir de votre dernière MQ accomplie.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Le plus beau, c’est que peu importe le temps écoulé depuis que vous avez brisé votre série : vous pourrez toujours la reprendre, même si vous l’avez brisée il y a, disons, un an.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Vous disposez de 14 jours à compter du jour où commence la nouvelle série, ce jour compris ; ensuite, la série brisée est perdue. Si la nouvelle série est elle aussi brisée pendant ce délai, c’est la plus longue des deux séries brisées que vous pouvez reprendre.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Ce service peut être acheté à l’avance et activé en cas de besoin. Il n’y a aucune limite au nombre de ces cartes que vous pouvez acheter ou posséder.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Vous pouvez acheter ce service directement sur la page des MQ : dès que vous brisez votre série, un bouton apparaît à gauche de votre MQ « Jour 1 », vous invitant à l’acheter (ou à l’utiliser si vous en possédez déjà au moins un).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Vous pouvez acheter ce service directement sur la page des MQ : le bouton à gauche de la première MQ de la rangée vous invite à l’acheter (ou à l’utiliser si vous en possédez déjà au moins un).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Vous pouvez aussi l’acheter dans la {0}boutique{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Une fois acheté, vous pourrez utiliser ce service directement sur la page des MQ :</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Comment jouer sur Hunter Resurgence</value></data>
@@ -1648,6 +1649,8 @@
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Je comprends, tout supprimer</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Supprimer mes données</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Les données n’ont pas pu être supprimées. Réessayez.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Votre compte est fermé</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Vos données sont en cours de suppression. Une fois terminée, vous pourrez vous réinscrire.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Votre compte et tout ce que vous avez fait sur ce serveur (chasses, trophées, pavillons, argent, photos) sont supprimés pour toujours.&#10;Cette action est irréversible.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Récupérez votre ancien profil</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Votre ancien nom de chasseur</value></data>
@@ -1781,11 +1784,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Ce compte Steam est banni et ne peut pas se connecter.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Ce formulaire ne provient pas de ce serveur.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Cette connexion a déjà été confirmée.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Votre compte est en cours de suppression. Une fois terminée, vous pourrez vous réinscrire. Réessayez plus tard.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Ce compte est verrouillé. Contactez-nous sur Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Lié</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Votre compte Discord est lié à votre chasseur et vous avez reçu 5000 gm$ et 250 em$. Vos rôles sur le serveur Discord suivent votre HunterScore.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Votre compte Discord est lié à votre chasseur. Vous avez déjà reçu les 5000 gm$ et 250 em$ pour la liaison, il n'y a donc pas de nouvelle récompense. Vos rôles sur le serveur Discord suivent votre HunterScore.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Ce compte Discord est lié à un autre chasseur. Un compte Discord ne peut être lié qu'à un seul chasseur.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Ce compte Discord est encore lié à un compte en cours de suppression. Réessayez plus tard.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Votre chasseur est déjà lié à un autre compte Discord. Un chasseur ne peut être lié qu'à un seul compte Discord.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>La liaison a échoué. Retournez sur Discord et réessayez.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Votre rôle sur Discord : {0}</value></data>
@@ -2098,6 +2103,7 @@ Désactivé : le launcher le démarre directement.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Remplir pour {0} em$ +{1} (acheter {2} {3} pour {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Remplir pour {0} gm$ +{1} (acheter {2} {3} pour {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>L'agrainoir n'a pas pu être rempli. Réessayez.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Le prix a changé. Vérifiez le nouveau prix et remplissez à nouveau.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Actif</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inactif</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Pénalité</value></data>

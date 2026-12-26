@@ -11,7 +11,15 @@
 
 <div class="page-min">
     <h2 class="page-title">@L["Restore.Title"].Value.ToUpper(System.Globalization.CultureInfo.CurrentCulture)</h2>
-    @if (step > 0)
+    @if (deleted)
+    {
+        <section class="panel box deleted" role="status">
+            <h3>@L["Restore.Deleted.Title"]</h3>
+            <p>@L["Restore.Deleted.Text"]</p>
+            <p class="actions"><button type="button" class="btn btn-primary" @onclick='() => JS.LeaveAsync("/feed")'>@L["Dialog.Ok"]</button></p>
+        </section>
+    }
+    else if (step > 0)
     {
         <div class="wizard">
             <ol class="steps">
@@ -149,7 +157,7 @@
             </section>
         </div>
     }
-    @if (status is not null)
+    @if (status is not null && !deleted)
     {
         <section class="panel box shots">
             <h3>@L["Shots.Title"]</h3>
@@ -186,17 +194,20 @@
             }
         </section>
     }
-    <section class="panel box">
-        <h3>@L["Restore.Delete.Title"]</h3>
-        <p>@L["Restore.Delete.Text"]</p>
-        <p>@L["Restore.Delete.Discord"]</p>
-        <p>@L["Data.Keep.Holds"]</p>
-        <p>@L["Data.Keep.Bounty"]</p>
-        <p>@L["Data.Keep.Terms"]</p>
-        <p><label><input type="checkbox" class="tick" @bind="confirmDelete" /> @L["Restore.Delete.Confirm"]</label></p>
-        <button type="button" class="btn btn-danger" disabled="@(!confirmDelete || busy)" @onclick="Delete">@L["Restore.Delete.Button"]</button>
-        @if (deleteFailed) { <p class="alert bad" role="alert">@L["Restore.Delete.Failed"]</p> }
-    </section>
+    @if (!deleted)
+    {
+        <section class="panel box">
+            <h3>@L["Restore.Delete.Title"]</h3>
+            <p>@L["Restore.Delete.Text"]</p>
+            <p>@L["Restore.Delete.Discord"]</p>
+            <p>@L["Data.Keep.Holds"]</p>
+            <p>@L["Data.Keep.Bounty"]</p>
+            <p>@L["Data.Keep.Terms"]</p>
+            <p><label><input type="checkbox" class="tick" @bind="confirmDelete" /> @L["Restore.Delete.Confirm"]</label></p>
+            <button type="button" class="btn btn-danger" disabled="@(!confirmDelete || busy)" @onclick="Delete">@L["Restore.Delete.Button"]</button>
+            @if (deleteFailed) { <p class="alert bad" role="alert">@L["Restore.Delete.Failed"]</p> }
+        </section>
+    }
 </div>
 
 @code {
@@ -212,7 +223,7 @@
     RestoreStatus? status;
     RestoreResult? result;
     IBrowserFile? file;
-    bool busy, confirmDelete, deleteFailed;
+    bool busy, confirmDelete, deleteFailed, deleted;
     long sent;
 
     ArchiveStatus? archive;
@@ -352,8 +363,8 @@
         busy = true;
         deleteFailed = !await Service.DeleteAsync();
         busy = false;
-        // the account is gone: a full page load shows the public site
-        if (!deleteFailed) await JS.LeaveAsync("/feed");
+        // the account is closed: the page says so, and its OK loads the public site anew
+        deleted = !deleteFailed;
     }
 
     /// <summary>The present: what became of the upload just sent, else what is going on with the account now.</summary>

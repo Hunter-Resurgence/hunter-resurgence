@@ -34,13 +34,14 @@
                     @foreach (var g in bundle.Lines.GroupBy(l => l.ItemId))
                     {
                         var l = g.First();
-                        <tr><td><AssetSlot Name="@Mode.ItemSlot(l.ItemId)" Width="30" Height="30" Class="thumb" /> @g.Sum(x => x.Count)x <a href="/store/item/@l.ItemId">@l.Name</a>@if (l.Variant.Length > 0) { <text> (@l.Variant)</text> }</td>@if (!Mode.Live) { <td class="own">@l.Owned</td><td>@(l.OwnLimit > 0 ? l.OwnLimit : L["Store.Unlimited"])</td> }<td>@g.Sum(x => x.Value) em$</td></tr>
+                        <tr><td><AssetSlot Name="@Mode.ItemSlot(l.ItemId)" Width="30" Height="30" Class="thumb" /> @g.Sum(x => x.Count)x @if (l.Sold) { <a href="/store/item/@l.ItemId">@l.Name</a> } else { @l.Name }@if (l.Variant.Length > 0) { <text> (@l.Variant)</text> }</td>@if (!Mode.Live) { <td class="own">@l.Owned</td><td>@(l.OwnLimit > 0 ? l.OwnLimit : L["Store.Unlimited"])</td> }<td>@g.Sum(x => x.Value) em$</td></tr>
                     }
                 </tbody>
             </table>
             </div>
             <p class="total">@L["Store.BundlePrice"] <b>@bundle.Price em$</b></p>
-            @if (bundle.OwnedItems == 0) { <p class="total save">@L["Store.YouSave"] <b>@(bundle.Lines.Sum(l => l.Value) - bundle.Price) em$</b></p> }
+            @* `store_items` can price a bundle at its items' sum or above: nothing is saved then *@
+            @if (bundle.OwnedItems == 0 && bundle.Lines.Sum(l => l.Value) - bundle.Price is > 0 and var save) { <p class="total save">@L["Store.YouSave"] <b>@save em$</b></p> }
         </article>
     }
     else if (loaded) { <p class="text">@L["Store.None"]</p> }

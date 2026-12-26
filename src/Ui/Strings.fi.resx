@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Myy</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Myydäänkö {0} takaisin kauppaan hintaan {1} {2}? Esine poistetaan varastostasi. Tätä ei voi perua.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Esinettä ei voitu myydä takaisin. Yritä uudelleen.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Hinta on muuttunut. Tarkista uusi summa ja myy uudelleen.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Olet metsästyksessä: mitään ei voi myydä takaisin ennen kuin poistut siitä, koska peli pitää varastosi hallussaan. Poistu metsästyksestä ja lataa sivu uudelleen.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Kirjaudu ulos</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>HunterScoresi</value></data>
@@ -674,15 +675,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>Sinun on suoritettava seuraavat tehtävät avataksesi tehtävän {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Alueet</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Palkinnot</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Passiivinen</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Suoritettu</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Aktiivinen</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Jatkaa viimeksi katkennutta putkeasi.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Jatkaa katkennutta putkeasi.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Sinulla on: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Ei jatkettavaa</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>AKTIVOI</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Putkesi on katkennut. Aloita uusi painamalla AKTIVOI tai jatka edellistä putkeasi valitsemalla OSTA tai KÄYTÄ (”Jatka putkea”).</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Päivittäistehtävät pysyvät passiivisina, kunnes päätät aktivoida tai jatkaa putkea.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Putkesi katkesi, ja uusi on jo käynnissä. Voit jatkaa vanhaa päivän {0} loppuun asti (UTC).</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Aktivointi valmis!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Nauti palvelustasi!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Aktivoi kaikki</value></data>
@@ -865,6 +864,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Osto suoritettu!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Nauti tuotteesta: {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Hupsista.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Hinta on muuttunut. Tarkista uusi hinta ja osta uudelleen.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Tätä esinettä ei enää myydä.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Sulje</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Säästät</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Lompakkoni</value></data>
@@ -1481,7 +1482,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Joka päivä jokainen pelaaja saa uuden päivittäistehtävän suoritettavaksi. Eri pelaajat saavat eri päivittäistehtäviä.</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Päivittäistehtävän suorittaminen kasvattaa päivittäistehtäväputkeasi yhdellä. {0}Putki{1} tarkoittaa peräkkäin suoritettujen päivittäistehtävien sarjaa.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Päivittäistehtävän ohittaminen tai suorittamatta jättäminen ”katkaisee putkesi” ja palauttaa sinut päivään yksi.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Jos katkaiset putkesi, päivittäistehtävät muuttuvat passiivisiksi, kunnes joko aktivoit ne aloittaaksesi uuden putken tai jatkat edellistä putkeasi. Katkenneen putken voi palauttaa kaupan {0}Jatka putkea{1} -palvelulla, jolloin jatkat viimeksi suorittamastasi päivittäistehtävästä.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Jos katkaiset putkesi, uusi alkaa itsestään. Katkenneen putken voit vielä 14 päivän ajan palauttaa kaupan {0}Jatka putkea{1} -palvelulla: se jatkuu viimeksi suorittamastasi päivittäistehtävästä, ja uuden putken päivät lisätään siihen.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Putken suoja</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>Kerran 14 päivässä yksi väliin jäänyt päivittäistehtävä ei katkaise putkeasi: päivä lasketaan suojatuksi, siitä ei makseta palkkiota eikä sitä lasketa suoritetuksi, ja putkesi jatkuu seuraavalla päivällä. Kaksi väliin jäänyttä päivää peräkkäin tai toinen väliin jäänyt päivä 14 päivän sisällä suojatusta päivästä katkaisee putkesi edellä kuvatulla tavalla. Päivittäistehtävät-sivu näyttää, onko suojasi valmis, ja jos ei, mistä päivästä alkaen.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Vaikeustasot</value></data>
@@ -1534,9 +1535,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Ainutlaatuinen trofeo ({0} vaikeaa päivittäistehtävää)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Ainutlaatuinen trofeo (1 vuosi)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Kuten nimi kertoo, tämä palvelu antaa sinun jatkaa päivittäistehtäväputkeasi. Jos esimerkiksi sinulla on pitkä putki suoritettuja päivittäistehtäviä ja sitten jätät yhden suorittamatta tai epäonnistut siinä, voit käyttää tätä palvelua putkesi jatkamiseen viimeksi suorittamastasi päivittäistehtävästä.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Hyvä puoli on, että putken katkeamisesta kuluneella ajalla ei ole väliä: voit aina jatkaa sitä, vaikka katkaisit sen vaikkapa vuosi sitten.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Aikaa on 14 päivää uuden putken alkamispäivästä, se päivä mukaan lukien; sen jälkeen katkennut putki on menetetty. Jos uusikin putki katkeaa sinä aikana, voit jatkaa näistä kahdesta katkenneesta pidempää.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Palvelun voi ostaa etukäteen ja aktivoida tarvittaessa. Ostettavien tai omistettavien korttien määrää ei ole rajoitettu.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Voit ostaa palvelun suoraan päivittäistehtäväsivulta: heti kun katkaiset putkesi, ”Päivä 1” -päivittäistehtävän vasemmalle puolelle ilmestyy painike, joka kehottaa ostamaan sen (tai käyttämään, jos omistat jo vähintään yhden).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Voit ostaa palvelun suoraan päivittäistehtäväsivulta: rivin ensimmäisen päivittäistehtävän vasemmalla puolella oleva painike kehottaa ostamaan sen (tai käyttämään, jos omistat jo vähintään yhden).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Vaihtoehtoisesti voit ostaa sen {0}kaupasta{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Oston jälkeen voit käyttää palvelua suoraan päivittäistehtäväsivulla:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Näin pelaat Hunter Resurgencessa</value></data>
@@ -1648,6 +1649,8 @@
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Ymmärrän, poista kaikki</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Poista tietoni</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Tietoja ei voitu poistaa. Yritä uudelleen.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Tilisi on suljettu</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Tietojasi poistetaan. Kun se on valmis, voit rekisteröityä uudelleen.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Tilisi ja kaikki, mitä olet tehnyt tällä palvelimella (metsästykset, trofeet, erämajat, rahat, kuvat), poistetaan pysyvästi.&#10;Sitä ei voi perua.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Lunasta vanha profiilisi</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Vanha metsästäjänimesi</value></data>
@@ -1781,11 +1784,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Tämä Steam-tili on estetty, eikä sillä voi kirjautua sisään.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Tämä lomake ei ole tältä palvelimelta.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Tämä kirjautuminen on jo vahvistettu.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Tiliäsi poistetaan. Kun se on valmis, voit rekisteröityä uudelleen. Yritä myöhemmin uudelleen.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Tämä tili on lukittu. Ota meihin yhteyttä Discordissa.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Yhdistetty</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Discord-tilisi on yhdistetty metsästäjääsi ja sait 5000 gm$ ja 250 em$. Roolisi Discord-palvelimella määräytyvät HunterScoren mukaan.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Discord-tilisi on yhdistetty metsästäjääsi. Olet jo saanut 5000 gm$ ja 250 em$ yhdistämisestä, joten uutta palkintoa ei tule. Roolisi Discord-palvelimella määräytyvät HunterScoren mukaan.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Tämä Discord-tili on yhdistetty toiseen metsästäjään. Discord-tilin voi yhdistää vain yhteen metsästäjään.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Tämä Discord-tili on yhä yhdistetty tiliin, jota poistetaan. Yritä myöhemmin uudelleen.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Metsästäjäsi on jo yhdistetty toiseen Discord-tiliin. Metsästäjän voi yhdistää vain yhteen Discord-tiliin.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Yhdistäminen epäonnistui. Palaa Discordiin ja yritä uudelleen.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Roolisi Discordissa: {0}</value></data>
@@ -2098,6 +2103,7 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Täytä hintaan {0} em$ +{1} (osta {2} {3} hintaan {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Täytä hintaan {0} gm$ +{1} (osta {2} {3} hintaan {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Ruokintalaitetta ei voitu täyttää. Yritä uudelleen.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Hinta on muuttunut. Tarkista uusi hinta ja täytä uudelleen.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Aktiivinen</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Ei aktiivinen</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Rangaistus</value></data>

@@ -456,25 +456,25 @@ public sealed partial class State
         return changed;
     }
 
-    volatile Tuple<byte[], HashSet<long>, byte[]>? visibleCatalogue;
+    volatile Tuple<byte[], HashSet<long>, Shelf, byte[]>? visibleCatalogue;
 
-    /// <summary>The catalogue file without the hidden missions, made once per file and running event (the same bytes, so that <see cref="Localized"/> keeps its replies); the file itself when it has none of them.</summary>
+    /// <summary>The catalogue file without the hidden missions and with the store in force (<see cref="Restock"/>), made once per file, running event and `store_items` (the same bytes, so that <see cref="Localized"/> keeps its replies); the file itself when it has nothing of them.</summary>
     public byte[] VisibleCatalogue(byte[] catalogue)
     {
-        var hidden = HiddenMissions();
-        if (visibleCatalogue is { } made && ReferenceEquals(made.Item1, catalogue) && ReferenceEquals(made.Item2, hidden))
-            return made.Item3;
+        var (hidden, shelf) = (HiddenMissions(), Shop);
+        if (visibleCatalogue is { } made && ReferenceEquals(made.Item1, catalogue) && ReferenceEquals(made.Item2, hidden) && ReferenceEquals(made.Item3, shelf))
+            return made.Item4;
         var visible = catalogue;
         try
         {
-            if (JsonNode.Parse(catalogue) is JsonObject parsed && HideMissions(parsed, hidden))
+            if (JsonNode.Parse(catalogue) is JsonObject parsed && (HideMissions(parsed, hidden) | Restock(parsed)))  // both, never short-circuit
                 visible = Py.DumpBytes(parsed);
         }
         catch (System.Text.Json.JsonException)
         {
             // not a plain JSON reply (a callback around it): left as it is, as Localized does
         }
-        visibleCatalogue = Tuple.Create(catalogue, hidden, visible);
+        visibleCatalogue = Tuple.Create(catalogue, hidden, shelf, visible);
         return visible;
     }
 

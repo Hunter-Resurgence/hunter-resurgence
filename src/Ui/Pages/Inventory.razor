@@ -88,7 +88,7 @@
     async Task Sell(InventoryItem item, SellOffer offer)
     {
         if (!await Modal.Confirm(L["Inv.SellConfirm", item.Name, offer.Refund, Currency(offer)])) return;
-        var sold = await Service.SellAsync(item.Guid);
+        var sold = await Service.SellAsync(item.Guid, offer.Refund);
         if (sold.Ok) Modal.BalancesChanged();  // after the answer: the status bar's em$ and gm$ show the refund, not the balance from before the sale
         else Modal.Alert(L[sold.Error ?? "Inv.SellFailed"]);
         await Load();

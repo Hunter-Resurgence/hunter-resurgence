@@ -8,17 +8,19 @@ namespace Resurgence.Server;
 public sealed partial class State
 {
     volatile ScheduledBonus[] missionScheduled = [];
+    bool missionLoaded;  // the settings' mission bonuses have been put in force once: the next time is a reload
 
     /// <summary>What a mission bonus period multiplies: a catalogue mission (not under `dailies_only`), a daily mission (always), a community mission (only under `community`, because one target pays many players at once).
     /// Referral and daily-link rewards are never multiplied.</summary>
     internal enum Pays { Mission, Daily, Community }
 
     /// <summary>The mission reward periods in force, swapped whole; each one is written to the events log (a bonus that is over too: the confirmation of a mission at a start pays by the time of its harvest).</summary>
-    public void SetMissionBonuses(IEnumerable<GmBonus> bonuses) => missionScheduled = Schedule(bonuses, "Mission rewards", RewardEvents.MissionBonus, RewardEvents.MissionReward, endedToo: true);
+    public List<string> SetMissionBonuses(IEnumerable<GmBonus> bonuses) =>
+        Schedule(bonuses, "Mission rewards", RewardEvents.MissionBonus, RewardEvents.MissionReward, endedToo: true, missionLoaded ? missionScheduled : null, items => (missionScheduled, missionLoaded) = (items, true));
 
     /// <summary>Sets the periods from the settings' `mission_reward_bonus` (Settings.cs); a period with no `from` starts now.
     /// So write `from` for every period (of `harvest_gm_bonus` too): else a restart after it began moves its start, and for missions, paid by the time they were completed, probably also what a late confirmation pays.</summary>
-    public void LoadMissionBonuses(JsonNode? cfg) => SetMissionBonuses(Periods(cfg));
+    public List<string> LoadMissionBonuses(JsonNode? cfg) => SetMissionBonuses(Periods(cfg));
 
     /// <summary>The multiplier a mission reward has at `now` (1 outside every period; by `kind`: a community mission only when its period has `community`, a catalogue mission not when it has `dailies_only`, a daily always) and the period's events_log id, from one lookup.</summary>
     internal (double Multiplier, long? Event) MissionAt(double now, Pays kind = Pays.Mission)

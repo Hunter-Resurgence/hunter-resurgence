@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Prodaj</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Prodaš {0} nazaj trgovini za {1} {2}? Predmet bo odstranjen iz tvojega inventarja. Tega ni mogoče razveljaviti.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Predmeta ni bilo mogoče prodati. Poskusi znova.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Cena se je spremenila. Preveri novi znesek in prodaj znova.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Si na lovu: nič ni mogoče prodati, dokler ga ne zapustiš, ker igra drži tvoj inventar. Zapusti lov in znova naloži stran.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Odjava</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Tvoj HunterScore</value></data>
@@ -674,15 +675,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>Za odklenitev misije {0} moraš dokončati naslednje misije:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Rezervati</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Nagrade</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Neaktivno</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Dokončano</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Aktivna</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Nadaljuje tvoj zadnji prekinjeni niz.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Nadaljuje tvoj prekinjeni niz.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Imaš: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Ničesar ni za nadaljevati</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>AKTIVIRAJ</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Tvoj niz je prekinjen. Pritisni AKTIVIRAJ, da začneš nov niz, ali KUPI/UPORABI „Nadaljuj niz“, če želiš nadaljevati zadnji niz.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Dnevne misije ostanejo neaktivne, dokler ne izbereš aktivacije ali nadaljevanja niza.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Tvoj niz je bil prekinjen in teče nov. Starega lahko nadaljuješ do konca dne {0} (UTC).</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Aktivacija je končana!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Lep lov!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Aktiviraj vse</value></data>
@@ -865,6 +864,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Nakup je opravljen!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Uživaj v svojem nakupu: {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Ups.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Cena se je spremenila. Preveri novo ceno in kupi znova.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Ta predmet ni več naprodaj.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Zapri</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Prihraniš</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Moja denarnica</value></data>
@@ -1481,7 +1482,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Vsak dan vsak igralec prejme novo dnevno misijo, ki jo mora opraviti. Različni igralci prejmejo različne dnevne misije (v nadaljevanju DM).</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Z dokončanjem vsake DM se tvoj niz DM poveča za 1. {0}Niz{1} je serija zaporedno dokončanih DM.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Če DM preskočiš ali je ne opraviš, „prekineš niz“ in se vrneš na prvi dan.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Če prekineš niz, dnevne misije postanejo neaktivne, dokler jih ne aktiviraš, da začneš nov niz, ali ne nadaljuješ zadnjega niza. Prekinjen niz lahko obnoviš s storitvijo {0}Nadaljuj niz{1} iz trgovine, da nadaljuješ od zadnje dokončane dnevne misije.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Če prekineš niz, se nov začne sam. Prekinjenega lahko še 14 dni obnoviš s storitvijo {0}Nadaljuj niz{1} iz trgovine: nadaljuje se od zadnje dokončane dnevne misije, dnevi novega niza pa se mu prištejejo.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Zaščita niza</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>Enkrat na 14 dni ena zamujena DM ne prekine tvojega niza: ta dan se šteje kot zaščiten, ne prinese nagrade in se ne šteje kot opravljen, tvoj niz pa se nadaljuje z naslednjim dnem. Dva zamujena dneva zapored ali drugi zamujeni dan v 14 dneh po zaščitenem prekineta niz, kot je opisano zgoraj. Stran Dnevne misije pokaže, ali je tvoja zaščita pripravljena, in če ni, od katerega datuma.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Stopnje težavnosti</value></data>
@@ -1534,9 +1535,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Edinstvena trofeja ({0} težkih DM)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Edinstvena trofeja (1 leto)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Kot pove že ime, ti ta storitev omogoča nadaljevanje niza DM. Če imaš na primer dolg niz opravljenih DM in nato DM zamudiš ali je ne opraviš, lahko s to storitvijo nadaljuješ svoj niz od zadnje opravljene DM.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Dobro je, da ni pomembno, koliko časa je minilo od prekinitve niza – nadaljevati ga boš lahko vedno, tudi če je bil prekinjen, recimo, pred letom dni.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Na voljo imaš 14 dni od dne, ko se začne nov niz, ta dan vključen; potem je prekinjeni niz izgubljen. Če se v tem času prekine tudi novi niz, lahko nadaljuješ daljšega od obeh prekinjenih.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>To storitev lahko kupiš vnaprej in jo aktiviraš, ko jo potrebuješ. Število teh kartic, ki jih lahko kupiš ali imaš, ni omejeno.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Storitev lahko kupiš neposredno na strani DM: takoj ko prekineš niz, se levo od tvoje DM „Dan 1“ prikaže gumb, ki te pozove, da jo kupiš (ali uporabiš, če jo že imaš).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Storitev lahko kupiš neposredno na strani DM: gumb levo od prve DM v vrsti te pozove, da jo kupiš (ali uporabiš, če jo že imaš).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Lahko jo kupiš tudi v {0}trgovini{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Ko jo kupiš, jo lahko uporabiš neposredno na strani DM:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Kako igrati na Hunter Resurgence</value></data>
@@ -1648,6 +1649,8 @@
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Razumem, izbriši vse</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Izbriši moje podatke</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Podatkov ni bilo mogoče izbrisati. Poskusi znova.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Tvoj račun je zaprt</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Tvoji podatki se brišejo. Ko bo to opravljeno, se lahko znova registriraš.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Tvoj račun in vse, kar si počel na tem strežniku (lovi, trofeje, koče, denar, fotografije), bo izbrisano za vedno.&#10;Tega ni mogoče razveljaviti.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Zahtevaj svoj stari profil</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Tvoje staro ime lovca</value></data>
@@ -1781,11 +1784,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Ta račun Steam je blokiran in se ne more prijaviti.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Ta obrazec ni s tega strežnika.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Ta prijava je že potrjena.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Tvoj račun se briše. Ko bo to opravljeno, se lahko znova registriraš. Poskusi pozneje.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Ta račun je zaklenjen. Piši nam na Discordu.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Povezano</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Tvoj račun Discord je povezan s tvojim lovcem in prejel si 5000 gm$ in 250 em$. Tvoje vloge na strežniku Discord sledijo tvojemu HunterScore.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Tvoj račun Discord je povezan s tvojim lovcem. 5000 gm$ in 250 em$ za povezavo si že prejel, zato nove nagrade ni. Tvoje vloge na strežniku Discord sledijo tvojemu HunterScore.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Ta račun Discord je povezan z drugim lovcem. Račun Discord je mogoče povezati samo z enim lovcem.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Ta račun Discord je še povezan z računom, ki se briše. Poskusi pozneje.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Tvoj lovec je že povezan z drugim računom Discord. Lovca je mogoče povezati samo z enim računom Discord.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Povezava ni uspela. Vrni se v Discord in poskusi znova.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Tvoja vloga na Discordu: {0}</value></data>
@@ -2098,6 +2103,7 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Napolni za {0} em$ +{1} (kupi {2} {3} za {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Napolni za {0} gm$ +{1} (kupi {2} {3} za {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Krmilnice ni bilo mogoče napolniti. Poskusi znova.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Cena se je spremenila. Preveri novo ceno in napolni znova.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Aktivna</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Neaktivna</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Kazen</value></data>

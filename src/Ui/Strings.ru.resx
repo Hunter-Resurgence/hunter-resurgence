@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Продать</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Продать {0} обратно в магазин за {1} {2}? Предмет будет удалён из инвентаря. Это нельзя отменить.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Не удалось продать предмет. Попробуйте ещё раз.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Цена изменилась. Проверьте новую сумму и продайте ещё раз.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Вы на охоте: пока вы её не покинете, ничего нельзя продать, потому что игра держит ваш инвентарь. Выйдите с охоты и обновите страницу.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Выйти</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Ваш HunterScore</value></data>
@@ -674,15 +675,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>Чтобы разблокировать миссию {0}, нужно выполнить следующие миссии:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Охотугодья</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Награды</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Неактивно</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Выполнено</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Активна</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Продолжает вашу последнюю прерванную серию.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Продолжает вашу прерванную серию.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>У вас: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Нечего возобновлять</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>АКТИВИРОВАТЬ</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Ваша серия прервана. Нажмите АКТИВИРОВАТЬ, чтобы начать новую, или КУПИТЬ/ИСПОЛЬЗОВАТЬ («Возобновить серию»), чтобы продолжить прежнюю.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Ежедневные миссии останутся неактивными, пока вы не решите активировать их или возобновить серию.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Ваша серия прервана, и уже идёт новая. Старую можно возобновить до конца дня {0} (UTC).</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Активация завершена!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Удачной охоты!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Активировать все</value></data>
@@ -865,6 +864,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Покупка завершена!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Наслаждайтесь покупкой: {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Ой.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Цена изменилась. Проверьте новую цену и купите снова.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Этот предмет больше не продаётся.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Закрыть</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Вы экономите</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Мой кошелёк</value></data>
@@ -1481,7 +1482,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Каждый день каждый игрок получает новую ежедневную миссию. Разные игроки получают разные ежедневные миссии (далее — ЕМ).</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Выполнение ЕМ увеличивает вашу серию ЕМ на 1. {0}Серия{1} — это ряд выполненных подряд ЕМ.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Пропуск или невыполнение ЕМ «прервёт вашу серию» и вернёт вас к первому дню.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Если вы прервали серию, ежедневные миссии станут неактивными, пока вы не активируете их, чтобы начать новую серию, или не возобновите последнюю. Прерванную серию можно восстановить с помощью услуги «{0}Возобновить серию{1}» из магазина и продолжить с последней выполненной ежедневной миссии.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Если вы прервёте серию, новая начнётся сама. Прерванную ещё 14 дней можно вернуть с помощью услуги «{0}Возобновить серию{1}» из магазина: она продолжится с последней выполненной ежедневной миссии, и к ней прибавятся дни новой серии.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Защита серии</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>Раз в 14 дней один пропущенный день не прерывает вашу серию: он считается защищённым, не приносит награды и не засчитывается как выполненный, а серия продолжается со следующего дня. Два пропущенных дня подряд или второй пропущенный день в течение 14 дней после защищённого прерывают серию, как описано выше. Страница «Ежедневные миссии» показывает, готова ли ваша защита, а если нет — с какой даты.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Уровни сложности</value></data>
@@ -1534,9 +1535,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Уникальный трофей ({0} сложных ЕМ)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Уникальный трофей (1 год)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Как следует из названия, эта услуга позволяет возобновить серию ЕМ. Например, если у вас длинная серия выполненных ЕМ, а затем вы пропустили или не выполнили ЕМ, с помощью этой услуги можно возобновить серию и продолжить с последней выполненной ЕМ.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Что хорошо: неважно, сколько времени прошло с момента прерывания серии — вы всегда сможете её возобновить, даже если прервали её, скажем, год назад.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>У вас есть 14 дней, считая со дня начала новой серии, включая этот день; после этого прерванная серия пропадает. Если за это время прервётся и новая серия, возобновить можно более длинную из двух прерванных.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Эту услугу можно купить заранее и активировать, когда понадобится. Количество таких карточек, которое можно купить или иметь, не ограничено.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Услугу можно купить прямо на странице ЕМ: как только вы прервёте серию, слева от вашей ЕМ «День 1» появится кнопка с предложением купить её (или использовать, если у вас уже есть хотя бы одна).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Услугу можно купить прямо на странице ЕМ: кнопка слева от первой ЕМ в ряду предлагает купить её (или использовать, если у вас уже есть хотя бы одна).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Также её можно купить в {0}магазине{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>После покупки услугу можно будет использовать прямо на странице ЕМ:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Как играть на Hunter Resurgence</value></data>
@@ -1648,6 +1649,8 @@
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Я понимаю, удалить всё</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Удалить мои данные</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Не удалось удалить данные. Попробуйте ещё раз.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Ваш аккаунт закрыт</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Ваши данные удаляются. Когда это закончится, вы сможете зарегистрироваться снова.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Ваш аккаунт и всё, что вы сделали на этом сервере (охоты, трофеи, охотничьи домики, деньги, фото), будут удалены навсегда.&#10;Это нельзя отменить.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Верните старый профиль</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Ваше старое имя охотника</value></data>
@@ -1781,11 +1784,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Этот аккаунт Steam заблокирован, вход невозможен.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Эта форма пришла не с этого сервера.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Этот вход уже подтверждён.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Ваш аккаунт удаляется. Когда это закончится, вы сможете зарегистрироваться снова. Попробуйте позже.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Этот аккаунт заморожен. Свяжитесь с нами в Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Связано</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Ваш аккаунт Discord связан с вашим охотником, и вы получили 5000 gm$ и 250 em$. Ваши роли на сервере Discord зависят от вашего HunterScore.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Ваш аккаунт Discord связан с вашим охотником. Вы уже получили 5000 gm$ и 250 em$ за привязку, поэтому новой награды нет. Ваши роли на сервере Discord зависят от вашего HunterScore.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Этот аккаунт Discord связан с другим охотником. Аккаунт Discord можно связать только с одним охотником.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Этот аккаунт Discord всё ещё связан с аккаунтом, который удаляется. Попробуйте позже.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Ваш охотник уже связан с другим аккаунтом Discord. Охотника можно связать только с одним аккаунтом Discord.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Связать не удалось. Вернитесь в Discord и попробуйте ещё раз.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Ваша роль в Discord: {0}</value></data>
@@ -2098,6 +2103,7 @@
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Пополнить за {0} em$ +{1} (купить {2} {3} за {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Пополнить за {0} gm$ +{1} (купить {2} {3} за {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Не удалось пополнить кормушку. Попробуйте ещё раз.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Цена изменилась. Проверьте новую цену и пополните снова.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Активна</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Неактивна</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Штраф</value></data>

@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Vender</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Vender {0} de volta à loja por {1} {2}? O item é removido do seu inventário. Isto não pode ser anulado.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Não foi possível vender o item. Tente novamente.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>O preço mudou. Verifique o novo valor e venda novamente.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Está numa caçada: nada pode ser vendido até sair dela, porque o jogo guarda o seu inventário. Saia da caçada e recarregue a página.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Terminar sessão</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>O seu HunterScore</value></data>
@@ -674,15 +675,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>Tem de concluir as seguintes missões para desbloquear {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Reservas</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Recompensas</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Inativa</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Concluída</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Ativa</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Continua a sua última sequência interrompida.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Continua a sua sequência interrompida.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Tem: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Nada para retomar</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>ATIVAR</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>A sua sequência foi interrompida. Prima ATIVAR para iniciar uma nova ou COMPRAR/USAR Retomar Sequência para continuar a sua última sequência.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* As Missões Diárias ficarão inativas até escolher ativar ou retomar uma sequência.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>A sua sequência foi interrompida e há uma nova em curso. Pode retomar a antiga até ao fim de {0} (UTC).</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Ativação concluída!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Aproveite o seu serviço!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Ativar todas</value></data>
@@ -865,6 +864,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Compra concluída!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Aproveite: {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Ups.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>O preço mudou. Verifique o novo preço e volte a comprar.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Este artigo já não está à venda.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Fechar</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Poupa</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>A minha carteira</value></data>
@@ -1481,7 +1482,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Todos os dias, cada jogador recebe uma nova Missão Diária para concluir. Jogadores diferentes recebem Missões Diárias diferentes (MD, daqui em diante).</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Concluir uma MD aumenta a sua sequência de MD em 1. Uma {0}sequência{1} é uma série de MD consecutivas concluídas.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Saltar ou falhar uma MD «interrompe a sua sequência» e fá-lo voltar ao primeiro dia.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Se interromper a sua sequência, as Missões Diárias ficam inativas até as ativar para iniciar uma nova sequência ou retomar a última. Uma sequência interrompida pode ser recuperada com o serviço {0}Retomar Sequência{1} da Loja, para continuar a partir da sua última Missão Diária concluída.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Se interromper a sua sequência, começa uma nova sozinha. Durante 14 dias ainda pode recuperar a interrompida com o serviço {0}Retomar Sequência{1} da Loja: continua a partir da sua última Missão Diária concluída, e os dias da nova sequência são-lhe somados.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Proteção de sequência</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>Uma vez a cada 14 dias, uma MD falhada não interrompe a sua sequência: esse dia conta como protegido, não dá recompensa nem é contado como concluído, e a sua sequência continua no dia seguinte. Dois dias falhados seguidos, ou um segundo dia falhado nos 14 dias seguintes a um protegido, interrompem a sua sequência como descrito acima. A página de Missões diárias mostra se a sua proteção está pronta e, se não estiver, a partir de que data.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Níveis de dificuldade</value></data>
@@ -1534,9 +1535,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Troféu único ({0} MD Difíceis)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Troféu único (1 ano)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Como o nome indica, este serviço permite-lhe retomar a sequência de uma MD. Por exemplo, se tiver uma longa sequência de MD concluídas e depois falhar ou perder uma MD, pode usar este serviço para retomar a sua sequência e continuar a partir da sua última MD concluída.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>O melhor é que não importa quanto tempo passou desde que interrompeu a sequência: poderá sempre retomá-la, mesmo que a tenha interrompido, por exemplo, há um ano.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Tem 14 dias, contados a partir do dia em que a nova sequência começa, incluindo esse dia; depois disso, a sequência interrompida perde-se. Se a nova sequência também for interrompida nesse prazo, pode retomar a mais longa das duas sequências interrompidas.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Este serviço pode ser comprado antecipadamente e ativado quando for necessário. Não há limite para o número destes cartões que pode comprar ou possuir.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Pode comprar este serviço diretamente na página das MD: assim que interromper a sua sequência, aparecerá um botão à esquerda da sua MD «Dia 1», a convidá-lo a comprá-lo (ou a usá-lo, se já possuir pelo menos um).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Pode comprar este serviço diretamente na página das MD: o botão à esquerda da primeira MD da fila convida-o a comprá-lo (ou a usá-lo, se já possuir pelo menos um).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Em alternativa, pode comprá-lo na {0}Loja{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Depois de comprado, poderá usar este serviço diretamente na página das MD:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Como jogar no Hunter Resurgence</value></data>
@@ -1648,6 +1649,8 @@
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Compreendo, eliminar tudo</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Eliminar os meus dados</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Não foi possível eliminar os dados. Tente novamente.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>A sua conta está encerrada</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Os seus dados estão a ser eliminados. Quando terminar, pode registar-se de novo.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>A sua conta e tudo o que fez neste servidor (caçadas, troféus, cabanas, dinheiro, fotos) são eliminados para sempre.&#10;Isto não pode ser desfeito.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Reclame o seu perfil antigo</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>O seu antigo nome de caçador</value></data>
@@ -1781,11 +1784,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Esta conta Steam está banida e não pode iniciar sessão.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Este formulário não vem deste servidor.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Este início de sessão já foi confirmado.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>A sua conta está a ser eliminada. Quando terminar, pode registar-se de novo. Tente mais tarde.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Esta conta está bloqueada. Contacte-nos no Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Associado</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>A sua conta do Discord está associada ao seu caçador e recebeu 5000 gm$ e 250 em$. Os seus cargos no servidor do Discord seguem o seu HunterScore.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>A sua conta do Discord está associada ao seu caçador. Já recebeu os 5000 gm$ e 250 em$ pela associação, por isso não há nova recompensa. Os seus cargos no servidor do Discord seguem o seu HunterScore.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Esta conta do Discord está associada a outro caçador. Uma conta do Discord só pode ser associada a um caçador.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Esta conta do Discord ainda está associada a uma conta que está a ser eliminada. Tente mais tarde.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>O seu caçador já está associado a outra conta do Discord. Um caçador só pode ser associado a uma conta do Discord.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>A associação não funcionou. Volte ao Discord e tente novamente.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>O seu cargo no Discord: {0}</value></data>
@@ -2098,6 +2103,7 @@ Desligado: o launcher inicia-o diretamente.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Reabastecer por {0} em$ +{1} (comprar {2} {3} por {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Reabastecer por {0} gm$ +{1} (comprar {2} {3} por {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Não foi possível reabastecer o comedouro. Tente novamente.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>O preço mudou. Verifique o novo preço e volte a reabastecer.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Ativo</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inativo</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Penalização</value></data>

@@ -14,7 +14,7 @@ public sealed partial class State
     const string DailyPath = "Daily_Mission_get_daily_missions_calendar.json";
     const string DateFormat = "yyyy-MM-dd";
     const string DailyRewardSummary = "Reward for Daily Mission";
-    const int CalendarDays = 7, MaxBonusCycles = 10, ProtectionDays = 14;
+    const int CalendarDays = 7, MaxBonusCycles = 10, ProtectionDays = 14, ResumeDays = 14;
 
     /// <summary>The longest streak a restored backup's `streak_larger` may claim (ten years of days). It is the day a Resume Streak card goes on at and a backup cannot be checked, so the value is kept inside what the calendar,
     /// the website's `int` fields and the reward (which stops growing at day 160) take; a real streak is far shorter.</summary>
@@ -90,20 +90,17 @@ public sealed partial class State
     /// <summary>The template the state's `mission` names; null when there is none.</summary>
     Daily? MissionOf(JsonObject state) => state["mission"] is { } id ? dailies.FirstOrDefault(d => d.Template.Id == Py.L(id)) : null;
 
-    /// <summary>A new account's row, or a restored one's: `is_frozen` and `broken_streak_info` of the saved calendar (`extras`) as they were, and while frozen the
-    /// date it showed (so the mission stays the one shown); a streak's length is not in a backup, so it starts at the first day, and without a saved calendar the
-    /// row is frozen, and <see cref="DailyState"/> starts it by itself at once, there being no broken streak to resume. `days` are the days already counted here (a restore keeps them).</summary>
+    /// <summary>A new account's row, or a restored one's: `is_frozen` and `broken_streak_info` of the saved calendar (`extras`) as they were. A streak's length is not in a backup, so a running one starts
+    /// at the first day; a frozen one, and a row without a saved calendar, is frozen here only until <see cref="DailyState"/> starts a streak (a broken one it had is kept resumable). `days` are the days already counted here (a restore keeps them).</summary>
     static JsonObject NewDaily(Db con, DateOnly today, JsonObject? kept)
     {
         var saved = con.Scalar("SELECT body FROM extras WHERE account_id = $a AND path = ?", DailyPath) is string text ? JsonNode.Parse(text) as JsonObject : null;
         var info = saved?["broken_streak_info"] as JsonObject;
         var frozen = saved is null || Py.Truthy(saved["is_frozen"]);
-        var shown = (saved?["calendar"] as JsonArray ?? []).OfType<JsonObject>().FirstOrDefault(e => Py.Truthy(e["today"]))?["date"];
-        var date = frozen && Py.IsStr(shown) && DateOnly.TryParseExact((string)shown!, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : today;
         var larger = Py.IsNum(info?["streak_larger"]) ? (long)Math.Clamp(Py.D(info!["streak_larger"]), 0, MaxStreakDays) : 0;
         var row = new JsonObject
         {
-            ["frozen"] = frozen, ["day"] = 0, ["date"] = date.ToString(DateFormat), ["done"] = false, ["objectives"] = new JsonArray(),
+            ["frozen"] = frozen, ["day"] = 0, ["date"] = today.ToString(DateFormat), ["done"] = false, ["objectives"] = new JsonArray(),
             ["has_broken"] = Py.Truthy(info?["has_broken_streak"]) && larger > 0, ["larger"] = larger,  // a streak of no days is not one to resume
             ["days"] = kept?["days"]?.DeepClone() ?? new JsonObject(),
             ["hard"] = 0, ["hard_paid"] = kept?["hard_paid"]?.DeepClone(),
@@ -132,17 +129,15 @@ public sealed partial class State
     static DateOnly? ProtectionFrom(JsonObject s) =>
         s["protected"] is { } p && Py.IsStr(p) ? DateOnly.ParseExact((string)p!, DateFormat, CultureInfo.InvariantCulture).AddDays(ProtectionDays) : null;
 
-    /// <summary>The account's daily state, brought to today and saved when that changed it: `frozen` (only while the account waits after a broken streak for a Resume Streak
-    /// card or ACTIVATE: any other streak starts by itself, here, at its first read), `day` (the streak's day today's mission belongs to, 0 first),
-    /// `date` (that day's date; a frozen account's is the stale one), `mission` (the template of the day: picked by the date when the day begins from the account's pool (the event's templates while an event runs, else the year-round ones), and kept while the
-    /// account is frozen and when it starts), `done` and the finished `objectives`, `has_broken` and `larger` (the broken streak), `days` (the days completed
-    /// here by difficulty id), `protected` and `protected_day` (the date of the last protected day and its streak day). A completed day is followed by the next one on the next date.
+    /// <summary>The account's daily state, brought to today and saved when that changed it: `day` (the streak's day today's mission belongs to, 0 first), `date` (that day's date), `mission` (the template of the day: picked by
+    /// the date when the day begins from the account's pool (the event's templates while an event runs, else the year-round ones)), `done` and the finished `objectives`, `resume` (the broken streak a Resume Streak card
+    /// can still bring back, <see cref="KeepBroken"/>), `days` (the days completed here by difficulty id), `protected` and `protected_day` (the date of the last protected day and its streak day). A completed day is followed by the next one on the next date.
     /// One date missed (the last one the account read ended undone, or it read nothing on the day after a completed one) is a protected day when none was within the 14 days
     /// before it: it pays nothing and counts for nothing, and the streak goes on from the day after it. Else a day that ends without its mission completed, or a date skipped,
-    /// breaks the streak (its length is kept) and freezes the account, which waits for the player; a streak that had no day done has nothing to keep and starts again by itself. A row without `frozen` (a restore keeps only `days` and `events`)
-    /// is made again. `before`: the event being stored, which a start at it still counts. Call inside a transaction.</summary>
-    // A broken streak freezes the calendar, as on the original, so a player does not start a new streak by accident and lose the chance to resume the broken one (the original's page
-    // offered Resume Streak only while it was frozen).
+    /// breaks the streak, and a new one starts at once. A row without `frozen` (a restore keeps only `days` and `events`) is made again. `before`: the event being stored, which a start at it still counts.
+    /// Call inside a transaction.</summary>
+    // `frozen`, `has_broken` and `larger` are what a server before #2521 keeps: there a broken streak waits, frozen, for a Resume Streak card or ACTIVATE. Such a row (and a restored one) is
+    // turned into a running streak at its next read here. The keys stay in the body, and the broken streak is kept under `resume`, which an older server neither reads nor overwrites.
     JsonObject DailyState(Db con, double? at = null, long? before = null)
     {
         var today = DayOf(at ?? Clock());
@@ -153,6 +148,8 @@ public sealed partial class State
             GiveBackTrophies(con, s);
         if (s["hard"] is null)  // a row from before the special rewards: the streak's Hard days count, and are not paid afterwards
             s["hard"] = HardAtStart(con, s);
+        if (s["resume"] is JsonObject old && DateOnly.ParseExact(Py.Str(old["until"]), DateFormat, CultureInfo.InvariantCulture) < today)
+            s.Remove("resume");
         if (!Py.Truthy(s["frozen"]) && DateOf(s) is var date && date < today)
         {
             if (s["since"] is not null)  // the hunt the account started in is still unjudged: its events of the date that is over count for it (<see cref="DailyJudge"/>)
@@ -192,8 +189,12 @@ public sealed partial class State
             s.Remove("from");
             s.Remove("counts");
         }
-        if (Py.Truthy(s["frozen"]) && !Py.Truthy(s["has_broken"]))  // a new streak, a restored one that never ran, an empty one that lapsed: nothing to protect, it starts by itself today
+        if (Py.Truthy(s["frozen"]))  // a new streak, a broken one, a restored one: a streak starts by itself today
         {
+            if (Py.Truthy(s["has_broken"]))
+                KeepBroken(s, today);
+            if (DateOf(s) != today)
+                s["mission"] = null;  // a row an older server froze shows the mission of the date it froze on
             StartStreak(s, today);
             var now = at ?? Clock();
             // what counts from here: this first contact, plus the hunt that is running now (its first event on; a hunt whose heartbeats stopped is over, as everywhere else) and its events of today at its next event (<see cref="DailyAdvance"/>)
@@ -204,7 +205,7 @@ public sealed partial class State
                 s["since"] = s["from"]!.DeepClone();
         }
         var shown = MissionOf(s);
-        // an event's template is never kept outside the event's whole days, nor a year-round one on an event day that has the difficulty's event pool (a frozen account's included); a day finished on it keeps it, so the page shows the day done
+        // an event's template is never kept outside the event's whole days, nor a year-round one on an event day that has the difficulty's event pool; a day finished on it keeps it, so the page shows the day done
         if (shown is null || !Py.Truthy(s["done"]) && (shown.Template.Event is { } ev ? !EventDay(ev, today) : DailyPool(con, today, shown.Template.Difficulty).Any(d => d.Template.Event is not null)))
         {
             if (shown is not null)
@@ -220,13 +221,13 @@ public sealed partial class State
     }
 
     /// <summary>Today's daily mission meets an event (<see cref="Advance"/>): an objective of the kind that `meets` accepts is finished (a count of clues and a sequence of harvests add up those
-    /// since the day began); the last one completes the day: its gm$ are paid (update 15 and a wallet row), the game is told (update 17) and the day is counted. A frozen account's mission does not count.</summary>
+    /// since the day began); the last one completes the day: its gm$ are paid (update 15 and a wallet row), the game is told (update 17) and the day is counted.</summary>
     void DailyAdvance(Db con, Kind kind, Func<Rule, long, bool> meets, Action<JsonObject> now, long eventId, Recorded? read = null)
     {
         if (dailies.Count == 0)
             return;
         var s = DailyState(con, before: eventId);  // an account that starts at this event counts it
-        if (Py.Truthy(s["frozen"]) || Py.Truthy(s["done"]) || MissionOf(s) is not { } d)
+        if (Py.Truthy(s["done"]) || MissionOf(s) is not { } d)
             return;
         if (s["since"] is not null)  // an account that started by itself in a running hunt: the hunt's events of today, this one included, are judged now
         {
@@ -256,17 +257,24 @@ public sealed partial class State
         if (dailies.Count == 0 || con.Scalar("SELECT body FROM daily_missions WHERE account_id = $a") is not string text)
             return;
         var s = Parse(text).AsObject();
+        if (Recount(con, s))
+            SaveDaily(con, s);
+    }
+
+    /// <summary>The counts of the row's mission taken from the day's stored events; true when the row changed (not saved here).</summary>
+    bool Recount(Db con, JsonObject s)
+    {
         // a row with `since` has its day judged, and counted, at its next event (<see cref="DailyJudge"/>)
         if (Py.Truthy(s["frozen"]) || Py.Truthy(s["done"]) || s["since"] is not null || MissionOf(s) is not { } d || !d.Def.Objectives.Any(o => CountOf(o.Rule) is not null))
-            return;
+            return false;
         var from = Math.Max(DayStartEvent(con, s), s["from"] is { } first ? Py.L(first) : 0);
         var (begun, hunt) = (BeginOf(s), LatestHunt(con));
         var seen = RecordedOf(con, from, spots: true).Where(e => e.Ts >= begun && e.Ts < begun + 86400).ToList();
         var counts = CountsFrom(d.Def, Ids(s["objectives"]).ToList(), from, hunt, kind => Enumerable.Reverse(seen).Where(e => e.Kind == kind));
         if (Py.Dumps(counts) == Py.Dumps(DailyCounts(s)))
-            return;
+            return false;
         SetDailyCounts(s, counts);
-        SaveDaily(con, s);
+        return true;
     }
 
     /// <summary>The last event stored before the row's day began (0 before any).</summary>
@@ -281,7 +289,7 @@ public sealed partial class State
     /// (<see cref="DailyState"/>); `since` is dropped here, so a day is judged and paid once.</summary>
     void DailyJudge(Db con, JsonObject s, Action<JsonObject> now)
     {
-        if (Py.Truthy(s["frozen"]) || Py.Truthy(s["done"]) || MissionOf(s) is not { } d)
+        if (Py.Truthy(s["done"]) || MissionOf(s) is not { } d)
             return;
         var (begun, since) = (BeginOf(s), Py.L(s["since"]));
         var finished = Ids(s["objectives"]).ToList();
@@ -353,7 +361,24 @@ public sealed partial class State
                 AddEventTrophy(con, trophy.Name, trophy.Image, null);
     }
 
-    /// <summary>A new streak at its first day, today, with no broken one to resume and no protected day (the date of the last one stays for the 14 days): the mission it shows stays.</summary>
+    /// <summary>The streak that just broke (`larger` days) stays resumable while a new one runs: under `resume` its `larger`, its count of Hard missions and `until`, the last date a card works (14 dates, `today` the first).
+    /// One broken streak is kept: when an earlier one is still resumable, the longer of the two (the newer on a tie, with its own 14 dates), so that a short new streak that breaks does not throw away a long one.</summary>
+    void KeepBroken(JsonObject s, DateOnly today)
+    {
+        var length = Py.L(s["larger"]);
+        if (length <= 0 || s["resume"] is JsonObject old && Py.L(old["larger"]) > length)  // a row from before #1518 can hold a broken streak of no days
+            return;
+        var kept = new JsonObject
+        {
+            ["larger"] = length, ["hard"] = facts.Special is { } special ? HardDone(s, length, special.Difficulty) : 0,
+            ["until"] = today.AddDays(ResumeDays - 1).ToString(DateFormat),
+        };
+        if (s["protected_day"] is { } shielded && Py.IsNum(shielded) && Py.L(shielded) < length)
+            kept["protected_day"] = shielded.DeepClone();
+        s["resume"] = kept;
+    }
+
+    /// <summary>A new streak at its first day, today, with no protected day (the date of the last one stays for the 14 days): the mission it shows stays.</summary>
     static void StartStreak(JsonObject s, DateOnly today)
     {
         s["frozen"] = false;
@@ -370,21 +395,14 @@ public sealed partial class State
         s.Remove("from");
     }
 
-    /// <summary>Daily_Mission/activate_user_progress: an account frozen after a broken streak starts a new one at its first day, today (the broken one is let go); any other
-    /// is left as it is (it is active already). True; null when the server has no daily missions.</summary>
+    /// <summary>Daily_Mission/activate_user_progress (the game's call): the streak is active by itself, so this only brings the row to today. True; null when the server has no daily missions.</summary>
     public bool? DailyActivate(long account)
     {
         if (dailies.Count == 0)
             return null;
         using var con = Con(account);
         con.Begin();
-        var now = Clock();
-        var s = DailyState(con, now);
-        if (Py.Truthy(s["frozen"]))
-        {
-            StartStreak(s, DayOf(now));
-            SaveDaily(con, s);
-        }
+        DailyState(con);
         con.Commit();
         return true;
     }
@@ -405,9 +423,9 @@ public sealed partial class State
             held[ResumeItem.ToString(CultureInfo.InvariantCulture)] = new JsonArray(owned);
     }
 
-    /// <summary>Resume Streak (the game's `Inventory/activate` of item 1051, the website's `POST /account/missions/daily/resume`): a frozen account whose streak was broken uses up one card and
-    /// goes on at the streak day after the last one it reached (`larger`), today; its reward and cycle follow that day, `has_broken` and `larger` are cleared, the days counted and the protection
-    /// stay. However long ago the streak broke. False, with nothing used, for an account that is not frozen with a broken streak or owns no card; null when the server has no daily missions.</summary>
+    /// <summary>Resume Streak (the game's `Inventory/activate` of item 1051, the website's `POST /account/missions/daily/resume`): an account with a resumable broken streak uses up one card, and that streak goes on
+    /// from the day after the last one it reached, with the days of the running streak added: today becomes streak day `larger` + the running streak's day, and its reward and cycle follow. Today's done flag stays, so a day is
+    /// paid once. The days counted and the protection stay. False, with nothing used, without a resumable streak (<see cref="ResumeDays"/>) or a card; null when the server has no daily missions.</summary>
     public bool? DailyResume(long account)
     {
         if (dailies.Count == 0)
@@ -417,20 +435,32 @@ public sealed partial class State
         var now = Clock();
         var s = DailyState(con, now);
         // a copy in the lodge only (slot 0): the game's page runs while a hunt is connected, so a running hunt does not refuse it
-        var card = Py.Truthy(s["frozen"]) && Py.Truthy(s["has_broken"]) ? con.Scalar("SELECT MIN(guid) FROM items WHERE account_id = $a AND item_id = ? AND slot = 0", ResumeItem) : null;
+        var card = s["resume"] is JsonObject broken ? con.Scalar("SELECT MIN(guid) FROM items WHERE account_id = $a AND item_id = ? AND slot = 0", ResumeItem) : null;
         if (card is long guid)
         {
             con.Exec("DELETE FROM items WHERE account_id = $a AND guid = ?", guid);
             con.Exec("DELETE FROM purchases WHERE account_id = $a AND guid = ?", guid);
-            var day = Py.L(s["larger"]);
-            s["frozen"] = false;
+            if (s["since"] is not null)
+                DailyJudge(con, s, Pending(con));  // the events so far count on the mission they were made on
+            var (kept, ran, done) = ((JsonObject)s["resume"]!, Py.L(s["day"]), Py.Truthy(s["done"]));
+            var (length, day) = (Py.L(kept["larger"]), Py.L(kept["larger"]) + ran);
+            s.Remove("resume");
             s["day"] = day;
-            s["date"] = DayOf(now).ToString(DateFormat);
-            s["mission"] = DailyOf(con, DayOf(now), DayOf(now), DifficultyAt(day).Id)?.Template.Id;
-            s["done"] = false;
-            s["objectives"] = new JsonArray();
-            s["has_broken"] = false;
-            s["larger"] = 0;
+            if (s["protected_day"] is { } shielded)
+                s["protected_day"] = Py.L(shielded) + length;
+            else if (kept["protected_day"] is { } before)
+                s["protected_day"] = before.DeepClone();
+            if (done)  // what today's mission was paid as: today's card shows that, not the resumed day's difficulty and gm$ (<see cref="Calendar"/>)
+                s["paid"] = new JsonObject { ["date"] = s["date"]!.DeepClone(), ["day"] = ran };
+            // another difficulty is another mission; a day already done keeps the one it was done on
+            if (!done && MissionOf(s)?.Template.Difficulty != DifficultyAt(day).Id)
+            {
+                s["mission"] = DailyOf(con, DayOf(now), DayOf(now), DifficultyAt(day).Id)?.Template.Id;
+                s["objectives"] = new JsonArray();
+                s.Remove("counts");
+                Recount(con, s);  // what was tracked today counts for the new mission too
+            }
+            ResumeHardCount(con, s, Py.L(kept["hard"]), ran + (done ? 1 : 0), Pending(con));
             SaveDaily(con, s);
         }
         con.Commit();
@@ -483,14 +513,17 @@ public sealed partial class State
         con.Commit();
         var day = Py.L(s["day"]);
         var finished = Ids(s["objectives"]);
-        var protectedDay = !Py.Truthy(s["frozen"]) && s["protected_day"] is { } shielded && Py.IsNum(shielded) ? Py.L(shielded) : -1;  // a broken streak shows none
+        var protectedDay = s["protected_day"] is { } shielded && Py.IsNum(shielded) ? Py.L(shielded) : -1;
+        // a day done before a Resume Streak moved the streak day shows what it was paid as
+        var paidAs = Py.Truthy(s["done"]) && s["paid"] is JsonObject paid && Py.Str(paid["date"]) == Py.Str(s["date"]) ? Py.L(paid["day"]) : day;
         var calendar = new JsonArray();
         for (var number = 1; number <= CalendarDays; number++)
         {
             var index = day - day % CalendarDays + number - 1;
-            var difficulty = DifficultyAt(index);
+            var pays = index == day ? paidAs : index;
+            var difficulty = DifficultyAt(pays);
             // what a mission bonus makes of it, shown as it is paid: for today (not done yet) by the bonus running now, for a day to come by the one running when that UTC day starts; a day that is past, or done today, was paid at its time
-            var (reward, mark) = index > day ? Boosted(DailyReward(index), BeginOf(s) + (index - day) * 86400.0, Pays.Daily) : index == day && !Py.Truthy(s["done"]) ? Boosted(DailyReward(index), now, Pays.Daily) : (DailyReward(index), "");
+            var (reward, mark) = index > day ? Boosted(DailyReward(index), BeginOf(s) + (index - day) * 86400.0, Pays.Daily) : index == day && !Py.Truthy(s["done"]) ? Boosted(DailyReward(index), now, Pays.Daily) : (DailyReward(pays), "");
             var entry = new JsonObject
             {
                 ["day_number"] = index + 1, ["today"] = index == day, ["protected"] = index == protectedDay, ["date"] = null, ["species"] = null, ["image"] = null,
@@ -527,18 +560,19 @@ public sealed partial class State
             }
             calendar.Add(entry);
         }
+        // Always the original's running state: a streak is never frozen, and the game knows no broken streak beside a running one (the website's page tells of it, `resume_until`).
         return new JsonObject
         {
-            ["is_frozen"] = Py.Truthy(s["frozen"]) ? 1 : 0,
+            ["is_frozen"] = 0,
             ["mission_end"] = (DayOf(now).DayNumber - DateOnly.FromDateTime(DateTime.UnixEpoch).DayNumber + 1L) * 86400 - 1,
-            ["broken_streak_info"] = new JsonObject { ["has_broken_streak"] = Py.Truthy(s["has_broken"]), ["streak_larger"] = s["larger"]!.DeepClone() },
+            ["broken_streak_info"] = new JsonObject { ["has_broken_streak"] = false, ["streak_larger"] = 0 },
             ["calendar"] = calendar,
         };
     }
 
-    /// <summary>The website's daily missions page (GET /account/missions/daily): `today` (the streak day of today: the 7 `days` are its block and hold it, by `number`), `ends_in` (seconds until the UTC day ends), `frozen`, `broken` (the frozen streak was broken), `days`
+    /// <summary>The website's daily missions page (GET /account/missions/daily): `today` (the streak day of today: the 7 `days` are its block and hold it, by `number`), `ends_in` (seconds until the UTC day ends), `resume_until` (the last date a Resume Streak card brings the broken streak back, null without one), `days`
     /// (`number`, `stars` the difficulty id, `gms`) and `missions` in the order of the days (`title`, `desc`, `objectives` titles, `objectives_done` (a flag for each, true once finished), `reserve`, `rewards` texts, `species` the species define or null, `gender` 0 male or 1 female, `giver` the alias of the giver in lower case or null, `done`; empty
-    /// for a day without a mission). Today's mission of a streak that is not frozen also has `objective_counts` (<see cref="CountsOnPage"/>) while a counted objective is open. Null when the server has no daily missions.</summary>
+    /// for a day without a mission). Today's mission also has `objective_counts` (<see cref="CountsOnPage"/>) while a counted objective is open. Null when the server has no daily missions.</summary>
     public JsonObject? WebDaily(long account, string? lang = null)
     {
         var now = Clock();
@@ -549,26 +583,29 @@ public sealed partial class State
         var objectives = today["objectives"] is { } text ? JsonNode.Parse((string)text!)!.AsArray().OfType<JsonObject>().ToList() : [];
         JsonNode? resume = null;  // the card is offered when the catalogue has it: the page shows BUY or USE while the streak is broken
         string? ready = null;  // the date the protection is ready again, null while it is ready
+        string? until = null;  // the last date the broken streak can be resumed, null without one
         string? special = null;  // the next item or trophy of the streak's Hard missions, a line under today's rewards
         JsonArray? far = null;  // the counts of today's mission: the website's only, never in the game's calendar
         using (var con = Con(account))
         {
-            if (items.GetValueOrDefault(ResumeItem) is { } card && !Py.Truthy(G(card, "hidden", null)))
-                resume = new JsonObject { ["id"] = ResumeItem, ["name"] = Py.Str(card["name"]), ["owned"] = ResumeCards(con) };
+            // a card `store_items` took out of the store is offered to who owns one, for USE; without one there is nothing to buy
+            if (items.GetValueOrDefault(ResumeItem) is { } card && StillExists(ResumeItem) && ResumeCards(con) is var cards && (cards > 0 || !Py.Truthy(G(card, "hidden", null))))
+                resume = new JsonObject { ["id"] = ResumeItem, ["name"] = ItemTexts.ShownName(card) ?? Py.Str(card["name"]), ["owned"] = cards };
             if (con.Scalar("SELECT body FROM daily_missions WHERE account_id = $a") is string body)
             {
                 var row = Parse(body);
                 if (ProtectionFrom(row) is { } again && again > DayOf(now))
                     ready = again.ToString(DateFormat);
                 special = NextSpecialReward(row, MissionTexts.Code(lang));
-                if (!Py.Truthy(row["frozen"]) && MissionOf(row) is { } d && Py.Str(row["date"]) == Py.Str(today["date"]))
+                until = row["resume"] is JsonObject kept ? Py.Str(kept["until"]) : null;
+                if (MissionOf(row) is { } d && Py.Str(row["date"]) == Py.Str(today["date"]))
                     far = CountsOnPage(d.Def, Ids(row["objectives"]).ToList(), DailyCounts(row), LatestHunt(con), now);
             }
         }
         var reply = new JsonObject
         {
             ["resume"] = resume, ["protection_from"] = ready,
-            ["today"] = today["day_number"]!.DeepClone(), ["ends_in"] = Math.Max(0, (long)(Py.D(c["mission_end"]) + 1 - now)), ["frozen"] = Py.Truthy(c["is_frozen"]), ["broken"] = Py.Truthy(c["broken_streak_info"]!["has_broken_streak"]),
+            ["today"] = today["day_number"]!.DeepClone(), ["ends_in"] = Math.Max(0, (long)(Py.D(c["mission_end"]) + 1 - now)), ["resume_until"] = until,
             ["days"] = new JsonArray([.. days.Select(d => (JsonNode?)new JsonObject
             {
                 ["number"] = d["day_number"]!.DeepClone(), ["stars"] = d["difficulty"]!["id"]!.DeepClone(), ["gms"] = d["rewards"]![0]!["amount"]!.DeepClone(), ["protected"] = d["protected"]!.DeepClone(),

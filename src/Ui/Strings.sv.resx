@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Sälj</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Sälja {0} tillbaka till butiken för {1} {2}? Föremålet tas bort från ditt förråd. Det går inte att ångra.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Föremålet kunde inte säljas tillbaka. Försök igen.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Priset har ändrats. Kontrollera det nya beloppet och sälj igen.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Du är på jakt: inget kan säljas tillbaka förrän du lämnar jakten, eftersom spelet håller ditt lager. Lämna jakten och ladda om sidan.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Logga ut</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Din HunterScore</value></data>
@@ -674,15 +675,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>Du måste slutföra följande uppdrag för att låsa upp {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Jaktområden</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Belöningar</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Inaktivt</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Avklarat</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Aktiv</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Fortsätter din senast brutna svit.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Fortsätter din brutna svit.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Du har: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Inget att återuppta</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>AKTIVERA</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Din svit är bruten. Tryck på AKTIVERA för att starta en ny eller KÖP/ANVÄND Återuppta svit för att fortsätta din senaste svit.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Dagliga uppdrag förblir inaktiva tills du väljer att aktivera eller återuppta en svit.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Din svit bröts och en ny pågår. Du kan återuppta den gamla till och med {0} (UTC).</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Aktiveringen är klar!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Njut av din tjänst!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Aktivera alla</value></data>
@@ -865,6 +864,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Köpet är klart!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Njut av {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Hoppsan.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Priset har ändrats. Kontrollera det nya priset och köp igen.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Det här föremålet säljs inte längre.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Stäng</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Du sparar</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Min plånbok</value></data>
@@ -1481,7 +1482,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Varje dag får varje spelare ett nytt dagligt uppdrag att klara. Olika spelare får olika dagliga uppdrag.</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Varje avklarat dagligt uppdrag ökar din svit med 1. En {0}svit{1} är en serie avklarade dagliga uppdrag i följd.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Om du hoppar över ett dagligt uppdrag eller misslyckas med det ”bryts din svit” och du är tillbaka på dag ett.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Om du bryter din svit blir de dagliga uppdragen inaktiva tills du antingen aktiverar dem för att starta en ny svit eller återupptar din senaste svit. En bruten svit kan räddas med tjänsten {0}Återuppta svit{1} i butiken, så att du fortsätter från ditt senast avklarade dagliga uppdrag.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Om du bryter din svit startar en ny av sig själv. I 14 dagar kan du fortfarande få tillbaka den brutna med tjänsten {0}Återuppta svit{1} i butiken: den fortsätter från ditt senast avklarade dagliga uppdrag, och den nya svitens dagar läggs till.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Svitskydd</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>Var 14:e dag bryter ett missat dagligt uppdrag inte din svit: dagen räknas som skyddad, ger ingen belöning och räknas inte som slutförd, och din svit fortsätter med nästa dag. Två missade dagar i rad, eller en andra missad dag inom 14 dagar efter en skyddad, bryter sviten som beskrivits ovan. Sidan Dagliga uppdrag visar om ditt skydd är redo och, om inte, från vilket datum.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Svårighetsgrader</value></data>
@@ -1534,9 +1535,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Unik trofé ({0} svåra dagliga uppdrag)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Unik trofé (1 år)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Som namnet antyder låter den här tjänsten dig återuppta en svit. Om du till exempel har en lång svit av avklarade dagliga uppdrag och sedan missar eller misslyckas med ett, kan du använda tjänsten för att återuppta din svit och fortsätta från ditt senast avklarade dagliga uppdrag.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Det fina är att det inte spelar någon roll hur lång tid som har gått sedan du bröt din svit, du kan alltid återuppta den – även om du bröt den för, säg, ett år sedan.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Du har 14 dagar räknat från den dag då den nya sviten börjar, den dagen inräknad; därefter är den brutna sviten borta. Om även den nya sviten bryts inom den tiden är det den längre av de två brutna sviterna som du kan återuppta.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Tjänsten kan köpas i förväg och aktiveras när det behövs. Det finns ingen gräns för hur många av de här korten du kan köpa eller äga.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Du kan köpa tjänsten direkt på sidan för dagliga uppdrag: så fort du bryter din svit visas en knapp till vänster om ditt dagliga uppdrag ”Dag 1” som uppmanar dig att köpa den (eller använda den, om du redan äger minst en).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Du kan köpa tjänsten direkt på sidan för dagliga uppdrag: knappen till vänster om radens första dagliga uppdrag uppmanar dig att köpa den (eller använda den, om du redan äger minst en).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Du kan också köpa den i {0}butiken{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>När du har köpt den kan du använda tjänsten direkt på sidan för dagliga uppdrag:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Så spelar du på Hunter Resurgence</value></data>
@@ -1648,6 +1649,8 @@
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Jag förstår, radera allt</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Radera mina uppgifter</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Uppgifterna kunde inte raderas. Försök igen.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Ditt konto är stängt</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Dina uppgifter raderas. När det är klart kan du registrera dig igen.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Ditt konto och allt du har gjort på den här servern (jakter, troféer, stugor, pengar, foton) raderas för alltid.&#10;Det kan inte ångras.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Hämta din gamla profil</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Ditt gamla jägarnamn</value></data>
@@ -1781,11 +1784,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Det här Steam-kontot är avstängt och kan inte logga in.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Det här formuläret kommer inte från den här servern.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Den här inloggningen är redan bekräftad.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Ditt konto håller på att raderas. När det är klart kan du registrera dig igen. Försök igen senare.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Det här kontot är låst. Kontakta oss på Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Länkad</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Ditt Discord-konto är länkat till din jägare och du fick 5000 gm$ och 250 em$. Dina roller på Discord-servern följer din HunterScore.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Ditt Discord-konto är länkat till din jägare. Du har redan fått de 5000 gm$ och 250 em$ för länkningen, så det blir ingen ny belöning. Dina roller på Discord-servern följer din HunterScore.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Det här Discord-kontot är länkat till en annan jägare. Ett Discord-konto kan bara länkas till en jägare.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Det här Discord-kontot är fortfarande länkat till ett konto som raderas. Försök igen senare.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Din jägare är redan länkad till ett annat Discord-konto. En jägare kan bara länkas till ett Discord-konto.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Länkningen misslyckades. Gå tillbaka till Discord och försök igen.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Din roll på Discord: {0}</value></data>
@@ -2098,6 +2103,7 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Fyll på för {0} em$ +{1} (köp {2} {3} för {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Fyll på för {0} gm$ +{1} (köp {2} {3} för {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Foderautomaten kunde inte fyllas på. Försök igen.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Priset har ändrats. Kontrollera det nya priset och fyll på igen.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Aktiv</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inaktiv</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Straff</value></data>

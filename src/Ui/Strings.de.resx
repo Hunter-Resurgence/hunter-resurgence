@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Verkaufen</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>{0} für {1} {2} an den Shop zurückverkaufen? Der Gegenstand wird aus Ihrem Inventar entfernt. Das kann nicht rückgängig gemacht werden.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Der Gegenstand konnte nicht zurückverkauft werden. Versuchen Sie es erneut.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Der Preis hat sich geändert. Prüfen Sie den neuen Betrag und verkaufen Sie erneut.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Sie sind in einer Jagd: Nichts kann zurückverkauft werden, bis Sie sie verlassen, weil das Spiel Ihr Inventar hält. Verlassen Sie die Jagd und laden Sie die Seite neu.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Abmelden</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Ihr HunterScore</value></data>
@@ -674,15 +675,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>Sie müssen die folgenden Missionen abschließen, um {0} freizuschalten:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Reviere</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Belohnungen</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Inaktiv</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Abgeschlossen</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Aktiv</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Setzt Ihre zuletzt unterbrochene Serie fort.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Setzt Ihre unterbrochene Serie fort.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Im Besitz: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Nichts fortzusetzen</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>AKTIVIEREN</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Ihre Missions-Serie ist unterbrochen. Wählen Sie AKTIVIEREN, um eine neue zu starten, oder KAUFEN/BENUTZEN Sie die Serien-Wiederaufnahme, um Ihre letzte Serie fortzusetzen.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Tägliche Missionen bleiben inaktiv, bis Sie eine Serie aktivieren oder fortsetzen.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Ihre Serie wurde unterbrochen und eine neue läuft. Sie können die alte bis zum Ende des {0} (UTC) wieder aufnehmen.</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Aktivierung abgeschlossen!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Viel Spaß mit Ihrem Service!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Alle aktivieren</value></data>
@@ -865,6 +864,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Kauf abgeschlossen!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Viel Spaß mit {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Hoppla.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Der Preis hat sich geändert. Prüfen Sie den neuen Preis und kaufen Sie erneut.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Dieser Artikel wird nicht mehr verkauft.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Schließen</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Sie sparen</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Mein Kontostand</value></data>
@@ -1481,7 +1482,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Jeden Tag erhält jeder Spieler eine neue Tägliche Mission zum Abschließen. Verschiedene Spieler erhalten verschiedene Tägliche Missionen (ab jetzt TM).</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Das Abschließen einer TM erhöht Ihre TM-Serie um 1. Eine {0}Serie{1} ist eine ununterbrochene Folge abgeschlossener TMs.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Wenn Sie eine TM auslassen oder nicht abschließen, „unterbrechen Sie Ihre Serie“ und beginnen wieder bei Tag eins.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Wenn Ihre Serie unterbrochen ist, werden Tägliche Missionen inaktiv, bis Sie sie aktivieren, um eine neue Serie zu starten, oder Ihre letzte Serie fortsetzen. Eine unterbrochene Serie lässt sich mit dem Service {0}Serien-Wiederaufnahme{1} aus dem Shop wiederherstellen, sodass Sie ab Ihrer letzten abgeschlossenen Täglichen Mission weitermachen können.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Wenn Ihre Serie unterbrochen wird, startet von selbst eine neue. Die unterbrochene können Sie noch 14 Tage lang mit dem Service {0}Serien-Wiederaufnahme{1} aus dem Shop zurückholen: Sie wird ab Ihrer letzten abgeschlossenen Täglichen Mission fortgesetzt, und die Tage der neuen Serie kommen hinzu.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Serienschutz</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>Alle 14 Tage unterbricht eine verpasste TM Ihre Serie nicht: Dieser Tag gilt als geschützt, bringt keine Belohnung und zählt nicht als abgeschlossen, und Ihre Serie geht mit dem nächsten Tag weiter. Zwei verpasste Tage hintereinander oder ein zweiter verpasster Tag innerhalb von 14 Tagen nach einem geschützten unterbrechen Ihre Serie wie oben beschrieben. Die Seite „Tägliche Missionen“ zeigt, ob Ihr Schutz bereit ist und, falls nicht, ab welchem Datum.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Schwierigkeitsgrade</value></data>
@@ -1534,9 +1535,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Einzigartige Trophäe ({0} schwere TMs)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Einzigartige Trophäe (1 Jahr)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Wie der Name schon sagt, können Sie mit diesem Service die Serie einer TM wieder aufnehmen. Wenn Sie zum Beispiel eine lange Serie abgeschlossener TMs haben und dann eine TM verpassen oder nicht schaffen, können Sie mit diesem Service Ihre Serie fortsetzen und ab Ihrer letzten abgeschlossenen TM weitermachen.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Das Gute daran: Es spielt keine Rolle, wie viel Zeit seit der Unterbrechung Ihrer Serie vergangen ist – Sie können sie immer wieder aufnehmen, selbst wenn sie zum Beispiel vor einem Jahr unterbrochen wurde.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Sie haben dafür 14 Tage ab dem Tag, an dem die neue Serie beginnt, diesen Tag mitgezählt; danach ist die unterbrochene Serie verloren. Wird in dieser Zeit auch die neue Serie unterbrochen, können Sie die längere der beiden unterbrochenen Serien wieder aufnehmen.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Dieser Service kann im Voraus gekauft und bei Bedarf aktiviert werden. Es gibt keine Begrenzung, wie viele dieser Karten Sie kaufen oder besitzen können.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Sie können diesen Service direkt auf der TM-Seite kaufen: Sobald Ihre Serie unterbrochen ist, erscheint links neben Ihrer TM „Tag 1“ eine Schaltfläche, die Sie zum Kauf auffordert (oder zur Nutzung, falls Sie bereits mindestens einen besitzen).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Sie können diesen Service direkt auf der TM-Seite kaufen: Die Schaltfläche links neben der ersten TM der Reihe fordert Sie zum Kauf auf (oder zur Nutzung, falls Sie bereits mindestens einen besitzen).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Alternativ können Sie ihn im {0}Shop{1} kaufen.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Nach dem Kauf können Sie diesen Service direkt auf der TM-Seite nutzen:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>So spielen Sie auf Hunter Resurgence</value></data>
@@ -1648,6 +1649,8 @@
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Ich habe verstanden, alles löschen</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Meine Daten löschen</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Die Daten konnten nicht gelöscht werden. Bitte versuchen Sie es erneut.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Ihr Konto ist geschlossen</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Ihre Daten werden gelöscht. Sobald das erledigt ist, können Sie sich neu registrieren.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Ihr Konto und alles, was Sie auf diesem Server getan haben (Jagden, Trophäen, Lodges, Geld, Fotos), werden endgültig gelöscht.&#10;Das kann nicht rückgängig gemacht werden.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Altes Profil übernehmen</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Ihr alter Jägername</value></data>
@@ -1781,11 +1784,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Dieses Steam-Konto ist gesperrt und kann sich nicht anmelden.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Dieses Formular stammt nicht von diesem Server.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Diese Anmeldung wurde schon bestätigt.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Ihr Konto wird gerade gelöscht. Sobald das erledigt ist, können Sie sich neu registrieren. Versuchen Sie es später noch einmal.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Dieses Konto ist eingefroren. Melden Sie sich bei uns auf Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Verknüpft</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Ihr Discord-Konto ist mit Ihrem Jäger verknüpft und Sie haben 5000 gm$ und 250 em$ erhalten. Ihre Rollen auf dem Discord-Server folgen Ihrem HunterScore.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Ihr Discord-Konto ist mit Ihrem Jäger verknüpft. Die 5000 gm$ und 250 em$ für die Verknüpfung haben Sie schon erhalten, es gibt also keine neue Belohnung. Ihre Rollen auf dem Discord-Server folgen Ihrem HunterScore.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Dieses Discord-Konto ist mit einem anderen Jäger verknüpft. Ein Discord-Konto kann nur mit einem Jäger verknüpft werden.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Dieses Discord-Konto ist noch mit einem Konto verknüpft, das gerade gelöscht wird. Versuchen Sie es später noch einmal.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Ihr Jäger ist bereits mit einem anderen Discord-Konto verknüpft. Ein Jäger kann nur mit einem Discord-Konto verknüpft werden.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Die Verknüpfung hat nicht geklappt. Gehen Sie zurück zu Discord und versuchen Sie es erneut.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Ihre Rolle auf Discord: {0}</value></data>
@@ -2098,6 +2103,7 @@ Aus: der Launcher startet es direkt.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Auffüllen für {0} em$ +{1} ({2} {3} kaufen für {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Auffüllen für {0} gm$ +{1} ({2} {3} kaufen für {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Die Futterstelle konnte nicht aufgefüllt werden. Versuchen Sie es erneut.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Der Preis hat sich geändert. Prüfen Sie den neuen Preis und füllen Sie erneut auf.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Aktiv</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inaktiv</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Strafe</value></data>

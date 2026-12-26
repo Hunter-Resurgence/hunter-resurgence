@@ -344,8 +344,9 @@ public static class Replay
     /// <summary>Player state on workDir/state.db. What the install and the facts file give (Install, Facts): the connect reply, the locale
     /// labels, the texture names and the populations of every reserve. The operator's data files in `data_dir` (`DataFile`): `catalogue.json` (the application catalogue: species, items, reserves, locations, missions; without it the install's
     /// catalogue, so no missions and no bundles), `avatars.json` (the avatar list), `challenges.json` (the challenge definitions), `mission_rules.json` and `mission_areas.json`. Null when there is no connect
-    /// sample in the install. `upkeep` false (an admin command): the start's writing passes are left out (<see cref="State"/>), so the command never holds the write lock the running server's players wait for (#1199). `recount` false: only the hunterscore recount is left out (the serving start runs it itself, <see cref="StartPasses"/>).</summary>
-    public static State? LoadState(JsonObject cfg, string workDir, TextWriter? log = null, bool readOnly = false, bool upkeep = true, bool recount = true, bool migrate = true, Facts? facts = null, StartLog? start = null)
+    /// sample in the install. `upkeep` false (an admin command): the start's writing passes are left out (<see cref="State"/>), so the command never holds the write lock the running server's players wait for (#1199). `recount` false: only the hunterscore recount is left out (the serving start runs it itself, <see cref="StartPasses"/>).
+    /// `serving`: the server's own start, which also corrects bonus rows of the events log (<see cref="State.CorrectsBonusRows"/>).</summary>
+    public static State? LoadState(JsonObject cfg, string workDir, TextWriter? log = null, bool readOnly = false, bool upkeep = true, bool recount = true, bool migrate = true, Facts? facts = null, StartLog? start = null, bool serving = false)
     {
         facts ??= Facts.Default;
         var item = Install.ItemDefinitions(S(cfg, "install_dir"));  // the item definitions the game keeps in its archives: the `parent` chain groups weapon variants into the family that shares one weapon skill
@@ -385,7 +386,7 @@ public static class Replay
             LocaleSpecies = cfg["mirror_dir"] is JsonValue mirror ? SpeciesNames.Load((string)mirror!, S(cfg, "game_web_host"), log) : SpeciesNames.None,
             AvatarSite = offline ? null : $"https://{S(cfg, "web_host")}", GameDirect = (bool?)cfg["game_direct"] ?? false,
             GameDirectMinLauncher = (string?)cfg["game_direct_min_launcher"] is { } min ? Version.Parse(min) : null, MinLauncher = (string?)cfg["min_launcher"] is { } minHunt ? Version.Parse(minHunt) : null, GameCompression = (bool?)cfg["game_compression"] ?? true, Donation = Donate.Of(cfg),
-            RenameCooldownDays = (int?)cfg["rename_cooldown_days"] ?? State.DefaultRenameCooldownDays, ReadRefusePerDay = (int?)cfg["read_refuse_per_day"] ?? 0
+            RenameCooldownDays = (int?)cfg["rename_cooldown_days"] ?? State.DefaultRenameCooldownDays, ReadRefusePerDay = (int?)cfg["read_refuse_per_day"] ?? 0, CorrectsBonusRows = serving
         };
         Configure(state, cfg);
         if (state.UnknownEventMissions.Length > 0) log?.WriteLine($"facts: WARNING the catalogue lacks, so ignored: {state.UnknownEventMissions}");
@@ -396,9 +397,14 @@ public static class Replay
         if (cfg["harvest_checks"] is JsonObject harvestChecks) state.HarvestRules = new(harvestChecks);
         if (cfg["write_limits"] is JsonObject writeLimits) state.WriteLimits = writeLimits;
         if (state.SpeciesWithoutLocaleName() is { Count: > 0 } unnamed) log?.WriteLine($"species names: the locale scripts do not name {string.Join(", ", unnamed)}: a trophy shot names them in English only");
-        state.LoadHarvestGmBonuses(cfg["harvest_gm_bonus"]);
-        state.LoadMissionBonuses(cfg["mission_reward_bonus"]);
+        foreach (var line in state.LoadHarvestGmBonuses(cfg["harvest_gm_bonus"])) log?.WriteLine(line);
+        foreach (var line in state.LoadMissionBonuses(cfg["mission_reward_bonus"])) log?.WriteLine(line);
+        // a block the catalogue refuses (an unknown id, ...) is refused alone, whole: the catalogue's own prices apply; its shape was checked with the settings
+        try { foreach (var line in state.LoadStoreItems(cfg["store_items"])) log?.WriteLine(line); }
+        catch (InvalidDataException bad) { Console.WriteLine($"store_items: not applied, the catalogue's own prices are in force: {bad.Message}"); }
         foreach (var line in state.LoadStoreSales(cfg["store_sales"])) Console.WriteLine(line);
+        try { state.LoadStatsMarkers(cfg["stats_markers"]); }
+        catch (InvalidDataException bad) { Console.WriteLine($"stats_markers: not applied: {bad.Message}"); }
         // a block the catalogue refuses (an item or a bundle it lacks) is logged and nothing is paid; the refusal is kept on the state so that `admin referral` and `admin bounty` stop with it (they would otherwise say "nothing to pay" and hide the mistake)
         try { state.LoadReferral(cfg["referral"]); }
         catch (InvalidDataException bad) { state.ReferralRefusal = bad.Message; Console.WriteLine($"referral: not applied, the defaults (no reward) are in force: {bad.Message}"); }

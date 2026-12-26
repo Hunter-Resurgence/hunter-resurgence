@@ -347,7 +347,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     /// on our domain. A fixed path of our own host, never one a request names.</summary>
     string Page(Req r, string step) => (siteHost is null || r.Host == siteHost ? "" : "https://" + siteHost) + "/signin/" + step;
 
-    /// <summary>The website's problem page; <paramref name="reason"/> is one of its fixed keys (expired, link, app, steam, banned, locked, form, confirmed).</summary>
+    /// <summary>The website's problem page; <paramref name="reason"/> is one of its fixed keys (expired, link, app, steam, banned, locked, deleting, form, confirmed).</summary>
     Reply Problem(Req r, string reason) => Redirect(Page(r, "problem?reason=" + reason));
 
     /// <summary>The problem page of a locked Steam id or account (<see cref="Locks"/>): the sign-in ends here (a later step of it reads as expired), makes no account and opens no session; the page says no more than that the account is locked.</summary>
@@ -355,6 +355,13 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     {
         logins.TryRemove(login.Id, out _);
         return Problem(r, "locked");
+    }
+
+    // the problem page of an account whose delete is under way (AccountDeletes): the same Steam account signs up again once it is done
+    Reply Deleting(Req r, Login login)
+    {
+        logins.TryRemove(login.Id, out _);
+        return Problem(r, "deleting");
     }
 
     /// <summary>The problem page of a banned Steam id. The ban's reason is the operator's: it reaches no page, URL or answer of the player.</summary>
@@ -506,6 +513,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     /// <summary>The account is known: a launcher or an app waits (ask the player to confirm), or this browser gets its cookie.</summary>
     Reply Finish(Req r, Login login, long account)
     {
+        if (Store.DeletePending(account)) return Deleting(r, login);
         claims?.Watch(account, "sign-in", r.Ip);
         state.Ips.Seen(account, r.Ip);
         if (login.Link is not null || login.App is not null)
@@ -518,6 +526,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         if (Store.ResolveWebSession(cookie) is null)  // a banned or locked account gets no session
         {
             Store.DeleteWebSession(cookie);
+            if (Store.DeletePending(account)) return Deleting(r, login);  // ordered since the check above
             return Store.SteamLocked(login.Steam!) ? Locked(r, login) : Banned(r, login, login.Steam!);
         }
         return Redirect(login.Next, Set(SessionCookie, cookie, "/", Lifetimes.CookieAge), Clear(LoginCookie, "/"));
@@ -667,6 +676,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
             return Problem(r, "form");
         if (state.Ips.Banned(r.Ip)) return BannedAddress(r, login, login.Steam!);  // banned between Steam's return and the confirmation
         if (Store.AccountLocked(account)) return Locked(r, login);  // or locked
+        if (Store.DeletePending(account)) return Deleting(r, login);  // or deleted
         if (!logins.TryRemove(login.Id, out _)) return Problem(r, "confirmed"); // a double click makes one code
         if (login.App is { } app)
         {
@@ -714,6 +724,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         links.TryRemove(code, out _);
         if (state.Ips.Banned(r.Ip)) return Json(403, new JsonObject { ["status"] = "banned" });  // the launcher's own address (the browser's was checked at Steam's return)
         if (Store.AccountLocked(account)) return Json(403, new JsonObject { ["status"] = "locked" });  // locked since the browser confirmed
+        if (Store.DeletePending(account)) return Json(404, new JsonObject { ["status"] = "expired" });  // deleted since
         state.Ips.Seen(account, r.Ip);
         var cookie = Store.CreateWebSession(account, Lifetimes.Cookie, "link");
         return Json(200, new JsonObject { ["status"] = "ok" }, Set(SessionCookie, cookie, "/", Lifetimes.CookieAge));
@@ -733,6 +744,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
             return Json(400, new JsonObject { ["status"] = "invalid" });
         if (state.Ips.Banned(r.Ip)) return Json(403, new JsonObject { ["status"] = "banned" });  // the app's own address (the browser's was checked at Steam's return)
         if (Store.AccountLocked(entry.Account)) return Json(403, new JsonObject { ["status"] = "locked" });  // locked since the browser confirmed
+        if (Store.DeletePending(entry.Account)) return Json(400, new JsonObject { ["status"] = "invalid" });  // deleted since
         state.Ips.Seen(entry.Account, r.Ip);
         var launcher = StatsApi.LauncherOf(r.Header("User-Agent"));  // the launcher's own session: rule D of the session guard holds it to the launcher's User-Agent (the backup tool's and any other app's is not)
         var key = DeviceKeys.AtExchange(state, code, F("key"), F("sig"));

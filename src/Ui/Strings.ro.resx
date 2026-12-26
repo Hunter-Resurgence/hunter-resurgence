@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Vindeți</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Vindeți {0} înapoi magazinului pentru {1} {2}? Obiectul este eliminat din inventarul dvs. Acțiunea nu poate fi anulată.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Obiectul nu a putut fi vândut. Încercați din nou.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Prețul s-a schimbat. Verificați noua sumă și vindeți din nou.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Sunteți într-o vânătoare: nimic nu poate fi vândut până nu o părăsiți, pentru că jocul vă ține inventarul. Părăsiți vânătoarea și reîncărcați pagina.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Deconectare</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>HunterScore-ul dvs.</value></data>
@@ -674,15 +675,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>Trebuie să finalizați următoarele misiuni pentru a debloca {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Rezervații</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Recompense</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Inactivă</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Finalizată</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Activă</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Continuă ultima serie întreruptă.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Continuă seria întreruptă.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Aveți: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Nimic de reluat</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>ACTIVAȚI</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Seria dvs. s-a întrerupt. Apăsați ACTIVAȚI pentru a începe una nouă sau CUMPĂRAȚI/FOLOSIȚI „Reluare serie” pentru a continua ultima serie.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Misiunile zilnice vor rămâne inactive până când alegeți să activați sau să reluați o serie.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Seria dumneavoastră a fost întreruptă și este în curs una nouă. Puteți relua seria veche până la sfârșitul zilei de {0} (UTC).</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Activare finalizată!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Bucurați-vă de serviciu!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Activați toate</value></data>
@@ -865,6 +864,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Achiziție finalizată!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Bucurați-vă de {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Ups!</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Prețul s-a schimbat. Verificați noul preț și cumpărați din nou.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Acest articol nu mai este de vânzare.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Închideți</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Economisiți</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Portofelul meu</value></data>
@@ -1481,7 +1482,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>În fiecare zi, fiecare jucător primește o nouă misiune zilnică de îndeplinit. Jucători diferiți vor primi misiuni zilnice diferite (MZ, în continuare).</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Finalizarea unei MZ crește seria dvs. de MZ cu 1. O {0}serie{1} este definită ca un șir de MZ consecutive finalizate.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Sărirea peste o MZ sau nefinalizarea ei va „întrerupe seria” și vă va readuce la ziua unu.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Dacă întrerupeți seria, misiunile zilnice vor deveni inactive până când le activați pentru a începe o serie nouă sau reluați ultima serie. O serie întreruptă poate fi recuperată cu ajutorul serviciului {0}Reluare serie{1} din magazin, pentru a continua de la ultima misiune zilnică finalizată.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Dacă întrerupeți seria, una nouă începe de la sine. Timp de 14 zile o mai puteți recupera pe cea întreruptă cu serviciul {0}Reluare serie{1} din magazin: aceasta continuă de la ultima misiune zilnică finalizată, iar zilele seriei noi se adaugă la ea.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Protecția seriei</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>O dată la 14 zile, o MZ ratată nu vă întrerupe seria: ziua respectivă contează ca protejată, nu aduce nicio recompensă și nu este numărată ca finalizată, iar seria dvs. continuă cu ziua următoare. Două zile ratate la rând sau o a doua zi ratată în 14 zile de la una protejată vă întrerup seria, așa cum este descris mai sus. Pagina Misiuni zilnice arată dacă protecția este pregătită și, dacă nu, de la ce dată.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Niveluri de dificultate</value></data>
@@ -1534,9 +1535,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Trofeu unic ({0} MZ Grele)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Trofeu unic (1 an)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>După cum sugerează și numele, acest serviciu vă permite să reluați seria unei MZ. De exemplu, dacă aveți o serie lungă de MZ finalizate și apoi ați ratat sau nu ați reușit o MZ, puteți folosi acest serviciu pentru a vă relua seria și a continua de la ultima MZ finalizată.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Partea bună este că nu contează cât timp a trecut de când ați întrerupt seria; o puteți relua oricând, chiar dacă ați întrerupt-o, să zicem, în urmă cu un an.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Aveți 14 zile, numărate din ziua în care începe seria nouă, inclusiv acea zi; după aceea seria întreruptă se pierde. Dacă în acest timp se întrerupe și seria nouă, puteți relua pe cea mai lungă dintre cele două serii întrerupte.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Acest serviciu poate fi cumpărat în avans și activat când este nevoie. Nu există nicio limită pentru câte astfel de carduri puteți cumpăra sau deține.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Puteți cumpăra acest serviciu direct din pagina MZ: imediat ce vă întrerupeți seria, va apărea un buton în stânga MZ „Ziua 1”, care vă invită să-l cumpărați (sau să-l folosiți, dacă dețineți deja cel puțin unul).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Puteți cumpăra acest serviciu direct din pagina MZ: butonul din stânga primei MZ de pe rând vă invită să-l cumpărați (sau să-l folosiți, dacă dețineți deja cel puțin unul).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Alternativ, îl puteți cumpăra din {0}magazin{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>După achiziție, veți putea folosi acest serviciu direct din pagina MZ:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Cum jucați pe Hunter Resurgence</value></data>
@@ -1648,6 +1649,8 @@
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Am înțeles, ștergeți totul</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Ștergeți datele mele</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Datele nu au putut fi șterse. Încercați din nou.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Contul dvs. este închis</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Datele dvs. sunt în curs de ștergere. După ce se termină, vă puteți înscrie din nou.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Contul și tot ce ați făcut pe acest server (vânători, trofee, cabane, bani, poze) vor fi șterse definitiv.&#10;Nu se poate anula.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Revendicați vechiul profil</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Vechiul dvs. nume de vânător</value></data>
@@ -1781,11 +1784,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Acest cont Steam este banat și nu se poate conecta.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Acest formular nu provine de la acest server.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Această conectare a fost deja confirmată.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Contul dvs. este în curs de ștergere. După ce se termină, vă puteți înscrie din nou. Încercați din nou mai târziu.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Acest cont este blocat. Contactați-ne pe Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Conectat</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Contul dvs. Discord este conectat la vânătorul dvs. și ați primit 5000 gm$ și 250 em$. Rolurile dvs. de pe serverul Discord urmează HunterScore-ul dvs.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Contul dvs. Discord este conectat la vânătorul dvs. Ați primit deja cei 5000 gm$ și 250 em$ pentru conectare, deci nu există o nouă recompensă. Rolurile dvs. de pe serverul Discord urmează HunterScore-ul dvs.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Acest cont Discord este conectat la alt vânător. Un cont Discord poate fi conectat la un singur vânător.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Acest cont Discord este încă conectat la un cont în curs de ștergere. Încercați din nou mai târziu.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Vânătorul dvs. este deja conectat la alt cont Discord. Un vânător poate fi conectat la un singur cont Discord.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Conectarea nu a reușit. Reveniți la Discord și încercați din nou.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Rolul dvs. pe Discord: {0}</value></data>
@@ -2098,6 +2103,7 @@ Dezactivat: launcherul îl pornește direct.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Reumpleți pentru {0} em$ +{1} (cumpărați {2} {3} pentru {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Reumpleți pentru {0} gm$ +{1} (cumpărați {2} {3} pentru {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Hrănitorul nu a putut fi reumplut. Încercați din nou.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Prețul s-a schimbat. Verificați noul preț și reumpleți din nou.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Activ</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inactiv</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Penalizare</value></data>

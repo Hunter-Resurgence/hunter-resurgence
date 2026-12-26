@@ -23,7 +23,6 @@ const string AdminUsage = """
     admin traffic [--country <XX>] [--since <ISO time>] [--gap <seconds>] prints, per country of the hunts since then (default 7 days; `-`: no country recorded), the hunts, the ones that never connected, the ones whose connect got no heartbeat, the ones under 60 s, the ones that ended by silence, the ones with a silence between two heartbeats over --gap seconds (default 60) and the failed % (docs/server.md#network-logs); --country shows one.
     admin faces [--apply] makes every account's face a 3D face of its body's gender (dry run without --apply: prints the counts).
     admin body-fix [--apply] gives the archive-restored accounts that have the restore's old female body (gender 0 or none, the female default head, no listed avatar chosen since) the male body (dry run without --apply: prints the count). Run it once, with the server stopped, after `backup`; a second run changes nothing.
-    admin stats-marker add <YYYY-MM-DD[THH:MM]> <kind> "<title>" [--species <id>] [--reserve <id>] [--issue <number>] | admin stats-marker list | admin stats-marker remove <id> (#1779) writes the markers of the hunting statistics' timeline (docs/server.md#server-playtime-and-hunting-statistics): kinds payout, behaviour, missions, store, other; times are UTC; the title is shown to players. A running server shows a change at once.
     admin hunting daily --csv <file, or - for the output> [--from <date>] [--to <date>] [--reserve <id>] [--species <id>] (#1779) writes the hunting figures per UTC day, without the 5-player floor, since the server's first day.
     admin event list | admin event add <name> <start> <end> [--kind seasonal] writes the events log (the periods that changed what a hunt paid or how it was played): a gm$ or mission bonus is written by the server when its setting starts, add a period without a money bonus (a seasonal event) with add;
     <start> and <end> are ISO times, no zone means UTC; list prints one line per event.
@@ -34,6 +33,7 @@ const string AdminUsage = """
     admin competition-check <db file> works on a scratch copy of a state.db it makes and deletes (give it a copy of the live file): the state starts on it with the competitions of settings.json (and fills `competition_entries` when they changed), prints each competition with its `visible_from`, then compares the table with the rows made again from every account's harvests, prints the lines that differ and the time of a fill, and exits 1 when any differ.
     admin mission-rewards [--apply] gives the items and the trophy of the event missions (docs/server.md#missions) that an account completed before the server gave them, once each (a restored completion is skipped); a mission completed since is already recorded and gets nothing more. Without --apply it only lists them.
     admin sales lists the store sales of settings.json (docs/server.md#store-sales): each sale, then its current and its next period with the items (and bundles) on sale in it and what each costs then, so the picks of a random sale can be read before it starts. Nothing is written.
+    admin store-items [--check <file>] lists the entries of `store_items` in settings.json (docs/server.md#store-items), each with the item's or bundle's name and its old (catalogue.json) and new em$ and gm$ prices and whether it is for sale; with --check the block of <file>, a candidate settings.json, checked whole as a reload checks it and against the catalogue, before it is installed. Exit 1 and the key and reason for a wrong one. Nothing is written.
     admin referral list [--account <id or handle>] lists the recruiters with their code, their recruits (hours and hunterscore since the entry of 'referral' in settings.json, and the state: waiting, qualified over the weekly cap, qualified (same device) (never counted), qualified (same device, not stored yet), qualified (held), qualified (not counted yet), paid, dropped; 'held: paid nothing' on a held recruiter) and the tiers and Discord milestones reached (docs/server.md#referrals); with --account, that account as recruiter and as recruit. Nothing is written.
     admin referral revoke <recruit: id or handle> drops his entry while the recruiter has not been paid for him (the entry stays on record: he cannot enter another code; paid rewards stay).
     admin referral pay-qualified [--apply] pays the tier, Discord milestone and extra (past the last step) rewards that are set now to the recruiters who already reached them while the reward was unset or while they were banned, locked or held, once each; a banned, locked or held recruiter is paid nothing. Without --apply it only lists them.
@@ -77,7 +77,7 @@ const string AdminUsage = """
     admin hold-profile <archived name | user id> [reason] makes every claim of that archived profile wait for the operator (whatever its hunterscore and account; a `claim` of yours still works); the player sees the same note as for any waiting claim. admin unhold-profile <archived name | user id> lifts it.
     admin hold-account <account: user id or handle | Steam id (17 digits)> [reason] watches an account without banning it: its claims, renames and uploads wait for the operator, and each of its sign-ins, starts and claim lookups posts a line (account, action, time, address) to the review channel, and each of its hunts a line with its figures; hunting, the store and multiplayer work as usual. It is kept by Steam id, so a new account of it is held too. admin unhold-account <same> lifts it. admin hold --list lists the holds (docs/server.md#operator-holds).
     admin hold --report <account> [--days N] prints them for every hunt of the last N days (30) with the server's medians; admin hold-note <account> "<text>" adds a dated note to the hold (at most 500 characters), and the lists show the newest one.
-    admin lock-account <account: user id or handle | Steam id (17 digits)> [reason] freezes an account (a dispute, a legal request, a taken-over account): its owner cannot sign in, start the game or play (its web sessions and game tokens end at once), and every other player finds it as a name that does not exist (profile pages, boards, the games list, friends, messages, photos); nothing of it is deleted. It is kept by Steam id, so a new account of it is locked too. A locked contributor is out of the event community total and gets no event prize: unlock before admin event-prizes only an account locked for a dispute or a request, not a taken-over one (the unlock hands it back). Nothing is paid to a locked account (referral rewards, bug bounty), and nothing skipped is paid by itself at the unlock: run `admin referral pay-qualified --apply` and `admin referral pay-welcome --apply` for its referral steps and welcome reward, and `admin bounty pay` for a bug bounty (the log has `bug bounty: issue #<n>: account <id> is banned or locked`). admin unlock-account <same> lifts it and gives everything back (the player signs in again). admin lock --list lists the locks (docs/server.md#account-locks).
+    admin lock-account <account: user id or handle | Steam id (17 digits)> [reason] freezes an account (a dispute, a legal request, a taken-over account): its owner cannot sign in, start the game or play (its web sessions and game tokens end at once), and every other player finds it as a name that does not exist (profile pages, boards, the games list, friends, messages, photos); nothing of it is deleted. It is kept by Steam id, so a new account of it is locked too. A locked contributor is out of the event community total and gets no event prize: unlock before admin event-prizes only an account locked for a dispute or a request, not a taken-over one (the unlock hands it back). Nothing is paid to a locked account (referral rewards, bug bounty), and nothing skipped is paid by itself at the unlock: run `admin referral pay-qualified --apply` and `admin referral pay-welcome --apply` for its referral steps and welcome reward, and `admin bounty pay` for a bug bounty (the log has `bug bounty: issue #<n>: account <id> is banned, locked or being deleted`). admin unlock-account <same> lifts it and gives everything back (the player signs in again). admin lock --list lists the locks (docs/server.md#account-locks).
     admin avatars [--account <id or handle>] [--dry-run] sets the uploaded avatar of every account (or one) whose avatar is the default or a dead upload link, from the avatar host (it must be in picture_link_hosts);
     it prints one line per account: id, handle, set / no uploaded avatar / fetch failed. --dry-run fetches nothing.
     admin avatars --from-game [--account <id or handle>] [--apply] (#1782) gives every account (or one) whose avatar is one of the game's list (the default included) and that took a look-at-self picture in game its newest one as its avatar: dry run without --apply (one line per account and the counts: nothing is created, migrated or written; accounts with their own picture, imported or other, keep it; banned or locked ones are left alone).
@@ -142,7 +142,7 @@ const string ImportUsage = """
     replaced, not merged; hunt history stays; the old database is copied beside it first. Without --account the account is the zip's
     user id (created when it does not exist), on a local server (offline_mode true) the local account. The zip is kept in the data folder.
     import pictures restores only the zip's pictures (gallery, kill photos, score pages, avatar) onto an existing account and leaves everything else as it is.
-    It only adds pictures: none of the account's is removed, and one it already has is not added twice. Gallery links the zip holds no file for are read from what the upload kept, or fetched from picture_link_hosts.
+    No picture of the account is removed, and one it already has is not added twice. With the zip of one of the account's restores it also fills the gallery entries left without a picture, or removes them; another zip only adds. Gallery links the zip holds no file for are read from what the upload kept, or fetched from picture_link_hosts.
     """;
 
 const string ReviewUsage = """
@@ -326,7 +326,7 @@ void Admin(string[] a)
 {
     if (a.Contains("--help"))  // before anything is opened, as a usage error is
     {
-        Die(a[0] switch { "news" => NewsCommand.Usage, "maintenance" => Maintenance.Usage, "stats-marker" => StatsMarkers.Usage, "traffic" => Traffic.Usage, "evidence" => Evidence.Usage, _ => AdminUsage });
+        Die(a[0] switch { "news" => NewsCommand.Usage, "maintenance" => Maintenance.Usage, "traffic" => Traffic.Usage, "evidence" => Evidence.Usage, _ => AdminUsage });
         return;
     }
     if (a is ["migrate"])  // the schema step alone, for a database no server may start on yet (a restored copy before its IP bans are checked)
@@ -444,14 +444,6 @@ void Admin(string[] a)
         finally { Console.SetOut(output); }
         if (loaded == null) Die("no connect sample in the install: nothing to seed the player state from");
         return loaded!;
-    }
-    if (a.Length > 0 && a[0] == "stats-marker")
-    {
-        var path = Path.Combine(settings.DataDir, "state.db");
-        if (!File.Exists(path)) Die($"no database at {path}: the server has not run here yet");
-        var code = StatsMarkers.Run(a[1..], () => CommandStore(), () => ReadState(), Console.Out, Console.Error);
-        if (code != 0) CliHooks.Exit(code);
-        return;
     }
     if (a.Length > 0 && a[0] == "hunting")
     {
@@ -767,6 +759,20 @@ void Admin(string[] a)
                 }
                 break;
         }
+        return;
+    }
+    if (a is ["store-items"] or ["store-items", "--check", _])
+    {
+        // the installed block is not loaded with the state: the report below says what is wrong with it, and nothing of it mixes into the check of another file
+        var block = settings.Cfg["store_items"];
+        settings.Cfg.Remove("store_items");
+        if (a is [_, _, var file])
+            try { block = Settings.Load(file).Cfg["store_items"]; }
+            catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException) { Die($"{file}: {e.Message}"); return; }
+        var loaded = CommandState();
+        if (loaded == null) { Die("no connect sample in the install: no catalogue to check the store items against"); return; }
+        try { foreach (var line in loaded.StoreItemsReport(block)) Console.WriteLine(line); }
+        catch (InvalidDataException e) { Die(e.Message); }
         return;
     }
     if (a is ["sales"])
@@ -1442,7 +1448,8 @@ void Admin(string[] a)
         if (done is null) { Die(error!); return; }
         var owner = done.Account is { } id ? $" and its account {id}" : " (it has no account)";
         Console.WriteLine(locking ? $"locked Steam id {done.Steam}{owner}: its sessions and game tokens are ended and nobody else sees it" : $"lifted the lock of Steam id {done.Steam}{owner}: the player signs in again");
-        if (!locking && done.Account is not null) Console.WriteLine("nothing skipped during the lock is paid by itself: run `admin referral pay-qualified` and `admin referral pay-welcome` (dry run, then --apply) for its referral steps and welcome reward, and `admin bounty pay` for a bug bounty (the log has `bug bounty: issue #<n>: account <id> is banned or locked`)");
+        if (done.Opened) Console.WriteLine($"account {done.Account} was closed with no delete order: it is opened too (a ban of its Steam id stays)");
+        if (!locking && done.Account is not null) Console.WriteLine("nothing skipped during the lock is paid by itself: run `admin referral pay-qualified` and `admin referral pay-welcome` (dry run, then --apply) for its referral steps and welcome reward, and `admin bounty pay` for a bug bounty (the log has `bug bounty: issue #<n>: account <id> is banned, locked or being deleted`)");
         return;
     }
     if (a is ["lock", "--list"])
@@ -1629,7 +1636,7 @@ async Task Serve()
     start.Step("server lock");
     Console.WriteLine($"archives: {ArcList.ArchiveIndex((string)settings.Cfg["install_dir"]!).Count} entries");
     start.Step("archive index");
-    var state = Replay.LoadState(settings.Cfg, settings.DataDir, Console.Out, recount: false, start: start);  // the recount is one of the start passes (StartPasses)
+    var state = Replay.LoadState(settings.Cfg, settings.DataDir, Console.Out, recount: false, start: start, serving: true);  // the recount is one of the start passes (StartPasses)
     Console.WriteLine("player state: " + (state != null ? Path.Combine(settings.DataDir, "state.db") : "off (no connect sample in the install)"));
     if (state != null) Console.WriteLine(PhotoStores.StartLine(settings.Cfg, settings.DataDir));
     if (state is { Online: true })
@@ -1648,11 +1655,17 @@ async Task Serve()
         Console.WriteLine($"missions: {areas} shapes from {State.MissionAreasFile}");
     if (state?.FinishAllMissions is { Length: > 0 } finishAll)
         Console.WriteLine($"missions: finish_all on {string.Join(", ", finishAll)}");
+    var lodgesAfterListening = false;
     if (state is not null && (bool?)settings.Cfg["offline_mode"] == false)  // a community server
     {
         start.Step("places, NAT clients, games");
-        state.BackfillLodges();  // the lodges its accounts' lodge items lack
-        start.Step("lodge backfill");
+        // the lodges its accounts' lodge items lack are added after the ports open (StartPasses.AfterListening); before them only for the start that still has the ownership limits pass to run, which came after them
+        lodgesAfterListening = state.OwnLimitsEnforced();
+        if (!lodgesAfterListening)
+        {
+            state.BackfillLodges();
+            start.Step("lodge backfill");
+        }
         foreach (var line in state.EnforceOwnLimits())  // once: the copies over an item's limit. The server makes no backup at start and the deploy takes none: the operator copies the database before (docs/deploy.md)
             Console.WriteLine(line);
         start.Step("ownership limits");
@@ -1695,18 +1708,8 @@ async Task Serve()
         await app.StartAsync();
         start.Step("ports opened");
         start.Listening();
-        if (state is not null)  // the server answers while the stamp is decided and the passes run: each account in transactions of its own (docs/server.md, "The start passes")
-            _ = Task.Run(() =>
-            {
-                try { StartPasses.RunIfChanged(state, settings.DataDir, settings.Cfg); }
-                catch (Exception e)
-                {
-                    // the deploy's health check only sees the port open: a pass that fails at every start stays green, and this log line is the only sign
-                    Console.WriteLine($"start passes: stopped, they run again at the next start: {e}");  // the log review looks for this line
-                    Resurgence.ErrorReports.Capture(e, "start passes");
-                }
-                finally { state.LiveReferrals = true; }  // the passes never pay a referral reward themselves (Referrals.cs); a recruit's change meanwhile settles at his next one
-            });
+        if (state is not null)  // the server answers while the lodges are backfilled, the stamp is decided and the passes run: each account in transactions of its own (docs/server.md, "The start passes")
+            _ = Task.Run(() => StartPasses.AfterListening(state, settings.DataDir, settings.Cfg, lodgesAfterListening, start));
         try
         {
             await app.WaitForShutdownAsync(CliHooks.Stop);

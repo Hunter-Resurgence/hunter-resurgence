@@ -210,7 +210,7 @@ public sealed class RestoreBackupPageTests : UiContext
 
     // a full page load by a call that takes a closed page for what it is (#450), not NavigateTo(forceLoad), which the framework logs as an unhandled error
     [Fact]
-    public void ADeletedAccountLoadsThePublicSite()
+    public void ADeletedAccountSaysSoAndThenLoadsThePublicSite()
     {
         service.Deleted = true;
         var cut = Page(Empty);
@@ -219,6 +219,10 @@ public sealed class RestoreBackupPageTests : UiContext
 
         ((TaskCompletionSource<bool>)Services.GetRequiredService<ModalService>().Parameters!["Answer"]!).SetResult(true);
 
+        cut.WaitForAssertion(() => Assert.Contains("Your account is closed", cut.Find(".deleted").TextContent));
+        Assert.Empty(cut.FindAll("button.btn-danger"));
+        Assert.DoesNotContain(JSInterop.Invocations, i => i.Identifier == "location.assign");
+        cut.Find(".deleted button").Click();
         cut.WaitForAssertion(() => Assert.Equal("/feed", Assert.Single(JSInterop.Invocations, i => i.Identifier == "location.assign").Arguments[0]));
     }
 

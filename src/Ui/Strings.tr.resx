@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Sat</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>{0} mağazaya {1} {2} karşılığında geri satılsın mı? Eşya envanterinizden kaldırılır. Bu geri alınamaz.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Eşya geri satılamadı. Tekrar deneyin.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Fiyat değişti. Yeni tutarı kontrol edip tekrar satın.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Bir avdasınız: oyun envanterinizi tuttuğu için avdan çıkana kadar hiçbir şey geri satılamaz. Avdan çıkın ve sayfayı yeniden yükleyin.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Oturumu Kapat</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>HunterScore'unuz</value></data>
@@ -674,15 +675,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>{0} görevinin kilidini açmak için şu görevleri tamamlamalısınız:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Rezervler</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Ödüller</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Etkin değil</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Tamamlandı</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Etkin</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Son bozulan serinizi devam ettirir.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Bozulan serinizi devam ettirir.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Sahip olduğunuz: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Sürdürülecek bir şey yok</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>ETKİNLEŞTİR</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Seriniz bozuldu. Yeni bir seri başlatmak için ETKİNLEŞTİR düğmesine basın ya da son serinize devam etmek için Seriyi Sürdür öğesinde SATIN AL/KULLAN düğmesine basın.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Günlük Görevler, bir seriyi etkinleştirmeyi veya sürdürmeyi seçene kadar etkin olmaz.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Seriniz bozuldu ve yeni bir seri sürüyor. Eski seriyi {0} gününün sonuna kadar (UTC) sürdürebilirsiniz.</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Etkinleştirme tamamlandı!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Hizmetin keyfini çıkarın!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Tümünü etkinleştir</value></data>
@@ -865,6 +864,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Satın alma tamamlandı!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Keyfini çıkarın: {0}</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Eyvah.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Fiyat değişti. Yeni fiyatı kontrol edip tekrar satın alın.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Bu eşya artık satılmıyor.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Kapat</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Tasarrufunuz</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Cüzdanım</value></data>
@@ -1481,7 +1482,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Her gün her oyuncu tamamlaması için yeni bir Günlük Görev alır. Farklı oyuncular farklı Günlük Görevler alır.</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Bir Günlük Görevi tamamlamak Günlük Görev serinizi 1 artırır. {0}Seri{1}, art arda tamamlanan Günlük Görevlerin oluşturduğu dizi olarak tanımlanır.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Bir Günlük Görevi atlamak veya tamamlayamamak “serinizi bozar” ve sizi birinci güne geri döndürür.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Serinizi bozarsanız, Günlük Görevler siz onları yeni bir seri başlatmak için Etkinleştirene veya son serinizi sürdürene kadar etkin olmaz. Bozulan bir seri, son tamamladığınız Günlük Görevden devam etmek için Mağazadaki {0}Seriyi Sürdür{1} hizmetiyle kurtarılabilir.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Serinizi bozarsanız yenisi kendiliğinden başlar. Bozulan seriyi 14 gün boyunca Mağazadaki {0}Seriyi Sürdür{1} hizmetiyle geri alabilirsiniz: son tamamladığınız Günlük Görevden devam eder ve yeni serinin günleri ona eklenir.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Seri koruması</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>14 günde bir, kaçırılan tek bir Günlük Görev serinizi bozmaz: o gün korumalı sayılır, ödül vermez ve tamamlanmış olarak sayılmaz; serisiniz bir sonraki günle devam eder. Art arda iki kaçırılan gün ya da korumalı bir günden sonraki 14 gün içinde ikinci bir kaçırılan gün, yukarıda anlatıldığı gibi serinizi bozar. Günlük Görevler sayfası korumanızın hazır olup olmadığını, değilse hangi tarihten itibaren hazır olacağını gösterir.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Zorluk Seviyeleri</value></data>
@@ -1534,9 +1535,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Eşsiz kupa ({0} Zor Günlük Görev)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Eşsiz kupa (1 yıl)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Adından da anlaşılacağı gibi bu hizmet, bir Günlük Görev serisini sürdürmenizi sağlar. Örneğin uzun bir tamamlanmış Günlük Görev serisine sahipsiniz ve ardından bir Günlük Görevi kaçırdınız veya tamamlayamadınız; bu hizmeti kullanarak serinizi sürdürebilir ve son tamamladığınız Günlük Görevden devam edebilirsiniz.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>İyi tarafı, serinizi bozduğunuzdan beri ne kadar zaman geçtiğinin önemi yoktur; serinizi her zaman sürdürebilirsiniz - örneğin bir yıl önce bozmuş olsanız bile.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Yeni serinin başladığı günden itibaren, o gün dahil, 14 gününüz vardır; sonrasında bozulan seri kaybolur. Bu süre içinde yeni seri de bozulursa, bozulan iki seriden uzun olanını sürdürebilirsiniz.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Bu hizmet önceden satın alınıp gerektiğinde etkinleştirilebilir. Satın alabileceğiniz veya sahip olabileceğiniz bu kartların sayısında sınır yoktur.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Bu hizmeti doğrudan Günlük Görev sayfasından satın alabilirsiniz: serinizi bozduğunuz anda “1. gün” Günlük Görevinizin soluna, onu satın almanızı (veya en az bir tanesine zaten sahipseniz kullanmanızı) isteyen bir düğme gelir.</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Bu hizmeti doğrudan Günlük Görev sayfasından satın alabilirsiniz: sıradaki ilk Günlük Görevin solundaki düğme onu satın almanızı (veya en az bir tanesine zaten sahipseniz kullanmanızı) ister.</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Alternatif olarak {0}Mağaza{1} üzerinden de satın alabilirsiniz.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Satın aldıktan sonra bu hizmeti doğrudan Günlük Görev sayfasında kullanabilirsiniz:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Hunter Resurgence ile nasıl oynanır</value></data>
@@ -1648,6 +1649,8 @@
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Anlıyorum, her şeyi sil</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Verilerimi sil</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Veriler silinemedi. Tekrar deneyin.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Hesabınız kapatıldı</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Verileriniz siliniyor. Bu tamamlanınca yeniden kaydolabilirsiniz.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Hesabınız ve bu sunucuda yaptığınız her şey (avlar, kupalar, kulübeler, para, fotoğraflar) sonsuza dek silinir.&#10;Bu geri alınamaz.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Eski profilinizi geri alın</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Eski avcı adınız</value></data>
@@ -1781,11 +1784,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Bu Steam hesabı yasaklandı ve oturum açamaz.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Bu form bu sunucudan gelmiyor.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Bu oturum açma zaten onaylandı.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Hesabınız siliniyor. Bu tamamlanınca yeniden kaydolabilirsiniz. Daha sonra tekrar deneyin.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Bu hesap kilitlendi. Bize Discord üzerinden ulaşın.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Bağlandı</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Discord hesabınız avcınıza bağlandı ve 5000 gm$ ve 250 em$ aldınız. Discord sunucusundaki rolleriniz HunterScore'unuza göre verilir.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Discord hesabınız avcınıza bağlandı. Bağlama için 5000 gm$ ve 250 em$ ödülünü zaten aldınız, bu yüzden yeni bir ödül yok. Discord sunucusundaki rolleriniz HunterScore'unuza göre verilir.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Bu Discord hesabı başka bir avcıya bağlı. Bir Discord hesabı yalnızca bir avcıya bağlanabilir.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Bu Discord hesabı hâlâ silinmekte olan bir hesaba bağlı. Daha sonra tekrar deneyin.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Avcınız zaten başka bir Discord hesabına bağlı. Bir avcı yalnızca bir Discord hesabına bağlanabilir.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Bağlama işe yaramadı. Discord'a dönün ve tekrar deneyin.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Discord'daki rolünüz: {0}</value></data>
@@ -2098,6 +2103,7 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>{0} em$ karşılığında doldur +{1} (satın al: {2} {3}, {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>{0} gm$ karşılığında doldur +{1} (satın al: {2} {3}, {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Yemlik doldurulamadı. Tekrar deneyin.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Fiyat değişti. Yeni fiyatı kontrol edip tekrar doldurun.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Aktif</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Pasif</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Ceza</value></data>
