@@ -82,13 +82,13 @@ At every start of the supported game exe the launcher fixes these faults in the 
 - **Multiplayer:** animals the host kills die for guests too; a guest's dog retrieves; players see and hear each other's animal calls; lodges can be joined and their players see each other; a short connection stall no longer leaves a player lost or removed; other hunters and ammunition from the lodge no longer break the others' games.
 - **Animals and tracks:** the Snow Goose call counts as a clue; rabbits and flocks no longer honk without end; hares get the right coats; the Halloween polar bear charges; wolves feed on carcasses; a resting animal can die; tracks and blood trails stay, also on very wide screens; on Hirschfelden, Canada goose flocks come more often and start larger (late in a long hunt where many are shot there can be fewer).
 - **Trophies and hits:** each trophy keeps one rack; the Confirm kill page shows the score, all organs hit and the body part.
-- **Things and pictures:** the dog and a bird work in a blind; cars placed far from a lodge have fuel; picking up a stand keeps your hands working; the Cupid arrow and built-in sights aim right; screenshots are not black; the picture has the screen's shape; dead birds lie still; a hunt in an event's evening does not end at 19:00.
+- **Things and pictures:** the dog and a bird work in a blind; cars placed far from a lodge have fuel; picking up a stand keeps your hands working; the Cupid arrow and built-in sights aim right; screenshots are not black; the picture has the screen's shape; dead animals lie limp (up to 23 of a kind and size; 47 wild ducks, geese or ptarmigan), in a shared hunt if the host has the fix; a hunt in an event's evening does not end at 19:00.
 - **Hints, keys and sound:** the help hint names your **Make sound** key; keys can be rebound; a headset that disappears moves the sound to the Windows default device.
 - **Slow lines:** the game asks for compressed replies.
 
 Some limits:
 
-- The fix for dead birds costs upload in multiplayer: about 2.2 kB/s for each dead duck or Canada goose and each nearby player, snow geese nearly half more. Harvest the birds.
+- The fix for dead animals costs upload in multiplayer for each lying animal and each nearby player: about 2.2 kB/s for a duck, about 5 kB/s for the biggest animals. Harvest them.
 - In Fullscreen, a 16:10 or 5:4 resolution on a 16:9 monitor comes out too wide: choose Borderless or a 16:9 resolution, or set black bars in the graphics driver.
 - <a id="own-texts-patch"></a>A content package can bring its own menu and hint texts, which the game reads before its own.
 - <a id="spawn-fuel-patch"></a>A car placed away from a lodge starts with the fuel a lodge would give it.
