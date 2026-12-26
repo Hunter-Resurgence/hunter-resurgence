@@ -1,19 +1,22 @@
 use crate::game::{Game, Outcome, check_all, d, h, rel};
 
 /// The HunterMate takes the track the clue update chose, and the game chose it by `cos(angle) / distance` on the ground: a track at the feet, often out of the picture, won over the one the player looked at, and the click then
-/// took another track or nothing (#2401). This fix replaces the game's loop over the drawn tracks by a routine with another rule. A candidate is a drawn track within 3 m of the camera on the ground (the reach of the HunterMate)
-/// that the game's own view test puts in the picture. The lowest number wins: the angle from the middle of the picture to the nearest of its marks (none: where the game shows the clue, the water's surface for one in water, the clue's own height for a raised one, else the ground), 10 degrees off for a track of the
+/// took another track or nothing (#2401). The HunterMate also refused a choice outside the picture, so a near track the player did not look at did nothing.
+/// This fix replaces the game's loop over the drawn tracks by a routine with another rule, and lets the HunterMate take the choice wherever it lies (the maintainer's rule: any near track that is drawn triggers it). A candidate is a drawn track within 3 m of the camera on the ground (the reach of the HunterMate)
+/// that is drawn: what the game's view test asks without the camera (spawned; for a model also not still spawning and with its parts; for marks at least one with a decal), so a bed with nothing to see never wins. In the picture or not, the lowest number wins: the angle from the middle of the picture to the nearest of its marks (none: where the game shows the clue, the water's surface for one in water, the clue's own height for a raised one, else the ground), 10 degrees off for a track of the
 /// animal the player follows or of a wounded one as long as it is not collected since it was last drawn, 2 degrees off for the choice of the frame before (so that two equal tracks do not take turns). While a heard animal call waits in the player's HunterMate, only tracks within 15 degrees of the middle are candidates, so that a click elsewhere answers the call. The 2 degrees of the last choice count here too, so it leaves only past 17 degrees and the choice does not blink at the limit. No candidate: no choice.
-/// Angles are compared as chords of the unit circle, which the routine has without a trigonometric function. A second write lets a track without a red hint go on to the game's outline and blink, which it left out before; and
+/// Angles are compared as chords of the unit circle, which the routine has without a trigonometric function. Their order holds up to 180 degrees (behind the player); the fixed amounts taken off are worth more degrees the farther from the middle a track lies (10 degrees are about 15 at a right angle), which only matters between tracks nobody looks at. A second write lets a track without a red hint go on to the game's outline and blink, which it left out before; and
 /// the old choice's blink mark is cleared on a change, or the game would leave that track outlined.
 /// The routine runs in the clue update only (one thread), writes the manager's choice and that mark, keeps its values on the stack and in a page it only reads.
-/// Every value is checked before anything is written. The order of the writes keeps every first part harmless: the page, then the outline's jump, then the jump to the routine.
+/// Every value is checked before anything is written. The order of the writes keeps every first part harmless: the page, then the outline's jump, then the jump to the routine, then the HunterMate's jump: the game's own choice can be a clue with nothing drawn, which that jump alone keeps from the HunterMate.
 #[derive(Debug, Clone, Copy)]
 pub struct TrackPick {
     /// Offset of the 6 bytes that leave the choice with no drawn track; they become a jump to the routine and filler.
     pub site: u32,
     /// Offset of the 4-byte distance of the jump a track without a red hint takes, and its new value.
     pub outline: (u32, u32),
+    /// Offset of the 2 bytes of the HunterMate's jump that refused a choice outside the picture.
+    pub mate: u32,
     pub checks: &'static [(u32, &'static str)],
 }
 
@@ -24,6 +27,7 @@ impl TrackPick {
     pub const KNOWN: Self = Self {
         site: 2679317,
         outline: (2679865, 263),
+        mate: 758754,
         checks: &[
             // the choice: its registers, the drawn list (offsets 264 and 268), the old choice (288) and the jump with no drawn track
             (
@@ -45,6 +49,16 @@ impl TrackPick {
             (
                 2513120,
                 "8B 48 3C 8B 49 24 83 EC 20 53 56 57 83 F9 01 0F 85 8D 00 00 00 8B 48 08 F6 C1 02 75 7C F6 C1 04 74 77 F3 0F 10 05 @10666076 8B 78 48 8B 15 @16311804 8B 5A 10",
+            ),
+            // and what of it says that a record is drawn: a model's parts (offset 72), the kind 4, the marks (offsets 88 and 92) with their decals
+            (2513218, "8B 37 3B 77 04 74 30"),
+            (
+                2513282,
+                "BA 04 00 00 00 3B CA 0F 85 80 00 00 00 84 50 08 74 E5 F3 0F 10 50",
+            ),
+            (
+                2513423,
+                "84 50 08 0F 84 61 FF FF FF 8B 78 58 8B 50 5C 8B 0D @16311804 8B 59 10 2B D7 C1 FA 03 33 F6 85 D2 0F 84 43 FF FF FF 8B 0F 85 C9 74 0B 8B C3 E8 ED C6 2F 00 84 C0 75 11 46 83 C7 08 3B F2",
             ),
             // the camera's axis (offset 584) and position (600)
             (
@@ -84,11 +98,16 @@ impl TrackPick {
                 "8B 4E 3C 83 B9 4C 01 00 00 07 F3 0F 11 44 24 10 F3 0F 10 43 08 F3 0F 11 44 24 14 75 0A F3 0F 10 05 @10676172 EB 11 80 BE 84 00 00 00 00 74 0E F3 0F 10 86 88 00 00 00",
             ),
             (10676172, "00 00 48 43"),
+            // the HunterMate takes the choice only if the view test passes (the jump this fix removes), then stores it (offset 1652) and sets its blink flag
+            (
+                758745,
+                "8B C7 E8 00 C5 1A 00 84 C0 74 0D 89 BE 74 06 00 00 81 4F 08 00 10 00 00",
+            ),
         ],
     };
 
     /// The size of the page: the numbers and the routine.
-    pub const SIZE: usize = CODE as usize + 668;
+    pub const SIZE: usize = CODE as usize + 726;
 
     /// The page at `page` for an image loaded at `image`: the numbers, then the routine.
     pub fn page(&self, image: u32, page: u32) -> Vec<u8> {
@@ -126,7 +145,7 @@ impl TrackPick {
             &of(16311804),
             &h("8B 58 10 C7 04 24 00 00 00 00 C7 44 24 04 FF FF 7F 7F C7 44 24 18 00 00 00 00 31 C0 8B 0D"),
             &of(16311816),
-            &h("85 C9 74 40 8B 51 58 3B 51 5C 74 38 8B 12 85 D2 74 32 8B 82 E4 19 00 00 8B 92 F4 15 00 00 85 D2 74 22 8B 92 44 04 00 00 85 D2 74 18 8B 52 40 85 D2 74 11 80 BA 1C 07 00 00 00 74 08 C7 44 24 18 01 00 00 00 89 44 24 08 3B BD 0C 01 00 00 0F 84 73 01 00 00 8B 37 83 C7 04 F3 0F 10 46 10 F3 0F 59 05"),
+            &h("85 C9 74 40 8B 51 58 3B 51 5C 74 38 8B 12 85 D2 74 32 8B 82 E4 19 00 00 8B 92 F4 15 00 00 85 D2 74 22 8B 92 44 04 00 00 85 D2 74 18 8B 52 40 85 D2 74 11 80 BA 1C 07 00 00 00 74 08 C7 44 24 18 01 00 00 00 89 44 24 08 3B BD 0C 01 00 00 0F 84 AD 01 00 00 8B 37 83 C7 04 F3 0F 10 46 10 F3 0F 59 05"),
             &at(16),
             &h("F3 0F 5C 05"),
             &at(20),
@@ -138,16 +157,14 @@ impl TrackPick {
             &at(20),
             &h("F3 0F 11 4C 24 14 F3 0F 5C 83 58 02 00 00 F3 0F 5C 8B 60 02 00 00 F3 0F 59 C0 F3 0F 59 C9 F3 0F 58 C1 0F 2F 05"),
             &at(0),
-            &h("73 8C 89 F0 E8"),
-            &to(306, 2513120),
-            &h("84 C0 74 81 F3 0F 10 3D"),
+            &h("73 8C F6 46 08 04 74 86 8B 46 3C 83 78 24 01 75 1A F6 46 08 02 0F 85 73 FF FF FF 8B 46 48 8B 08 3B 48 04 0F 84 65 FF FF FF EB 1C 83 78 24 04 74 16 8B 4E 58 3B 4E 5C 0F 83 51 FF FF FF 83 39 00 75 05 83 C1 08 EB ED F3 0F 10 3D"),
             &at(28),
             &h("8B 4E 58 8B 56 5C 39 D1 75 51 8B 46 3C 83 B8 4C 01 00 00 07 75 0A F3 0F 10 05"),
             &at(36),
             &h("EB 22 80 BE 84 00 00 00 00 74 0A F3 0F 10 86 88 00 00 00 EB 0F FF 35"),
             &of(16311876),
             &h("8D 44 24 10 E8"),
-            &to(384, 5355808),
+            &to(442, 5355808),
             &h("F3 0F 11 44 24 10 F3 0F 10 3D"),
             &at(28),
             &h("8D 44 24 0C E8 C9 00 00 00 EB 12 8B 01 85 C0 74 05 E8 BC 00 00 00 83 C1 08 39 D1 75 EE F3 0F 10 05"),
@@ -156,20 +173,20 @@ impl TrackPick {
             &at(8),
             &h("0F 2F 0D"),
             &at(32),
-            &h("0F 87 CC FE FF FF 8B 46 38 85 C0 74 1D 83 7E 28 00 75 17 3B 44 24 08 74 09 83 B8 34 12 00 00 00 74 08 F3 0F 5C 05"),
+            &h("0F 87 92 FE FF FF 8B 46 38 85 C0 74 1D 83 7E 28 00 75 17 3B 44 24 08 74 09 83 B8 34 12 00 00 00 74 08 F3 0F 5C 05"),
             &at(4),
             &h("3B 74 24 24 75 08 F3 0F 5C 05"),
             &at(8),
-            &h("0F 2F 44 24 04 0F 83 8F FE FF FF F3 0F 11 44 24 04 89 34 24 E9 81 FE FF FF 8B 04 24 83 C4 20 5A 59 89 82 20 01 00 00 39 C8 74 0B 85 C9 74 07 81 61 08 FF EF FF FF F3 0F 10 05"),
+            &h("0F 2F 44 24 04 0F 83 55 FE FF FF F3 0F 11 44 24 04 89 34 24 E9 47 FE FF FF 8B 04 24 83 C4 20 5A 59 89 82 20 01 00 00 39 C8 74 0B 85 C9 74 07 81 61 08 FF EF FF FF F3 0F 10 05"),
             &at(24),
             &h("E9"),
-            &to(608, 2679504),
+            &to(666, 2679504),
             &h("F3 0F 10 00 F3 0F 10 48 04 F3 0F 10 50 08 F3 0F 5C 83 58 02 00 00 F3 0F 5C 8B 5C 02 00 00 F3 0F 5C 93 60 02 00 00 0F 28 D8 F3 0F 59 9B 48 02 00 00 0F 28 E1 F3 0F 59 A3 4C 02 00 00 F3 0F 58 DC 0F 28 E2 F3 0F 59 A3 50 02 00 00 F3 0F 58 DC F3 0F 59 C0 F3 0F 59 C9 F3 0F 59 D2 F3 0F 58 C1 F3 0F 58 C2 F3 0F 51 C0 0F 57 E4 F3 0F 5C E3 F3 0F 5E E0 F3 0F 5F FC C3"),
         ]
         .concat()
     }
 
-    /// Checks every place, then writes the page, the outline's jump and the jump to the routine; nothing is written unless every check passed.
+    /// Checks every place, then writes the page, the outline's jump, the jump to the routine and the HunterMate's jump; nothing is written unless every check passed.
     pub fn apply(&self, game: &mut impl Game) -> Outcome {
         let image = game.image();
         if image == 0 {
@@ -194,11 +211,19 @@ impl TrackPick {
             &h("90"),
         ]
         .concat();
-        if game.write(site, &jump) {
+        if !game.write(site, &jump) {
+            return Err(
+                "the jump to the routine could not be written; the write before it is harmless"
+                    .into(),
+            );
+        }
+        // last: the game's own choice can be a clue with nothing drawn, which only this jump kept from the HunterMate; the routine never takes one.
+        // The view test still runs and its answer is dropped: it only reads, and nothing after it uses the answer or what it spoiled.
+        if game.write(image.wrapping_add(self.mate), &h("90 90")) {
             Ok(())
         } else {
             Err(
-                "the jump to the routine could not be written; the write before it is harmless"
+                "the HunterMate's jump could not be written; the writes before it are harmless"
                     .into(),
             )
         }
@@ -225,7 +250,7 @@ mod tests {
     }
 
     #[test]
-    fn on_the_expected_bytes_the_page_the_outline_jump_and_the_jump_are_written_in_that_order() {
+    fn on_the_expected_bytes_the_page_and_the_three_jumps_are_written_in_that_order() {
         let mut game = game();
         assert_eq!(Ok(()), KNOWN.apply(&mut game));
         assert_eq!(TrackPick::SIZE, game.allocated);
@@ -242,6 +267,7 @@ mod tests {
                 (PAGE, KNOWN.page(IMAGE, PAGE)),
                 (IMAGE + 2679865, vec![0x07, 0x01, 0, 0]),
                 (IMAGE + KNOWN.site, jump),
+                (IMAGE + 758754, vec![0x90, 0x90]),
             ],
             game.writes
         );
@@ -271,8 +297,8 @@ mod tests {
                 }
             }
         }
-        // the view test, the ground's height, and back after the loop
-        assert_eq!(vec![2513120, 5355808, 2679504], outside);
+        // the ground's height, and back after the loop: no view test
+        assert_eq!(vec![5355808, 2679504], outside);
     }
 
     #[test]
@@ -301,7 +327,7 @@ mod tests {
 
     #[test]
     fn a_refused_write_stops_there() {
-        for refused in 0..3 {
+        for refused in 0..4 {
             let mut game = game();
             game.refused = Some(refused);
             assert!(KNOWN.apply(&mut game).is_err());
@@ -309,7 +335,7 @@ mod tests {
         }
     }
 
-    /// The routine itself, run as the machine code it is: an image of zeroes holds the game's globals, a view test that answers from the record, a flat ground and the jump back.
+    /// The routine itself, run as the machine code it is: an image of zeroes holds the game's globals, a flat ground and the jump back.
     #[cfg(all(windows, target_arch = "x86"))]
     mod run {
         use super::*;
@@ -381,8 +407,6 @@ mod tests {
             let image = Pages::new(SPAN);
             let page = Pages::new(TrackPick::SIZE);
             page.put(0, &KNOWN.page(image.address(), page.address()));
-            // the view test: al = the record's byte 12, the other volatile registers spoiled
-            image.put(2513120, &h("8A 40 0C 31 C9 31 D2 0F 57 C0 0F 57 C9 0F 57 D2 0F 57 DB 0F 57 E4 0F 57 ED 0F 57 F6 0F 57 FF C3"));
             // the ground's height: (x + z) / 10000 of the point in eax; the other volatile registers spoiled
             image.put(0x2000, &1e-4f32.to_le_bytes());
             image.put(
@@ -432,9 +456,18 @@ mod tests {
 
             let mut dice = Dice(2401);
             let (mut none, mut cleared, mut gated) = (0, 0, 0);
-            let mut water = vec![0u32; 0x150 / 4];
-            water[0x14C / 4] = 7;
-            let dry = vec![0u32; 0x150 / 4];
+            // a clue's type: its kind (offset 36: 1 a model, 4 an effect, else marks) and, for water, 7 at offset 332
+            let types: Vec<Vec<u32>> = [(1, 0), (1, 7), (4, 0), (4, 7), (2, 0)]
+                .iter()
+                .map(|&(kind, water)| {
+                    let mut t = vec![0u32; 0x150 / 4];
+                    t[0x24 / 4] = kind;
+                    t[0x14C / 4] = water;
+                    t
+                })
+                .collect();
+            // a model's parts: the ends of a list, which the routine only compares
+            let (parts, no_parts) = ([4u32, 8], [4u32, 4]);
             for view in 0..3000 {
                 let eye = [
                     dice.between(5991.0, 6009.0),
@@ -475,7 +508,7 @@ mod tests {
                 let mut records = vec![[0u32; 41]; count];
                 let mut points = vec![[[0u32; 3]; 6]; count];
                 let mut marks = vec![[0u32; 12]; count];
-                // (the record's metres, its marks, seen, owner, collected)
+                // (the record's metres, its marks, drawn, owner, collected)
                 let mut tracks = Vec::new();
                 for i in 0..count {
                     let reach = if i < 10 { 3.4 } else { 14.0 };
@@ -488,10 +521,18 @@ mod tests {
                     let place = [u * 32768.0 - 16384.0, 0.0, (1.0 - v) * 32768.0 - 16384.0];
                     let owner = dice.below(4) as usize;
                     let collected = dice.below(5) == 0;
-                    let seen = dice.below(4) != 0;
+                    // spawned (flag 4), and for a model not still spawning (flag 2) and with its parts
+                    let spawned = dice.below(8) != 0;
+                    let spawning = dice.below(8) == 0;
+                    let has_parts = dice.below(8) != 0;
+                    let kind;
                     let has_marks = dice.below(8) != 0;
                     let mut at = Vec::new();
                     if has_marks {
+                        // mostly prints, some of them all without a decal, and a model that has marks too
+                        kind = if dice.below(6) == 0 { 1 } else { 2 };
+                        let bare = dice.below(8) == 0;
+                        records[i][0x3C / 4] = address(&types[if kind == 1 { 0 } else { 4 }]);
                         for k in 0..6 {
                             let point = [
                                 place[0] + dice.between(-1.5, 1.5),
@@ -499,7 +540,7 @@ mod tests {
                                 place[2] + dice.between(-1.5, 1.5),
                             ];
                             points[i][k] = point.map(f32::to_bits);
-                            if dice.below(8) != 0 {
+                            if !bare && dice.below(8) != 0 {
                                 marks[i][2 * k] = address(&points[i][k]);
                                 at.push(point);
                             }
@@ -507,24 +548,34 @@ mod tests {
                         records[i][0x58 / 4] = address(&marks[i]);
                         records[i][0x5C / 4] = address(&marks[i]) + 48;
                     } else {
-                        // in water, raised, or on the ground
-                        let kind = dice.below(3);
-                        records[i][0x3C / 4] = address(if kind == 0 { &water } else { &dry });
+                        // in water, raised, or on the ground; a clue of marks without any is not drawn
+                        let lies = dice.below(3);
+                        let shape = dice.below(5) as usize;
+                        kind = [1, 1, 4, 4, 2][shape];
+                        let lies = match shape {
+                            1 | 3 => 0,
+                            4 => 2,
+                            _ => lies.max(1),
+                        };
+                        records[i][0x3C / 4] = address(&types[shape]);
                         let height = dice.between(0.5, 2.0);
-                        records[i][0x84 / 4] = u32::from(kind == 1);
+                        records[i][0x84 / 4] = u32::from(lies == 1);
                         records[i][0x88 / 4] = height.to_bits();
-                        let y = match kind {
+                        let y = match lies {
                             0 => 200.0,
                             1 => height,
                             _ => (place[0] + place[2]) * 1e-4,
                         };
                         at.push([place[0], y, place[2]]);
                     }
-                    if has_marks {
-                        records[i][0x3C / 4] = address(&dry);
-                    }
-                    records[i][2] = 0x1005;
-                    records[i][3] = u32::from(seen);
+                    records[i][2] = 0x1001 | u32::from(spawned) * 4 | u32::from(spawning) * 2;
+                    records[i][0x48 / 4] = address(if has_parts { &parts } else { &no_parts });
+                    let drawn = spawned
+                        && match kind {
+                            1 => !spawning && has_parts,
+                            4 => true,
+                            _ => !at.is_empty() && has_marks,
+                        };
                     records[i][4] = u.to_bits();
                     records[i][5] = v.to_bits();
                     records[i][0x28 / 4] = u32::from(collected);
@@ -534,7 +585,7 @@ mod tests {
                         2 => address(&wounded),
                         _ => address(other),
                     };
-                    tracks.push((place, at, seen, owner, collected));
+                    tracks.push((place, at, drawn, owner, collected));
                 }
                 let list: Vec<u32> = records.iter().map(|r| address(r)).collect();
                 let old = if count > 3 && dice.below(2) == 0 {
@@ -547,9 +598,9 @@ mod tests {
                 manager[0x120 / 4] = old;
 
                 let mut ranks = Vec::new();
-                for (i, (place, at, seen, owner, collected)) in tracks.iter().enumerate() {
+                for (i, (place, at, drawn, owner, collected)) in tracks.iter().enumerate() {
                     let (x, z) = (place[0] - eye[0], place[2] - eye[2]);
-                    if x * x + z * z >= 9.0 || !seen {
+                    if x * x + z * z >= 9.0 || !drawn {
                         continue;
                     }
                     let cos = at.iter().fold(-1.0f32, |best, point| {
@@ -570,6 +621,7 @@ mod tests {
                 }
                 ranks.sort_by(|a, b| a.0.total_cmp(&b.0));
 
+                let flags = records.get(3).map_or(0, |r| r[2]);
                 let mut out = [0u32; 3];
                 call(address(&manager), old, out.as_mut_ptr());
                 let got = manager[0x120 / 4];
@@ -584,7 +636,7 @@ mod tests {
                 // the old choice's blink mark goes on a change only
                 if old != 0 {
                     let left = records[3][2];
-                    assert_eq!(if got == old { 0x1005 } else { 0x0005 }, left);
+                    assert_eq!(if got == old { flags } else { flags & !0x1000 }, left);
                     cleared += u32::from(got != old);
                 }
                 none += u32::from(want == 0);
