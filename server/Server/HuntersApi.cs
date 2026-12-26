@@ -229,7 +229,7 @@ public static class HuntersApi
                     await GameApi.SendFailedReadAsync(ctx.Response);
                     throw;
                 }
-                // a gallery picture is never kept by the browser: the next read asks again, with the session it has then; the imported avatar and a picture's display link (#1573) are everyone's, so they are kept 4 hours, by the browser and the CDN, which give a picture file that long whatever a shorter max-age says (docs/deploy.md, #1290)
+                // a gallery picture is never kept by the browser: the next read asks again, with the session it has then; the imported avatar and a picture's display link (#1573) are everyone's, so they are kept 4 hours, by the browser and the CDN, which give a picture file that long whatever a shorter max-age says (Cloudflare keeps `no-store` and 4 h or more as sent, and our header on a path without a static extension) (docs/deploy.md, #1290)
                 if (status == 302 && bytes is not null)  // a card link of an older key: the current one, which a later change of the settings can make another: kept by nobody
                     return new Reply(302, [("Location", Encoding.UTF8.GetString(bytes)), ("Cache-Control", "no-store")], [], "state");
                 return bytes is not null

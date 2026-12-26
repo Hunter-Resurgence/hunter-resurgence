@@ -23,7 +23,8 @@ public sealed class Branding
     /// <summary>External link by short key (news, support, ...); null when not configured.</summary>
     public string? Link(string key) => Get("link_" + key);
 
-    /// <summary>The release tag the Download page links the Setup of (setup_release, from SETUP_RELEASE); null: the latest release.</summary>
+    /// <summary>The release tag the Download page links the Setup of (setup_release, from SETUP_RELEASE); null: the latest release.
+    /// Pinned because SmartScreen builds a file's reputation from its downloads (#1609); whether the signature's publisher reputation alone is enough is not known.</summary>
     public string? SetupRelease => Get("setup_release");
 
     /// <summary>This branding with <paramref name="key"/> (link_backup, ...) set to <paramref name="value"/>, which wins over settings.json; an empty or missing value keeps the current one.</summary>

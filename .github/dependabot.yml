@@ -27,7 +27,7 @@ updates:
         patterns: ["SkiaSharp*"]
     ignore:
       - dependency-name: "SkiaSharp*"
-        update-types: ["version-update:semver-major"] # 4.157.0 crashes decoding a JPEG on Windows (#799); stay on 3.x until #801
+        update-types: ["version-update:semver-major"] # 4.157.0 crashes decoding a JPEG on Windows (#799); stay on 3.x until #801. This also stops security pull requests whose fix is only in 4.x: watch the alerts
   - package-ecosystem: cargo
     directory: /native # the workspace: Cargo.lock of hr_core and hr_core_probe
     schedule:
@@ -51,6 +51,7 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"] # a new .NET major is a migration (target framework), not an update
+  # each tag moves to its own latest version: before merging check that `aspnet` is the runtime the new SDK ships (a mismatch builds and passes)
   - package-ecosystem: docker
     directories: [/src/Web, /server/Server]
     patterns: ["dotnet/sdk", "dotnet/aspnet"]

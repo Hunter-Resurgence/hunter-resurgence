@@ -9,7 +9,8 @@ public sealed partial class State
 {
     volatile ScheduledBonus[] missionScheduled = [];
 
-    /// <summary>What a mission bonus period multiplies: a catalogue mission (not under `dailies_only`), a daily mission (always), a community mission (only under `community`).</summary>
+    /// <summary>What a mission bonus period multiplies: a catalogue mission (not under `dailies_only`), a daily mission (always), a community mission (only under `community`).
+    /// A server before 1.95.0 ignores `dailies_only` and pays every mission: no rollback past it while such a period runs.</summary>
     internal enum Pays { Mission, Daily, Community }
 
     /// <summary>The mission reward periods in force, swapped whole; each one is written to the events log (a bonus that is over too: the confirmation of a mission at a start pays by the time of its harvest).</summary>

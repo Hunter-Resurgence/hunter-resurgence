@@ -2,6 +2,7 @@ name: codeql
 # Code scanning, in place of GitHub's default setup, with its languages, query suite and categories (the alert history goes on). Not on pull requests:
 # six jobs per push used up the repository's 1,000 API calls an hour, and then `checks` failed too.
 # A newer push cancels the older scan, so a commit may have none; by hand, `sha` scans exactly that commit of main (docs/deploy.md, "Deploys").
+# The default setup stays off (Settings, Advanced Security): while it is on, GitHub refuses these results.
 on:
   push:
     branches: [main]
@@ -9,6 +10,7 @@ on:
     - cron: "41 4 * * 1"
   workflow_dispatch:
     inputs:
+      # the results of an older commit count as main's newest and can reopen or close alerts: scan the newest commit afterwards
       sha:
         description: "Full sha of a commit of main (empty: the newest)"
         type: string

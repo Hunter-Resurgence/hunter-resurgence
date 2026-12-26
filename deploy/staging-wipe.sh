@@ -1,10 +1,10 @@
 #!/bin/sh
-# Wipes the staging copy of the data when it has expired (docs/deploy.md, "Staging"), under `flock ~/staging/.lock`, the same lock as staging-reset.sh and the roll-out: it waits for the lock (up to an hour, then fails loudly), so a roll-out never delays the wipe past its time.
+# Wipes the staging copy of the data when it has expired (docs/deploy.md, "Staging"), under `flock ~/staging/.lock`, the same lock as staging-reset.sh and the roll-out: it waits for the lock (up to an hour, then fails loudly), so a roll-out delays the wipe, never cancels it.
 # Run hourly and at boot, on the VPS: sh staging-wipe.sh      Check of the script itself, on a fixture and no docker: sh staging-wipe.sh --selftest
 # The operator's crontab (the boot run waits up to 10 minutes for the Docker daemon, which is often not up yet; a copy that expired meanwhile is wiped by it, not by the next hourly run):
 #   @reboot timeout 600 sh -c 'until docker info >/dev/null 2>&1; do sleep 5; done' && sh ~/staging/staging-wipe.sh
 #   0 * * * * sh ~/staging/staging-wipe.sh
-# (with the scripts copied to ~/staging, see the first setup in staging-reset.sh). Cron mails the output of a failed run.
+# (with the scripts copied to ~/staging, see the first setup in staging-reset.sh). Cron mails the output of a failed run only where the host can send mail.
 #
 # When /data/expires-at (one line, UTC, YYYY-MM-DDTHH:MM:SSZ, written by staging-reset.sh) is not in the future, or the volume holds data and no valid expires-at, it stops staging-server and
 # staging-web (by their compose project's label: compose.yml and .env need not load) and empties the staging volume. A stop that fails does not keep the data: the volume is emptied anyway and the

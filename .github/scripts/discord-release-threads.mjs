@@ -94,6 +94,7 @@ async function releases() {
 }
 
 // the tag before TAG: the highest lower server-X.Y.Z tag that was deployed, or the stable release before it
+// (not the last run that worked: a failed or missed run is not caught up, start it by hand with that tag; an empty green deploy counts as deployed)
 async function previousTag() {
   if (kind === 'server') return (await deployed()).find((t) => byVersion(version(t), version(tag)) < 0);
   const stable = await releases();
@@ -122,7 +123,7 @@ async function filesOf(pr) {
   }
 }
 
-// pull request number -> { sides, threads }: the sides it changed and the threads linked in its body and in the bodies of the issues it closes, only when a maintainer opened them (anyone can edit their own body after the merge)
+// pull request number -> { sides, threads }: the sides it changed and the threads linked in its body and in the bodies of the issues it closes, only when a maintainer opened them (anyone can edit their own body after the merge, and a Dependabot body quotes third parties)
 const linked = new Map();
 async function linksOf(pr) {
   if (linked.has(pr.number)) return linked.get(pr.number);

@@ -392,6 +392,7 @@ public sealed class Games
         if (score < g.HsMin || score > g.HsMax) return "hunterscore";
         if (!g.Ready) return "starting";
         if (unpunched) return "punch";
+        // Cloudflare's "Pseudo IPv4" stays off: with "Overwrite headers" an IPv6 host would look like IPv4 and pass here
         if (IsIpv6(g.Members[0].Ip)) return "network";
         if (g.Password != "" && (password is null || !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(password), Encoding.UTF8.GetBytes(g.Password)))) return "password";
         if (g.Members.Count(m => m.Account != account) >= g.Max) return "full";

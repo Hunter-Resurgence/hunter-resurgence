@@ -101,7 +101,8 @@ public sealed partial class State : ICampaignCount
     static string AmmoOf(JsonArray? ammo) => ammo is null ? "none" : string.Join(',', ammo.Select(a => a?.ToJsonString() ?? "null").Order(StringComparer.Ordinal));
 
     /// <summary>settings.json `event` changed (<see cref="GmBonusWatch"/>): new hunts decide by <paramref name="e"/>, a hunt that decided already keeps the event it decided under (<see cref="EventOf"/>), the community missions
-    /// are the new event's, and `event_counts` is filled again when its rule changed (what the next start would do). When that fails, the previous event stays in force and the exception goes to the caller.</summary>
+    /// are the new event's, and `event_counts` is filled again when its rule changed (what the next start would do). When that fails, the previous event stays in force and the exception goes to the caller.
+    /// The refill reads every account's harvests: change an event's dates outside busy hours.</summary>
     public void SetSeasonal(SeasonalEvent? e)
     {
         var (previous, next) = (eventInForce, EventInForceOf(e));  // an event that cannot be built changes nothing: its mark stays, and nothing is to be filled again

@@ -34,7 +34,7 @@ public sealed partial class State
     /// before (`bundle_share_payments`, by payment id); (2) its item list is exactly the full item list of one catalogue bundle, in the bundle's order, at no more than the bundle's list price in the currency (a sale only lowers it); (3) no other
     /// wallet row of the account delivers any of its items (a larger bundle could have left the same partial run; a repeat purchase or a reward could own the copies; a payment from after `since` wrote its own rows and is no doubt); (4) the account holds exactly one run of copies without a `purchases` row at
     /// consecutive guids holding those items in order, with no copy without a row at the guid before or after it; (5) the run lies above the guid of every copy the account bought here earlier and below every one bought later (their
-    /// `purchases` times). Anything else is left unsellable, with its reason (<see cref="Skipped"/>). <paramref name="forced"/> (an operator who has read the account's history, `--force-run --payment <wallet id>`) judges that one payment alone and drops (4)'s neighbour test and (5) for it: the other rules stay.</summary>
+    /// `purchases` times). It can tie a free copy instead of a used-up paid one: accepted (#1729), the history cannot tell them apart. Anything else is left unsellable, with its reason (<see cref="Skipped"/>). <paramref name="forced"/> (an operator who has read the account's history, `--force-run --payment <wallet id>`) judges that one payment alone and drops (4)'s neighbour test and (5) for it: the other rules stay.</summary>
     BundlePlan BundleCopiesOf(Db con, long since, long? forced = null)
     {
         SortedDictionary<long, long> held = [];

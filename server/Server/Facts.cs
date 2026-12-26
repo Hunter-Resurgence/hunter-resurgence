@@ -83,6 +83,7 @@ public sealed class Facts
         foreach (var (name, ev) in Obj("events"))
             CheckRule(name, ev as JsonObject ?? []);
         // the coats 83 to 86 are needed here only by a trophy without a content record (a harvest made before the record); 92 and 94 have no entry because a harvest of them always has one
+        // `coat_mounts`, `content_coats` and `client_species` stay in the facts after their event: mounts need them to get their look
         foreach (var (sp, coats) in Obj("coat_mounts"))
             foreach (var (coat, model) in coats as JsonObject ?? throw new InvalidDataException($"facts: coat_mounts.{sp}: an object of {{coat id: species id}}"))
                 CoatMounts[(long.Parse(sp, CultureInfo.InvariantCulture), long.Parse(coat, CultureInfo.InvariantCulture))] = WholeId(model) ? Py.L(model)
@@ -163,7 +164,8 @@ public sealed class Facts
 
     /// <summary>A species only a patched client knows: <paramref name="Id"/> is recorded as its base species <paramref name="Base"/> (<see cref="Facts.Folded"/>), its animal_types name is <paramref name="Type"/> (the population rows of the base species
     /// swap to it) and the connect sends its per-species data (a copy of the base's) only while the event <paramref name="Event"/> runs, on the game's reserve numbers <paramref name="Reserves"/> (null: the event's own), to a game whose
-    /// content version reaches <paramref name="MinContentVersion"/> (0: every game with the event's content).</summary>
+    /// content version reaches <paramref name="MinContentVersion"/> (0: every game with the event's content). That version is the `community` package's alone: new or changed event animals and coats go into a new
+    /// version of it, also when a seasonal package changes with them.</summary>
     public sealed record Variant(long Id, long Base, string Type, string Event, int[]? Reserves = null, int MinContentVersion = 0);
 
     /// <summary>`client_species`: the species ids a patched client uses for variants of a base species. Nothing the server stores or judges carries one: <see cref="Folded"/> turns it into its base at every client request.</summary>
@@ -415,6 +417,7 @@ public sealed class Facts
     /// <summary>A table of the numbers the server scores with: absent is empty, but present it must be an object (an array or text is refused, not read as empty).</summary>
     JsonObject Section(string key) => root[key] is null ? [] : root[key] as JsonObject ?? throw new InvalidDataException($"facts: `{key}` is not an object");
     static bool WholeId(JsonNode? n) => Py.IsNum(n) && Py.D(n) is var d && d == Math.Floor(d) && d >= 0 && d < 9007199254740992;
+    // a number above the published `community` version hides the animal or coat from everyone, silently; a missing one sends it to games with an older package
     static int? MinContentVersion(JsonNode? n) => WholeId(n) && Py.L(n) is >= 1 and <= int.MaxValue ? (int)Py.L(n) : null;
     JsonArray Arr(string key) => root[key] as JsonArray ?? [];
 

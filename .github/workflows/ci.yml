@@ -190,6 +190,7 @@ jobs:
       - name: Install vpk
         run: dotnet tool install -g vpk --version 1.2.161
       # the release signs with the maintainer's certificate (docs/deploy.md, "Code signing"); here a throwaway one, made and trusted on this runner only, proves that every shipped exe and dll (hr_core.dll too) gets a signature that verifies
+      # the signing login and the timestamp are tried only by a real release
       - name: Make a throwaway signing certificate
         shell: pwsh
         run: |
