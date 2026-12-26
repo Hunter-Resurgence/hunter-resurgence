@@ -198,7 +198,7 @@ One line of a profile's ranks tab: a species, a weapon or a kind of collectable,
 Discord's feature that lets a Discord server give roles from data an application holds about a member; here a player links their Discord account to their account on the community server once. "Verified hunter" and "Veteran" are normal roles that the **role bot** gives, and "Linked" is the one Linked Role, which the player claims so that Discord shows the profile box. Not the Discord invite (`link_discord`), which only shows the community's Discord server.
 
 **Reward ledger**:
-The server's record of the Discord accounts paid the Linked Roles reward: one keyed hash of the Discord id each, tied to no account once that is deleted. The one part of a Discord link that outlives a deleted account.
+The server's record of the Discord accounts paid the Linked Roles reward (given once, at the first link): one keyed hash of the Discord id each, tied to no account once that is deleted. The one part of a Discord link that outlives a deleted account.
 
 **Role bot**:
 A second Discord application's bot that the community server uses to give and take away the roles "Verified hunter" (linked) and "Veteran" (hunterscore of the setting `discord_veteran_at` or more), and to post the [bug bounty](docs/server.md#bug-bounty) reward messages. Not the project application's own bot.
@@ -449,7 +449,7 @@ The 8-character code (letters A-Z and digits 2-9, no look-alikes) every account 
 _Avoid_: invite code, promo code
 
 **Recruit**:
-A player who entered another player's referral code; once he qualifies he counts toward the recruiter's reward levels.
+A player who entered another player's referral code; once he qualifies he can be counted toward the recruiter's reward levels (the weekly cap can delay it, and a shared device rules it out).
 _Avoid_: referral (for the player), invitee
 
 **Recruiter**:

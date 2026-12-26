@@ -32,12 +32,13 @@ flowchart LR
     S -->|calls, never the reverse| A
     G <-->|multiplayer| G2[Other players' games]
     G -.->|introduction| P
+    S -.->|reads who is connected| P
 ```
 
 ## How a hunt goes
 
 1. The player signs in with Steam in his browser, and the launcher keeps the session.
-2. When he presses start, the launcher asks the server for the start of a hunt, and fetches any content the operator has published and signed.
+2. When he presses start, the launcher brings the content the operator has published and signed up to date, then asks the server for the start of a hunt.
 3. The launcher starts the game paused, has it load the native DLL, checks the DLL's report and only then lets it run.
 4. The game talks to the server itself, over HTTPS. The server records the hunt, scores the harvests and pays rewards. In multiplayer the games connect to each other, and the server lists them.
 5. The results are then on the player's profile, in the game, the launcher and the website.
@@ -45,17 +46,17 @@ flowchart LR
 ## Where data lives
 
 - **Server**: its own databases, on the host's data volume ([why SQLite](adr/0001-sqlite-for-profiles.md)). Players' pictures are there too, or in a private storage bucket.
-- **Operator**: settings, keys and the files read from a game install stay on his host, never in the repository.
-- **Player's PC**: the launcher's own data folder (sign-in, choices, logs) and the game's settings files.
+- **Operator**: settings and the files read from a game install stay on his host, never in the repository. The key that signs content stays on his own PC, not on the host.
+- **Player's PC**: the launcher's own files and the game's settings files ([the list](launcher.md#files-on-the-pc)).
 - **Website**: no database of its own.
 
 ## Boundaries
 
-- **The files of the game's install are never changed**: fixes are applied in memory, so Steam's file check stays clean and nothing has to be repaired afterwards. Files the launcher adds beside the game for an option are its own, and it takes them away again.
+- **The files of the game's install are never changed**: fixes are applied in memory, so Steam's file check stays clean. What the launcher does add or move in the game folder is listed in [what it promises](launcher.md#what-it-promises).
 - **No game files or game data in the repository**, and the game is named only where the [rules](../CONTRIBUTING.md#rules) allow it.
-- **Only the server program opens the database**: one writer, and one place that decides what a player may see or change.
+- **The website, the launcher and the anti-cheat service never open the database**: they go through the server, the one place that decides what a player may see or change.
 - **The server is complete without the anti-cheat service.** The calls go only from the server to the service, and an unreachable service never stops a player's start or heartbeat ([why](adr/0013-a-closed-anti-cheat-service-beside-the-server.md)).
-- **Content and code from outside a release are used only when signed**: the launcher takes a content package only with the operator's signature, made offline, and the native DLL runs a payload only with a signature that matches the key built into the release.
+- **Content packages and payloads are used only when signed**: the launcher takes a content package only with the operator's signature, made offline, and the native DLL runs a payload only with a signature that matches the key built into the release.
 
 ## Where to start reading
 

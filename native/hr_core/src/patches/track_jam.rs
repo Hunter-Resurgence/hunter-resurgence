@@ -2,7 +2,7 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 
 /// The pool of ground marks has 600 places for the clue decals of all tracks near the player, and a track takes 1 to 8 of them. With a herd near a trail more than 600 are wanted, and the tracks took them from each other: they
 /// flickered, showed another animal's print for a moment, and the HunterMate, which only takes a track that is drawn, often missed it (#2401). The lost track patch keeps those tracks, this one stops the taking: a track is drawn only
-/// out to the distance up to which everything wanted fits in [`BUDGET`] places. Without the two patches only about 180 marks were drawn at a time.
+/// out to the distance up to which everything wanted fits in [`BUDGET`] places.
 /// The game tests a track's distance to the player against two constants, 25 m to draw it and 30 m to drop its marks. The load of the first is replaced by a jump to a routine and the second test's operand points at a number the
 /// routine writes, both per track. The routine adds the track's marks to a count by distance (72 steps of 12.5 m², up to 30 m), one count for the tracks of wounded animals and of the animal the player follows, one for all others.
 /// Each time the game's round over its tracks starts again, the places are handed out from the nearest step on, the first count first: the distance to drop is where a step no longer fits, the distance to draw is 90 % of it (squared),
