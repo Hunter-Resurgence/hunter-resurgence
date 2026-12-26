@@ -55,7 +55,7 @@ sealed class BestsTable : IAggregate
     static Dictionary<int, (double Lo, double Hi, double Mult)>? Bounds(string mark, bool counted)
     {
         var parts = mark.Split(';');
-        if (parts[0] != Counting || (parts[^1] == "counted") != counted) return null;
+        if (parts.Length < (counted ? 3 : 2) || parts[0] != Counting || (parts[^1] == "counted") != counted) return null;  // even a table with no variant is written as an empty part
         var bounds = new Dictionary<int, (double Lo, double Hi, double Mult)>();
         for (var i = 1; i < parts.Length - (counted ? 1 : 0); i++)
         {
@@ -71,12 +71,13 @@ sealed class BestsTable : IAggregate
     }
 
     /// <summary>The accounts whose restored trophies or mounted animals (the two sources of a restored rack, <see cref="State.Candidates"/>) name one of <paramref name="species"/>: one pass over `trophies` and `lodges`,
-    /// no harvest is read. A wider set than need be (an account with saved bests ranks neither) costs only its recount.</summary>
+    /// no harvest is read. A wider set than need be (an account with saved bests ranks neither) costs only its recount. A row that is no JSON names nobody, as <see cref="State.Candidates"/> reads no rack from it
+    /// (an account it does not read it for, one with saved bests, may hold one).</summary>
     static List<long> Holders(Db con, List<long> species)
     {
         var listed = string.Join(',', species);
-        return [.. con.UncheckedRows($"SELECT account_id FROM trophies WHERE source = '/game/user/trophies' AND CAST(json_extract(node, '$.species') AS INTEGER) IN ({listed})"
-                                     + $" UNION SELECT l.account_id FROM lodges l, json_each(l.node, '$.animal_slots') s WHERE l.source IN ('{State.LodgeOne}', '{State.LodgeList}')"
+        return [.. con.UncheckedRows($"SELECT account_id FROM trophies WHERE source = '/game/user/trophies' AND CAST(json_extract(CASE WHEN json_valid(node) THEN node ELSE '{{}}' END, '$.species') AS INTEGER) IN ({listed})"
+                                     + $" UNION SELECT l.account_id FROM lodges l, json_each(CASE WHEN json_valid(l.node) THEN l.node ELSE '{{}}' END, '$.animal_slots') s WHERE l.source IN ('{State.LodgeOne}', '{State.LodgeList}')"
                                      + $" AND CAST(CASE WHEN s.type = 'object' THEN json_extract(s.value, '$.trophy_details.species') END AS INTEGER) IN ({listed})")
             .Select(r => (long)r[0])];
     }

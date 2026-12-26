@@ -71,11 +71,26 @@ public static class Aggregates
 {
     public static readonly IReadOnlyList<IAggregate> All = [BestsTable.Instance, EventCountsTable.Instance, CompetitionEntriesTable.Instance];
 
-    /// <summary>Will <see cref="Migrate"/> read every account's data: an aggregate whose mark is missing or differs from its fingerprint in more than <see cref="IAggregate.Since"/> can tell no account is touched by.
-    /// Only reads; false for a database without the marks (a new one, or one older than them, which a schema step is due for anyway).</summary>
+    /// <summary>Is the database worth reading ahead for <see cref="Migrate"/> (<see cref="ReadAhead"/>): it will make an aggregate again for every account, or for more than <see cref="FewAccounts"/> of them,
+    /// which are looked up here, before the write lock. Only reads; false for a database without the marks (a new one, or one older than them, which a schema step is due for anyway).</summary>
     public static bool Due(Db con) =>
         con.Scalar("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'aggregate_marks'") is not null
-        && All.Any(a => a.Fingerprint(con) is { } fingerprint && Mark(con, a) is var mark && mark != fingerprint && (mark is null || a.Since(con, mark) is not { Accounts: null }));
+        && All.Any(a => a.Fingerprint(con) is { } fingerprint && Stale(con, a, fingerprint, out var part) && (part is not { } some || some.Accounts?.Invoke().Count > FewAccounts));
+
+    // ponytail: a guess at where reading the accounts' pages one by one from disk costs more than the whole database read ahead; measure on a copy of the data to move it
+    const int FewAccounts = 50;
+
+    /// <summary>Does <see cref="Migrate"/> have to bring <paramref name="aggregate"/> to <paramref name="fingerprint"/>; <paramref name="part"/> is what <see cref="IAggregate.Since"/> can tell about it, null when every account's rows are made again.</summary>
+    static bool Stale(Db con, IAggregate aggregate, string fingerprint, out (string Change, Func<List<long>>? Accounts)? part)
+    {
+        part = null;
+        if (!Exists(con, aggregate.Table)) return true;
+        var mark = Mark(con, aggregate);
+        if (mark == fingerprint) return false;
+        if (mark is not null && (aggregate.Own is not { } own || Exists(con, own)))
+            part = aggregate.Since(con, mark);
+        return true;
+    }
 
     static string? Mark(Db con, IAggregate aggregate) => con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", aggregate.Table) as string;
 
@@ -118,30 +133,24 @@ public static class Aggregates
             """);
         foreach (var aggregate in All)
         {
-            var made = Exists(con, aggregate.Table);
-            var whole = made && (aggregate.Own is not { } own || Exists(con, own));  // before the schema, which adds a missing one empty
             var fingerprint = aggregate.Fingerprint(con);
-            if (made) con.Script(aggregate.Schema);  // a table added to an aggregate that is there already
-            var mark = made ? Mark(con, aggregate) : null;
-            if (made && (fingerprint is null || mark == fingerprint)) continue;
-            if (fingerprint is null)
-            {
-                con.Script(aggregate.Schema);
-                continue;
-            }
+            (string Change, Func<List<long>>? Accounts)? part = null;
+            var stale = fingerprint is not null && Stale(con, aggregate, fingerprint, out part);  // before the schema, which adds a missing table empty
+            con.Script(aggregate.Schema);  // also a table added to an aggregate that is there already
+            if (!stale) continue;
             var timer = System.Diagnostics.Stopwatch.StartNew();
             string done;
-            if (whole && mark is not null && aggregate.Since(con, mark) is { } since)
+            if (part is { } since)
             {
                 var accounts = since.Accounts?.Invoke() ?? [];
                 foreach (var id in accounts)
                     aggregate.Rebuild(con.Sharing(id));
-                Marked(con, aggregate, fingerprint);
+                Marked(con, aggregate, fingerprint!);
                 done = $"{accounts.Count} accounts recounted in {timer.ElapsedMilliseconds} ms ({since.Change})";
             }
             else
             {
-                Fill(con, aggregate, fingerprint);
+                Fill(con, aggregate, fingerprint!);
                 done = $"filled from every account's data in {timer.ElapsedMilliseconds} ms (new table or new rule)";
             }
             if (con.Scalar("SELECT 1 FROM accounts LIMIT 1") is not null)  // not on an empty database, so not on the one in memory Store.Expected reads: it would end up in a command's output

@@ -3,19 +3,13 @@ using static Resurgence.Server.Tests.Fixtures;
 
 namespace Resurgence.Server.Tests;
 
-/// <summary>`Scoring.Variants` is process-wide: the tests that swap it run alone.</summary>
-[CollectionDefinition(Name, DisableParallelization = true)]
-public sealed class VariantSwapCollection
-{
-    public const string Name = "variant swap";
-}
-
 /// <summary>A start after a change of the variant bounds recounts in `bests` only the accounts with a restored rack the change can move, and any other change of the rule every account.</summary>
-[Collection(VariantSwapCollection.Name)]
+[Collection("ProcessState")]  // swaps `Scoring.Variants`
 public class BestsRangeTests : SeasonTestBase
 {
-    // 20: a restored rack of the deer; 21: a harvest of the deer only; 22: neither; 23: banned, with a restored rack; 24: a mounted rack only; 25: a restored rack and a harvest left out for others
-    static readonly long[] Racked = [20, 23, 24, 25], Rackless = [21, 22];
+    // 20: a restored rack of the deer; 21: a harvest of the deer only; 22: neither; 23: banned, with a restored rack; 24 and 26: a mounted rack only, in the list of lodges and in one lodge;
+    // 25: a restored rack and a harvest left out for others; 27: saved bests, a rack, and rows that are no JSON
+    static readonly long[] Racked = [20, 23, 24, 25, 26, 27], Rackless = [21, 22];
     const long Marker = 99999;  // a row no data explains: only a recount removes it
 
     readonly Dictionary<int, (double Lo, double Hi, double Mult)> pinned = Scoring.Variants;
@@ -44,12 +38,20 @@ public class BestsRangeTests : SeasonTestBase
         Aggregates.Rebuild(con, account);
     }
 
-    /// <summary>The six accounts, their rows and the mark as a server with <paramref name="table"/> left them, decisions applied.</summary>
+    /// <summary>A deer of score 100 mounted in a lodge the backup gave as <paramref name="source"/>, in no trophy list.</summary>
+    void Mounted(long account, string source)
+    {
+        using var con = state.Store.Open(account);
+        PlayerRows.AddLodge(con, source, "1", O("""{"id": 1, "animal_slots": [{"trophy_id": 7, "trophy_details": {"species": 1, "score": 100, "gender": 0, "texture_id": 0, "timestamp": "2025-06-01T00:00:00Z"}}]}"""));
+        Aggregates.Rebuild(con, account);
+    }
+
+    /// <summary>The accounts, their rows and the mark as a server with <paramref name="table"/> left them, decisions applied.</summary>
     void Written(Dictionary<int, (double Lo, double Hi, double Mult)> table)
     {
         Scoring.Variants = table;
         state.Store.Filter(true);
-        foreach (var id in (long[])[20, 21, 22, 23, 24, 25])
+        foreach (var id in Racked.Concat(Rackless).Where(id => id != 27))
             state.CreateAccount(id, "p" + id);
         Rack(20, Deer, 300);
         Harvest(21, 1, Deer, "300", Second, cm: 5000);
@@ -61,10 +63,14 @@ public class BestsRangeTests : SeasonTestBase
             con.Exec("UPDATE accounts SET banned = 1 WHERE id = $a");
             Aggregates.Rebuild(con, 23);
         }
-        using (var con = state.Store.Open(24))
+        Mounted(24, State.LodgeList);
+        Mounted(26, State.LodgeOne);
+        Restored(27, "p27", Deer, "60.0000", 120000, Second - 1);
+        Rack(27, Deer, 300);
+        using (var con = state.Store.Open(27))
         {
-            PlayerRows.AddLodge(con, State.LodgeList, "1", O("""{"id": 1, "animal_slots": [{"trophy_id": 7, "trophy_details": {"species": 1, "score": 100, "gender": 0, "texture_id": 0, "timestamp": "2025-06-01T00:00:00Z"}}]}"""));
-            Aggregates.Rebuild(con, 24);
+            con.Exec("INSERT INTO trophies (account_id, source, id, node) VALUES ($a, '/game/user/trophies', '2', 'no json')");
+            con.Exec("INSERT INTO lodges (account_id, source, id, node) VALUES ($a, ?, '2', '{\"animal_slots\": [')", State.LodgeOne);
         }
         Rack(25, Deer, 280);
         Harvest(25, 1, Deer, "90", Second);
@@ -75,7 +81,7 @@ public class BestsRangeTests : SeasonTestBase
         }
         using (var con = state.Store.Open())
         {
-            foreach (var id in Rackless.Append(20))
+            foreach (var id in Racked.Concat(Rackless))
                 con.Exec($"INSERT INTO bests (account_id, season, species, kind, value, kill, ts, animal) VALUES (?, 0, {Marker}, 0, 1, 0, 0, 0)", id);
             con.Exec("UPDATE aggregate_marks SET fingerprint = ? WHERE name = 'bests'", BestsTable.Instance.Fingerprint(con));
         }
@@ -113,26 +119,32 @@ public class BestsRangeTests : SeasonTestBase
     }
 
     [Theory]
-    [InlineData("added", 1)]
-    [InlineData("changed", 2)]
-    [InlineData("removed", 1)]
-    public void TestAChangeOfBoundsRecountsTheHoldersOfARackAlone(string change, int entries)
+    [InlineData("added")]
+    [InlineData("typical maximum")]
+    [InlineData("non-typical minimum")]
+    [InlineData("removed")]
+    public void TestAChangeOfBoundsRecountsTheHoldersOfARackAlone(string change)
     {
         var without = Table((101, null));
-        var moved = Table((1, (30, 320)), (101, (150, 355)));
-        var (before, after) = change switch { "added" => (without, pinned), "changed" => (pinned, moved), _ => (pinned, without) };
+        var (before, after) = change switch
+        {
+            "added" => (without, pinned),
+            "typical maximum" => (pinned, Table((1, (30, 320)))),
+            "non-typical minimum" => (pinned, Table((101, (150, 355)))),
+            _ => (pinned, without),
+        };
         Written(before);
         var file = state.Store.Backup();
         var old = Dump(state.Store, "bests");
         Scoring.Variants = after;
         using (var con = new Store(file, upkeep: false, migrate: false).Open())
-            Assert.True(Aggregates.Due(con));
+            Assert.False(Aggregates.Due(con));  // a few accounts are not worth the database read ahead
         var full = Full(file);
 
         var (store, log) = Start(file);
         var line = Assert.Single(log);
         Assert.StartsWith($"bests: {Racked.Length} accounts recounted in ", line);
-        Assert.EndsWith($"({entries} species entries changed)", line);
+        Assert.EndsWith("(1 species entries changed)", line);
         Assert.Equal(Rackless, Marked(store));
         Assert.Equal(Dump(full, "bests"), Dump(store, "bests"));
         Assert.Equal(Dump(full, "bests_own"), Dump(store, "bests_own"));
@@ -147,6 +159,21 @@ public class BestsRangeTests : SeasonTestBase
     }
 
     [Fact]
+    public void TestManyAccountsToRecountAreWorthTheReadAhead()
+    {
+        Written(Table((101, null)));
+        for (var id = 100; id < 150; id++)
+        {
+            state.CreateAccount(id, "p" + id);
+            Rack(id, Deer, 300);
+        }
+        var file = state.Store.Backup();
+        Scoring.Variants = pinned;
+        using var con = new Store(file, upkeep: false, migrate: false).Open();
+        Assert.True(Aggregates.Due(con));
+    }
+
+    [Fact]
     public void TestASpeciesNoRackCanMoveByRecountsNobodyAndReadsNothingAhead()
     {
         Written(Table((40, null)));  // a species with no non-typical variant: every rack of it stays on its own board
@@ -156,7 +183,7 @@ public class BestsRangeTests : SeasonTestBase
             Assert.False(Aggregates.Due(con));
         var (store, log) = Start(file);
         Assert.StartsWith("bests: 0 accounts recounted in ", Assert.Single(log));
-        Assert.Equal([20, .. Rackless], Marked(store));
+        Assert.Equal(Racked.Concat(Rackless).Order(), Marked(store));
         using var check = store.Open();
         Assert.Equal(BestsTable.Instance.Fingerprint(check), Mark(check));
     }
@@ -165,7 +192,9 @@ public class BestsRangeTests : SeasonTestBase
     [InlineData("UPDATE aggregate_marks SET fingerprint = replace(fingerprint, 'candidates-1', 'candidates-0') WHERE name = 'bests'")]
     [InlineData("UPDATE aggregate_marks SET fingerprint = replace(fingerprint, ';counted', '') WHERE name = 'bests'")]
     [InlineData("UPDATE aggregate_marks SET fingerprint = replace(fingerprint, '101:', '101;') WHERE name = 'bests'")]
+    [InlineData("UPDATE aggregate_marks SET fingerprint = 'candidates-1;counted' WHERE name = 'bests'")]
     [InlineData("DELETE FROM aggregate_marks WHERE name = 'bests'")]
+    [InlineData("DROP TABLE bests")]
     [InlineData("DROP TABLE bests_own")]
     public void TestAnyOtherDifferenceRecountsEveryAccount(string sql)
     {
@@ -173,7 +202,10 @@ public class BestsRangeTests : SeasonTestBase
         Scoring.Variants = Table((101, (150, 355)));
         var file = state.Store.Backup();
         using (var con = new Store(file, upkeep: false, migrate: false).Open())
+        {
             con.Exec(sql);
+            Assert.True(Aggregates.Due(con));
+        }
         var (store, log) = Start(file);
         Assert.StartsWith("bests: filled from every account's data in ", Assert.Single(log));
         Assert.Empty(Marked(store));
