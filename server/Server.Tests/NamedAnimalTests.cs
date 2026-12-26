@@ -595,7 +595,8 @@ public class NamedAnimalTests : MissionTestBase
             Hunt(s);
             return Assert.Single(Spawn(s.ConnectReply(ME)))!;
         }
-        State Weighed(string words) => Make("named-weights.db", Catalogue([Graze], OnTest), rules: Rules(("1/0", Herd + words + ", otherwise place TEST_LAKE")));
+        var missions = Catalogue([Graze], OnTest);
+        State Weighed(string words) => Make("named-weights.db", missions, rules: Rules(("1/0", Herd + words + ", otherwise place TEST_LAKE")));
         var free = Entry(Weighed(""));
         Assert.Equal((0L, 0L), ((long)free["group"]![1]!["min_weight"]!, (long)free["group"]![1]!["max_weight"]!));
         state = Weighed(", 95 to 119 kg");  // the same data folder: its `named_animals.json` keeps the id
@@ -603,10 +604,13 @@ public class NamedAnimalTests : MissionTestBase
         expected["group"]![1]!["min_weight"] = 95;
         expected["group"]![1]!["max_weight"] = 119;
         Eq(expected.ToJsonString(), Entry(state));
-        Assert.Contains("named animal near (-1200, 3400) m, 6 animals, 95 to 119 kg, otherwise place TEST_LAKE", state.RuleLines().Single());
+        var line = state.RuleLines().Single();
+        Assert.Contains("named animal near (-1200, 3400) m, 6 animals, 95 to 119 kg, otherwise place TEST_LAKE", line);
+        Assert.Equal(state.RuleShapes(), Make("named-weights-back.db", missions, rules: Rules(("1/0", line.Split(" => ")[1]))).RuleShapes());
 
         state = MakeChristmas("named-christmas.db", [1], group: "named animal near (100, 200) m, 6 animals, 95 to 119 kg");
-        Assert.All(ChristmasConnect(state)["spawn"]!.AsArray(), e => Assert.Equal(1, (long)e!["species"]!));  // no event kind
+        var drawn = ChristmasConnect(state)["spawn"]!.AsArray();
+        Assert.True(drawn.Count > 0 && drawn.All(e => (long)e!["species"]! == 1), "no event kind");
     }
 
     [Theory]
