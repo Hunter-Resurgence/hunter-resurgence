@@ -92,6 +92,8 @@ A staging server runs a copy of the live data beside production ([setup, reset a
 
 `serve` logs `start: <step>: <ms> ms` for each step. A step that fails prints no line: it is the one after the last `start:` line. A long `server lock` or `database: opened, write lock taken` means it waited for another process.
 
+The deletion of what is past its keep time and, on a community server, the lodge backfill run after the ports open, each with a line `start: after listening: <step>: <ms> ms`.
+
 ## How a request is answered
 
 What is about a player is answered from the database, everything else from the install's archives, the data files or the mirror. A request nothing answers is a miss: the client never caches it, and the miss log keeps its keys only. The console log never names an address.

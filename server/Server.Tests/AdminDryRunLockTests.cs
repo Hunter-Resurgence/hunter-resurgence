@@ -36,7 +36,7 @@ public class AdminDryRunLockTests : MissionTestBase
     }
 
     [Fact]
-    public void TestOpeningTheStoreForACommandWritesNothingAndTheServersStartDoes()
+    public void TestOpeningTheStoreForACommandWritesNothing()
     {
         state = New("admin-open.db", Missions(""));
         state.Store.AddToken("expired", ME, TimeSpan.FromSeconds(-60));
@@ -48,9 +48,6 @@ public class AdminDryRunLockTests : MissionTestBase
 
         New("admin-open.db", Missions(""), upkeep: false);  // an admin command's state
         Assert.Equal((before, 1), (Version(), Expired()));  // not a row written, not a row purged
-
-        New("admin-open.db", Missions(""));  // the server's start
-        Assert.Equal(0, Expired());
     }
 
     [Fact]

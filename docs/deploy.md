@@ -656,7 +656,7 @@ Optional, and `off` by default: the server is complete without it ([server/anti-
 **The key file.** The hashes by which the service knows players and hunts, and by which the decisions about players are stored, are made with `state.db.jwtkey`, next to the database; the daily backup does not hold it. **Keep it with the database: back it up with it, and never replace it while decisions are stored.** With another key, every hash is new:
 
 - solo-only limits stop applying from that start;
-- that same start, in every mode, before the server serves (and every hourly purge after it), takes every stored player who had an account for deleted: it drops the kept `brought` decisions, clears the hashes of the brought harvests that are neither marked nor left out once they are 7 days old, and after `attestation_keep_days` clears the rest and removes the ended solo-only limits;
+- that same start, in every mode, just after the server starts to listen (and every hourly purge after it), takes every stored player who had an account for deleted: it drops the kept `brought` decisions, clears the hashes of the brought harvests that are neither marked nor left out once they are 7 days old, and after `attestation_keep_days` clears the rest and removes the ended solo-only limits;
 - the marks on hunts stay, and so does the state of the brought harvests already marked or left out.
 
 **Outage.** While the service is down, a launch takes about 2 s longer and starts without its extra fields (after three failures in a row the call is skipped for 10 s), the service is not told of that launch later, heartbeats are unaffected, relayed requests answer 503, stored decisions stay and no new ones arrive, and a solo-only limit still ends on time. The queued heartbeat facts are sent once it is back, as far as the queue held them; a restart of the server drops the queue.
@@ -907,7 +907,7 @@ and without `--dry-run` when its list is right. `sync` follows deletions, so an 
 
 An account's deletion removes its pictures first and its rows after ([server.md](server/restore.md#what-a-delete-keeps)). Two failures are possible, and only the second needs the operator:
 
-- **The pictures cannot be deleted** (the bucket is down, the key is refused): the deletion fails, the account and its rows stay, the log says `pictures of account <id> not deleted, delete refused`, and the player (or `admin revoke --delete`) tries again later. Nothing to clean up.
+- **The pictures cannot be deleted** (the bucket is down, the key is refused): the deletion fails, the account and its rows stay, and the log says `pictures of account <id> not deleted, delete refused`. The server tries a player's deletion again by itself; run `admin revoke --delete` again yourself. Nothing to clean up.
 - **The rows are gone and a second delete of the pictures fails** (a picture written between the two deletes, then the bucket failing): the account no longer exists, and `admin revoke --delete` ends its output with `WARNING: its pictures could not all be removed from the store: delete the objects under photos/<id>/ by hand.`; the log and the review alert say `account <id> deleted but its pictures remain` and `Account <id> was deleted but its pictures could not be: remove its objects under photos/<id>/ once the store is back`. A deleted player's pictures are personal data, so remove them the same day. Find the lines and the id:
 
 ```
