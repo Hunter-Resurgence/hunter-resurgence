@@ -42,8 +42,8 @@ public sealed partial class State
         return $"COALESCE({sighted} AND {Facts.AnimalSighting} AND id > {HuntStart(before)}), {sighted}))";
     }
 
-    /// <summary>The harvests and the clues stored after event `after`, in order; with `spots`, the spotted animals (event 11) too, which only the stuck report reads; with `arrivals`, the places
-    /// entered (event 101), which only the confirmation at the start reads. Each with its <see cref="Hand"/> (`events.picked` and `events.hand`): a pick, or an event of a multiplayer session. `noShapeIsIn`: <see cref="InPlace"/>.</summary>
+    /// <summary>The harvests and the clues stored after event `after`, in order; with `spots`, the spotted animals (event 11) too, which the stuck report, the daily mission and `missions-backfill` read; with `arrivals`, the places
+    /// entered (event 101), which only the confirmation reads. Each with its <see cref="Hand"/> (`events.picked` and `events.hand`): a pick, or an event of a multiplayer session. `noShapeIsIn`: <see cref="InPlace"/>.</summary>
     List<Recorded> RecordedOf(Db con, long after, bool spots = false, bool arrivals = false, bool noShapeIsIn = false) =>
         [.. EventRows(con, after, spots, arrivals).Select(r => RecordedFrom(con, r, noShapeIsIn)).OfType<Recorded>()];
 
@@ -69,10 +69,10 @@ public sealed partial class State
         return new Recorded(id, Kind.Harvest, kill, species, gender, ts, Hand: hand);
     }
 
-    /// <summary>Is the objective one a stored event can have finished: a harvest or a clue? A spot, a place and a start leave no stored event the rules can be checked on.</summary>
+    /// <summary>Is the objective one the rollback checks against the stored events again: a harvest or a clue? A finished spot, place or start objective is never judged again.</summary>
     static bool IsReplayed(MissionDef m, long objective) => m.Objectives.FirstOrDefault(o => o.Id == objective)?.Rule.Kind is Kind.Harvest or Kind.Track;
 
-    /// <summary>The harvest and clue objectives of `m` that `events` meet, in order, each with the event that met it. `start` are the objectives counted as done before the first
+    /// <summary>The objectives of `m` that `events` meet, in order, each with the event that met it. `start` are the objectives counted as done before the first
     /// (those of other kinds, and the ones a restore brought); `after` is the last event the progress is not owed from. A harvest meets only the objectives its hand counts for (<see cref="Counts"/>). `floor` (<see cref="StartFloor"/>): an objective that waits for a start counts the events after it only; any other counts from `after`.</summary>
     List<(Objective Objective, long At)> Replay(MissionDef m, IEnumerable<long> start, IEnumerable<Recorded> events, long after, long floor = 0, bool? every = null)
     {
@@ -161,7 +161,8 @@ public sealed partial class State
     /// <summary>The dry run of <see cref="ConfirmMissions"/> (`admin missions-recheck`): what the start would finish for every account (or `only`), one line per account and mission, with the pay of a mission it completes,
     /// then a total. The start only ever finishes objectives (a stored event that meets an open one under today's rules): it never reopens an objective or a mission, and a finished objective is never checked. Nothing is
     /// written: the account's changes are made in a transaction that is rolled back. The start finishes the first open objective an event meets, also in a mission with `FinishAll`.
-    /// `backfill` (`admin missions-backfill`, #2054): the same check for the missions with `FinishAll` only, each event finishing every open objective it meets, which the start never does; with `apply` the
+    /// `backfill` (`admin missions-backfill`, #2054): the same check for the missions with `FinishAll` only, each event finishing every open objective it meets, which the start never does, and the stored spotted
+    /// animals checked too (#2600; the start reads none, so it takes no longer); with `apply` the
     /// accounts' changes are committed (the same lines as the dry run, then a total per mission); a second apply finds nothing.</summary>
     public IEnumerable<string> RecheckMissions(long? only = null, bool backfill = false, bool apply = false)
     {
@@ -243,7 +244,7 @@ public sealed partial class State
     /// <summary>The check of one account in the caller's transaction, judging and writing as it goes, in as many rounds as the missions it finishes activate (<see cref="MoveMpHarvests"/>; the tests compare the start's passes with it).</summary>
     internal int ConfirmAccount(Db con, List<(long Mission, List<long> Objectives, bool Completes, long Gm, long Em)>? report = null) => ConfirmAccountPass(con, report);
 
-    /// <summary>Check the account's active missions against the harvests, clues and places entered stored since they were activated, and finish what they meet (every start checks every open harvest, clue and arrive objective
+    /// <summary>Check the account's active missions against the harvests, clues and places entered (a backfill: the spotted animals too) stored since they were activated, and finish what they meet (every start checks every open harvest, clue and arrive objective
     /// of every active mission again, whether an event met it earlier or not; a per-mission checked mark if the starts get slow, ponytail; an ordered arrive objective also counts a place entered before the objective before it
     /// was finished: the row keeps no event for it). Without `read` it judges and writes in the caller's transaction (<see cref="MoveMpHarvests"/>).
     /// With `read` it is one of the passes of #1219, which keep the write lock away from the judging (an account of 22,000 events took 27 s): `judgeOnly` is the read pass, in a read snapshot, which writes nothing, judges the
@@ -260,7 +261,7 @@ public sealed partial class State
             again = false;
             var (rows, marks, hunt) = (MissionRows(con), Marks(con), LatestHunt(con));
             var work = rows.Where(r => r.Value.State == 2 && missions.TryGetValue(r.Key, out var m) && (every != true || m.FinishAll)
-                                       && m.Objectives.Any(o => o.Rule.Kind is Kind.Harvest or Kind.Track or Kind.Arrive or Kind.Start && !r.Value.Done.Contains(o.Id))).ToList();
+                                       && m.Objectives.Any(o => (o.Rule.Kind is Kind.Harvest or Kind.Track or Kind.Arrive or Kind.Start || every == true && o.Rule.Kind == Kind.Spot) && !r.Value.Done.Contains(o.Id))).ToList();
             // is the result `read` holds of the mission judged on the row it has now? The judging passes compare with the rows they have just read; the start's write pass reads the row again, under the lock.
             // It compares the mission's row and, for a single-hunt mission, the latest hunt (its `after`), so a hunt a player starts while the start's passes run on a listening server (#1308) never finishes an objective on the
             // events of the hunt before. It does not compare the events stored after the read snapshot: a heartbeat judges them as it stores them, and what it finishes changes the row, which the check sees; a dry run judges what it saw.
@@ -280,7 +281,7 @@ public sealed partial class State
                     events = read.Events;  // the read pass loaded these (the missions judge only the events after their own `Seen`)
                 else
                 {
-                    events = RecordedOf(con, from, arrivals: true);
+                    events = RecordedOf(con, from, spots: every == true, arrivals: true);
                     if (read is not null)
                         (read.Events, read.From) = (events, from);
                 }

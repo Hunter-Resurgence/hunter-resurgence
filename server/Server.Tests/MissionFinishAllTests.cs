@@ -105,6 +105,45 @@ public class MissionFinishAllTests : MissionTestBase
         Assert.Equal("0", Done());
     }
 
+    const string Spotting = "{\"missions\": [{\"id\": 1, \"title\": \"Spotting\", \"dependencies\": [], \"rewards\": [{\"text\": \"10 gm$\"}], \"species\": [1], \"reserves\": [2], \"objectives\": ["
+        + "{\"id\": 0, \"title\": \"Harvest a Test Deer\"}, {\"id\": 1, \"title\": \"Spot a Test Deer (male)\"}]}]}";
+
+    static JsonObject SpotCoats(string coats) => new() { ["1"] = new JsonObject { ["finish_all"] = true }, ["1/1"] = $"spot; species: Test Deer; male; coat: {coats}" };
+
+    [Theory]  // #2600: the operator adds a coat to a spot rule, and only the spot is left open; texture 86 is the Royal coat
+    [InlineData(0, true, false, true)]
+    [InlineData(0, false, false, false)]  // the animal only came near
+    [InlineData(1, true, false, false)]  // a female
+    [InlineData(0, true, true, false)]  // spotted before the mission was activated
+    public void TestTheBackfillCountsAStoredSightingAndTheStartNone(int gender, bool spotted, bool early, bool counts)
+    {
+        var file = $"fa-spot-{gender}-{spotted}-{early}.db";
+        state = New(file, Spotting, rules: SpotCoats("frost"));
+        Launch();
+        var seen = Spot(1, gender: gender, texture: 86);
+        if (!spotted)
+            seen = seen[..1];  // the animal near, never spotted
+        if (early)
+            Hb(seen);
+        ActivateAll();
+        if (!early)
+            Hb(seen);
+        Hb(Shot(2));
+        Assert.Equal("0", Done());
+
+        var later = New(file, Spotting, rules: SpotCoats("frost, royal"));
+        Assert.Equal(0, later.ConfirmMissions());  // the start reads no sightings
+        var gm = Gm(later);
+        var dry = later.RecheckMissions(backfill: true).ToList();
+        var applied = later.RecheckMissions(backfill: true, apply: true).ToList();
+        Assert.Equal(dry[..^1], applied[..^1]);
+        Assert.Equal(counts ? [$"account {ME}: mission 1 finishes objectives 1 and completes (pays 10 gm$, 0 em$)", "mission 1: 1 objectives in 1 accounts"] : [], dry[..^1]);
+        Assert.Equal(counts ? "1" : "", Completed(of: later));
+        Assert.Equal(gm + (counts ? 10 : 0), Gm(later));
+        Assert.StartsWith("finished 0 objectives", Assert.Single(later.RecheckMissions(backfill: true, apply: true)));
+        Assert.Equal(gm + (counts ? 10 : 0), Gm(later));  // paid once
+    }
+
     [Fact]
     public void TestAMissionEntryIsASingleBooleanOfAMissionTheCatalogueHas()
     {
