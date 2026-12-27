@@ -1549,6 +1549,7 @@
   <data name="Download.Restore.Text" xml:space="preserve"><value>Entre neste site e abra {0}Restaurar seu backup{1}. Tem um zip de backup? Envie lá: o operador confere à mão e depois restaura. Sem zip de backup? Use “Reivindique seu perfil antigo” lá com seu antigo nome de caçador.</value></data>
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Guia do jogador: cada passo e soluções para problemas comuns</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Baixar o launcher</value></data>
+  <data name="Download.Newest" xml:space="preserve"><value>O launcher não consegue se atualizar sozinho? Feche-o e {0}instale a versão mais recente por cima{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Passo {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Não há nada para configurar: o launcher conecta o jogo ao servidor da comunidade sozinho. Ele oferece assumir o botão Jogar da Steam, no máximo uma vez por dia, até você aceitar ou marcar “Não perguntar de novo”: escolha “Fechar o Steam e configurar” (a Steam abre de novo sozinha). Os arquivos do jogo nunca são alterados.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Aperte “Entrar com a Steam” no launcher e entre no navegador que abrir, com a conta Steam com que você joga. Escolha uma reserva e um ponto de partida e aperte Iniciar Jogo. Na primeira vez, o Firewall do Windows pergunta sobre o jogo: escolha Permitir. Deixe o launcher aberto enquanto joga.</value></data>
