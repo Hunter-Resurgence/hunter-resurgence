@@ -109,7 +109,7 @@ Nothing undoes a revoke: read the dry run, run [`backup`](../deploy.md#backups),
 
 The player's button, and `admin revoke --delete`, remove the account and everything of it: rows, sessions and tokens, pictures, kept zips and reports. Signing in again later makes a new account.
 
-The button (`POST /account/delete`) answers at once: it stores an order (table `account_deletions`) and closes the account (`accounts.banned = 3`: sessions and tokens end, no sign-in, restore or claim, off the boards and every page of others). The server deletes it no sooner than 2 minutes later (longer for a large gallery) and tries again with growing pauses until it went through; a locked account waits for its unlock. It can't be taken back: `unban` doesn't open it. Each failed try is a log line, and the fifth also sends `⚠️ Account delete keeps failing` to `review_webhook`.
+The button answers at once: it stores an order (table `account_deletions`) and closes the account (`accounts.banned = 3`: sessions and tokens end, no sign-in, restore or claim, off the boards and every page of others). The server deletes it no sooner than 2 minutes later (longer for a large gallery) and tries again with growing pauses until it went through; a locked account waits for its unlock. It can't be taken back: `unban` doesn't open it. Each failed try is a log line, and the fifth also sends `⚠️ Account delete keeps failing` to `review_webhook`.
 
 A start also reports an account that is closed with no order (`⚠️ Account closed with no delete order`): `admin revoke <account> --delete --apply` deletes it, `admin unlock-account <account>` opens it.
 

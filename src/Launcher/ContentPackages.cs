@@ -25,7 +25,8 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
     public const int MaxPackages = 32, MaxFiles = 64;
     /// <summary>The longest list, signature and file the launcher takes.</summary>
     const long MaxList = 64 * 1024, MaxSignature = 256;
-    /// <summary>The largest file a list may name. A bound against a broken list; the disk is checked for room before a download.</summary>
+    /// <summary>The largest file a list may name. A bound against a broken list; the disk is checked for room before a download.
+    /// Launchers up to v0.82.1 refuse the whole list for one file above 512 MiB: stay below that while they are around.</summary>
     const long MaxFile = 4L << 30;
     /// <summary>A download is given up after this many broken connections in a row that did not get at least <see cref="Headway"/> further.</summary>
     const int Attempts = 4;

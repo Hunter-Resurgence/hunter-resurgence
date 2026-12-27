@@ -396,7 +396,7 @@ An entry replaces the title's conditions. Without a `reserve` it still counts on
 
 A spot can check only the stand, reserve, place, species, coat, a named animal, `spawn` and different animals. A clue rule needs exactly one `clues`; a pickup rule exactly one `presents`. A bad entry stops the start and `coverage` with `mission_rules.json "<key>": <reason>`.
 
-<a id="missions-finish-all"></a>**One event, every objective: `finish_all`** (#2054). For a mission whose objectives overlap, add `"<mission id>": {"finish_all": true}` to `mission_rules.json`: one event then finishes every open objective it meets (an ordered one still waits for a later event). The start's re-check never does this, so for past kills run `admin missions-backfill` on a copy first (after `admin migrate` on that copy), then `--apply` with the server stopped, after `backup` ([deploy.md](deploy.md)). Keep the entry while the mission has progress: the rollback, the audit and `admin mp-harvests` judge by the current setting.
+<a id="missions-finish-all"></a>**One event, every objective: `finish_all`** (#2054). For a mission whose objectives overlap, add `"<mission id>": {"finish_all": true}` to `mission_rules.json`: one event then finishes every open objective it meets (an ordered one still waits for a later event). The start's re-check never does this, so for past kills run `admin missions-backfill` on a copy first (after `admin migrate` on that copy), then `--apply` with the server stopped, after `backup` ([deploy.md](deploy.md)); one `--account` can be applied [beside the running server](deploy.md#one-account-beside-the-running-server). Keep the entry while the mission has progress: the rollback, the audit and `admin mp-harvests` judge by the current setting.
 
 <a id="mission-areas"></a>**Mission areas** (#2122). For some places the game never sends the enter event. `mission_areas.json` in `data_dir` gives their shapes:
 
@@ -518,10 +518,10 @@ Signed-in players also see the figures per UTC day, the last week against the we
 
 - **A hunt across midnight** has its hours split between the two days. A harvest counts on the day of its kill.
 - **Privacy.** A figure built from fewer than 5 different hunters (under the reserve and species asked for) is not sent: the day shows as hidden. The floor counts the day's hunters, not those of each figure, so a day's harvest figures (harvests, their gm$, gm$ per harvest) can come from fewer of them.
-- **A species' hours** of a day are those of the hunters who harvested it that day, on the reserves where they did; its gm$ per hour is over those hours. The page's figures of a species since the server opened add up the same days, so they differ from `GET /stats/hunting`, which counts all of those hunters' hours on the reserves where they ever harvested it.
+- **A species' hours** of a day are those of the hunters who harvested it that day, on the reserves where they did; its gm$ per hour is over those hours. The page's figures of a species since the server opened add up the same days, so they differ from the server-wide totals since it opened, which count all of those hunters' hours on the reserves where they ever harvested it.
 - **Playtime by hour of the week** covers the last 28 full days, so every weekday counts four times.
 - **Cache.** A day that is over is computed once and kept in memory; today is computed again at most once an hour. A ban or a removed account counts everything again. gm$ paid later for an old harvest (`admin rescore`) shows after the server restarts.
-- **The operator** reads the daily figures without the floor at `GET /admin/hunting/daily`, or writes them to a file for a spreadsheet: `admin hunting daily --csv <file>` (`--help` lists the filters).
+- **The operator** reads the daily figures without the floor through the admin API, or writes them to a file for a spreadsheet: `admin hunting daily --csv <file>` (`--help` lists the filters).
 
 **Markers** are the changes drawn on the timeline so that their effect can be judged. Every harvest bonus period, event and [store sale](#store-sales) of the settings appears by itself (a [mission reward bonus](#mission-reward-bonus) does not: the figures count no mission reward). A change that nothing records, such as a species' payout or behaviour that ships with a deploy, is an entry in `stats_markers` of `settings.json`, read again while the server runs:
 
@@ -759,7 +759,7 @@ The `store_items` block of `settings.json` sets an item's or a bundle's price an
 - A sale takes its percentage off the new price.
 - **The game's own shop** has no store page and sells no bundles: it is the trophy shot pose dialog and the small offers (tent, scent eliminator, face paint and the like), the items of the connect reply's `ingame_store`. Its connect sends the price charged now for an item the block changed (a sale taken off) and leaves out one not for sale; an item that list does not hold gets no offer there, also when the block makes it buyable. A sale on an item the block does not change is not in the list: the shop shows the price without it and the lower one is charged.
 - A running game shows what it was sent when it started (one hunt per start); a purchase there is refused when the price rose since, also after a restart of the server. What was sent is kept with the account for its last two starts of the game (`extras`, `ShownStore.json`; no backup zip can bring it in), so each of two running games is judged by its own list; a third start drops the oldest, and that game, like one started under an older server version, is then charged the price in force. The refill of a feeder is not in the list: after a restart of the server a running game pays the refill's price in force.
-- `POST /account/buy` takes `price` (what the page showed; dearer now: 409 `price_changed`; no longer sold: 409 `not_sold`), a feeder refill `max_price` (dearer now: `status` `price_changed`); `POST /account/sell` takes `refund` (what the page offered; another amount now: 409 `price_changed`).
+- **On the website and in the launcher** a purchase is refused when the price rose since the page showed it, or when the item is no longer sold; a sale of a copy is refused when its amount changed.
 - A restored copy sells by the catalogue's gm$ price or a lower one in the block, never a raised one. Presents and rewards for something owned already follow the item's new regular price, never a sale price.
 - A [random sale](#store-sales) picks from the catalogue as it is: its picks stay when a price changes. An item made buyable here is not picked, and one taken out may be picked and then shows no sale.
 
@@ -1044,7 +1044,7 @@ Commands that write or delete pictures or accounts run inside a running server, 
 
 ## The ammunition rule on stored kills
 
-`admin ethics [--account <a>] [--apply]` judges stored kills by today's ammunition rule: newly unethical ones lose score and board places, newly ethical ones are scored and paid; paid gm$, mounts and trophy shots stay. Compare the dry run's `disqualify` and `unscored` lines with a reference list, then apply with the server stopped, after a backup. `admin ethics list` shows flagged kills.
+`admin ethics [--account <a>] [--apply]` judges stored kills by today's ammunition rule: newly unethical ones lose score and board places, newly ethical ones are scored and paid; paid gm$, mounts and trophy shots stay. Compare the dry run's `disqualify` and `unscored` lines with a reference list, then apply with the server stopped, after a backup; one `--account` can be applied [beside the running server](deploy.md#one-account-beside-the-running-server). `admin ethics list` shows flagged kills.
 
 ## Tests
 

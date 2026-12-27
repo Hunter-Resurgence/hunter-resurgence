@@ -1686,7 +1686,7 @@
   <data name="Terms.Title" xml:space="preserve"><value>Felhasználási feltételek</value></data>
   <data name="Terms.Intro" xml:space="preserve"><value>A Hunter Resurgence ingyenes, nem hivatalos rajongói projekt. Nincs kapcsolatban a játék kiadójával.</value></data>
   <data name="Terms.AsIs" xml:space="preserve"><value>A szolgáltatást úgy nyújtjuk, ahogy van: nincs garancia arra, hogy működik, elérhető marad vagy megőrzi az adataidat.</value></data>
-  <data name="Terms.Change" xml:space="preserve"><value>A szolgáltatás, a fiókjai és ezek a feltételek bármikor megváltozhatnak vagy megszűnhetnek. A feltételek változásait a hírekben jelentjük be.</value></data>
+  <data name="Terms.Change" xml:space="preserve"><value>A szolgáltatás, a fiókjai és ezek a feltételek bármikor megváltozhatnak vagy megszűnhetnek. Az oldalon látható dátum mutatja, mikor változtak utoljára a feltételek.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Viselkedési szabályok</value></data>
   <data name="Terms.Conduct.Text" xml:space="preserve"><value>Ne zaklass és ne sértegess más vadászokat, ne használd más fiókját, és ne engedd, hogy más használja a tiédet (ide tartozik a bejelentkezésed, a sütijeid vagy a tokenjeid megosztása is), ne igényelj olyan archivált profilt, és ne tölts fel olyan mentést, amely nem a tiéd, továbbá ne támadd meg és ne terheld túl a szolgáltatást.</value></data>
   <data name="Terms.Cheats" xml:space="preserve"><value>Ne használj csalásokat, memóriaszerkesztést vagy módosított játékfájlokat. A saját launcherünk által végzett módosítások megengedettek.</value></data>

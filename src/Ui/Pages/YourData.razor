@@ -8,8 +8,8 @@
         @* Short items, nothing said twice and no lists of fields, file kinds or limits: the real limits are in the code. The paragraph about what a delete keeps
            (Data.Delete.Records) is also the restore page's delete box, so the two cannot drift apart.
            Nothing here names the anti-cheat service. What it keeps of a deleted account (keyed hashes, 180 days by default, and a running solo-only limit) must be named
-           here before its mode is turned on for players; 180 days would also break "at most three months". Change Updated below whenever the text changes. *@
-        <p class="note">@L["Page.Updated", Updated.ToString("D", System.Globalization.CultureInfo.CurrentUICulture)]</p>
+           here before its mode is turned on for players; 180 days would also break "at most three months". Change its date in PageDates.cs whenever the text changes. *@
+        <p class="note">@L["Page.Updated", PageDates.YourData.ToString("D", System.Globalization.CultureInfo.CurrentUICulture)]</p>
         <p>@L["Data.Intro"]</p>
         <h3>@L["Data.Stored.Title"]</h3>
         <p>@L["Data.Stored.Text"]</p>
@@ -31,7 +31,3 @@
         <p>@L["Data.Who.Text"]</p>
     </section>
 </div>
-
-@code {
-    static readonly DateOnly Updated = new(2026, 12, 25);
-}

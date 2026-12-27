@@ -108,7 +108,7 @@ public static class DeviceKeys
     public static bool NonceOk(Store store, string hash, string? nonce, long now) => nonce?.Split('.', 2) is [var salt, var rest] && Live(store, rest, $"nonce|{hash}|{salt}|{Run}", now) == true;
 
     /// <summary>The first launcher that sends `hr_bound` (the device key). An older one never does, so its requests on a session a newer one bound (the same `session.dat`, before or after an update) count for neither side of rule E: a
-    /// player who switches launchers is never revoked, at the price that a copier naming an older launcher in its User-Agent is not either. Change it only with the release that ships the key.</summary>
+    /// player who switches launchers is never revoked, at the price that a copier naming an older launcher in its User-Agent is not either. Change it only with the release that ships the key: too low revokes a player who goes back from the key's launcher to one at or above this number that has no key; too high only leaves the first key launchers outside rule E.</summary>
     public static readonly Version FirstLauncher = new(0, 68, 0);
 
     /// <summary>What a request of a bound session carries: <see cref="Proof.None"/> only without `hr_bound` from a launcher at least <see cref="FirstLauncher"/> or from no launcher at all (curl, a script).</summary>
