@@ -84,6 +84,42 @@ public sealed class GalleryTabTests : UiPageContext
     }
 
     [Fact]
+    public void APictureShowsOnlyTheTimeAndPositionTheServerSent()
+    {
+        Profile();
+        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true));
+
+        var tiles = cut.FindAll("ul.grid > li");
+        Assert.Equal(["2026-12-01 14:03", T("Prof.GalleryPosition", 1238, 5678)], tiles[4].QuerySelectorAll("small.by").Select(s => s.TextContent));
+        Assert.Equal(["2026-12-01 14:03"], tiles[0].QuerySelectorAll("small.by").Select(s => s.TextContent));  // no position stored
+        Assert.Empty(tiles[2].QuerySelectorAll("small.by"));
+    }
+
+    [Fact]
+    public void TheViewerLinksTheScoreSheetOfTheHarvestAPictureShows()
+    {
+        var viewer = Viewer("Hunter01", true, 4);
+
+        var link = viewer.Find(".extra a");
+        Assert.Equal("/profile/Hunter01/score/1107254527", link.GetAttribute("href"));
+        viewer.FindAll("button.nav.next")[0].Click();  // the next picture shows no harvest
+        Assert.Empty(viewer.FindAll(".extra a"));
+    }
+
+    [Fact]
+    public void TheSwitchOfThePhotoDetailsIsSavedAndOnlyOnTheOwnGallery()
+    {
+        Profile();
+        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true));
+        Assert.False(cut.Find(".share-details input").HasAttribute("checked"));
+
+        cut.Find(".share-details input").Change(true);
+
+        cut.WaitForAssertion(() => Assert.True(cut.Find(".share-details input").HasAttribute("checked")), Wait);
+        Assert.Empty(Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter02")).FindAll(".share-details"));
+    }
+
+    [Fact]
     public void ShareOpensTheShareDialogWithThePicturesLink()
     {
         Profile();

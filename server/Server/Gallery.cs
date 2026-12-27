@@ -116,7 +116,9 @@ public sealed partial class State
     List<(long Owner, JsonObject Row, double? Ts)> GalleryRows(long account, string? site = null, bool kills = false, long? viewer = null)
     {
         var others = viewer is { } seen && seen != account;
-        var rows = OwnRows(account, site, kills, others: others).Select(r => (Owner: account, r.Ts, r.Row)).ToList();
+        // a picture's time and map position (#2573) are for its owner, and for others only when he switched them on
+        bool Details(long owner) => (viewer ?? account) == owner || Store.PhotoDetailsShared(owner);
+        var rows = OwnRows(account, site, kills, Details(account), others: others).Select(r => (Owner: account, r.Ts, r.Row)).ToList();
         List<object[]> taken;
         using (var con = Con(account))
             taken = con.Rows("SELECT account_id, id FROM photos WHERE taker = $a AND file IS NOT NULL");
@@ -125,7 +127,7 @@ public sealed partial class State
             if (Store.Listed(owner.Key, null) is null)
                 continue;
             var handle = Store.HandleOf(owner.Key);
-            foreach (var row in OwnRows(owner.Key, site, kills, only: owner, others: others && viewer != owner.Key))  // only the shots taken: a row not shown costs no store call
+            foreach (var row in OwnRows(owner.Key, site, kills, Details(owner.Key), only: owner, others: others && viewer != owner.Key))  // only the shots taken: a row not shown costs no store call
             {
                 if (kills) row.Row["hunter"] = handle;
                 rows.Add((owner.Key, row.Ts, row.Row));
@@ -138,13 +140,19 @@ public sealed partial class State
     /// `animal` is the species of the kill the photo shows (its `kill_id`, a trophy shot another member took of the kill, else the kill <see cref="ShotKillSql"/> picks; "" without one), `label` that kill's score ("" without one); an imported picture
     /// (an operator put a kept trophy shot here with no kill, <see cref="AttachShot"/>) has no kill: its `animal`, `reserve` and local `date` are as saved, its `label` is "" (the number in its file's name is not its score; the saved `label` is never sent), and the row says `imported` (true); `thumbnail` is the
     /// picture's own link: the game's thumbnail costs a store call, so only <see cref="GalleryListReply"/> looks for it, and for its page's rows alone;
-    /// with `kills`, `kill` is the id of the kill whose score sheet page the website has (<see cref="PublicSheet"/>), else null. The links are on the game's host, or on `site` (the website's) when given. `only` keeps the rows with these photo ids. ponytail: the whole gallery is read; page it in SQL if galleries grow past a few hundred photos.</summary>
-    List<(double? Ts, JsonObject Row)> OwnRows(long account, string? site, bool kills, IEnumerable<long>? only = null, bool others = false)
+    /// with `kills`, `kill` is the id of the kill whose score sheet page the website has (<see cref="PublicSheet"/>), else null. The links are on the game's host, or on `site` (the website's) when given. `only` keeps the rows with these photo ids.
+    /// Without `details` no row says when or where its picture was taken. With it and `kills`, `taken` (Unix seconds) is on a picture taken here whose upload request is stored (no other `ts` is a time: <see cref="FillPhotoTimes"/>),
+    /// and `x`, `y` (the map position, the kill's harvest `player_x` and `player_z`) on one whose kill has them; neither is ever guessed. ponytail: the whole gallery is read; page it in SQL if galleries grow past a few hundred photos.</summary>
+    List<(double? Ts, JsonObject Row)> OwnRows(long account, string? site, bool kills, bool details, IEnumerable<long>? only = null, bool others = false)
     {
         var pages = new Lazy<HashSet<string>>(() => SavedPages(account));  // listed only for a restored picture whose kill is not here
         using var con = Con(account);
         var withheld = others && Withholds(con) ? $" AND NOT (h.kill_id IS NOT NULL AND {Withheld})" : "";
-        return [.. con.Rows("SELECT p.id, p.photo_type, p.file, k.species, json_extract(h.body, '$.score'), p.saved, k.kill_id, p.ts FROM photos p"
+        var stored = details && kills
+            ? ", p.saved IS NULL AND EXISTS (SELECT 1 FROM events e WHERE e.account_id = COALESCE(p.taker, $a) AND e.event = 4 AND e.ts = p.ts AND json_extract(e.body, '$.hash') IS p.hash),"
+              + " json_extract(k.harvest, '$.player_x'), json_extract(k.harvest, '$.player_z')"
+            : ", 0, NULL, NULL";
+        return [.. con.Rows($"SELECT p.id, p.photo_type, p.file, k.species, json_extract(h.body, '$.score'), p.saved, k.kill_id, p.ts{stored} FROM photos p"
                             + " LEFT JOIN kills k ON k.account_id = $a AND k.kill_id = " + ShotKillSql
                             + " LEFT JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id"
                             + $" WHERE p.account_id = $a AND p.file IS NOT NULL AND (p.photo_type IN ({GalleryTypes}) OR p.saved IS NOT NULL){(only is null ? "" : $" AND p.id IN ({string.Join(',', only)})")}{withheld} ORDER BY p.ts DESC, p.id DESC")
@@ -166,8 +174,12 @@ public sealed partial class State
                     row["label"] = "";
                     if (Py.IsStr(saved?["species"]) && ShotSpeciesName((string)saved!["species"]!) is { } english) row["animal"] = english;  // the species' name the pages translate; else the uploader's text as stored
                     row["reserve"] = C(saved?["reserve"]) ?? "";
-                    row["date"] = C(saved?["date"]) ?? "";
+                    if (details) row["date"] = C(saved?["date"]) ?? "";
                 }
+                if (r[8] is 1L)
+                    row["taken"] = (long)(double)r[7];
+                if (r[9] is long or double && r[10] is long or double)
+                    (row["x"], row["y"]) = (Py.FromSql(r[9]), Py.FromSql(r[10]));
                 if (kills)
                     row["kill"] = r[6] is not DBNull ? (long?)(long)r[6] : long.TryParse((string?)saved?["kill_id"], out var kill) && pages.Value.Contains(SavedPageName(kill)) ? kill : (long?)null;
                 return (r[7] is double ts ? ts : (double?)null, row);
@@ -208,6 +220,7 @@ public sealed partial class State
 
     /// <summary>What a profile page's gallery tab shows of an account to `viewer`: one page of its gallery, `{page, pages, total, rows: [{id, type, url, thumbnail, label, animal, kill, hunter, share}]}`; `url` and `thumbnail` are both
     /// the picture's link (<see cref="DisplayLink"/>): the original under its opaque name, which anyone who has it opens (#1573). `hunter` (a trophy shot of another member's kill only) is that member's handle. `share` (the owner's rows only) is the same link, for the Share window,
+    /// `detailsShared` (the owner's rows only) whether others see his pictures' `taken`, `x`, `y` and `date` (<see cref="OwnRows"/>),
     /// and `cardShare` (an owner's row with a kill only) the link of the picture with the owner's harvest card on it (<see cref="CardLink"/>, #1962), its texts in `lang` (<see cref="CardLanguage"/>).</summary>
     public JsonObject PublicGallery(long account, int page, string site, long viewer, string? lang = null)
     {
@@ -217,6 +230,7 @@ public sealed partial class State
         var rows = all.Skip((page - 1) * GalleryPageSize).Take(GalleryPageSize).ToList();
         string? cardLang = null, cardKey = null;  // made for the first row that has a card
         var sheets = new Dictionary<long, HashSet<long>>();  // by owner: the kills of the page's rows that have a score sheet
+        bool? shared = null;  // read for the first row of the viewer's own
         foreach (var (owner, r, _) in rows)  // the game's square crop is not the tile: the page scales the picture, as for a restored one
         {
             var file = Path.GetFileName((string)r["url"]!);
@@ -225,6 +239,7 @@ public sealed partial class State
             r["thumbnail"] = link;
             if (viewer != owner) continue;
             r["share"] = link;
+            r["detailsShared"] = shared ??= Store.PhotoDetailsShared(owner);
             if (HasCards(owner) && r["kill"] is JsonValue kill && (sheets.TryGetValue(owner, out var have) ? have : sheets[owner] = KillsWithSheet(owner, rows.Where(x => x.Owner == owner && x.Row["kill"] is JsonValue).Select(x => (long)x.Row["kill"]!))).Contains((long)kill))
                 r["cardShare"] = CardLink(owner, (long)r["id"]!, file, site, cardLang ??= CardLanguage(lang), cardKey ??= CardKey(CardInputsOf(owner), cardLang));
         }

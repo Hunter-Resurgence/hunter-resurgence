@@ -12,6 +12,7 @@
         <button type="button" class="nav next" aria-label="@L["Pager.Next"]" @onclick="Next"><Icon Name="chevron-right" /></button>
     }
     <p>@(Titles.Count > 0 ? Titles[Index] : Title)</p>
+    @if (Index < Extras.Count) { <p class="extra">@Extras[Index]</p> }
     @* a trophy shot of a kill: the harvest card, on or off over the picture, its download and its editor (#1961) *@
     @if (HasBar) { <ShotCard Hunter="@(HasCard ? Kills[Index].Hunter : "")" Kill="@(HasCard ? Kills[Index].Kill : 0)" Url="@Urls[Index]" Share="Share" OnEdit="e => editing = e" /> }
 </div>
@@ -41,6 +42,8 @@
 
     bool editing;
     // a picture with an address takes the room the window gives it, in its own shape (#1993); a video keeps its 900:506 frame
+    /// <summary>What stands under each picture of a row below its caption (a gallery page: the score sheet link, time and map position).</summary>
+    [Parameter] public IReadOnlyList<RenderFragment> Extras { get; set; } = [];
     bool IsPicture => Index < Urls.Count;
     bool HasCard => IsPicture && Index < Kills.Count && Kills[Index].Kill > 0;
     Func<Task>? Share => IsPicture && Index < Shares.Count ? Shares[Index] : null;

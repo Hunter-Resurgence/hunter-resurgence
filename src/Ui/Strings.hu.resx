@@ -1243,6 +1243,9 @@
   <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Kérjük, ne zárd be az ablakot</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Biztosan törölni szeretnéd ezt a képet? A művelet nem vonható vissza!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Elejtette: {0}</value></data>
+  <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Pontozólap</value></data>
+  <data name="Prof.GalleryPosition" xml:space="preserve"><value>Térképi pozíció: {0}, {1}</value></data>
+  <data name="Prof.GalleryShareDetails" xml:space="preserve"><value>Fotóim idejének és térképi helyének megmutatása másoknak</value></data>
   <data name="Prof.DogLvl" xml:space="preserve"><value>Szint:</value></data>
   <data name="Prof.DogSkills" xml:space="preserve"><value>Készségek</value></data>
   <data name="Prof.DogNoSkills" xml:space="preserve"><value>Ez a kutya még nem oldott fel egyetlen készséget sem.</value></data>
@@ -1677,6 +1680,7 @@
   <data name="Data.Stored.Title" xml:space="preserve"><value>Mi van tárolva</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>A Steam-azonosítód, a vadászneved, a játékadataid (vadászatok, pontok, üzenetek, barátok), a képeid, az általad küldött mentés-zipek és hibajelentések, valamint a Discord-azonosítód, ha összekapcsolod. Továbbá kapcsolati adatok: az IP-címed, az országod, és a böngésző vagy számítógép, amellyel bejelentkezel.</value></data>
   <data name="Data.Stored.Others" xml:space="preserve"><value>A többi bejelentkezett vadász látja a nevedet, a vadászataidat, a pontjaidat és a képeidet. Az avatarodat és a linkkel megosztott képeidet bárki megnyithatja. A különleges trófeák megjelennek a Discord-szerverünkön; ezt a zsákmánykártyád beállításaiban kapcsolhatod ki. Többjátékos vadászatban a játékosok játékai láthatják egymás IP-címét.</value></data>
+  <data name="Data.Stored.Photos" xml:space="preserve"><value>Mások csak akkor látják egy galériabeli fotó idejét és térképi helyét, ha ezt a galériádban bekapcsolod. Egy elejtés pontozólapja az időpontot és a lövés helyét mindenképpen megmutatja.</value></data>
   <data name="Data.Stored.Report" xml:space="preserve"><value>A hibajelentés naplókat és a számítógéped adatait tartalmazza. Összeomlás után a játék memóriájának egy részét is tartalmazhatja, amelyben személyes adatok lehetnek, például a bejelentkezésed. Az automatikus jelentéseket a launcherben kapcsolhatod ki. A játék a saját összeomlási jelentéseit is elküldi nekünk. Az automatikus jelentések kapcsolója ezeket nem állítja le. A jelentéseket 30 nap után töröljük; amíg egy fiók ki van tiltva vagy megfigyelés alatt áll, tovább őrizzük őket.</value></data>
   <data name="Data.Stored.Archive" xml:space="preserve"><value>Az eredeti játék nyilvános profiljainak archívumát is megőrizzük, hogy a játékosok igényelhessék a régi profiljukat.</value></data>
   <data name="Data.Stored.Cookies" xml:space="preserve"><value>A sütik tartanak bejelentkezve, és megjegyzik a beállításaidat. Nyomkövetésre egyet sem használunk.</value></data>
