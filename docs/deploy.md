@@ -572,13 +572,26 @@ A command says the database is behind: with the server **stopped**, `docker comp
 
 #### With the server stopped
 
-`--apply` of `missions-rollback`, `missions-backfill`, `mp-harvests`, `ethics`, `ammo-fit`, `empty-ammo`, `used-up-stacks`, `empty-hunts`, `restore-repair`, `backfill-bundle-shares`, `event-prizes`, `competition-prizes`, `mission-rewards`, `body-fix`, `faces`, `backfill-rewards`, `backfill-lodges`, `weapon-skills`, `restore-stats`, `restore-skills` (after `restore-stats`) and `renumber-lodge` (nobody in a lodge). Order: dry run, read it, [backup](#backups), announce, then:
+`--apply` of `missions-rollback`, `missions-backfill`, `mp-harvests`, `ethics`, `ammo-fit`, `empty-ammo`, `used-up-stacks`, `empty-hunts`, `restore-repair`, `backfill-bundle-shares`, `event-prizes`, `competition-prizes`, `mission-rewards`, `body-fix`, `faces`, `backfill-rewards`, `backfill-lodges`, `weapon-skills`, `restore-stats`, `restore-skills` (after `restore-stats`) and `renumber-lodge` (nobody in a lodge). For `missions-backfill` and `ethics` with one `--account`, see [below](#one-account-beside-the-running-server). Order: dry run, read it, [backup](#backups), announce, then:
 
 ```
 docker compose stop server && docker compose run --rm --no-deps server admin <command> --apply; docker compose start server
 ```
 
 The server is started again even when the command fails. A dry run afterwards lists nothing. Commands that take `--undo <new file>` need it: keep the file in `/data`.
+
+#### One account, beside the running server
+
+`admin missions-backfill --account <id> --apply` and `admin ethics --account <id> --apply` also run beside the server, and hunts go on, when all of these hold:
+
+- the command runs in the running server's container (`docker compose exec`, not `run`);
+- `settings.json`, `mission_rules.json` and `catalogue.json` have not changed since that container started;
+- the start passes are over: the log's last `start passes:` line says `missions checked` or `skipped`;
+- one command runs at a time.
+
+Order: dry run, read it, [backup](#backups), then `--apply`. While the command holds the database's write lock, other writes wait, never longer than the command runs; a request that waits about 30 s fails. A hold over 500 ms prints `write lock held N ms`: if N is over 5000, run the remaining commands with the server stopped.
+
+After `ethics`, the site-wide hunting statistics of past days keep the old gm$ until the next restart.
 
 **After an event:** `admin event-prizes` and `admin competition-prizes` (dry run, then `--apply` as above). Each refuses before its end; unlock an account locked for a dispute first, or it gets nothing.
 
