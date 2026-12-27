@@ -54,7 +54,7 @@ impl CollectablePick {
             (758450, "C7 86 74 06 00 00 00 00 00 00"),
             // that record
             (758556, "8D 96 78 06 00 00 89 96 74 06 00 00"),
-            // the game's own look whether this player has already collected a track (a click on such a track takes nothing)
+            // the game's own look whether this player has already collected a track (a click on such a track only shows its page again, or for another animal asks about the new trail; with a collectable in reach that click takes the collectable first)
             (
                 758784,
                 "56 8B F0 85 F6 75 04 32 C0 5E C3 8B 46 3C 83 78 20 04 75 26 8B 81 24 07 00 00 8B 89 28 07 00 00 8B 76 38 3B C1 74 E0 39 30 74 0B 83 C0 04 3B C1 75 F5 32 C0 5E C3 B0 01 5E C3 8B 91 9C 07 00 00 8B 81 98 07 00 00 3B C2 74 11 8B 76 0C 8D 49 00 39 30 74 07 83 C0 04 3B C2 75 F5 33 C9 3B C2 0F 95 C0 5E C3",
