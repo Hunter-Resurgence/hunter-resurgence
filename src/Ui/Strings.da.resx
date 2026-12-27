@@ -1686,7 +1686,7 @@
   <data name="Terms.Title" xml:space="preserve"><value>Brugsvilkår</value></data>
   <data name="Terms.Intro" xml:space="preserve"><value>Hunter Resurgence er et gratis, uofficielt fanprojekt. Det er ikke tilknyttet spillets udgiver.</value></data>
   <data name="Terms.AsIs" xml:space="preserve"><value>Tjenesten leveres, som den er, uden garanti for, at den virker, forbliver tilgængelig eller beholder dine data.</value></data>
-  <data name="Terms.Change" xml:space="preserve"><value>Tjenesten, dens konti og disse vilkår kan til enhver tid ændres eller ophøre. Vi meddeler ændringer af disse vilkår i nyhederne.</value></data>
+  <data name="Terms.Change" xml:space="preserve"><value>Tjenesten, dens konti og disse vilkår kan til enhver tid ændres eller ophøre. Datoen på denne side viser, hvornår de sidst blev ændret.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Adfærdsregler</value></data>
   <data name="Terms.Conduct.Text" xml:space="preserve"><value>Du må ikke chikanere eller fornærme andre jægere, bruge en anden persons konto eller lade andre bruge din (det gælder også deling af dit login, dine cookies eller tokens), gøre krav på en arkiveret profil eller uploade en backup, der ikke er din, og du må ikke angribe eller overbelaste tjenesten.</value></data>
   <data name="Terms.Cheats" xml:space="preserve"><value>Du må ikke bruge snydekoder, hukommelsesredigering eller ændrede spilfiler. De ændringer, vores egen launcher foretager, er tilladt.</value></data>
