@@ -706,7 +706,7 @@ A player's own placed tent is a start like a lodge, and the host's tent is one f
 
 ## Range session
 
-With `range_session` on (off by default), `POST /auth/launch` takes a form with `range` and starts the game beside a lodge's shooting range (`range` in the [facts file](#the-facts-file): the lodge's catalogue location, the start in metres and the direction per mille). `GET /catalog/reserves` then carries `range: {reserve}`. While it is off the form is refused (400) and the catalogue says nothing of it. Offline servers have none.
+With `range_session` on (off by default), `POST /auth/launch` takes a form with `range` and starts the game beside a lodge's shooting range (`range` in the [facts file](#the-facts-file): the lodge's catalogue location and the start in metres). `GET /catalog/reserves` then carries `range: {reserve}`. While it is off the form is refused (400) and the catalogue says nothing of it. Offline servers have none.
 
 The game gets an ordinary hunt (`mode` 0) with:
 

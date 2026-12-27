@@ -62,9 +62,9 @@ public sealed partial class State
         expedition["expedition_id"] = 0;  // as a tutorial: the game uses it for its telemetry only
         expedition["mode"] = 0;
         expedition["lodge"] = location;
-        foreach (var key in (string[])["x", "y", "z", "dir_x", "dir_z"])
+        foreach (var key in (string[])["x", "y", "z"])
             expedition[key] = C(range[key]);
-        (expedition["dir_y"], expedition["start_time"], expedition["weather"], expedition["end_time"], expedition["disruptive"]) = (0, 720, 0.1, 0, 0);
+        (expedition["start_time"], expedition["weather"], expedition["end_time"], expedition["disruptive"]) = (720, 0.1, 0, 0);
 
         PlayerReply(reply, account, inventory, expedition);
         DropAddonRows(reply, []);
