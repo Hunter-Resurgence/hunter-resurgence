@@ -1560,6 +1560,7 @@
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Guia do jogador: cada passo e soluções para problemas comuns</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Transferir o launcher</value></data>
   <data name="Download.Newest" xml:space="preserve"><value>O launcher não consegue atualizar-se sozinho? Feche-o e {0}instale a versão mais recente por cima{1}.</value></data>
+  <data name="Download.Full" xml:space="preserve"><value>O instalador não consegue transferir o launcher? {0}Transfira antes o instalador completo{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Passo {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Não há nada para configurar: o launcher liga o jogo ao servidor da comunidade sozinho. Oferece-se para assumir o botão Jogar do Steam, no máximo uma vez por dia, até aceitar ou marcar «Não perguntar novamente»: escolha «Fechar o Steam e definir» (o Steam volta a abrir sozinho). Os ficheiros do jogo nunca são alterados.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Carregue em «Iniciar sessão com o Steam» no launcher e inicie sessão no navegador que abrir, com a conta Steam com que joga. Escolha uma reserva e um ponto de partida e carregue em Iniciar jogo. Da primeira vez, a Firewall do Windows pergunta sobre o jogo: escolha Permitir. Mantenha o launcher aberto enquanto joga.</value></data>

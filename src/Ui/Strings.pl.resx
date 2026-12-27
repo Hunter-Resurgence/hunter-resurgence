@@ -1560,6 +1560,7 @@
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Poradnik gracza: każdy krok i rozwiązania częstych problemów</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Pobierz launcher</value></data>
   <data name="Download.Newest" xml:space="preserve"><value>Launcher nie może sam się zaktualizować? Zamknij go i {0}zainstaluj najnowszą wersję, nadpisując go{1}.</value></data>
+  <data name="Download.Full" xml:space="preserve"><value>Instalator nie może pobrać launchera? {0}Pobierz pełny instalator{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Krok {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Nic nie trzeba konfigurować: launcher sam łączy grę z serwerem społeczności. Proponuje przejęcie przycisku Graj w Steamie, najwyżej raz dziennie, dopóki nie zaakceptujesz lub nie zaznaczysz „Nie pytaj ponownie”: wybierz „Zamknij Steam i ustaw” (Steam sam uruchomi się ponownie). Pliki gry nigdy nie są zmieniane.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Naciśnij „Zaloguj się przez Steam” w launcherze i zaloguj się w otwartej przeglądarce na konto Steam, na którym grasz. Wybierz rezerwat i punkt startowy, a potem naciśnij Start gry. Za pierwszym razem Zapora systemu Windows zapyta o grę: wybierz Zezwalaj. Nie zamykaj launchera podczas gry.</value></data>

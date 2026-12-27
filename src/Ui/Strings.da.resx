@@ -1560,6 +1560,7 @@
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Spillerguide: hvert trin og løsninger på almindelige problemer</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Download launcheren</value></data>
   <data name="Download.Newest" xml:space="preserve"><value>Kan launcheren ikke opdatere sig selv? Luk den, og {0}installer den nyeste version oven på den{1}.</value></data>
+  <data name="Download.Full" xml:space="preserve"><value>Kan installationsprogrammet ikke hente launcheren? {0}Download det fulde installationsprogram{1} i stedet.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Trin {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Der skal ikke indstilles noget: launcheren forbinder selv spillet til fællesskabsserveren. Den tilbyder at overtage Spil-knappen i Steam, højst én gang om dagen, til du accepterer eller sætter kryds ved »Spørg ikke igen«: vælg »Luk Steam og indstil« (Steam starter selv igen). Spillets filer ændres aldrig.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Tryk på »Log ind med Steam« i launcheren, og log ind i den browser, der åbner, med den Steam-konto du spiller med. Vælg et reservat og et startpunkt, og tryk på Start spillet. Første gang spørger Windows Firewall om spillet: vælg Tillad. Hold launcheren åben, mens du spiller.</value></data>

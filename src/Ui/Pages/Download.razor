@@ -14,9 +14,9 @@
         <p class="plain">@L["Backup.SmartScreen"]</p>
         @if (Source is not null)
         {
-            <a href="@Setup(Brand.SetupRelease is { } tag ? "download/" + tag : "latest/download")" class="btn btn-primary btn-large get">@L["Download.Click"] <Icon Name="download" /></a>
-            @* a pinned Setup installs an older launcher: one that cannot update itself needs the newest *@
-            @if (Brand.SetupRelease is not null) { <p class="newest">@L.Html("Download.Newest", "<a href=\"" + System.Net.WebUtility.HtmlEncode(Setup("latest/download")) + "\">", "</a>")</p> }
+            <a href="@(Brand.SetupRelease is { } tag ? File("download/" + tag, Brand.SmallInstaller ? "HunterResurgence-Installer.exe" : Setup) : File("latest/download", Setup))" class="btn btn-primary btn-large get">@L["Download.Click"] <Icon Name="download" /></a>
+            @* the newest Setup itself: for a launcher that cannot update itself (a pinned Setup installs an older one), or where the small installer fails *@
+            @if (Brand.SetupRelease is not null) { <p class="newest">@L.Html(Brand.SmallInstaller ? "Download.Full" : "Download.Newest", "<a href=\"" + System.Net.WebUtility.HtmlEncode(File("latest/download", Setup)) + "\">", "</a>")</p> }
         }
     </section>
     <section class="box panel"><h3>@L["Download.Step", 2]</h3><p class="plain">@L["Download.Step2.Text"]</p></section>
@@ -37,5 +37,7 @@
     // the project's repository (LINK_SOURCE, set by every deploy): its latest release has the launcher (the release SETUP_RELEASE names, when set: docs/deploy.md#the-pinned-setup), docs/guide.md the player guide
     string? Source => Brand.Link("source");
 
-    string Setup(string release) => Source + "/releases/" + release + "/HunterResurgence-win-Setup.exe";
+    const string Setup = "HunterResurgence-win-Setup.exe";
+
+    string File(string release, string name) => Source + "/releases/" + release + "/" + name;
 }
