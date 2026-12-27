@@ -23,7 +23,7 @@ public static class ServerCatalogApi
 }
 
 /// <summary>What the launcher starts a hunt from: <c>POST</c> with the cookie and <c>X-Requested-With</c> to <see cref="Launch"/> a form of <c>reserve</c> and <c>lodge</c> (a <see cref="ServerStart"/> id)
-/// or <c>tent</c> (the id of a tent of <see cref="ServerAccountApi.Placed"/>), <c>time</c> (minutes) and <c>loadout</c> (an id, 0 for the last equipment), or of <c>tutorial</c>: 200 <see cref="ServerLaunch"/>, 400 for a refused start, 401 when signed out.
+/// or <c>tent</c> (the id of a tent of <see cref="ServerAccountApi.Placed"/>), <c>time</c> (minutes) and <c>loadout</c> (an id, 0 for the last equipment), or of <c>tutorial</c>, or <c>range=1</c> alone for a range session (400 <see cref="ServerRefusal"/> with <c>hunt_running</c> or <c>the shooting range is not offered</c>): 200 <see cref="ServerLaunch"/>, 400 for a refused start, 401 when signed out.
 /// A multiplayer hunt adds <c>mp=host</c> with <c>name</c>, <c>description</c>, <c>language</c> (one of the launcher's interface language codes), <c>public_game</c> (1 anyone, 0 friends only), <c>free_players</c> (1), <c>hs_min</c> and <c>hs_max</c> (only when the Hunter Score is limited),
 /// <c>password</c> (only when set) and <c>max_players</c>; or <c>mp=join</c> with <c>network_id</c> (<see cref="ServerGame.Id"/>), <c>lodge</c> or <c>tent</c>, <c>loadout</c>, <c>species_content</c> (1 only when this PC's content folder holds an archive the game would find, which the launcher mounts with the species fixes where they apply; it cannot know before the start that they do: <c>/auth/species_content</c> says so after it; with it, <c>content_version</c> and <c>addons</c> as there) and <c>password</c> (only when set; no reserve, no time: the game has them).
 /// A refused join is 400 <see cref="ServerRefusal"/> with <c>password</c>, <c>full</c>, <c>not_allowed</c>, <c>host_not_ready</c>, <c>host_network</c> or <c>banned</c>.</summary>
@@ -73,7 +73,11 @@ public sealed record ServerGamePlayer(string? Handle, long Hunterscore, string? 
 public sealed record ServerGameReserve(long Id);
 
 /// <summary>The JSON of <see cref="ServerCatalogApi.Reserves"/>.</summary>
-public sealed record ServerLaunchCatalogue(ServerReserve[] Reserves, ServerTutorial[] Tutorials);
+/// <param name="Range">Only while the server offers a range session (docs/server.md#range-session); null otherwise and from a server that does not know it.</param>
+public sealed record ServerLaunchCatalogue(ServerReserve[] Reserves, ServerTutorial[] Tutorials, ServerRange? Range = null);
+
+/// <param name="Reserve">The reserve of the shooting range.</param>
+public sealed record ServerRange(int Reserve);
 
 public sealed record ServerReserve(int Id, string Name, ServerStart[] Starts);
 

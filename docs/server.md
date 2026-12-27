@@ -331,7 +331,9 @@ A wrong list stops the start; on a reload, a list of the wrong form refuses the 
 
 1. `admin competition-prizes` (a dry run) lists the winners and every kill behind their value.
 2. Take a wrong one off with `admin competition-void <competition id> <account> [--kill <kill id>] [reason]`, then repeat the dry run.
-3. Stop the server, run `backup`, then `admin competition-prizes --apply`. Each place is paid once.
+3. Stop the server, run `backup`, then `admin competition-prizes --apply`. Each competition is paid once, all winners together: if one has no wallet, nobody of that competition is paid yet.
+
+Equal results share the place and a tie uses one place (1, 1, 2, 2, 3); each hunter of a shared place gets that place's full prize. A competition with any recorded payment counts as paid: the command names each prize place without one and pays nobody more, so what is still owed there is given by hand.
 
 **Pay before removing an ended competition from `settings.json`:** removing it deletes its board, and with it who won. `admin competition-check <db file>` (give it a copy of `state.db`) checks the stored boards against a recount. The game gets a notice for a counted kill, but its own competition list is left empty, because a non-empty one stops vehicles from spawning.
 
@@ -536,7 +538,8 @@ Signed-in players also see the figures per UTC day, the last week against the we
 - **`id`**: a whole number you pick, 1 or more, unique in the list; links to a change use it, so keep it when you edit an entry.
 - **`at`**: an ISO time, no zone means UTC; a date alone is 00:00. With a time other than 00:00 the 7 days after the change start on the next day, and the day itself counts on neither side. A marker shows once its time has come.
 - **`kind`**: `payout` (a species' reward, the base rewards, a new reward source), `behaviour`, `missions`, `store` or `other`.
-- **`title`**: 1 to 200 characters, shown to players as written (English).
+- **`title`**: 1 to 200 characters, in English.
+- **`titles`** (optional): the title in other languages, by language code: `"titles": {"de": "Hirsche zahlen mehr"}`. A player whose language is missing sees `title`.
 - **`species`, `reserve`** (optional): ids of the server's catalogue. A marker for one species or reserve is left out when a player looks at another one.
 - **`issue`** (optional): the number of the issue about the change.
 

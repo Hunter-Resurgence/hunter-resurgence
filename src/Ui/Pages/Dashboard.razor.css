@@ -42,6 +42,11 @@ li:hover::after { background: var(--tint-2); }
 .quick-join { flex: none; width: 90px; padding: 5px 0; text-align: center; }
 .wide { grid-column: 1 / -1; }
 .wide .view-all { position: absolute; right: 0; top: 45px; width: clamp(200px, 30%, 288px); box-sizing: border-box; text-align: center; }
+/* the shooting range: the text beside its button, the button below it where the block is too narrow for both */
+.range { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 20px; }
+.range div { flex: 1 1 360px; min-width: 0; }
+.range p { margin: 0 0 4px; }
+.range .btn { flex: 0 1 clamp(200px, 30%, 288px); }
 .servers .empty { padding-top: 50px; text-align: center; }
 .servers .empty h4 { margin: 0 0 6px; }
 .servers .empty p { margin: 0 0 14px; color: var(--fg-muted); }

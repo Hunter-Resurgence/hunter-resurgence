@@ -285,7 +285,7 @@ public sealed partial class State
 
     /// <summary>One row per UTC day of the query's range, never before `playtime_since` and never after today, oldest first, with the markers of that range. A day with fewer than <see cref="HuntingMinPlayers"/> hunters
     /// (under the query's reserve and species) is hidden; <paramref name="operatorView"/>: no floor.</summary>
-    public StatsDaily HuntingDays(StatsQuery query, bool operatorView = false)
+    public StatsDaily HuntingDays(StatsQuery query, bool operatorView = false, string? lang = null)
     {
         var kept = KeptSeries();
         var since = UtcDayOf(kept.Since);
@@ -300,18 +300,18 @@ public sealed partial class State
             if (kept.Days.TryGetValue(day, out var facts)) Tally(facts, (s, r) => s == species && r == reserve ? group : null);
             days.Add(DayRow(DateOf(day), day == kept.Today, group, min));
         }
-        return new(DateOf(from), DateOf(to), DateOf(since), days, StatsMarkersIn(from, to, query.Reserve, query.Species));
+        return new(DateOf(from), DateOf(to), DateOf(since), days, StatsMarkersIn(from, to, query.Reserve, query.Species, MissionTexts.Code(lang)));
     }
 
     /// <summary>The markers of the days <paramref name="from"/> to <paramref name="to"/>, up to now: the operator's (the settings' `stats_markers`; with a filter, those for everyone or for that species or reserve),
     /// every harvest bonus period and event (`events_log`) and every store sale of the settings that overlaps them.</summary>
-    List<StatsMarker> StatsMarkersIn(long from, long to, long? reserve, long? species)
+    List<StatsMarker> StatsMarkersIn(long from, long to, long? reserve, long? species, string? language)
     {
         long start = from * DaySeconds, end = Math.Min((to + 1) * DaySeconds, (long)Clock() + 1);
         if (end <= start) return [];
         static DateTimeOffset At(long unix) => DateTimeOffset.FromUnixTimeSeconds(unix);
         var markers = new List<StatsMarker>(statsMarkers.Where(m => m.At >= start && m.At < end && (species is null || m.Species is null || m.Species == species) && (reserve is null || m.Reserve is null || m.Reserve == reserve))
-            .Select(m => new StatsMarker(At(m.At), null, m.Kind, m.Title, null, m.Species, m.Reserve, m.Issue, m.Id)));
+            .Select(m => new StatsMarker(At(m.At), null, m.Kind, m.TitleIn(language), null, m.Species, m.Reserve, m.Issue, m.Id)));
         using (var con = Store.Open())
         {
             // a mission reward bonus is no marker: the figures count no mission reward, and the bonus band would draw it as what harvests paid
@@ -320,7 +320,8 @@ public sealed partial class State
         }
         markers.AddRange(sales.Sales.SelectMany(sale => sale.Runs(EventWindows).Where(run => run.Start < end && run.End > start)
             .Select(run => new StatsMarker(At(run.Start), At(run.End), "sale", sale.Name))));
-        return [.. markers.OrderBy(m => m.At).ThenBy(m => m.Title, StringComparer.Ordinal)];
+        // the page numbers them in this order: the id before the title, which differs per language
+        return [.. markers.OrderBy(m => m.At).ThenBy(m => m.Id).ThenBy(m => m.Title, StringComparer.Ordinal)];
     }
 
     /// <summary>Base gm$ per hour of the last <see cref="WeekDays"/> full days against the <see cref="WeekDays"/> before, for the server, each reserve and each species, with a line of the last <see cref="LineDays"/> full days;

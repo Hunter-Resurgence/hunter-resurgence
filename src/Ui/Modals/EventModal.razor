@@ -718,7 +718,7 @@
                                 </td>
                                 <td class="third">
                                     <span class="narrow cl">@L["Events.ColThird"]</span>
-                                    <span class="v">@(c.Top.FirstOrDefault(t => t.Rank == 3)?.Value ?? "—")</span>
+                                    <span class="v">@(c.Podium ?? c.Top.FirstOrDefault(t => t.Rank == 3)?.Value ?? "—")</span>
                                 </td>
                                 @if (prized) { <td class="prize gold">@Prizes(c, onlyEm)@if (onlyEm && c.Prizes is { Count: > 0 }) { <span class="narrow"> em$</span> }</td> }
                                 <td class="ends">@ends</td>

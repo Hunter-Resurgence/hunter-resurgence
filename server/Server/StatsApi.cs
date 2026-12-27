@@ -79,10 +79,10 @@ public static class StatsApi
         stats.MapGet("/hunting/daily", (HttpContext ctx) => SignedIn(ctx, () =>
             {
                 var q = ctx.Request.Query;
-                return StatsQuery.Parse(q["from"], q["to"], q["reserve"], q["species"], out var problem) is { } query ? Ok(state.HuntingDays(query)) : Problem(400, "bad_request", problem);
+                return StatsQuery.Parse(q["from"], q["to"], q["reserve"], q["species"], out var problem) is { } query ? Ok(state.HuntingDays(query, lang: q["lang"])) : Problem(400, "bad_request", problem);
             }))
             .WithName("HuntingDailyStats").WithSummary("Hunting statistics per UTC day, with the markers of the changes to the rewards")
-            .WithDescription("`?from=&to=` (yyyy-MM-dd), `&reserve=&species=` (ids), all optional: `{from, to, since, days: [{day, hidden, partial, hours, hunters, hunts, harvests, basePerHour, paidPerHour, basePerHarvest, paidPerHarvest, "
+            .WithDescription("`?from=&to=` (yyyy-MM-dd), `&reserve=&species=` (ids), `&lang=` (the language of the operator's marker titles, English where one has none), all optional: `{from, to, since, days: [{day, hidden, partial, hours, hunters, hunts, harvests, basePerHour, paidPerHour, basePerHarvest, paidPerHarvest, "
                              + "medianBasePerHour, medianPaidPerHour, harvestsPerHour, base, paid}], markers: [{at, end, kind, title, multiplier, species, reserve, issue, id}]}`. One entry per day from `from` (default 29 days before `to`; never before `since`, the setting `playtime_since`) to `to` (default and at most today, `partial`). "
                              + $"A day with fewer than {State.HuntingMinPlayers} hunters (under the reserve and species asked for) is `hidden`, its figures null. The floor counts the day's hunters, so its harvest figures can come from fewer of them. `base` gm$ are without any bonus, `paid` as paid. A marker's `id` is that of an operator's marker (null for a bonus period or a sale). 401 `signed_out` without the session cookie, 400 `bad_request` for a value that cannot be read.")
             .Produces(200, contentType: "application/json").Produces(400, contentType: "application/json").Produces(401, contentType: "application/json");

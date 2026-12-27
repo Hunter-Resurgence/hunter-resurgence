@@ -108,7 +108,7 @@ public sealed partial class State
         var names = RecordedRewards(con).Where(l => l.Kind == "trophy").Select(l => l.Name).Concat(facts.DailyTrophies.Values.Select(t => t.Name))
             .Concat(facts.Special?.Steps.Values.Select(s => s.Trophy?.Name).OfType<string>() ?? []).ToHashSet();
         var events = con.Rows("SELECT event FROM event_prizes WHERE account_id = $a").Select(r => (string)r[0]).ToHashSet();
-        var places = con.Rows("SELECT competition, place FROM competition_prizes WHERE account_id = $a").Select(r => (Id: (long)r[0], Place: (int)(long)r[1])).ToList();
+        var places = con.Rows($"SELECT competition, place % {Competition.SharedPlaceStep} FROM competition_prizes WHERE account_id = $a").Select(r => (Id: (long)r[0], Place: (int)(long)r[1])).ToList();
         bool Won(JsonObject t) => names.Contains(Py.Str(t["name"]))
             || t["prize"] is { } prize && events.Contains(Py.Str(prize))
             || t["competition_id"] is JsonValue c && c.TryGetValue<long>(out var id)

@@ -276,6 +276,8 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Equipamento Inicial</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Último equipamento utilizado</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Algo correu mal ao criar a sessão do seu jogo. Recarregue a lista de servidores e tente juntar-se a outro jogo.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>Uma caçada sua, ou um jogo que está a alojar, ainda está a decorrer. Feche esse jogo e tente novamente. Se já estiver fechado, aguarde até 10 minutos.</value></data>
+  <data name="Launch.NoRange" xml:space="preserve"><value>O servidor não disponibiliza a carreira de tiro de momento.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>O jogo já está em execução.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Uma cópia do jogo ainda está em execução em segundo plano, sem janela, provavelmente após uma falha. Feche-a e inicie de novo.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>Está uma cópia do jogo em execução que este launcher não iniciou (outro launcher, a Steam, um atalho ou este launcher antes de ser reiniciado), ou outro launcher está a iniciar o jogo neste momento. Feche esse jogo manualmente ou aguarde um momento e inicie de novo.</value></data>
@@ -370,6 +372,9 @@
   <data name="Tut.Intro" xml:space="preserve"><value>Recomendamos que faça os tutoriais básicos antes de começar a sua primeira caçada a sério na primeira reserva. Nestes tutoriais vai conhecer o guarda residente dessa reserva. Ele vai explicar-lhe o essencial e ensinar-lhe o que precisa de saber para ter sucesso como caçador.</value></data>
   <data name="Tut.Start" xml:space="preserve"><value>Iniciar tutorial</value></data>
   <data name="Tut.Location" xml:space="preserve"><value>Local: {0}</value></data>
+  <data name="Range.Title" xml:space="preserve"><value>Carreira de tiro</value></data>
+  <data name="Range.Text" xml:space="preserve"><value>Experimente as armas, miras e munições da loja antes de comprar. São-lhe emprestadas nesta visita: suba para um tapete de tiro e abra o inventário para as escolher. Nada conta e nada se gasta. Para sair, feche o jogo.</value></data>
+  <data name="Range.Start" xml:space="preserve"><value>Ir para a carreira de tiro</value></data>
   <data name="GameSettings.Title" xml:space="preserve"><value>Definições do jogo</value></data>
   <data name="GameSettings.Initial" xml:space="preserve"><value>Configuração inicial</value></data>
   <data name="GameSettings.Save" xml:space="preserve"><value>Guardar</value></data>

@@ -220,6 +220,21 @@ public class ServerLeaderboardsServiceTests
         Assert.Equal("site.test", request.Headers.Host);
     }
 
+    [Fact]
+    public async Task TheDailyFiguresAreAskedForInTheReadersLanguage()
+    {
+        var fake = new Fake(_ => Json(HttpStatusCode.OK, """{"from":"2026-12-20","to":"2026-12-20","since":"2026-11-20","days":[],"markers":[]}"""));
+        var before = System.Globalization.CultureInfo.CurrentUICulture;
+        System.Globalization.CultureInfo.CurrentUICulture = new("pt-BR");
+        try
+        {
+            Assert.NotNull(await Make(fake).HuntingDailyAsync());
+            Assert.NotNull(await Make(fake).HuntingDailyAsync(species: 1));
+        }
+        finally { System.Globalization.CultureInfo.CurrentUICulture = before; }
+        Assert.Equal(["/stats/hunting/daily?lang=pt-BR", "/stats/hunting/daily?species=1&lang=pt-BR"], fake.Seen.Select(r => r.RequestUri!.PathAndQuery));
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.OK, "{}")]               // a reply without the lists
     [InlineData(HttpStatusCode.Unauthorized, "{}")]     // signed out: an answer, not an outage
