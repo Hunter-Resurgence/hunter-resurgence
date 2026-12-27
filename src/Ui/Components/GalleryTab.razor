@@ -42,7 +42,8 @@ else if (photos is not null)
     Page<Photo>? photos;
     bool done;
     int progress;
-    bool shared, saving;  // the switch of the pictures' time and map position: as stored, as read with the page; locked while it is saved
+    bool shared, saving, stored;  // the switch of the pictures' time and map position: as shown, locked while it is saved, and as the server last said
+    int reads;  // the number of the newest page read: an older one's late reply is dropped
 
     // the zone and formats the times are shown in, cascaded by the shell (as on the score sheet)
     [CascadingParameter(Name = "Zone")] TimeZoneInfo? Zone { get; set; }
@@ -65,8 +66,10 @@ else if (photos is not null)
             for (progress = 0; progress < 100; progress += 20) { StateHasChanged(); await Task.Delay(300); }
             done = true;
         }
-        else await Read(int.TryParse(Sub, out var n) ? n : 1);
+        else await Read(Wanted);
     }
+
+    int Wanted => int.TryParse(Sub, out var n) ? n : 1;  // the page the address asks for, which may still be on its way
 
     // the card's link names the card it was made for, and the lightbox can change the card after the page was read: the picture's links are read again when Share is pressed (the page's own if the read fails)
     async Task Share(Photo ph)
@@ -105,16 +108,21 @@ else if (photos is not null)
 
     async Task Read(int page)
     {
-        photos = await Service.GalleryAsync(Handle, page);
-        shared = photos.Rows.Any(p => p.DetailsShared is true);
+        var read = ++reads;
+        var got = await Service.GalleryAsync(Handle, page);
+        if (read != reads) return;
+        photos = got;
+        // a page with no picture of the player's own, or one that could not be read, says nothing of the switch
+        if (got.Rows.Any(p => p.DetailsShared is not null)) shared = stored = got.Rows.Any(p => p.DetailsShared is true);
     }
 
-    // a save that fails puts the switch back to what is stored
+    // a save that fails puts the switch back to what the server last said, which a page read meanwhile may have told anew
     async Task SaveShared()
     {
         saving = true;
-        if ((await Service.SetPhotoDetailsAsync(shared)).Ok) await Read(photos!.Number);
-        else { shared = !shared; Modal.Alert(L["Mis.Failed"]); }
+        var sent = shared;
+        if ((await Service.SetPhotoDetailsAsync(sent)).Ok) { shared = stored = sent; await Read(Wanted); }
+        else { shared = stored; Modal.Alert(L["Mis.Failed"]); }
         saving = false;
     }
 

@@ -152,6 +152,23 @@ public sealed class GalleryTabTests : UiPageContext
     }
 
     [Fact]
+    public void ASaveThatFailsAfterAPageWasReadShowsWhatThatReadSaid()
+    {
+        Profile();
+        var save = new TaskCompletionSource<Result>();
+        spy!.Replace[nameof(IProfileService.SetPhotoDetailsAsync)] = _ => save.Task;
+        spy.Replace[nameof(IProfileService.GalleryAsync)] = a => Task.FromResult(new Page<Photo>([new(8, "Test Deer", 0, "https://example.test/full8.jpg", "https://example.test/thumb8.jpg", DetailsShared: true)], (int)a[1]!, 2, 2));
+        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true));
+
+        cut.Find(".share-details input").Change(false);
+        cut.Render(p => p.Add(g => g.Sub, "2"));  // the page turned while the save is on its way: the server still says "on"
+        cut.InvokeAsync(() => save.SetResult(Result.Fail("Mis.Failed")));
+
+        cut.WaitForAssertion(() => Assert.False(cut.Find(".share-details input").HasAttribute("disabled")), Wait);
+        Assert.True(cut.Find(".share-details input").HasAttribute("checked"));
+    }
+
+    [Fact]
     public void ShareOpensTheShareDialogWithThePicturesLink()
     {
         Profile();
