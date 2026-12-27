@@ -41,14 +41,21 @@ public sealed partial class State
                 lines.Add($"{head}: no prizes");
                 continue;
             }
-            var board = CompetitionBoard(c);
-            lines.AddRange(HarvestChecksOf(c, head));
             using var con = Store.Open();
             con.Begin(apply);  // a dry run only reads: it never holds the write lock
+            // the board and what is paid are read in this transaction: a harvest, void or ban committed while --apply waited for the lock counts
+            var board = CompetitionBoard(con, c);
+            lines.AddRange(HarvestChecksOf(c, head));
             var paid = con.Rows($"SELECT place % {Competition.SharedPlaceStep}, place / {Competition.SharedPlaceStep}, account_id FROM competition_prizes WHERE competition = ? ORDER BY 1, 2", c.Id);
             if (paid.Count > 0)
             {
                 lines.AddRange(paid.Select(r => $"{head}: place {r[0]}{((long)r[1] > 0 ? " (shared)" : "")}: paid already ({((long)r[2] == 0 ? "nobody" : $"account {r[2]}")})"));
+                foreach (var p in c.Prizes.Where(p => !paid.Any(r => (long)r[0] == p.Place)))
+                {
+                    var on = board.FindAll(s => s.Place == p.Place);
+                    lines.Add(on.Count == 0 ? $"{head}: place {p.Place}: nobody"
+                        : $"{head}: place {p.Place}: no payment recorded, nobody is paid: a competition with a recorded payment counts as paid as a whole. On the board at this place now: {string.Join(", ", on.Select(s => $"{s.Account} {s.Handle}"))}; give by hand what is still owed");
+                }
                 continue;
             }
             var given = new List<string>();  // the lines of an --apply: true only once the competition's transaction commits
@@ -61,25 +68,27 @@ public sealed partial class State
                     lines.Add($"{head}: place {p.Place}: nobody");
                     continue;
                 }
-                string What(string? lang) => string.Join(", ", new[] { p.Em > 0 ? $"{p.Em} em$" : null, p.Gm > 0 ? $"{p.Gm} gm$" : null, p.Trophy is { } t ? InboxTexts.Say(lang, "prize_trophy", t) : null }.OfType<string>());
-                var what = What(null);
+                var what = string.Join(", ", new[] { p.Em > 0 ? $"{p.Em} em$" : null, p.Gm > 0 ? $"{p.Gm} gm$" : null, p.Trophy is { } t ? $"the trophy {t}" : null }.OfType<string>());
                 for (var i = 0; i < winners.Count; i++)
                 {
                     var w = winners[i];
                     var own = con.Sharing(w.Account);
                     var winner = $"{head}: place {p.Place}{(i > 0 ? " (shared)" : "")}: {w.Account} {w.Handle}, {ShownValue(c, w.Value).ToString(CultureInfo.InvariantCulture)} ({c.Rule.Metric})";
-                    var wallet = new[] { (p.Em, "em"), (p.Gm, "gm") }.All(x => x.Item1 <= 0 || own.Scalar("SELECT 1 FROM wallet WHERE account_id = $a AND currency = ?", x.Item2) is not null);
+                    // what AddCurrency would refuse, asked first so that the dry run says it too: no wallet row, or a balance that would stay below 0 (a restored one can be negative)
+                    string? why = null;
+                    foreach (var (amount, currency) in new[] { (p.Em, "em"), (p.Gm, "gm") })
+                        if (amount > 0 && own.Scalar("SELECT amount + ?1 >= 0 FROM wallet WHERE account_id = $a AND currency = ?2", amount, currency) is var enough && enough is not 1L)
+                            why = enough is null ? "the account has no wallet" : "the balance would stay below 0";
+                    refused |= why is not null;
                     if (!apply)
                     {
-                        lines.Add(wallet ? $"{winner}: would give {(what == "" ? "nothing" : what)}" : $"{winner}: would NOT be given, the account has no wallet");
-                        refused |= !wallet;
+                        lines.Add(why is null ? $"{winner}: would give {(what == "" ? "nothing" : what)}" : $"{winner}: would NOT be given, {why}");
                         lines.AddRange(PrizeKills(own, c, w.Account));
                         continue;
                     }
-                    if (!wallet)
+                    if (why is not null)
                     {
-                        refused = true;
-                        lines.Add($"{winner}: NOT given, the account has no wallet");
+                        lines.Add($"{winner}: NOT given, {why}");
                         continue;
                     }
                     var em = p.Em > 0 ? AddCurrency(own, "em", p.Em, $"{c.Name} prize") : null;
@@ -89,15 +98,13 @@ public sealed partial class State
                             own.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", Py.Dumps(new JsonObject { ["amount"] = balance.DeepClone(), ["type"] = type, ["update"] = 15 }));
                     if (p.Trophy is { } image)
                         AddEventTrophy(own, $"{c.Name}: {Ordinal(p.Place)} place", image, null, competition: c);
-                    // the translated sentences say "place {0}"; only English has the ordinal
-                    Uploads.Notify(own, lang => InboxTexts.Say(lang, "prize", MissionTexts.Code(lang) is null ? Ordinal(p.Place) : p.Place, CompetitionName(lang, c))
-                        + (what == "" ? "" : " " + InboxTexts.Say(lang, "prize_what", What(lang))));
+                    Uploads.Notify(own, lang => InboxTexts.Prize(lang, p.Place, CompetitionName(lang, c), p.Em, p.Gm, p.Trophy));
                     own.Exec("INSERT INTO competition_prizes (competition, place, account_id, kill, value, em, gm, ts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", c.Id, p.Place + i * Competition.SharedPlaceStep, w.Account, w.Kill, w.Value, p.Em, p.Gm, (long)now);
                     given.Add($"{winner}: gave {(what == "" ? "nothing" : what)}");
                 }
             }
             if (refused)
-                lines.Add($"{head}: {(apply ? "nothing was" : "nothing would be")} given: a competition is paid all at once (make the wallet, or take the account off with admin competition-void)");
+                lines.Add($"{head}: {(apply ? "nothing was" : "nothing would be")} given: a competition is paid all at once (put the wallet right, or take the account off with admin competition-void)");
             if (apply && !refused)
             {
                 con.Commit();

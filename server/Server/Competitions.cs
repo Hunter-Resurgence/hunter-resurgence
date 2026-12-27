@@ -3,6 +3,7 @@
 // multiplayer credit, a restore or a claim keep them right. The board, the reads and the event panel are queries over that table; `admin competition-prizes` pays the places after the end.
 using System.Diagnostics;
 using System.Globalization;
+using System.Numerics;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
@@ -199,6 +200,25 @@ public sealed record Competition(long Id, string Name, long From, long Until, Co
     {
         /// <summary>The place on the board: equal values share it and a tie uses one place (1, 1, 2, 2, 3). Every reader takes it from here, never from the row's position.</summary>
         public int Place { get; init; }
+
+        /// <summary>For a sum of kills, the exact sum (<see cref="Decimal"/>), of which <see cref="Value"/> is the nearest double; 0 for a single kill, whose value is exact.</summary>
+        public BigInteger Sum { get; init; }
+    }
+
+    /// <summary>A stored value as a whole number of 1e-324, the finest step of a double's shortest decimal form: what the value says (619.6, not the nearest binary fraction), so that sums of them compare exactly and
+    /// never overflow. The values are the client's and can be any finite number.</summary>
+    static BigInteger Decimal(double value)
+    {
+        var text = value.ToString("R", CultureInfo.InvariantCulture);  // "619.6", "1E+34"
+        var e = text.IndexOf('E');
+        var exponent = e < 0 ? 0 : int.Parse(text.AsSpan(e + 1), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
+        var digits = e < 0 ? text : text[..e];
+        if (digits.IndexOf('.') is >= 0 and var dot)
+        {
+            exponent -= digits.Length - dot - 1;
+            digits = digits.Remove(dot, 1);
+        }
+        return BigInteger.Parse(digits, CultureInfo.InvariantCulture) * BigInteger.Pow(10, exponent + 324);
     }
 
     /// <summary>`competition_prizes` holds one hunter a row under (competition, place): the first hunter of place n under n, each further one (i = 1, 2, …) under n + i * this. A reader takes the place as `place % this`.</summary>
@@ -211,14 +231,16 @@ public sealed record Competition(long Id, string Name, long From, long Until, Co
         var standings = rows.GroupBy(r => r.Account).Select(g =>
         {
             var picked = (Rule.Lowest ? g.OrderBy(r => r.Value) : g.OrderByDescending(r => r.Value)).ThenBy(r => r.Ts).ThenBy(r => r.Kill).Take(Rule.Take).ToList();
-            // added as decimals: equal sums of different kills must stay equal, which the last bit of a double sum does not keep
-            var value = picked.Count == 1 ? picked[0].Value : (double)picked.Sum(r => (decimal)r.Value);
-            return new Standing(g.Key, picked[0].Handle, value, picked[0].Kill, picked.Max(r => r.Ts));
+            // a double sum is not exact (equal sums of different kills differ in its last bits); capped, as infinity is no JSON number
+            var sum = Rule.Take > 1 ? picked.Aggregate(BigInteger.Zero, (total, r) => total + Decimal(r.Value)) : default;
+            var value = Rule.Take > 1 ? Math.Min(double.Parse($"{sum}E-324", CultureInfo.InvariantCulture), double.MaxValue) : picked[0].Value;
+            return new Standing(g.Key, picked[0].Handle, value, picked[0].Kill, picked.Max(r => r.Ts)) { Sum = sum };
         });
-        List<Standing> board = [.. (Rule.Lowest ? standings.OrderBy(s => s.Value) : standings.OrderByDescending(s => s.Value)).ThenBy(s => s.Ts).ThenBy(s => s.Account)];
+        // the value first, then the exact sum, which tells apart sums that round to one double
+        List<Standing> board = [.. (Rule.Lowest ? standings.OrderBy(s => s.Value).ThenBy(s => s.Sum) : standings.OrderByDescending(s => s.Value).ThenByDescending(s => s.Sum)).ThenBy(s => s.Ts).ThenBy(s => s.Account)];
         for (var (i, place) = (0, 0); i < board.Count; i++)
         {
-            if (i == 0 || board[i].Value != board[i - 1].Value) place++;
+            if (i == 0 || board[i].Value != board[i - 1].Value || board[i].Sum != board[i - 1].Sum) place++;
             board[i] = board[i] with { Place = place };
         }
         return board;

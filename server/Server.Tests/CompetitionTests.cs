@@ -36,7 +36,7 @@ public class CompetitionTests : StateTestBase
     static string Iso(long ts) => DateTimeOffset.FromUnixTimeSeconds(ts).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'");
 
     /// <summary>A harvest of this server stored as State.StoreHarvest stores it: the shot (`cm` away with `weapon`), the kill and the page, then the aggregates (unless not `counted`). Returns the kill id.</summary>
-    long Kill(long account, double score = 100, long? at = null, long species = Reindeer, long? client = null, long coat = 0, long gender = 0, long reserve = Hemmeldal, long grams = 100000, long cm = 5000,
+    long Kill(long account, double score = 100, long? at = null, long species = Reindeer, long? client = null, long coat = 0, long gender = 0, long reserve = Hemmeldal, double grams = 100000, long cm = 5000,
               long weapon = Rifle, bool counted = true, Action? beforeCommit = null)
     {
         var kill = ++kills;
@@ -756,8 +756,8 @@ public class CompetitionTests : StateTestBase
             using var con = state.Store.Open(account);
             return (string)con.Scalar("SELECT content FROM messages WHERE account_id = $a AND sender = ?", State.SYSTEM_SENDER)!;
         }
-        Assert.Equal("Herzlichen Gl\u00FCckwunsch: Sie haben Platz 1 im Wettbewerb Top Reindeer erreicht. Ihr Preis: 400 em$.", Inbox(A));
-        Assert.Equal("F\u00E9licitations : vous avez obtenu la place n\u00B0 2 dans la comp\u00E9tition Top Reindeer. Votre prix : 50 gm$.", Inbox(B));
+        Assert.Equal("Herzlichen Gl\u00FCckwunsch: Sie haben im Wettbewerb \u201ETop Reindeer\u201C den 1. Platz erreicht. Ihr Preis: 400 em$.", Inbox(A));
+        Assert.Equal("F\u00E9licitations : vous avez obtenu la 2e place dans la comp\u00E9tition \u00AB Top Reindeer \u00BB. Votre prix : 50 gm$.", Inbox(B));
     }
 
     [Fact]
@@ -803,8 +803,103 @@ public class CompetitionTests : StateTestBase
             Assert.Equal(1L, con.Scalar("SELECT COUNT(*) FROM wallet_log WHERE account_id = $a AND summary = 'Top Reindeer prize'"));
         }
         Assert.Contains("1000001 Top Reindeer: place 3: nobody", applied);
-        Assert.Equal(["1000001 Top Reindeer: place 1: paid already (account 12)", "1000001 Top Reindeer: place 2: paid already (account 8)", "applied"], state.CompetitionPrizes(true));
+        Assert.Equal(["1000001 Top Reindeer: place 1: paid already (account 12)", "1000001 Top Reindeer: place 2: paid already (account 8)", "1000001 Top Reindeer: place 3: nobody", "applied"], state.CompetitionPrizes(true));
         Assert.Equal((emA + 400, emB + 200), (Em(A), Em(B)));
+    }
+
+    [Fact]
+    public void TestABalanceThatWouldStayBelowZeroRefusesTheWholeCompetition()
+    {
+        state = New();
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}""", "Top Reindeer", prizes: """[{"place": 1, "em": 400}, {"place": 2, "em": 200}]"""));
+        Kill(A, 100);
+        Kill(B, 90);
+        using (var con = state.Store.Open(B))
+            con.Exec("UPDATE wallet SET amount = -500 WHERE account_id = $a AND currency = 'em'");
+        double Em(long account) => Py.D(state.Wallet(account)["em"]);
+        var emA = Em(A);
+        state.Clock = () => W1;
+        Assert.Contains("1000001 Top Reindeer: place 2: 8 bravo, 90 (score): would NOT be given, the balance would stay below 0", state.CompetitionPrizes(false));
+        var applied = state.CompetitionPrizes(true);
+        Assert.Contains("1000001 Top Reindeer: place 2: 8 bravo, 90 (score): NOT given, the balance would stay below 0", applied);
+        Assert.DoesNotContain(applied, l => l.Contains(": gave "));
+        Assert.Equal((emA, -500), (Em(A), Em(B)));
+        using var check = state.Store.Open();
+        Assert.Equal(0L, check.Scalar("SELECT COUNT(*) FROM competition_prizes"));
+    }
+
+    [Fact]
+    public void TestSumsAreComparedExactlyHoweverBig()
+    {
+        state = New();
+        Load(Def(1_000_001, """{"species": 18, "metric": "score", "pick": {"sum": 2}}"""));
+        // 17 digits, past a decimal cast's 15; both round to the double 1e16
+        Kill(A, 1e16, at: W0 + 1);
+        Kill(A, 0.5, at: W0 + 1);
+        Kill(B, 1e16, at: W0 + 2);
+        Kill(B, 1, at: W0 + 2);
+        Kill(C, 1000000000000001);
+        Kill(C, 1);
+        Kill(D, 1000000000000000);
+        Kill(D, 1);
+        Assert.Equal("1:bravo 2:alpha 3:charlie 4:delta", Places(1_000_001));
+    }
+
+    [Fact]
+    public async Task TestAnApplyThatWaitsForTheWriteLockPaysTheBoardAsItIsThen()
+    {
+        state = New();
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}""", "Top Reindeer", prizes: """[{"place": 1, "em": 400}]"""));
+        Kill(A, 100);
+        Kill(B, 90);
+        state.Clock = () => W1;
+        Task<List<string>> pay;
+        using (var writer = state.Store.Open(A))
+        {
+            writer.Begin();
+            pay = Task.Run(() => state.CompetitionPrizes(true));
+            await Task.Delay(500);  // the command now waits for the lock
+            writer.Exec("UPDATE accounts SET banned = 1 WHERE id = $a");
+            writer.Commit();
+        }
+        Assert.Equal(["1000001 Top Reindeer: place 1: 8 bravo, 90 (score): gave 400 em$", "applied"], await pay);
+    }
+
+    [Fact]
+    public void TestAPartlyRecordedCompetitionPaysNobodyAndNamesThePlacesWithoutARow()
+    {
+        state = New();
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}""", "Top Reindeer", prizes: """[{"place": 1, "em": 400}, {"place": 2, "em": 200}, {"place": 3, "em": 100}]"""));
+        Kill(A, 100);
+        Kill(B, 90);
+        using (var con = state.Store.Open())
+            con.Exec("INSERT INTO competition_prizes (competition, place, account_id, kill, value, em, gm, ts) VALUES (1000001, 1, 12, 1, 100, 400, 0, 1)");
+        var emB = Py.D(state.Wallet(B)["em"]);
+        state.Clock = () => W1;
+        Assert.Equal(
+            ["1000001 Top Reindeer: place 1: paid already (account 12)",
+             "1000001 Top Reindeer: place 2: no payment recorded, nobody is paid: a competition with a recorded payment counts as paid as a whole. On the board at this place now: 8 bravo; give by hand what is still owed",
+             "1000001 Top Reindeer: place 3: nobody", "applied"],
+            state.CompetitionPrizes(true));
+        Assert.Equal(emB, Py.D(state.Wallet(B)["em"]));
+    }
+
+    [Fact]
+    public void TestAbsurdClientValuesAreSummedWithoutThrowing()
+    {
+        state = New();
+        Kill(A, grams: 1e34);  // made before the definition is read: no place is asked for them
+        Kill(A, grams: 1e34);
+        Kill(B, grams: 100000);
+        Kill(B, grams: 100000);
+        Load(Def(1_000_001, """{"species": 18, "metric": "weight", "pick": {"sum": 2}}""", prizes: """[{"place": 1, "em": 400}]"""));
+        Assert.Equal("1:alpha 2:bravo", Places(1_000_001));
+        Kill(C, grams: double.MaxValue);
+        Kill(C, grams: double.MaxValue);
+        Assert.Equal("1:charlie 2:alpha 3:bravo", Places(1_000_001));
+        Assert.NotEmpty(state.CompetitionsList(C).ToJsonString());
+        state.Clock = () => W1;
+        Assert.Contains(state.CompetitionPrizes(false), l => l.Contains("place 1: 9 charlie"));
     }
 
     [Fact]

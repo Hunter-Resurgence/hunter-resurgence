@@ -333,7 +333,7 @@ A wrong list stops the start; on a reload, a list of the wrong form refuses the 
 2. Take a wrong one off with `admin competition-void <competition id> <account> [--kill <kill id>] [reason]`, then repeat the dry run.
 3. Stop the server, run `backup`, then `admin competition-prizes --apply`. Each competition is paid once, all winners together: if one has no wallet, nobody of that competition is paid yet.
 
-Equal results share the place and a tie uses one place (1, 1, 2, 2, 3); each hunter of a shared place gets that place's full prize.
+Equal results share the place and a tie uses one place (1, 1, 2, 2, 3); each hunter of a shared place gets that place's full prize. A competition with any recorded payment counts as paid: the command names each prize place without one and pays nobody more, so what is still owed there is given by hand.
 
 **Pay before removing an ended competition from `settings.json`:** removing it deletes its board, and with it who won. `admin competition-check <db file>` (give it a copy of `state.db`) checks the stored boards against a recount. The game gets a notice for a counted kill, but its own competition list is left empty, because a non-empty one stops vehicles from spawning.
 
