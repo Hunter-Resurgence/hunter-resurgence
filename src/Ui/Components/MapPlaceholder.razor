@@ -269,11 +269,18 @@
 
     static string Name(MarkerKind kind) => kind.ToString().ToLowerInvariant();
 
-    /// <summary>The picture slot of a marker on a reserve map, <c>marker-&lt;kind&gt;</c> (<c>-active</c> for an <paramref name="active"/> one, the selected or hovered, when the operator has that picture), or null: the score sheet's map, or no picture of the kind, and the marker is its icon.</summary>
+    /// <summary>The picture slot of a marker on a reserve map, <c>marker-&lt;kind&gt;</c> (<c>-active</c> for an <paramref name="active"/> one, the selected or hovered, when the operator has that picture), or null: the score sheet's map, or no picture of the kind, and the marker is its icon.
+    /// A decoy of a known kind has its own, <c>marker-decoy-&lt;which&gt;</c>, and without that picture the one of all decoys.</summary>
     string? SlotOf(MapMarker m, bool active)
     {
         if (Reserve is null) return null;
         var slot = "marker-" + Name(m.Kind);
+        return (m.Decoy is null ? null : Pictured(slot + "-" + m.Decoy, active)) ?? Pictured(slot, active);
+    }
+
+    /// <summary><paramref name="slot"/> or its <c>-active</c> when the operator has the picture; else null, and the slot is noted as missing.</summary>
+    string? Pictured(string slot, bool active)
+    {
         if (active)
             if (Images.Url(slot + "-active") is not null) return slot + "-active";
         if (Images.Url(slot) is not null) return slot;
@@ -300,7 +307,7 @@
     const double SpreadMetres = 10;
 
     /// <summary>The markers of a reserve with its decoys as one marker a spread (a spread is 6 to 14 decoys on a few metres, one marker each would bury the map): the decoys, whatever their names,
-    /// each within <see cref="SpreadMetres"/> of another of the group, become one at their average place, named with every name and its count (markers of one spot would hide each other).
+    /// each within <see cref="SpreadMetres"/> of another of the group, become one at their average place, named with every name and its count (markers of one spot would hide each other), with the picture of the kind that has the most decoys in it (<see cref="MapMarker.DecoyKinds"/>).
     /// Metres come from the reserve's picture (<see cref="WorldMap.Boxes"/>); a reserve without one keeps every decoy.</summary>
     public static IReadOnlyList<MapMarker> Spreads(int reserve, IReadOnlyList<MapMarker> markers)
     {
@@ -321,7 +328,8 @@
                     }
             if (spread.Count == 1) { shown.Add(spread[0]); continue; }
             var names = spread.GroupBy(m => m.Name).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key} x{g.Count()}");
-            shown.Add(spread[0] with { Name = string.Join(", ", names), X = spread.Average(m => m.X), Y = spread.Average(m => m.Y) });
+            var most = spread.Where(m => m.Decoy is not null).GroupBy(m => m.Decoy!).OrderByDescending(g => g.Count()).ThenBy(g => Array.IndexOf(MapMarker.DecoyKinds, g.Key)).FirstOrDefault()?.Key;
+            shown.Add(spread[0] with { Name = string.Join(", ", names), X = spread.Average(m => m.X), Y = spread.Average(m => m.Y), Decoy = most });
         }
         return shown;
     }

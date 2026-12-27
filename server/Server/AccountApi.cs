@@ -462,8 +462,9 @@ public static class AccountApi
                 ? Json(200, state.PlacedItems(account))
                 : Refuse(401, "signed_out", "Sign in first."))
             .WithName("AccountPlaced").WithSummary("The player's own placed tents, callers, blinds, stands, tripods, towers, climbing ropes, bait sites and decoys, for the launcher's map")
-            .WithDescription("`{items: [{id, reserve, kind, name, x, y}]}`: `id` is the item's guid (the number `POST /auth/launch` takes as `tent` for a tent), `reserve` the web's reserve number, `kind` one of "
+            .WithDescription("`{items: [{id, reserve, kind, name, x, y, decoy?}]}`: `id` is the item's guid (the number `POST /auth/launch` takes as `tent` for a tent), `reserve` the web's reserve number, `kind` one of "
                              + "`tent`, `caller`, `waterfowlblind`, `groundblind`, `treestand`, `tripod`, `deployabletower`, `climbing`, `decoy`, `bait` (a bait barrel), `feeder` (another bait site: a catalogue row with `bait_item`), `name` the catalogue's, `x` and `y` percent of the reserve's map picture, as the starts of `GET /catalog/reserves`. "
+                             + "A `decoy` also has `decoy`, which one it is: `duck`, `goose`, `turkey`, `motion-1` or `motion-2` (none for one with no picture of its own). "
                              + "Only items in slot 23 with a position and a reserve.")
             .Produces(200, contentType: "application/json");
 

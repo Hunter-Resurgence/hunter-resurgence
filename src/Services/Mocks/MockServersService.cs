@@ -61,8 +61,8 @@ public sealed class MockServersService(ILogger<MockServersService> log, ILaunche
             new(12, MarkerKind.Feeder, "Feeder", 40, 74), new(13, MarkerKind.Feeder, "Feeder", 74, 52), new(14, MarkerKind.TreeStand, "Tree stand", 30, 46), new(15, MarkerKind.GroundBlind, "Ground blind", 58, 28),
             new(17, MarkerKind.Tripod, "Tripod stand", 22, 38), new(18, MarkerKind.DeployableTower, "Deployable hunting tower", 62, 48), new(19, MarkerKind.Climbing, "Climbing rope", 34, 70),
             new(20, MarkerKind.Caller, "Electronic caller", 56, 60), new(21, MarkerKind.WaterfowlBlind, "Waterfowl blind", 46, 34),
-            new(22, MarkerKind.Decoy, "Canada Goose Decoy", 60, 40), new(23, MarkerKind.Decoy, "Canada Goose Decoy", 60.08, 40.05), new(24, MarkerKind.Decoy, "Canada Goose Decoy", 59.93, 40.06), new(25, MarkerKind.Decoy, "Canada Goose Decoy", 60.02, 39.92),
-            new(26, MarkerKind.Decoy, "Mallard Decoy", 68, 63),
+            new(22, MarkerKind.Decoy, "Canada Goose Decoy", 60, 40, Decoy: "goose"), new(23, MarkerKind.Decoy, "Canada Goose Decoy", 60.08, 40.05, Decoy: "goose"), new(24, MarkerKind.Decoy, "Canada Goose Decoy", 59.93, 40.06, Decoy: "goose"), new(25, MarkerKind.Decoy, "Canada Goose Decoy", 60.02, 39.92, Decoy: "goose"),
+            new(26, MarkerKind.Decoy, "Mallard Decoy", 68, 63, Decoy: "duck"),
             .. mock == "tents" ? (MapMarker[])[new(11, MarkerKind.Tent, "Tent One", 48, 66), new(16, MarkerKind.Tent, "Tent Two", 80, 44)] : [],
         ]);
 

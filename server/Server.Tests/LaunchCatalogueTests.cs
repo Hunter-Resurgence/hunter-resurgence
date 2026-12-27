@@ -34,7 +34,10 @@ public class LaunchCatalogueTests : StateTestBase
         foreach (var gear in new[] { Gear(901, "TENT02", "Test Tent"), Gear(902, "TREE_STAND01", "Test Stand"), Gear(903, "ELECTRONIC_CALLER", ""), Gear(904, "GROUND_BLIND01", "Test Blind"), Gear(912, "WATERFOWL_BLIND01", "Test Waterfowl Blind"),
                                      Gear(905, "CLIMBING_GEAR_01", "Test Climbing Gear"), Gear(908, "TRIPOD_STAND01", "Test Tripod"), Gear(909, "DEPLOYABLE_HUNTING_TOWER_01", "Test Tower"),
                                      Gear(910, "BEAR_BAIT_BARREL", "Test Barrel", "BEAR_BAIT"), Gear(911, "BROADCAST_FEEDER_01", "Test Feeder", "HOG_BAIT_01"),
-                                     Gear(913, "CANADA_GOOSE_DECOY_01", "Canada Goose Decoy"), Gear(914, "TEST_GROUND_BLIND_DECOY", "Test Decoy Blind"), Gear(915, "TARGET_01", "Test Target") })
+                                     Gear(913, "CANADA_GOOSE_DECOY_01", "Canada Goose Decoy"), Gear(914, "TEST_GROUND_BLIND_DECOY", "Test Decoy Blind"), Gear(915, "TARGET_01", "Test Target"),
+                                     Gear(916, "AMERICAN_BLACK_DUCK_SPINNING_DECOY_01", "Test Duck"), Gear(917, "MAGPIE_GOOSE_DECOY_02", "Test Goose"), Gear(918, "TURKEY_DECOY_01", "Test Turkey"),
+                                     Gear(919, "WOOD_GROUSE_DECOY_01", "Test Grouse"), Gear(920, "MOTION_PREDATOR_DECOY_1", "Test Motion One"), Gear(921, "MOTION_PREDATOR_DECOY_2", "Test Motion Two"),
+                                     Gear(922, "TEST_OWL_DECOY_01", "Test Owl") })
             app["items"]!.AsArray().Add(gear);
         return app;
     }
@@ -586,6 +589,19 @@ public class LaunchCatalogueTests : StateTestBase
         var listed = state.PlacedItems(ME, onlyReserve: 1)["items"]!.AsArray().Select(i => $"{i!["id"]} {i["kind"]} {i["name"]}");
 
         Assert.Equal(["601 decoy Canada Goose Decoy", "603 groundblind Test Decoy Blind"], listed);
+    }
+
+    // #2548: the kind stays `decoy`, which decoy it is goes into a field of its own, by the define; a decoy with no picture of its own and any other item have none
+    [Fact]
+    public async Task APlacedDecoySaysWhichDecoyItIsInAFieldOfItsOwn()
+    {
+        await using var server = await Start(facts: MapFacts);
+        foreach (var (guid, item) in new[] { (601, 913), (602, 916), (603, 917), (604, 918), (605, 919), (606, 920), (607, 921), (608, 922), (609, 914) })
+            Place(guid, item, 1, 0, 0);
+
+        var listed = state.PlacedItems(ME)["items"]!.AsArray().Select(i => $"{i!["id"]} {i["kind"]} {(i.AsObject().TryGetPropertyValue("decoy", out var d) ? (string)d! : "-")}");
+
+        Assert.Equal(["601 decoy goose", "602 decoy duck", "603 decoy goose", "604 decoy turkey", "605 decoy turkey", "606 decoy motion-1", "607 decoy motion-2", "608 decoy -", "609 groundblind -"], listed);
     }
 
     [Fact]

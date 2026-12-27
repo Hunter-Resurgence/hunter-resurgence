@@ -3329,22 +3329,29 @@ public sealed partial class State
         ("climbing", "Rope", new("CLIMBING_GEAR")), ("decoy", "Decoy", new("_DECOY")),
     ];
 
+    /// <summary>The decoys that have a map picture of their own, by catalogue define (the first pattern that matches), a spinning decoy as its bird: a placed decoy's `decoy` field. The wood grouse has the turkey's, the nearest shape. Another decoy has no such field.</summary>
+    static readonly (string Decoy, System.Text.RegularExpressions.Regex Rx)[] DecoyKinds =
+    [
+        ("duck", new("MALLARD|PINTAIL|BLACK_DUCK|GADWALL")), ("goose", new("GOOSE")), ("turkey", new("TURKEY|WOOD_GROUSE")),
+        ("motion-1", new("MOTION_PREDATOR_DECOY_1")), ("motion-2", new("MOTION_PREDATOR_DECOY_2")),
+    ];
+
     /// <summary>The map kind of a catalogue item (or an install definition), or null for an item the map does not show.</summary>
-    (string Kind, string Word)? PlacedKind(long itemId)
+    (string Kind, string Word, string Define)? PlacedKind(long itemId)
     {
         if ((items.GetValueOrDefault(itemId) ?? installItems.GetValueOrDefault(itemId)) is not { } item || item["define"] is not { } define || !Py.IsStr(define))
             return null;
         if (Py.IsStr(item["bait_item"]))  // a bait site, as Feeders tells one: the barrel has a picture of its own, the other feeders share one
-            return ((string)define!).Contains("BAIT_BARREL") ? ("bait", "Bait barrel") : ("feeder", "Feeder");
+            return ((string)define!).Contains("BAIT_BARREL") ? ("bait", "Bait barrel", (string)define!) : ("feeder", "Feeder", (string)define!);
         foreach (var (kind, word, rx) in PlacedKinds)
             if (rx.IsMatch((string)define!))
-                return (kind, word);
+                return (kind, word, (string)define!);
         return null;
     }
 
-    /// <summary>`GET /account/placed`: the player's own placed tents, callers, blinds, stands, tripods, towers, climbing ropes, bait sites (barrels and feeders) and decoys that have a position and a reserve, `{items: [{id, reserve, kind, name, x, y}]}`: `id` the
+    /// <summary>`GET /account/placed`: the player's own placed tents, callers, blinds, stands, tripods, towers, climbing ropes, bait sites (barrels and feeders) and decoys that have a position and a reserve, `{items: [{id, reserve, kind, name, x, y, decoy?}]}`: `id` the
     /// item's guid, `reserve` the web's number, `kind` one of <see cref="PlacedKinds"/>, `bait` (a bait barrel) or `feeder` (another bait site), `name` the catalogue's (else the kind's word), `x` and `y` percent of the reserve's
-    /// map picture as in <see cref="LaunchCatalogue"/>. With `onlyReserve` (the web's number) the items of that reserve only.</summary>
+    /// map picture as in <see cref="LaunchCatalogue"/>, `decoy` which decoy a `decoy` is (<see cref="DecoyKinds"/>). With `onlyReserve` (the web's number) the items of that reserve only.</summary>
     public JsonObject PlacedItems(long account, long? onlyReserve = null)
     {
         List<object[]> rows;
@@ -3361,11 +3368,14 @@ public sealed partial class State
             if (!boxes.TryGetValue(reserve, out var box))
                 boxes[reserve] = box = MapBox(reserve, starts.GetValueOrDefault(reserve) ?? []);
             var name = ItemTexts.ShownName(items.GetValueOrDefault((long)r[1]) ?? installItems.GetValueOrDefault((long)r[1]));
-            placed.Add(new JsonObject
+            var row = new JsonObject
             {
                 ["id"] = (long)r[0], ["reserve"] = reserve, ["kind"] = shown.Kind, ["name"] = name is { Length: > 0 } ? name : shown.Word,
                 ["x"] = Percent(Py.D(at["x"]) / 1000, box.Left, box.Right), ["y"] = Percent(Py.D(at["z"]) / 1000, box.Top, box.Bottom),  // millimetres stored
-            });
+            };
+            if (shown.Kind == "decoy" && DecoyKinds.FirstOrDefault(d => d.Rx.IsMatch(shown.Define)).Decoy is { } decoy)
+                row["decoy"] = decoy;  // a field of its own: an older launcher reads the kind
+            placed.Add(row);
         }
         return new JsonObject { ["items"] = placed };
     }
