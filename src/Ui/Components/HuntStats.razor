@@ -57,7 +57,7 @@ else
                 <div><dt>@L["Stat.Species"]</dt><dd>@L.Term(a.Species)</dd></div>
                 <div><dt>@L["Wal.Type"]</dt><dd>@L[a.Double ? "Board.Double" : "Board.Single"]</dd></div>
                 <div><dt>@L["Stat.Score"]</dt><dd>@Fmt.Score(a.Score)</dd></div>
-                @if (a.When is { } when) { <div><dt>@L["Stat.TimeOfHarvest"]</dt><dd>@Fmt.Zoned(when, Zone, DateFormat, TimeFormat)</dd></div> }
+                @if (a.When is { } when) { <div><dt>@L["Wal.Date"]</dt><dd>@Fmt.Zoned(when, Zone, DateFormat, TimeFormat)</dd></div> }
             </dl>
         </section>
     }
