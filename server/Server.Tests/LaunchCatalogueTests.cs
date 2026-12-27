@@ -34,7 +34,15 @@ public class LaunchCatalogueTests : StateTestBase
         foreach (var gear in new[] { Gear(901, "TENT02", "Test Tent"), Gear(902, "TREE_STAND01", "Test Stand"), Gear(903, "ELECTRONIC_CALLER", ""), Gear(904, "GROUND_BLIND01", "Test Blind"), Gear(912, "WATERFOWL_BLIND01", "Test Waterfowl Blind"),
                                      Gear(905, "CLIMBING_GEAR_01", "Test Climbing Gear"), Gear(908, "TRIPOD_STAND01", "Test Tripod"), Gear(909, "DEPLOYABLE_HUNTING_TOWER_01", "Test Tower"),
                                      Gear(910, "BEAR_BAIT_BARREL", "Test Barrel", "BEAR_BAIT"), Gear(911, "BROADCAST_FEEDER_01", "Test Feeder", "HOG_BAIT_01"),
-                                     Gear(913, "CANADA_GOOSE_DECOY_01", "Canada Goose Decoy"), Gear(914, "TEST_GROUND_BLIND_DECOY", "Test Decoy Blind"), Gear(915, "TARGET_01", "Test Target") })
+                                     Gear(913, "CANADA_GOOSE_DECOY_01", "Canada Goose Decoy"), Gear(914, "TEST_GROUND_BLIND_DECOY", "Test Decoy Blind"), Gear(915, "TARGET_01", "Test Target"),
+                                     Gear(916, "AMERICAN_BLACK_DUCK_SPINNING_DECOY_01", "Test Duck"), Gear(917, "MAGPIE_GOOSE_DECOY_02", "Test Goose"), Gear(918, "TURKEY_DECOY_01", "Test Turkey"),
+                                     Gear(919, "WOOD_GROUSE_DECOY_01", "Test Grouse"), Gear(920, "MOTION_PREDATOR_DECOY_1", "Test Motion One"), Gear(921, "MOTION_PREDATOR_DECOY_2", "Test Motion Two"),
+                                     Gear(922, "TEST_OWL_DECOY_01", "Test Owl"),
+                                     Gear(923, "TENT09", "Test Heated Tent"), Gear(924, "DUAL_TREE_STAND_02", "Test Two Stand"), Gear(925, "DUAL_TRIPOD_STAND_01", "Test Two Tripod"),
+                                     Gear(926, "GOAT_MINERAL_FEEDER", "Test Mineral Feeder", "HOG_BAIT_01"), Gear(927, "TRIPOD_REST_02", "Test Rest"), Gear(928, "DEPLOYABLE_TARGET_ARCHER_01", "Test Archery Target"),
+                                     Gear(929, "DEPLOYABLE_SHOOTING_MAT_02", "Test Mat"), Gear(930, "MARKER_FLAG_01", "Test Red Flag"), Gear(931, "MARKER_FLAG_06", "Test White Flag"),
+                                     Gear(932, "DISTANCE_MARKER_FLAG_01", "Test Distance Flag"), Gear(933, "CANADA_GOOSE_FLAG_01", "Test Goose Flag"),
+                                     Gear(934, "TENT21", "Test Large Heated Tent") })
             app["items"]!.AsArray().Add(gear);
         return app;
     }
@@ -78,6 +86,41 @@ public class LaunchCatalogueTests : StateTestBase
         Assert.Empty(reserves[2]!["starts"]!.AsArray());
         Assert.Equal(["1:Test One:2", "2:Test Two:4", "3:Test Three:1", "4:Test Four:10", "5:Test Five:2"],
             catalogue["tutorials"]!.AsArray().Select(t => $"{t!["id"]}:{t["name"]}:{t["reserve"]}"));
+    }
+
+    // #2610: the facts file also lists what only the maps draw, and the symbol of a place that has its own; the game's catalogue gets neither
+    [Fact]
+    public async Task TheMapsDrawPlacesTheCatalogueDoesNotAndAPlaceWithItsOwnSymbolKeepsItsKind()
+    {
+        var facts = Facts.Parse("""
+            {"format": 1, "reserves": [{"id": 1, "name": "First Reserve", "map": [-500, -500, 1500, 1500]}, {"id": 2, "name": "Test Reserve", "map": [-7000, 2000, -5000, 4000]}],
+             "locations": [{"id": 102, "reserve": 2, "type": "INTEREST", "x": -6000, "y": 150, "z": 3000, "symbol": "archaeology"},
+                           {"id": 10001, "reserve": 1, "type": "POWERLINE", "x": 500, "y": 1, "z": 500},
+                           {"id": 10002, "reserve": 1, "type": "WIND_TURBINE", "x": 0, "y": 1, "z": 0}]}
+            """);
+        await using var server = await Start(facts: facts);
+
+        var reserves = JsonNode.Parse((await server.SendAsync("GET", "web.test", "/catalog/reserves", [])).Body)!["reserves"]!.AsArray();
+
+        Assert.Equal("""{"id":102,"kind":"interest","name":"Old Mill","x":50.0,"y":50.0,"variant":"archaeology"}""", reserves[0]!["starts"]![1]!.ToJsonString());
+        Assert.Equal(["""{"id":10001,"kind":"powerline","name":"Power line 1","x":50.0,"y":50.0}""", """{"id":10002,"kind":"windturbine","name":"Wind turbine 1","x":25.0,"y":25.0}"""],
+            reserves[1]!["starts"]!.AsArray().Skip(4).Select(s => s!.ToJsonString()));
+        Assert.Equal([102L], facts.ApplicationLocations().Select(l => (long)l!["id"]!));
+    }
+
+    // #2610: every such place of the shipped facts is on its reserve's map picture
+    [Fact]
+    public void TheShippedMapPlacesAreOnTheirReserves()
+    {
+        var places = Facts.Default.MapOnlyLocations();
+        Assert.Equal(["POWERLINE x17", "WIND_TURBINE x3"], places.GroupBy(l => (string)l!["type"]!).Select(g => $"{g.Key} x{g.Count()}").Order());
+        Assert.All(places, l =>
+        {
+            var box = Facts.Default.Map((long)l!["reserve"]!)!;
+            Assert.InRange((double)l["pos"]!["x"]!, box[0], box[2]);
+            Assert.InRange((double)l["pos"]!["z"]!, box[1], box[3]);
+        });
+        Assert.Equal(6, Facts.Default.LocationSymbols().Values.Count(s => s == "archaeology"));
     }
 
     [Fact]
@@ -586,6 +629,41 @@ public class LaunchCatalogueTests : StateTestBase
         var listed = state.PlacedItems(ME, onlyReserve: 1)["items"]!.AsArray().Select(i => $"{i!["id"]} {i["kind"]} {i["name"]}");
 
         Assert.Equal(["601 decoy Canada Goose Decoy", "603 groundblind Test Decoy Blind"], listed);
+    }
+
+    // #2548, #2610: the kind stays what an older launcher reads, which one of its kind an item is goes into a field of its own, by the define; a plain item has none
+    [Fact]
+    public async Task APlacedItemSaysWhichOneOfItsKindItIsInAFieldOfItsOwn()
+    {
+        await using var server = await Start(facts: MapFacts);
+        foreach (var (guid, item) in new[] { (601, 913), (602, 916), (603, 917), (604, 918), (605, 919), (606, 920), (607, 921), (608, 922), (609, 914),
+                                             (610, 901), (611, 923), (612, 924), (613, 902), (614, 925), (615, 908), (616, 926), (617, 911), (618, 927), (619, 928), (620, 929), (621, 930), (622, 931), (623, 932), (624, 933), (625, 934) })
+            Place(guid, item, 1, 0, 0);
+
+        var listed = state.PlacedItems(ME)["items"]!.AsArray().Select(i => $"{i!["id"]} {i["kind"]} {(i.AsObject().TryGetPropertyValue("variant", out var v) ? (string)v! : "-")}");
+
+        Assert.Equal(["601 decoy goose", "602 decoy duck", "603 decoy goose", "604 decoy turkey", "605 decoy turkey", "606 decoy motion-1", "607 decoy motion-2", "608 decoy -", "609 groundblind -",
+                      "610 tent -", "611 tent heated", "612 treestand dual", "613 treestand -", "614 tripod dual", "615 tripod -", "616 feeder mineral", "617 feeder -",
+                      "618 tripodrest -", "619 target -", "620 shootingmat -", "621 flag red", "622 flag white", "625 tent heated"], listed);  // no distance marker and no goose flag (932, 933)
+    }
+
+    // #2610: a tower's state is told from its stored end time: what is left of it, none for a tower built, and 0 for one whose taking down is over
+    [Fact]
+    public async Task APlacedTowerSaysWhileItIsBuiltOrTakenDownAndForHowLong()
+    {
+        await using var server = await Start(facts: MapFacts);
+        var now = 1_800_000_000.0;
+        state.Clock = () => now;
+        foreach (var (guid, constructing, end) in new[] { (631, 1, 600), (632, -1, 900), (633, 1, -5), (634, -1, -5), (635, 0, -5) })
+        {
+            Place(guid, 909, 1, 0, 0);
+            using var con = state.Store.Open(ME);
+            con.Exec("UPDATE items SET metadata = json_set(metadata, '$.is_constructing', ?, '$.deployable_timestamp', ?) WHERE account_id = $a AND guid = ?", constructing, (long)now + end, guid);
+        }
+
+        var listed = state.PlacedItems(ME)["items"]!.AsArray().Select(i => $"{i!["id"]} {(string?)i["variant"] ?? "-"} {i["left"]?.ToString() ?? "-"}");
+
+        Assert.Equal(["631 building 600", "632 removing 900", "633 - -", "634 removing 0", "635 - -"], listed);
     }
 
     [Fact]

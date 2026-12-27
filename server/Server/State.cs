@@ -3244,6 +3244,7 @@ public sealed partial class State
     static readonly Dictionary<string, (string Kind, string Word)> StartKinds = new()
     {
         ["LODGE"] = ("lodge", "Lodge"), ["CAMPSITE"] = ("campsite", "Campsite"), ["HUNTING_TOWER"] = ("tower", "Tower"), ["INTEREST"] = ("interest", "Point of interest"),
+        ["POWERLINE"] = ("powerline", "Power line"), ["WIND_TURBINE"] = ("windturbine", "Wind turbine"),
     };
 
     Dictionary<long, string>? placeTexts;
@@ -3285,17 +3286,20 @@ public sealed partial class State
 
     static double Percent(double world, double from, double to) => Math.Round((world - from) / (to - from) * 100, 2);
 
-    /// <summary>`GET /catalog/reserves`: the catalogue's reserves, each with its starts of <see cref="StartKinds"/> by id, and its tutorials. A start's `x` and `y` are percent
-    /// (two decimals) of the reserve's map picture, world x to the right and z down (<see cref="MapBox"/>). A lodge's start also has its `description`, the catalogue's text with its `&lt;br/&gt;` and `&lt;b&gt;` markup (none when the catalogue has none).</summary>
+    /// <summary>`GET /catalog/reserves`: the catalogue's reserves, each with its starts of <see cref="StartKinds"/> by id, then the places only the maps draw (<see cref="Facts.MapOnlyLocations"/>), and its tutorials. A start's `x` and `y` are percent
+    /// (two decimals) of the reserve's map picture, world x to the right and z down (<see cref="MapBox"/>). A lodge's start also has its `description`, the catalogue's text with its `&lt;br/&gt;` and `&lt;b&gt;` markup (none when the catalogue has none).
+    /// A place with its own symbol (<see cref="Facts.LocationSymbols"/>) keeps its kind, so an older launcher shows it as before, and names the symbol as `variant`.</summary>
     public JsonObject LaunchCatalogue()
     {
         var starts = StartLocations();
+        var mapOnly = facts.MapOnlyLocations().OfType<JsonObject>().ToLookup(l => Py.L(l["reserve"]));
+        var symbols = facts.LocationSymbols();
         JsonArray Starts(long reserve)
         {
             var list = starts.GetValueOrDefault(reserve) ?? [];
             var (left, top, right, bottom) = MapBox(reserve, list);
             var seen = new Dictionary<string, int>();
-            return new(list.Select(l =>
+            return new(list.Concat(mapOnly[reserve]).Select(l =>
             {
                 var (kind, word) = StartKinds[(string)l["type"]!];
                 seen[kind] = seen.GetValueOrDefault(kind) + 1;
@@ -3306,6 +3310,8 @@ public sealed partial class State
                 };
                 if (kind == "lodge" && Py.IsStr(l["description"]) && ((string)l["description"]!).Length > 0)
                     start["description"] = ItemTexts.Shown("l", Py.L(l["id"]), "desc", (string)l["description"]!);
+                if (symbols.TryGetValue(Py.L(l["id"]), out var symbol))
+                    start["variant"] = symbol;
                 return (JsonNode?)start;
             }).ToArray());
         }
@@ -3327,24 +3333,37 @@ public sealed partial class State
         ("tent", "Tent", TentDefine), ("caller", "Caller", new("ELECTRONIC_CALLER")), ("waterfowlblind", "Blind", new("WATERFOWL_BLIND")), ("groundblind", "Blind", new("GROUND_BLIND")),
         ("treestand", "Stand", new("TREE_STAND")), ("tripod", "Tripod", new("TRIPOD_STAND")), ("deployabletower", "Tower", new("DEPLOYABLE_HUNTING_TOWER")),
         ("climbing", "Rope", new("CLIMBING_GEAR")), ("decoy", "Decoy", new("_DECOY")),
+        ("tripodrest", "Rifle rest", new("^TRIPOD_REST")), ("target", "Target", new("DEPLOYABLE_TARGET")), ("shootingmat", "Shooting mat", new("SHOOTING_MAT")),
+        ("flag", "Flag", new(@"^MARKER_FLAG")),  // not a distance marker, which the original's map had no symbol for, nor a goose flag, which is a caller
+    ];
+
+    /// <summary>The placed items with a map picture of their own within their kind, by catalogue define (the first pattern of the kind that matches): the item's `variant`. A spinning decoy is its bird, and the wood grouse has
+    /// the turkey's picture, the nearest shape. The heated tents are the nine the catalogue names so. An item of no pattern has no variant; a tower's is told by its state (<see cref="PlacedItems"/>).</summary>
+    static readonly (string Kind, string Variant, System.Text.RegularExpressions.Regex Rx)[] Variants =
+    [
+        ("tent", "heated", new(@"^TENT(09|10|11|16|17|21|22|25|27)$")), ("treestand", "dual", new("^DUAL_")), ("tripod", "dual", new("^DUAL_")), ("feeder", "mineral", new("MINERAL_FEEDER")),
+        ("decoy", "duck", new("MALLARD|PINTAIL|BLACK_DUCK|GADWALL")), ("decoy", "goose", new("GOOSE")), ("decoy", "turkey", new("TURKEY|WOOD_GROUSE")),
+        ("decoy", "motion-1", new("MOTION_PREDATOR_DECOY_1")), ("decoy", "motion-2", new("MOTION_PREDATOR_DECOY_2")),
+        ("flag", "red", new("_01$")), ("flag", "blue", new("_02$")), ("flag", "black", new("_03$")), ("flag", "orange", new("_04$")), ("flag", "yellow", new("_05$")), ("flag", "white", new("_06$")),
     ];
 
     /// <summary>The map kind of a catalogue item (or an install definition), or null for an item the map does not show.</summary>
-    (string Kind, string Word)? PlacedKind(long itemId)
+    (string Kind, string Word, string Define)? PlacedKind(long itemId)
     {
         if ((items.GetValueOrDefault(itemId) ?? installItems.GetValueOrDefault(itemId)) is not { } item || item["define"] is not { } define || !Py.IsStr(define))
             return null;
         if (Py.IsStr(item["bait_item"]))  // a bait site, as Feeders tells one: the barrel has a picture of its own, the other feeders share one
-            return ((string)define!).Contains("BAIT_BARREL") ? ("bait", "Bait barrel") : ("feeder", "Feeder");
+            return ((string)define!).Contains("BAIT_BARREL") ? ("bait", "Bait barrel", (string)define!) : ("feeder", "Feeder", (string)define!);
         foreach (var (kind, word, rx) in PlacedKinds)
             if (rx.IsMatch((string)define!))
-                return (kind, word);
+                return (kind, word, (string)define!);
         return null;
     }
 
-    /// <summary>`GET /account/placed`: the player's own placed tents, callers, blinds, stands, tripods, towers, climbing ropes, bait sites (barrels and feeders) and decoys that have a position and a reserve, `{items: [{id, reserve, kind, name, x, y}]}`: `id` the
+    /// <summary>`GET /account/placed`: the player's own placed tents, callers, blinds, stands, tripods, towers, climbing ropes, bait sites (barrels and feeders), decoys, rifle rests, targets, shooting mats and marker flags that have a position and a reserve, `{items: [{id, reserve, kind, name, x, y, variant?, left?}]}`: `id` the
     /// item's guid, `reserve` the web's number, `kind` one of <see cref="PlacedKinds"/>, `bait` (a bait barrel) or `feeder` (another bait site), `name` the catalogue's (else the kind's word), `x` and `y` percent of the reserve's
-    /// map picture as in <see cref="LaunchCatalogue"/>. With `onlyReserve` (the web's number) the items of that reserve only.</summary>
+    /// map picture as in <see cref="LaunchCatalogue"/>, `variant` which one of its kind it is (<see cref="Variants"/>; a tower `building` or `removing`, with `left` the seconds until its stored end, 0 for one already taken down,
+    /// and no variant for one already built). With `onlyReserve` (the web's number) the items of that reserve only.</summary>
     public JsonObject PlacedItems(long account, long? onlyReserve = null)
     {
         List<object[]> rows;
@@ -3361,11 +3380,21 @@ public sealed partial class State
             if (!boxes.TryGetValue(reserve, out var box))
                 boxes[reserve] = box = MapBox(reserve, starts.GetValueOrDefault(reserve) ?? []);
             var name = ItemTexts.ShownName(items.GetValueOrDefault((long)r[1]) ?? installItems.GetValueOrDefault((long)r[1]));
-            placed.Add(new JsonObject
+            var row = new JsonObject
             {
                 ["id"] = (long)r[0], ["reserve"] = reserve, ["kind"] = shown.Kind, ["name"] = name is { Length: > 0 } ? name : shown.Word,
                 ["x"] = Percent(Py.D(at["x"]) / 1000, box.Left, box.Right), ["y"] = Percent(Py.D(at["z"]) / 1000, box.Top, box.Bottom),  // millimetres stored
-            });
+            };
+            if (Variants.FirstOrDefault(v => v.Kind == shown.Kind && v.Rx.IsMatch(shown.Define)).Variant is { } variant)
+                row["variant"] = variant;  // a field of its own: an older launcher reads the kind
+            else if (shown.Kind == "deployabletower" && metadata["is_constructing"] is { } state && Py.IsNum(state) && Py.L(state) is 1 or -1
+                     && metadata["deployable_timestamp"] is { } end && Py.IsNum(end))
+            {
+                var left = Math.Max(0, (long)(Py.D(end) - Clock()));
+                if (left > 0 || Py.L(state) == -1)  // a tower whose building time is over is a plain tower
+                    (row["variant"], row["left"]) = (Py.L(state) == 1 ? "building" : "removing", left);
+            }
+            placed.Add(row);
         }
         return new JsonObject { ["items"] = placed };
     }

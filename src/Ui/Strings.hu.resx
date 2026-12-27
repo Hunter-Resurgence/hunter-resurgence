@@ -245,6 +245,13 @@
   <data name="Launch.Patching" xml:space="preserve"><value>Javítás</value></data>
   <data name="Launch.Lodges" xml:space="preserve"><value>Vadászházak:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Sátrak:</value></data>
+  <data name="Launch.Group.TripodRest" xml:space="preserve"><value>Puskatámaszok ({0})</value></data>
+  <data name="Launch.Group.Target" xml:space="preserve"><value>Céltáblák ({0})</value></data>
+  <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Lőszőnyegek ({0})</value></data>
+  <data name="Launch.Group.Flag" xml:space="preserve"><value>Jelölőzászlók ({0})</value></data>
+  <data name="Launch.Group.PowerLine" xml:space="preserve"><value>Villanyvezetékek ({0})</value></data>
+  <data name="Launch.Group.WindTurbine" xml:space="preserve"><value>Szélturbinák ({0})</value></data>
+  <data name="Launch.Group.Archaeology" xml:space="preserve"><value>Régészeti lelőhelyek ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Nincs sátrad ezen a vadászterületen. A vadászterületen felállított sátrak hordozható kezdőpontként és készlethozzáférési pontként szolgálnak. Sátrakat az {0}áruházban{1} szerezhetsz.</value></data>
   <data name="Launch.Animals" xml:space="preserve"><value>Állatok:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Nagyítás</value></data>
@@ -1552,6 +1559,7 @@
   <data name="Download.Restore.Text" xml:space="preserve"><value>Jelentkezz be ezen a weboldalon, és nyisd meg ezt: {0}Mentés visszaállítása{1}. Van mentés-zip? Töltsd fel ott: az üzemeltető kézzel ellenőrzi, majd visszaállítja. Nincs mentés-zip? Használd ott ezt: „Régi profilod igénylése”, a régi vadásznevedet megadva.</value></data>
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Játékosútmutató: minden lépés és a gyakori problémák megoldása</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Az indító letöltése</value></data>
+  <data name="Download.Newest" xml:space="preserve"><value>Az indító nem tudja frissíteni magát? Zárd be, és {0}telepítsd rá a legújabb verziót{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>{0}. lépés</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Semmit sem kell beállítani: az indító magától csatlakoztatja a játékot a közösségi szerverhez. Felajánlja, hogy átveszi a Steam Játék gombját, naponta legfeljebb egyszer, amíg el nem fogadod, vagy be nem jelölöd a „Ne kérdezz újra” négyzetet; válaszd ezt: „Steam bezárása és beállítás” (a Steam magától újraindul). A játék fájljai sosem változnak.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Nyomd meg az indítóban ezt: „Bejelentkezés Steammel”, és jelentkezz be a megnyíló böngészőben azzal a Steam-fiókkal, amellyel játszol. Válassz egy rezervátumot és egy kezdőpontot, majd nyomd meg a Játék indítása gombot. Első alkalommal a Windows tűzfal rákérdez a játékra: válaszd az Engedélyezés lehetőséget. Játék közben hagyd nyitva az indítót.</value></data>
@@ -2511,8 +2519,8 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>Vadássz most</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Kampány</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>legjobb helyezés: {0}.</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Kezdd a vadászatot játékidő szerint {0} és {1} között</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Kezdd a vadászatot ekkor (játékidő): {0}</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: kezdés {1} és {2} között</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}, kezdés: {1}</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Esemény beállításai</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Kapcsold ki, ha a következő vadászattól a szokásos állatokra vadásznál. Többjátékos módban a házigazda beállítása számít.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>Nálad az esemény ki van kapcsolva.</value></data>

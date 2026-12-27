@@ -50,11 +50,11 @@ public class FixedTextTests : IAsyncLifetime
     [Fact]
     public async Task TestThePageScriptHoldsNoEnglishWordInAnyOfTheLanguages()
     {
-        var english = (await Script("?t=page13")).Body;
+        var english = (await Script("?t=page14")).Body;
         Assert.Equal(Encoding.Latin1.GetBytes(ScriptOf(FixedTexts.Page)), english);
         foreach (var lang in MissionTexts.Languages)
         {
-            var reply = await Script("?t=page13&lang=" + GameTokens.GameLanguageOf(lang));
+            var reply = await Script("?t=page14&lang=" + GameTokens.GameLanguageOf(lang));
             var script = Encoding.Latin1.GetString(reply.Body);
             foreach (var place in FixedTexts.Page)
             {
@@ -66,8 +66,8 @@ public class FixedTextTests : IAsyncLifetime
             Assert.Contains($"title=\"{lang}:hr_ui_close \\u00e9&quot;\\u0027&lt;\"", script);  // entities where the word stands in markup
             Assert.Contains(reply.Headers, h => h.Name == "ETag");
         }
-        Assert.Equal(english, (await Script("?t=page13&lang=en_US")).Body);
-        Assert.Equal(english, (await Script("?t=page13&lang=zz")).Body);
+        Assert.Equal(english, (await Script("?t=page14&lang=en_US")).Body);
+        Assert.Equal(english, (await Script("?t=page14&lang=zz")).Body);
     }
 
     // the version of the lodge editor's script is the client's own word, and a locale script is answered for any: it must not add a copy of the script

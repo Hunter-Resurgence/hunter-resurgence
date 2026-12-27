@@ -209,8 +209,9 @@ public sealed record ServerSellOffer(string Currency, long Refund);
 public sealed record ServerInventory(ServerInventoryItem[] Items, bool Hunting = false);
 
 /// <summary>An item of <see cref="ServerAccountApi.Placed"/>: <c>Id</c> is its guid (what <see cref="ServerLaunchApi.Launch"/> takes as <c>tent</c>), <c>Reserve</c> the web's reserve number,
-/// <c>Kind</c> tent, caller, groundblind, waterfowlblind, treestand, tripod, deployabletower or climbing, <c>X</c> and <c>Y</c> percent of the reserve's map picture like a <see cref="ServerStart"/>.</summary>
-public sealed record ServerPlacedItem(long Id, int Reserve, string Kind, string Name, double X, double Y);
+/// <c>Kind</c> tent, caller, groundblind, waterfowlblind, treestand, tripod, deployabletower, climbing, decoy, bait, feeder, tripodrest, target, shootingmat or flag, <c>X</c> and <c>Y</c> percent of the reserve's map picture like a <see cref="ServerStart"/>,
+/// <c>Variant</c> which one of its kind it is (<see cref="MapMarker.Variants"/>), <c>Left</c> the seconds until the variant ends (a tower being built or taken down).</summary>
+public sealed record ServerPlacedItem(long Id, int Reserve, string Kind, string Name, double X, double Y, string? Variant = null, long? Left = null);
 
 public sealed record ServerPlaced(ServerPlacedItem[] Items);
 

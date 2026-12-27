@@ -245,6 +245,13 @@
   <data name="Launch.Patching" xml:space="preserve"><value>Mise à jour</value></data>
   <data name="Launch.Lodges" xml:space="preserve"><value>Loges :</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Tentes :</value></data>
+  <data name="Launch.Group.TripodRest" xml:space="preserve"><value>Trépieds de tir ({0})</value></data>
+  <data name="Launch.Group.Target" xml:space="preserve"><value>Cibles ({0})</value></data>
+  <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Tapis de tir ({0})</value></data>
+  <data name="Launch.Group.Flag" xml:space="preserve"><value>Drapeaux de repérage ({0})</value></data>
+  <data name="Launch.Group.PowerLine" xml:space="preserve"><value>Lignes électriques ({0})</value></data>
+  <data name="Launch.Group.WindTurbine" xml:space="preserve"><value>Éoliennes ({0})</value></data>
+  <data name="Launch.Group.Archaeology" xml:space="preserve"><value>Sites archéologiques ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Vous ne possédez aucune tente dans cette réserve. Les tentes que vous placez dans une réserve servent de points de départ mobiles et d’accès à votre inventaire. Obtenez vos tentes à la {0}boutique{1}.</value></data>
   <data name="Launch.Animals" xml:space="preserve"><value>Animaux :</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Zoom avant</value></data>
@@ -1552,6 +1559,7 @@
   <data name="Download.Restore.Text" xml:space="preserve"><value>Connectez-vous sur ce site et ouvrez {0}Restaurer votre sauvegarde{1}. Vous avez un zip de sauvegarde ? Envoyez-le sur cette page : l’opérateur le vérifie à la main, puis le restaure. Pas de zip de sauvegarde ? Utilisez « Récupérez votre ancien profil » sur cette page avec votre ancien nom de chasseur.</value></data>
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Guide du joueur : chaque étape, et les solutions aux problèmes courants</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Télécharger le launcher</value></data>
+  <data name="Download.Newest" xml:space="preserve"><value>Le launcher n'arrive pas à se mettre à jour ? Fermez-le et {0}installez la dernière version par-dessus{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Étape {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Rien n'est à configurer : le launcher connecte lui-même le jeu au serveur communautaire. Il propose de prendre en charge le bouton Jouer de Steam, au plus une fois par jour, jusqu'à ce que vous acceptiez ou cochiez « Ne plus demander » : choisissez « Fermer Steam et l'appliquer » (Steam redémarre tout seul). Les fichiers du jeu ne sont jamais modifiés.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Appuyez sur « Se connecter avec Steam » dans le launcher et connectez-vous dans le navigateur qui s’ouvre, avec le compte Steam avec lequel vous jouez. Choisissez une réserve et un point de départ, puis appuyez sur Démarrer la partie. La première fois, le pare-feu Windows pose une question sur le jeu : choisissez Autoriser. Gardez le launcher ouvert pendant que vous jouez.</value></data>
@@ -2511,8 +2519,8 @@ Désactivé : le launcher le démarre directement.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>Chasser</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Campagne</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>meilleure place : {0}</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Commencez à chasser entre {0} et {1}, heure du jeu</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Commencez à chasser à {0}, heure du jeu</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0} : commencez entre {1} et {2}</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0} : commencez à {1}</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Réglages de l'événement</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Désactivez-le pour chasser les animaux normaux dès votre prochaine chasse. En multijoueur, c'est le réglage de l'hôte qui compte.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>L'événement est désactivé pour vous.</value></data>

@@ -245,6 +245,13 @@
   <data name="Launch.Patching" xml:space="preserve"><value>Aggiornamento</value></data>
   <data name="Launch.Lodges" xml:space="preserve"><value>Lodge:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Tende:</value></data>
+  <data name="Launch.Group.TripodRest" xml:space="preserve"><value>Appoggi per fucile ({0})</value></data>
+  <data name="Launch.Group.Target" xml:space="preserve"><value>Bersagli ({0})</value></data>
+  <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Stuoie da tiro ({0})</value></data>
+  <data name="Launch.Group.Flag" xml:space="preserve"><value>Bandierine segnaletiche ({0})</value></data>
+  <data name="Launch.Group.PowerLine" xml:space="preserve"><value>Linee elettriche ({0})</value></data>
+  <data name="Launch.Group.WindTurbine" xml:space="preserve"><value>Turbine eoliche ({0})</value></data>
+  <data name="Launch.Group.Archaeology" xml:space="preserve"><value>Siti archeologici ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Non hai nessuna tenda in questa riserva. Le tende che posizioni in una riserva fungono da punti di spawn portatili e da punti di accesso all’inventario. Acquista le tue tende nel {0}negozio{1}.</value></data>
   <data name="Launch.Animals" xml:space="preserve"><value>Animali:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Ingrandisci</value></data>
@@ -1552,6 +1559,7 @@
   <data name="Download.Restore.Text" xml:space="preserve"><value>Accedi a questo sito e apri {0}Ripristina il tuo backup{1}. Hai uno zip di backup? Caricalo lì: l’operatore lo controlla a mano, poi lo ripristina. Niente zip di backup? Usa lì «Rivendica il tuo vecchio profilo» con il tuo vecchio nome da cacciatore.</value></data>
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Guida del giocatore: ogni passaggio e le soluzioni ai problemi comuni</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Scarica il launcher</value></data>
+  <data name="Download.Newest" xml:space="preserve"><value>Il launcher non riesce ad aggiornarsi da solo? Chiudilo e {0}installa sopra la versione più recente{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Passaggio {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Non c'è nulla da configurare: il launcher collega da solo il gioco al server della community. Propone di prendere il controllo del pulsante Gioca di Steam, al massimo una volta al giorno, finché non accetti o spunti «Non chiedere più»: scegli «Chiudi Steam e imposta» (Steam si riavvia da solo). I file del gioco non vengono mai modificati.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Premi «Accedi con Steam» nel launcher e accedi nel browser che si apre, con l’account Steam con cui giochi. Scegli una riserva e un punto di partenza, poi premi Inizia partita. La prima volta, Windows Firewall chiede del gioco: scegli Consenti. Tieni aperto il launcher mentre giochi.</value></data>
@@ -2511,8 +2519,8 @@ Disattivo: il launcher lo avvia direttamente.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>Vai a caccia</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Campagna</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>miglior posto: {0}</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Inizia la caccia tra le {0} e le {1}, ora di gioco</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Inizia la caccia alle {0}, ora di gioco</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: inizia tra le {1} e le {2}</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: inizia alle {1}</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Impostazioni evento</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Disattivalo per cacciare gli animali normali dalla prossima caccia. In multiplayer conta l'impostazione dell'host.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>L'evento è disattivato per te.</value></data>

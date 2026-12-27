@@ -245,6 +245,13 @@
   <data name="Launch.Patching" xml:space="preserve"><value>Päivitetään</value></data>
   <data name="Launch.Lodges" xml:space="preserve"><value>Erämajat:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Teltat:</value></data>
+  <data name="Launch.Group.TripodRest" xml:space="preserve"><value>Kivääritelineet ({0})</value></data>
+  <data name="Launch.Group.Target" xml:space="preserve"><value>Maalitaulut ({0})</value></data>
+  <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Ampumamatot ({0})</value></data>
+  <data name="Launch.Group.Flag" xml:space="preserve"><value>Merkkiliput ({0})</value></data>
+  <data name="Launch.Group.PowerLine" xml:space="preserve"><value>Voimalinjat ({0})</value></data>
+  <data name="Launch.Group.WindTurbine" xml:space="preserve"><value>Tuulivoimalat ({0})</value></data>
+  <data name="Launch.Group.Archaeology" xml:space="preserve"><value>Arkeologiset kohteet ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Sinulla ei ole telttoja tällä alueella. Alueelle pystyttämäsi teltat toimivat siirrettävinä aloituspisteinä ja varusteiden käyttöpisteinä. Hanki teltat {0}kaupasta{1}.</value></data>
   <data name="Launch.Animals" xml:space="preserve"><value>Eläimet:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Lähennä</value></data>
@@ -1552,6 +1559,7 @@
   <data name="Download.Restore.Text" xml:space="preserve"><value>Kirjaudu tälle sivustolle ja avaa {0}Palauta varmuuskopiosi{1}. Onko sinulla varmuuskopion zip? Lataa se sinne: ylläpitäjä tarkistaa sen käsin ja palauttaa sen sitten. Ei varmuuskopion zip-tiedostoa? Käytä siellä kohtaa ”Lunasta vanha profiilisi” vanhalla metsästäjänimelläsi.</value></data>
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Pelaajan opas: jokainen vaihe ja ratkaisut yleisiin ongelmiin</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Lataa käynnistin</value></data>
+  <data name="Download.Newest" xml:space="preserve"><value>Eikö käynnistin pysty päivittymään itse? Sulje se ja {0}asenna uusin versio sen päälle{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Vaihe {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Mitään ei tarvitse asettaa: käynnistin yhdistää pelin yhteisöpalvelimeen itse. Se tarjoutuu ottamaan Steamin Pelaa-painikkeen haltuunsa enintään kerran päivässä, kunnes hyväksyt tai valitset ”Älä kysy uudelleen”: valitse ”Sulje Steam ja aseta se” (Steam käynnistyy itse uudelleen). Pelin tiedostoja ei koskaan muuteta.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Paina käynnistimessä ”Kirjaudu Steamilla” ja kirjaudu avautuvassa selaimessa sillä Steam-tilillä, jolla pelaat. Valitse alue ja aloituspaikka ja paina Aloita peli. Ensimmäisellä kerralla Windowsin palomuuri kysyy pelistä: valitse Salli. Pidä käynnistin auki pelatessasi.</value></data>
@@ -2511,8 +2519,8 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>Metsästä nyt</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Kampanja</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>paras sija {0}</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Aloita jahti klo {0}–{1} peliaikaa</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Aloita jahti klo {0} peliaikaa</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: aloita klo {1}–{2}</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: aloita klo {1}</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Tapahtuman asetukset</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Poista se käytöstä, niin metsästät tavallisia eläimiä seuraavasta jahdista alkaen. Moninpelissä isännän asetus ratkaisee.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>Tapahtuma on sinulta pois päältä.</value></data>

@@ -245,6 +245,13 @@
   <data name="Launch.Patching" xml:space="preserve"><value>Patchen</value></data>
   <data name="Launch.Lodges" xml:space="preserve"><value>Jachthutten:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Tenten:</value></data>
+  <data name="Launch.Group.TripodRest" xml:space="preserve"><value>Geweersteunen ({0})</value></data>
+  <data name="Launch.Group.Target" xml:space="preserve"><value>Doelen ({0})</value></data>
+  <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Schietmatten ({0})</value></data>
+  <data name="Launch.Group.Flag" xml:space="preserve"><value>Markeringsvlaggen ({0})</value></data>
+  <data name="Launch.Group.PowerLine" xml:space="preserve"><value>Hoogspanningslijnen ({0})</value></data>
+  <data name="Launch.Group.WindTurbine" xml:space="preserve"><value>Windturbines ({0})</value></data>
+  <data name="Launch.Group.Archaeology" xml:space="preserve"><value>Archeologische vindplaatsen ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Je hebt geen tenten in dit reservaat. Tenten die je in een reservaat plaatst, fungeren als draagbare spawnpunten en toegangspunten tot je inventaris. Koop je tenten in de {0}winkel{1}.</value></data>
   <data name="Launch.Animals" xml:space="preserve"><value>Dieren:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Inzoomen</value></data>
@@ -1552,6 +1559,7 @@
   <data name="Download.Restore.Text" xml:space="preserve"><value>Meld je aan op deze website en open {0}Je back-up herstellen{1}. Een back-upzip? Upload hem daar: de beheerder controleert hem met de hand en herstelt hem dan. Geen back-upzip? Gebruik daar "Claim je oude profiel" met je oude jagersnaam.</value></data>
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Spelersgids: elke stap en oplossingen voor veelvoorkomende problemen</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Download de launcher</value></data>
+  <data name="Download.Newest" xml:space="preserve"><value>Kan de launcher zichzelf niet bijwerken? Sluit hem en {0}installeer de nieuwste versie eroverheen{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Stap {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Er hoeft niets te worden ingesteld: de launcher verbindt het spel zelf met de communityserver. Hij biedt aan de Spelen-knop van Steam over te nemen, hoogstens één keer per dag, tot je accepteert of "Niet meer vragen" aanvinkt: kies "Steam sluiten en instellen" (Steam start vanzelf opnieuw). De bestanden van het spel worden nooit veranderd.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Druk in de launcher op "Inloggen met Steam" en meld je aan in de browser die opent, met het Steam-account waarmee je speelt. Kies een reservaat en een startpunt en druk op Spel starten. De eerste keer vraagt Windows Firewall naar het spel: kies Toestaan. Laat de launcher open terwijl je speelt.</value></data>
@@ -2511,8 +2519,8 @@ Uit: de launcher start het rechtstreeks.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>Nu jagen</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Campagne</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>beste plaats: {0}</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Begin je jacht van {0} tot {1} speltijd</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Begin je jacht om {0} speltijd</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: begin tussen {1} en {2}</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: begin om {1}</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Evenementinstellingen</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Zet het uit om vanaf je volgende jacht op de gewone dieren te jagen. In multiplayer telt de instelling van de host.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>Het evenement staat bij jou uit.</value></data>

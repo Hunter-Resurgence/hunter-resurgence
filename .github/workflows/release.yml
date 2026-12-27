@@ -7,6 +7,8 @@ permissions:
   id-token: write
   attestations: write
   actions: read # gh run list: the tagged commit's ci
+# one release at a time, so that of two tags pushed together the first cannot publish last and stay marked Latest; a third tag replaces the run that waits, never the one that runs
+concurrency: release
 jobs:
   release:
     runs-on: windows-latest
@@ -189,6 +191,7 @@ jobs:
           # draft first, asset second, publish last: an immutable release is locked the moment it is published, so it must already be complete
           gh release create $env:TAG --draft --title $env:TAG --notes-file notes.md @flags
           if ($LASTEXITCODE -ne 0) { exit 1 }
+          # the release marked Latest decides every launcher's update (src/Launcher/LauncherUpdater.cs): it must hold releases.win.json and its packages
           gh release upload $env:TAG $setup (Get-ChildItem "$releases\*-$env:VERSION-*.nupkg").FullName "$releases\releases.win.json"
           if ($LASTEXITCODE -ne 0) { exit 1 }
           gh release edit $env:TAG --draft=false

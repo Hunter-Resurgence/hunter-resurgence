@@ -142,7 +142,7 @@ public sealed partial class State
             // `special` was 0 for every stored animal, so what another value means is unknown. 500 m here is half the usual radius; why is not recorded.
             Check.Named => t.Ids is not null ? NumOf(k.E7, "population") is { } population && t.Ids.Contains((long)population) : t.Place is not null ? k.In(t.Place) || Near(k, t.X, t.Z, 500) : double.IsInfinity(t.X) ? NumOf(k.E7, "special") is { } special && special != 0 : Near(k, t.X, t.Z),
             Check.Species => AnimalOf(k.E7, Py.IsNum(k.E3["extended_species"]) ? k.E3["extended_species"] : k.E7["species"]).Species is { } species && t.Ids!.Contains(species),
-            Check.Clue => ClueIs(t, k.E12, k.E7) && (t.Min <= 1 || CluesOf(t, k, after) >= t.Min),
+            Check.Clue => rule is { OrSpot: true } && k.E12.Count == 0 /* a spot, not a clue */ || ClueIs(t, k.E12, k.E7) && (t.Min <= 1 || CluesOf(t, k, after) >= t.Min),
             Check.Coat => Has(NumOf(k.E7, "texture")) || IsHalloween(t) && k.Possessed.Value,
             Check.NotCoat => NumOf(k.E7, "texture") is { } coat && !t.Ids!.Contains((long)coat) && !(IsHalloween(t) && k.Possessed.Value),  // an animal with no spawn has no coat: it is no other coat either
             Check.Within or Check.Each or Check.SameShot or Check.Different => rule is not null && Sequenced(t, k, after, rule).Count >= t.Min,

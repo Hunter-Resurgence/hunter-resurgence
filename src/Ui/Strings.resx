@@ -245,6 +245,13 @@
   <data name="Launch.Patching" xml:space="preserve"><value>Patching</value></data>
   <data name="Launch.Lodges" xml:space="preserve"><value>Lodges:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Tents:</value></data>
+  <data name="Launch.Group.TripodRest" xml:space="preserve"><value>Rifle rests ({0})</value></data>
+  <data name="Launch.Group.Target" xml:space="preserve"><value>Targets ({0})</value></data>
+  <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Shooting mats ({0})</value></data>
+  <data name="Launch.Group.Flag" xml:space="preserve"><value>Marker flags ({0})</value></data>
+  <data name="Launch.Group.PowerLine" xml:space="preserve"><value>Power lines ({0})</value></data>
+  <data name="Launch.Group.WindTurbine" xml:space="preserve"><value>Wind turbines ({0})</value></data>
+  <data name="Launch.Group.Archaeology" xml:space="preserve"><value>Archaeology sites ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>You don't have any tents in this reserve. Tents that you place in a reserve act as portable spawn points and inventory access points. Get your tents at the {0}store{1}.</value></data>
   <data name="Launch.Animals" xml:space="preserve"><value>Animals:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Zoom in</value></data>
@@ -1552,6 +1559,7 @@
   <data name="Download.Restore.Text" xml:space="preserve"><value>Sign in on this website and open {0}Restore your backup{1}. Have a backup zip? Upload it there: the operator checks it by hand, then restores it. No backup zip? Use “Claim your old profile” there with your old hunter name.</value></data>
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Player guide: every step, and fixes for common problems</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Download the launcher</value></data>
+  <data name="Download.Newest" xml:space="preserve"><value>Launcher can't update itself? Close it and {0}install the newest version over it{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Step {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>There is nothing to set up: the launcher connects the game to the community server by itself. It offers to take over Steam's Play button, once a day at most until you accept or tick “Don't ask again”: choose “Close Steam and set it” (Steam starts again by itself). The game's files are never changed.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Press “Sign in with Steam” in the launcher and sign in in the browser that opens, with the Steam account you play with. Choose a reserve and a start, then press Start Game. The first time, Windows Firewall asks about the game: choose Allow. Keep the launcher open while you play.</value></data>
@@ -2512,8 +2520,8 @@ Off: the launcher starts it directly.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>Hunt now</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Campaign</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>best place {0}</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Start your hunt at {0} to {1} game time</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Start your hunt at {0} game time</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: start between {1} and {2}</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: start at {1}</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Event settings</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Turn it off to hunt the normal animals from your next hunt. In multiplayer, the host's setting counts.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>The event is off for you.</value></data>

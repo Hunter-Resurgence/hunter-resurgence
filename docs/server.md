@@ -349,6 +349,7 @@ Missions come from the operator's `catalogue.json` (without it there are none); 
 - Harvests, spots and clues count only in the reserves the mission lists (any reserve when it lists none), unless the title names its own.
 - One event finishes the first open objective it meets in each active mission (see [`finish_all`](#missions-finish-all)).
 - `Then ...` and `After ...` wait for the objectives before them.
+- In a [daily mission](#daily-missions) template only, a clue objective whose title adds `or spot one` is met by a clue or by a spot (#2601).
 - In multiplayer a harvest objective counts for the player who picked the animal up, not the shooter, and nothing made in a multiplayer game counts for a single-player mission.
 - Some titles count several harvests or clues of one hunt, at times within a number of minutes. The time is when the server received the event, with 10 seconds of grace.
 
@@ -396,7 +397,7 @@ An entry replaces the title's conditions. Without a `reserve` it still counts on
 
 A spot can check only the stand, reserve, place, species, coat, a named animal, `spawn` and different animals. A clue rule needs exactly one `clues`; a pickup rule exactly one `presents`. A bad entry stops the start and `coverage` with `mission_rules.json "<key>": <reason>`.
 
-<a id="missions-finish-all"></a>**One event, every objective: `finish_all`** (#2054). For a mission whose objectives overlap, add `"<mission id>": {"finish_all": true}` to `mission_rules.json`: one event then finishes every open objective it meets (an ordered one still waits for a later event). The start's re-check never does this, so for past kills run `admin missions-backfill` on a copy first (after `admin migrate` on that copy), then `--apply` with the server stopped, after `backup` ([deploy.md](deploy.md)); one `--account` can be applied [beside the running server](deploy.md#one-account-beside-the-running-server). Keep the entry while the mission has progress: the rollback, the audit and `admin mp-harvests` judge by the current setting.
+<a id="missions-finish-all"></a>**One event, every objective: `finish_all`** (#2054). For a mission whose objectives overlap, add `"<mission id>": {"finish_all": true}` to `mission_rules.json`: one event then finishes every open objective it meets (an ordered one still waits for a later event). The start's re-check never does this, so for past kills and sightings run `admin missions-backfill` on a copy first (after `admin migrate` on that copy), then `--apply` with the server stopped, after `backup` ([deploy.md](deploy.md)); one `--account` can be applied [beside the running server](deploy.md#one-account-beside-the-running-server). Keep the entry while the mission has progress: the rollback, the audit and `admin mp-harvests` judge by the current setting.
 
 <a id="mission-areas"></a>**Mission areas** (#2122). For some places the game never sends the enter event. `mission_areas.json` in `data_dir` gives their shapes:
 
@@ -411,7 +412,7 @@ The player's position decides only when the hunt has no enter event of the place
 
 **Installing or changing this file finishes and pays open objectives at the next start.** List them first on a copy of the database with the file in place: `admin migrate`, then `admin missions-recheck`. Removing the file takes nothing away.
 
-**Confirmed later.** When [the start passes](#the-start-passes) run, the server checks the open harvest, clue, arrive and start objectives of active missions against what was stored since each was activated, and finishes and pays those met (`admin missions-recheck` is its dry run). So a player loses nothing by waiting for a version that understands a title. The exception: a newly understood spot objective counts only from the version that reads it.
+**Confirmed later.** When [the start passes](#the-start-passes) run, the server checks the open harvest, clue, arrive and start objectives of active missions against what was stored since each was activated, and finishes and pays those met (`admin missions-recheck` is its dry run). So a player loses nothing by waiting for a version that understands a title. The exception: the start reads no stored sightings, so a spot objective that a new version or rule understands counts from then on. For a [`finish_all`](#missions-finish-all) mission, `admin missions-backfill` counts the earlier sightings too: an animal really spotted since the mission was activated, not one that only came near.
 
 <a id="the-start-passes"></a>**The start passes** (#1308). The hunterscore recount and the mission check above read every account and can take minutes, so `serve` runs them after it listens, and only when something they read has changed. It keeps a stamp of the last complete run in `passes.stamp` of the data folder: the schema, the operator's mission files, the facts and catalogue, how every objective is read, `spawn_named_animals`, `offline_mode` and the server's build. One small pass runs before listening at every start: it adds missing skill rows of the add-on species.
 
