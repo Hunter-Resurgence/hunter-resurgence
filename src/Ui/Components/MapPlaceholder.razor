@@ -2,11 +2,16 @@
 @inject IJSRuntime JS
 @inject AssetImages Images
 @inject NavigationManager Nav
+@{
+    // as they are now (a tower's time may have run out), the flags, mats and the like first: the others are drawn over them
+    var now = Clock.GetUtcNow();
+    MapMarker[] current = [.. Markers.Select(m => m.At(now)).OfType<MapMarker>().OrderBy(m => IsSmall(m.Kind) ? 0 : 1)];
+}
 <div @ref="map" class="@Classes" tabindex="@(Zoom ? 0 : null)" role="@(Zoom ? "group" : null)" aria-label="@(Zoom ? L["Map.Label"].Value : null)" data-s="@Fmt.Num(scale, "0.####")" data-x="@Pc(panX)" data-y="@Pc(panY)" data-r="@(Wide ? Fmt.Num(WideRatio, "0.####") : "1")" data-w="@(Fit is null && MaxZoom <= MaxScale ? null : Fmt.Num(Rest, "0.####"))" data-c="@(Fit is null ? null : $"{Pc(Home.X)},{Pc(Home.Y)}")" data-m="@Fmt.Num(Max, "0.####")" style="@BoxStyle">
     @* the plane is the world picture when the map has a world view, else the reserve's own: it zooms and pans with the markers and the layer over the map (the start label). The frame is the reserve's picture, in its box on the world picture; the markers are percents of it *@
     <div class="plane" style="@(PlaneView + PlaneStyle)">
         <div class="frame @(Fit is null ? "" : "boxed")" style="@FrameStyle">
-            @foreach (var m in Markers)
+            @foreach (var m in current)
             {
                 if (Dots)
                 {
@@ -60,12 +65,12 @@
         </div>
     }
     @* a marker's name, over the map and not on the zoomed plane, which the map would cut off at its edges: the flex spacers give way when the label would stick out, see the css *@
-    @if (Markers.FirstOrDefault(m => m.Id == Hover) is { } at && at != HoverTip)
+    @if (current.FirstOrDefault(m => m.Id == Hover) is { } at && at != HoverTip)
     {
         var (sx, sy) = Screen(at);
         <div class="popwrap" style="@(sy < 10 ? $"top:calc({Pc(sy)}% + {Fmt.Num(HalfMarker + 2, "0.##")}px)" : $"height:calc({Pc(sy)}% - {Fmt.Num(HalfMarker, "0.##")}px)")"><span class="gap" style="flex-basis:calc(@(Pc(sx))% - 30px)"></span><span class="popup">@at.Name</span></div>
     }
-    @if (Markers.FirstOrDefault(m => m.Id == over && !HasTip(m)) is { } pointed)
+    @if (current.FirstOrDefault(m => m.Id == over && !HasTip(m)) is { } pointed)
     {
         var (sx, sy) = Screen(pointed);
         <div class="namewrap">
@@ -115,6 +120,12 @@
     [Parameter] public RenderFragment? ChildContent { get; set; }
     /// <summary>The reserve whose map picture is drawn (<c>map-&lt;NN&gt;</c>); none: a bare pane.</summary>
     [Parameter] public int? Reserve { get; set; }
+    /// <summary>Tells when a marker's <see cref="MapMarker.Until"/> is past.</summary>
+    [Parameter] public TimeProvider Clock { get; set; } = TimeProvider.System;
+    /// <summary>Raised when a marker's time ran out while the map is open: a list of the markers beside the map is drawn again with it.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+    ITimer? timer;
+    DateTimeOffset? due;  // what the timer waits for
 
     /// <summary>A 16:9 box in place of <see cref="Height"/>: the square map picture keeps its proportions and fills the box's width, and the rest of it is reached by dragging, so a wide map wants <see cref="Zoom"/>.</summary>
     [Parameter] public bool Wide { get; set; }
@@ -242,8 +253,25 @@
         InvokeAsync(StateHasChanged);
     }
 
+    /// <summary>One timer for the next marker whose time runs out, which draws the map again then.</summary>
+    void Wait()
+    {
+        var now = Clock.GetUtcNow();
+        var next = Markers.Where(m => m.Until > now).Min(m => m.Until);
+        if (next == due) return;
+        due = next;
+        timer?.Dispose();
+        timer = next is not { } end ? null : Clock.CreateTimer(_ => _ = InvokeAsync(() =>
+        {
+            due = null;
+            StateHasChanged();
+            return Changed.InvokeAsync();
+        }), null, end - now, Timeout.InfiniteTimeSpan);
+    }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        Wait();
         if (refocus && Zoom)
         {
             refocus = false;
@@ -256,6 +284,7 @@
 
     public async ValueTask DisposeAsync()
     {
+        timer?.Dispose();
         self?.Dispose();
         try { if (module is not null) await module.DisposeAsync(); }
         catch (JSDisconnectedException) { } // the tab closed: the module is gone with its circuit
@@ -269,22 +298,21 @@
 
     static string Name(MarkerKind kind) => kind.ToString().ToLowerInvariant();
 
-    /// <summary>The picture slot of a marker on a reserve map, <c>marker-&lt;kind&gt;</c> (<c>-active</c> for an <paramref name="active"/> one, the selected or hovered, when the operator has that picture), or null: the score sheet's map, or no picture of the kind, and the marker is its icon.
-    /// A decoy of a known kind has its own, <c>marker-decoy-&lt;which&gt;</c>, and without that picture the one of all decoys.</summary>
-    string? SlotOf(MapMarker m, bool active)
-    {
-        if (Reserve is null) return null;
-        var slot = "marker-" + Name(m.Kind);
-        return (m.Decoy is null ? null : Pictured(slot + "-" + m.Decoy, active)) ?? Pictured(slot, active);
-    }
+    /// <summary>The picture slot of a marker, <c>marker-&lt;kind&gt;</c> (<c>-active</c> for an <paramref name="active"/> one, the selected or hovered, when the operator has that picture), or null: no picture of the kind, and the marker is its icon.
+    /// A marker of a variant has its own, <c>marker-&lt;kind&gt;-&lt;variant&gt;</c>, and without that picture the one of its kind. The launch map's list of items shows the same.</summary>
+    public static string? SlotOf(AssetImages images, NavigationManager nav, MapMarker m, bool active) =>
+        (m.Variant is null ? null : Pictured(images, nav, MapMarker.Slot(m.Kind, m.Variant), active)) ?? Pictured(images, nav, MapMarker.Slot(m.Kind), active);
+
+    /// <summary>The slot of a marker of this map; none on the score sheet's map (no <see cref="Reserve"/>).</summary>
+    string? SlotOf(MapMarker m, bool active) => Reserve is null ? null : SlotOf(Images, Nav, m, active);
 
     /// <summary><paramref name="slot"/> or its <c>-active</c> when the operator has the picture; else null, and the slot is noted as missing.</summary>
-    string? Pictured(string slot, bool active)
+    static string? Pictured(AssetImages images, NavigationManager nav, string slot, bool active)
     {
         if (active)
-            if (Images.Url(slot + "-active") is not null) return slot + "-active";
-        if (Images.Url(slot) is not null) return slot;
-        Images.NoteMissing(slot, new Uri(Nav.Uri).AbsolutePath);
+            if (images.Url(slot + "-active") is not null) return slot + "-active";
+        if (images.Url(slot) is not null) return slot;
+        images.NoteMissing(slot, new Uri(nav.Uri).AbsolutePath);
         return null;
     }
 
@@ -297,9 +325,14 @@
         MarkerKind.Bait => "bucket",
         MarkerKind.Feeder => "bucket",
         MarkerKind.GroundBlind => "bullseye",
+        MarkerKind.Target => "bullseye",
+        MarkerKind.Flag => "bookmark",
         MarkerKind.Decoy => "dove",
         _ => "location-dot",
     };
+
+    /// <summary>The small things a hunter drops by the dozen: they never cover a lodge, a tent or another marker.</summary>
+    static bool IsSmall(MarkerKind kind) => kind is MarkerKind.TripodRest or MarkerKind.Target or MarkerKind.ShootingMat or MarkerKind.Flag;
 
     /// <summary>The icon of a marker kind, for the lists beside the map.</summary>
     public static string IconFor(MarkerKind kind) => IconOf(kind);
@@ -307,7 +340,7 @@
     const double SpreadMetres = 10;
 
     /// <summary>The markers of a reserve with its decoys as one marker a spread (a spread is 6 to 14 decoys on a few metres, one marker each would bury the map): the decoys, whatever their names,
-    /// each within <see cref="SpreadMetres"/> of another of the group, become one at their average place, named with every name and its count (markers of one spot would hide each other), with the picture of the kind that has the most decoys in it (<see cref="MapMarker.DecoyKinds"/>).
+    /// each within <see cref="SpreadMetres"/> of another of the group, become one at their average place, named with every name and its count (markers of one spot would hide each other), with the picture of the kind that has the most decoys in it (<see cref="MapMarker.Variants"/>).
     /// Metres come from the reserve's picture (<see cref="WorldMap.Boxes"/>); a reserve without one keeps every decoy.</summary>
     public static IReadOnlyList<MapMarker> Spreads(int reserve, IReadOnlyList<MapMarker> markers)
     {
@@ -328,8 +361,8 @@
                     }
             if (spread.Count == 1) { shown.Add(spread[0]); continue; }
             var names = spread.GroupBy(m => m.Name).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key} x{g.Count()}");
-            var most = spread.Where(m => m.Decoy is not null).GroupBy(m => m.Decoy!).OrderByDescending(g => g.Count()).ThenBy(g => Array.IndexOf(MapMarker.DecoyKinds, g.Key)).FirstOrDefault()?.Key;
-            shown.Add(spread[0] with { Name = string.Join(", ", names), X = spread.Average(m => m.X), Y = spread.Average(m => m.Y), Decoy = most });
+            var most = spread.Where(m => m.Variant is not null).GroupBy(m => m.Variant!).OrderByDescending(g => g.Count()).ThenBy(g => Array.IndexOf(MapMarker.Variants[MarkerKind.Decoy], g.Key)).FirstOrDefault()?.Key;
+            shown.Add(spread[0] with { Name = string.Join(", ", names), X = spread.Average(m => m.X), Y = spread.Average(m => m.Y), Variant = most });
         }
         return shown;
     }

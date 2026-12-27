@@ -3327,13 +3327,18 @@ public sealed partial class State
         ("tent", "Tent", TentDefine), ("caller", "Caller", new("ELECTRONIC_CALLER")), ("waterfowlblind", "Blind", new("WATERFOWL_BLIND")), ("groundblind", "Blind", new("GROUND_BLIND")),
         ("treestand", "Stand", new("TREE_STAND")), ("tripod", "Tripod", new("TRIPOD_STAND")), ("deployabletower", "Tower", new("DEPLOYABLE_HUNTING_TOWER")),
         ("climbing", "Rope", new("CLIMBING_GEAR")), ("decoy", "Decoy", new("_DECOY")),
+        ("tripodrest", "Rifle rest", new("^TRIPOD_REST")), ("target", "Target", new("DEPLOYABLE_TARGET")), ("shootingmat", "Shooting mat", new("SHOOTING_MAT")),
+        ("flag", "Flag", new(@"^MARKER_FLAG")),  // not a distance marker, which the original's map had no symbol for, nor a goose flag, which is a caller
     ];
 
-    /// <summary>The decoys that have a map picture of their own, by catalogue define (the first pattern that matches), a spinning decoy as its bird: a placed decoy's `decoy` field. The wood grouse has the turkey's, the nearest shape. Another decoy has no such field.</summary>
-    static readonly (string Decoy, System.Text.RegularExpressions.Regex Rx)[] DecoyKinds =
+    /// <summary>The placed items with a map picture of their own within their kind, by catalogue define (the first pattern of the kind that matches): the item's `variant`. A spinning decoy is its bird, and the wood grouse has
+    /// the turkey's picture, the nearest shape. The heated tents are the nine the catalogue names so. An item of no pattern has no variant; a tower's is told by its state (<see cref="PlacedItems"/>).</summary>
+    static readonly (string Kind, string Variant, System.Text.RegularExpressions.Regex Rx)[] Variants =
     [
-        ("duck", new("MALLARD|PINTAIL|BLACK_DUCK|GADWALL")), ("goose", new("GOOSE")), ("turkey", new("TURKEY|WOOD_GROUSE")),
-        ("motion-1", new("MOTION_PREDATOR_DECOY_1")), ("motion-2", new("MOTION_PREDATOR_DECOY_2")),
+        ("tent", "heated", new(@"^TENT(09|10|11|16|17|21|22|25|27)$")), ("treestand", "dual", new("^DUAL_")), ("tripod", "dual", new("^DUAL_")), ("feeder", "mineral", new("MINERAL_FEEDER")),
+        ("decoy", "duck", new("MALLARD|PINTAIL|BLACK_DUCK|GADWALL")), ("decoy", "goose", new("GOOSE")), ("decoy", "turkey", new("TURKEY|WOOD_GROUSE")),
+        ("decoy", "motion-1", new("MOTION_PREDATOR_DECOY_1")), ("decoy", "motion-2", new("MOTION_PREDATOR_DECOY_2")),
+        ("flag", "red", new("_01$")), ("flag", "blue", new("_02$")), ("flag", "black", new("_03$")), ("flag", "orange", new("_04$")), ("flag", "yellow", new("_05$")), ("flag", "white", new("_06$")),
     ];
 
     /// <summary>The map kind of a catalogue item (or an install definition), or null for an item the map does not show.</summary>
@@ -3349,9 +3354,10 @@ public sealed partial class State
         return null;
     }
 
-    /// <summary>`GET /account/placed`: the player's own placed tents, callers, blinds, stands, tripods, towers, climbing ropes, bait sites (barrels and feeders) and decoys that have a position and a reserve, `{items: [{id, reserve, kind, name, x, y, decoy?}]}`: `id` the
+    /// <summary>`GET /account/placed`: the player's own placed tents, callers, blinds, stands, tripods, towers, climbing ropes, bait sites (barrels and feeders), decoys, rifle rests, targets, shooting mats and marker flags that have a position and a reserve, `{items: [{id, reserve, kind, name, x, y, variant?, left?}]}`: `id` the
     /// item's guid, `reserve` the web's number, `kind` one of <see cref="PlacedKinds"/>, `bait` (a bait barrel) or `feeder` (another bait site), `name` the catalogue's (else the kind's word), `x` and `y` percent of the reserve's
-    /// map picture as in <see cref="LaunchCatalogue"/>, `decoy` which decoy a `decoy` is (<see cref="DecoyKinds"/>). With `onlyReserve` (the web's number) the items of that reserve only.</summary>
+    /// map picture as in <see cref="LaunchCatalogue"/>, `variant` which one of its kind it is (<see cref="Variants"/>; a tower `building` or `removing`, with `left` the seconds until its stored end, 0 for one already taken down,
+    /// and no variant for one already built). With `onlyReserve` (the web's number) the items of that reserve only.</summary>
     public JsonObject PlacedItems(long account, long? onlyReserve = null)
     {
         List<object[]> rows;
@@ -3373,8 +3379,15 @@ public sealed partial class State
                 ["id"] = (long)r[0], ["reserve"] = reserve, ["kind"] = shown.Kind, ["name"] = name is { Length: > 0 } ? name : shown.Word,
                 ["x"] = Percent(Py.D(at["x"]) / 1000, box.Left, box.Right), ["y"] = Percent(Py.D(at["z"]) / 1000, box.Top, box.Bottom),  // millimetres stored
             };
-            if (shown.Kind == "decoy" && DecoyKinds.FirstOrDefault(d => d.Rx.IsMatch(shown.Define)).Decoy is { } decoy)
-                row["decoy"] = decoy;  // a field of its own: an older launcher reads the kind
+            if (Variants.FirstOrDefault(v => v.Kind == shown.Kind && v.Rx.IsMatch(shown.Define)).Variant is { } variant)
+                row["variant"] = variant;  // a field of its own: an older launcher reads the kind
+            else if (shown.Kind == "deployabletower" && metadata["is_constructing"] is { } state && Py.IsNum(state) && Py.L(state) is 1 or -1
+                     && metadata["deployable_timestamp"] is { } end && Py.IsNum(end))
+            {
+                var left = Math.Max(0, (long)(Py.D(end) - Clock()));
+                if (left > 0 || Py.L(state) == -1)  // a tower whose building time is over is a plain tower
+                    (row["variant"], row["left"]) = (Py.L(state) == 1 ? "building" : "removing", left);
+            }
             placed.Add(row);
         }
         return new JsonObject { ["items"] = placed };

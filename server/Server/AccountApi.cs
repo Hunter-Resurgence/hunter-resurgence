@@ -461,10 +461,10 @@ public static class AccountApi
         group.MapGet("/placed", (HttpContext ctx) => Account(ctx) is { } account
                 ? Json(200, state.PlacedItems(account))
                 : Refuse(401, "signed_out", "Sign in first."))
-            .WithName("AccountPlaced").WithSummary("The player's own placed tents, callers, blinds, stands, tripods, towers, climbing ropes, bait sites and decoys, for the launcher's map")
-            .WithDescription("`{items: [{id, reserve, kind, name, x, y, decoy?}]}`: `id` is the item's guid (the number `POST /auth/launch` takes as `tent` for a tent), `reserve` the web's reserve number, `kind` one of "
-                             + "`tent`, `caller`, `waterfowlblind`, `groundblind`, `treestand`, `tripod`, `deployabletower`, `climbing`, `decoy`, `bait` (a bait barrel), `feeder` (another bait site: a catalogue row with `bait_item`), `name` the catalogue's, `x` and `y` percent of the reserve's map picture, as the starts of `GET /catalog/reserves`. "
-                             + "A `decoy` also has `decoy`, which one it is: `duck`, `goose`, `turkey`, `motion-1` or `motion-2` (none for one with no picture of its own). "
+            .WithName("AccountPlaced").WithSummary("The player's own placed tents, callers, blinds, stands, tripods, towers, climbing ropes, bait sites, decoys, rifle rests, targets, shooting mats and marker flags, for the launcher's map")
+            .WithDescription("`{items: [{id, reserve, kind, name, x, y, variant?, left?}]}`: `id` is the item's guid (the number `POST /auth/launch` takes as `tent` for a tent), `reserve` the web's reserve number, `kind` one of "
+                             + "`tent`, `caller`, `waterfowlblind`, `groundblind`, `treestand`, `tripod`, `deployabletower`, `climbing`, `decoy`, `bait` (a bait barrel), `feeder` (another bait site: a catalogue row with `bait_item`), `tripodrest`, `target`, `shootingmat`, `flag`, `name` the catalogue's, `x` and `y` percent of the reserve's map picture, as the starts of `GET /catalog/reserves`. "
+                             + "`variant` tells apart items of one kind: a `tent` `heated`; a `treestand` or `tripod` `dual` (two hunters); a `feeder` `mineral`; a `decoy` `duck`, `goose`, `turkey`, `motion-1` or `motion-2`; a `flag` `red`, `blue`, `black`, `orange`, `yellow` or `white`; a `deployabletower` `building` or `removing`, with `left` the seconds until that ends (0: taken down; a tower already built has neither). None for a plain item. "
                              + "Only items in slot 23 with a position and a reserve.")
             .Produces(200, contentType: "application/json");
 

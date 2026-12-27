@@ -245,6 +245,10 @@
   <data name="Launch.Patching" xml:space="preserve"><value>Patcher</value></data>
   <data name="Launch.Lodges" xml:space="preserve"><value>Jagthytter:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Telte:</value></data>
+  <data name="Launch.Group.TripodRest" xml:space="preserve"><value>Riffelstøtter ({0})</value></data>
+  <data name="Launch.Group.Target" xml:space="preserve"><value>Skydeskiver ({0})</value></data>
+  <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Skydemåtter ({0})</value></data>
+  <data name="Launch.Group.Flag" xml:space="preserve"><value>Markeringsflag ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Du har ingen telte i dette jagtområde. Telte, som du sætter op i et jagtområde, fungerer som flytbare spawn-punkter og adgangspunkter til dit inventar. Køb dine telte i {0}butikken{1}.</value></data>
   <data name="Launch.Animals" xml:space="preserve"><value>Dyr:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Zoom ind</value></data>

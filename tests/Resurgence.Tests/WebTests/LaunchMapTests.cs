@@ -524,6 +524,71 @@ public sealed class LaunchMapTests : UiContext
         Assert.Equal(["Other Decoy x1, Test Decoy x1"], cut.FindAll("button.marker.k-decoy").Select(b => b.GetAttribute("aria-label")));
     }
 
+    // #2610: the strip has one entry for all flags, not one a flag, and none of them is a start
+    [Fact]
+    public void TheStripHasOneEntryForTheFlagsOfTheReserve()
+    {
+        Services.AddSingleton<IServersService>(new Recording { Markers = [new(101, MarkerKind.Lodge, "Lodge 1", 10, 80), new(-601, MarkerKind.Flag, "Red flag", 40, 40, Variant: "red"), new(-602, MarkerKind.Flag, "Blue flag", 60, 60, Variant: "blue")] });
+        var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
+
+        cut.WaitForAssertion(() => Assert.Equal(["Marker flags (2)"], cut.FindAll(".strip button").Select(b => b.GetAttribute("aria-label"))));
+    }
+
+    // #2610: each group's clicks go through its own markers from the first, whatever was clicked in between
+    [Fact]
+    public void AGroupsEntryGoesThroughItsOwnMarkersFromTheFirst()
+    {
+        Services.AddSingleton<IServersService>(new Recording
+        {
+            Markers = [new(-1, MarkerKind.Flag, "Flag A", 1, 1), new(-2, MarkerKind.Flag, "Flag B", 2, 2), new(-3, MarkerKind.Target, "Target A", 3, 3), new(-4, MarkerKind.Target, "Target B", 4, 4)],
+        });
+        var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll(".strip button").Count));
+
+        foreach (var (entry, shown) in new[] { ("Marker flags (2)", "Flag A"), ("Targets (2)", "Target A"), ("Marker flags (2)", "Flag B"), ("Targets (2)", "Target B") })
+        {
+            cut.Find($".strip button[aria-label='{entry}']").Click();
+            cut.WaitForAssertion(() => Assert.Equal(shown, cut.Find("button.marker.hover").GetAttribute("aria-label")));
+        }
+    }
+
+    // #2585, #2610: a tower whose taking down ends while the page is open leaves the strip
+    [Fact]
+    public void ATowerThatIsGoneLeavesTheStripOfTheOpenPage()
+    {
+        var time = new MapPlaceholderTests.Hand();
+        Services.AddSingleton<IServersService>(new Recording
+        {
+            Markers = [new(-1, MarkerKind.DeployableTower, "Removed", 1, 1, Variant: "removing", Until: time.Now.AddMinutes(1)), new(2, MarkerKind.Tower, "Tower 1", 2, 2)],
+        });
+        var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1).Add(m => m.Clock, time));
+        IEnumerable<string?> Shown() => cut.FindAll(".strip button").Select(b => b.GetAttribute("aria-label"));
+        cut.WaitForAssertion(() => Assert.Equal(["Tower 1", "Removed"], Shown()));
+        cut.WaitForAssertion(() => Assert.NotNull(time.Wait));
+
+        time.Ring();
+
+        cut.WaitForAssertion(() => Assert.Equal(["Tower 1"], Shown()));
+    }
+
+    // #2610: an entry of the strip shows the picture its marker has on the map (a variant's own, else the kind's; a group the kind's), the active one under the pointer, and the icon without one
+    [Fact]
+    public void TheStripShowsTheMarkersPicturesAndTheIconOnlyWithoutOne()
+    {
+        Services.AddSingleton(new AssetImages(new[] { "marker-treestand", "marker-treestand-dual", "marker-treestand-dual-active", "marker-tower", "marker-flag", "marker-flag-blue" }.ToDictionary(k => k + ".png", _ => "1")));
+        Services.AddSingleton<IServersService>(new Recording
+        {
+            Markers = [new(-1, MarkerKind.TreeStand, "Two stand", 1, 1, Variant: "dual"), new(2, MarkerKind.Tower, "Tower 1", 2, 2), new(3, MarkerKind.Interest, "Old Mill", 3, 3),
+                new(-4, MarkerKind.Flag, "Blue flag", 4, 4, Variant: "blue")],
+        });
+        var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
+        IEnumerable<string> Shown() => cut.FindAll(".strip button").Select(b => $"{b.GetAttribute("aria-label")}: {b.QuerySelector("img")?.GetAttribute("src")?.Split('?')[0].Split('/')[^1] ?? "icon"}");
+
+        cut.WaitForAssertion(() => Assert.Equal(["Tower 1: marker-tower.png", "Old Mill: icon", "Two stand: marker-treestand-dual.png", "Marker flags (1): marker-flag.png"], Shown()));
+        cut.Find(".strip button[aria-label='Two stand']").MouseEnter();
+        cut.WaitForAssertion(() => Assert.Contains("Two stand: marker-treestand-dual-active.png", Shown()));
+    }
+
     // #1660: the chosen reserve's animals, by their names in the player's language; the mock's reserve 2 (the first shown) and reserve 3 differ, reserve 5 has none
     [Fact]
     public void TheAnimalListIsThatOfTheChosenReserveInThePlayersLanguage()

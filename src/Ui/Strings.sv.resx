@@ -245,6 +245,10 @@
   <data name="Launch.Patching" xml:space="preserve"><value>Patchar</value></data>
   <data name="Launch.Lodges" xml:space="preserve"><value>Stugor:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Tält:</value></data>
+  <data name="Launch.Group.TripodRest" xml:space="preserve"><value>Gevärsstöd ({0})</value></data>
+  <data name="Launch.Group.Target" xml:space="preserve"><value>Måltavlor ({0})</value></data>
+  <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Skyttemattor ({0})</value></data>
+  <data name="Launch.Group.Flag" xml:space="preserve"><value>Markeringsflaggor ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Du har inga tält i det här jaktområdet. Tält som du placerar ut i ett jaktområde fungerar som bärbara startpunkter och åtkomstpunkter till ditt förråd. Skaffa tält i {0}butiken{1}.</value></data>
   <data name="Launch.Animals" xml:space="preserve"><value>Djur:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Zooma in</value></data>

@@ -85,6 +85,8 @@ public partial class AssetSlotsTests
         Assert.Contains("marker-caller", keys);
         Assert.Contains("marker-treestand-active", keys);
         Assert.Contains("marker-decoy-motion-1-active", keys);
+        Assert.Contains("marker-deployabletower-removing", keys);
+        Assert.Contains("marker-flag-white-active", keys);
         Assert.Contains("avatar-54", keys);
         Assert.Contains("em-pack", keys);
         Assert.Contains("recruit-hero", keys);
