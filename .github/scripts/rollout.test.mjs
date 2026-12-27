@@ -2,7 +2,8 @@
 // roll-out leaves on the host (docs/deploy.md, "Images on the VPS"), the order it recreates the containers in, the pages it waits for and what it records (docs/deploy.md, "The roll-out's
 // record"; `docker run` runs the script's own python on a sample database), and what its alert posts. The health check and the automatic rollback are ci.yml's "Roll-out script with stubbed docker".
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -25,7 +26,10 @@ fi
 case "$*" in
   "compose pull") [ -z "\${CUT:-}" ] || { kill -TERM $PPID; exit 1; }; [ -z "\${PULLFAIL:-}" ] || exit 1;;
   "image inspect "*) [ -z "\${GONE:-}" ] || exit 1;;
-  "compose up -d --no-deps server") [ -z "\${FIRSTFAIL:-}" ] || exit 1;;
+  "compose up -d --no-deps server") [ -z "\${FIRSTFAIL:-}" ] || exit 1
+    # as compose: a progress line between the stop and the start, and dead when it cannot be written
+    echo ' Container web-server-1  Recreate' >&2 || exit 141
+    : > recreated;;
   "compose run "*) [ "\${PROBE:-ok}" = ok ] || { echo 'System.InvalidOperationException: the database is from a newer server (schema 9, this one knows 8)'; exit 134; };;
   "compose ps -q server") cat server-id 2> /dev/null;;
   "logs -f "*) cat old.log;;
@@ -308,6 +312,39 @@ test('a slow server after the second start is reported as running, not as missin
   assert.match(read(dir, '.env'), /^SERVER_TAG=e$/m);
   // only a slow page is left: finish by hand, which restarts nothing
   assert.match(r.out, /do NOT re-run the deploy job[\s\S]*sh rollout\.sh e e/);
+});
+
+// ---- a lost connection ----
+
+/** `rollout()` with a caller that is gone: the read ends of stdout and stderr are closed before the script starts. Resolves to the exit status. */
+async function rolloutUnheard(dir, args) {
+  const wait = 'while [ ! -f gone ]; do /bin/sleep 0.05; done; PATH="$PWD/bin:$PATH" exec sh "$0" "$@"';
+  const child = spawn('sh', ['-c', wait, script, ...args], { cwd: dir, env: { ...process.env, PYTHON }, stdio: ['ignore', 'pipe', 'pipe'], timeout: 120_000 });
+  child.stdout.destroy();
+  child.stderr.destroy();
+  writeFileSync(join(dir, 'gone'), '');
+  return (await once(child, 'exit'))[0];
+}
+
+test('a caller that is gone does not stop the roll-out: the server is recreated, and rollout.log holds what was printed', async () => {
+  const dir = host();
+  assert.equal(await rolloutUnheard(dir, ['e']), 0);
+  assert.ok(existsSync(join(dir, 'recreated')), 'the server was stopped and never started');
+  assert.match(read(dir, 'rollout.log'), /Container web-server-1 {2}Recreate/);
+  assert.match(read(dir, '.env'), /^SERVER_TAG=e$/m);
+});
+
+test('a lost terminal (HUP) does not stop a roll-out, Ctrl+C does', () => {
+  const hung = rollout(host(), ['e'], { KILL: 'HUP' });
+  assert.equal(hung.status, 0, hung.out);
+  const interrupted = rollout(host(), ['e'], { KILL: 'INT' });
+  assert.equal(interrupted.status, 1, interrupted.out);
+});
+
+test('a run refused by the lock leaves the log of the roll-out that runs', () => {
+  const dir = host({ files: { 'rollout.log': 'the running one\n' } });
+  assert.equal(rollout(dir, ['e'], { LOCKED: '1' }).status, 1);
+  assert.equal(read(dir, 'rollout.log'), 'the running one\n');
 });
 
 // ---- the rollback level and `rollout.sh rollback` ----

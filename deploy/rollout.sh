@@ -7,6 +7,7 @@
 # over a limit (docs/deploy.md, "The roll-out's alert").
 # `rollout.sh rollback [<commit sha being left>]` rolls out the healthy version before the running one in the same way, after it checked that the old server may run on the data
 # (docs/deploy.md, "Rollback").
+# A started deploy or rollback runs on when the connection to its caller is lost; what it prints is also in rollout.log of this folder.
 set -u
 bound=300 # seconds the server may take from its start to answering, start_period in compose.yml (ci checks they match): about 10 s on the live data, more on the first start after a schema change
 py_image=python:3.12-alpine # the staging scripts use it too
@@ -288,6 +289,18 @@ domain=$(sed -n 's/^SITE_DOMAIN=//p' .env)
 # one roll-out at a time (#2110): a rollback by hand and a deploy, or two of either, would write .env and recreate containers under each other
 exec 9>> rollout.lock
 flock -n 9 || { echo "::error::another roll-out is running in this folder: nothing changed"; exit 1; }
+# A started roll-out runs to its end whatever happens to the connection of its caller (#2395). From here on it writes to a pipe of its own, which `tee` copies into rollout.log and to the caller:
+# a caller that is gone fails only tee's second write (-p), never one of this script or of its commands. Ignoring SIGPIPE would not do: a Go program, like `docker compose`, dies of a write to a
+# closed stdout or stderr all the same, between the stop of a container and the start of the next. A lost terminal (HUP) is no request to stop either; Ctrl+C and TERM are.
+trap '' HUP
+rm -f rollout.pipe
+mkfifo rollout.pipe || { echo "::error::cannot make ~/web/rollout.pipe: nothing changed"; exit 1; }
+(umask 077; exec tee -p rollout.log) < rollout.pipe 9>&- & # not for others to read: a failed roll-out prints container logs, which name addresses
+tee_pid=$!
+exec > rollout.pipe 2>&1 < /dev/null
+rm rollout.pipe
+flush() { exec > /dev/null 2>&1; wait "$tee_pid"; } # the script ends only when tee has written its last lines
+trap flush EXIT
 # start_*: what .env holds now, and all that is written back when nothing was replaced. back*: the way back when the new server fails; it differs only when a release is run again (below).
 start_tags=$(grep -E '^(WEB|SERVER|NATPT)_TAG=' .env)
 start_server=$(printf '%s\n' "$start_tags" | sed -n 's/^SERVER_TAG=//p')
@@ -423,7 +436,7 @@ if [ "$back_server" != "$sha" ]; then
 	fi
 fi
 new=$(printf '%s\n' "WEB_TAG=$sha" "SERVER_TAG=$sha" "NATPT_TAG=$natpt")
-# set while the server is stopped for the probe: whatever ends the script then (an error, a cancelled job, a dropped ssh session) removes the probe and starts the server it stopped
+# set while the server is stopped for the probe: whatever ends the script then (an error, Ctrl+C, TERM) removes the probe and starts the server it stopped
 stopped=
 # set from the first write of the new state until the first `up -d`: whatever ends the script then puts .env and `replaced` back, since nothing runs the new version yet
 unstarted=
@@ -431,8 +444,8 @@ restore() { printf '%s\n' "$start_tags" | set_env "$start_level"; printf '%s\n' 
 # the folder of this roll-out's record (empty: none), and how the roll-out ended, for it
 record=
 verdict='failed (see the log of the deploy job)'
-trap '[ -z "$unstarted" ] || restore; [ -z "$stopped" ] || { docker rm -f rollout-probe; docker compose start server; } > /dev/null 2>&1; [ -z "$record" ] || echo "$verdict" > "$record/done"' EXIT
-trap 'exit 1' HUP INT TERM PIPE
+trap '[ -z "$unstarted" ] || restore; [ -z "$stopped" ] || { docker rm -f rollout-probe; docker compose start server; } > /dev/null 2>&1; [ -z "$record" ] || echo "$verdict" > "$record/done"; flush' EXIT
+trap 'exit 1' INT TERM PIPE
 
 # the services that are not running (restarting, exited) or whose own health check says so
 bad() { docker compose ps -a --format '{{.Service}} {{.State}} {{.Health}}' | awk '$2 != "running" || $3 == "starting" || $3 == "unhealthy" {print $1}'; }
@@ -608,7 +621,6 @@ printf '%s\n' "$new" | set_env "$level"
 for line in $new ${level:+SERVER_LEVEL=$level}; do grep -qxF "$line" .env || unwritten; done
 # a rollback to images the host still has needs no registry
 if [ "$mode" != rollback ] || ! have_images; then
-	# the state goes back before the message: a lost SSH connection ends the script at the echo
 	docker compose pull || { restore; unstarted=; echo "::error::cannot pull the images of $sha: nothing changed"; exit 1; }
 fi
 record_start
