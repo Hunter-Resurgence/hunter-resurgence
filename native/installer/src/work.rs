@@ -1,0 +1,114 @@
+//! The work behind the window, on its own thread: download, check, start, tidy up.
+
+use crate::Config;
+use crate::download::{Download, End, Failure, Gate, Phase, Progress, disk_failure, remove};
+use crate::http::Url;
+use crate::signature;
+use std::os::windows::io::AsRawHandle;
+use std::path::PathBuf;
+use std::process::Command;
+use std::sync::{Mutex, MutexGuard};
+use windows_sys::Win32::System::Threading::WaitForInputIdle;
+use windows_sys::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow;
+
+#[derive(Clone)]
+pub enum Status {
+    Connecting,
+    Downloading(Progress),
+    Checking,
+    Starting,
+    /// The Setup has its own window now.
+    Started,
+    Failed(Failure),
+}
+
+pub struct Work {
+    pub config: Config,
+    pub gate: Gate,
+    status: Mutex<Status>,
+    download: Mutex<Download>,
+    folder: PathBuf,
+}
+
+impl Work {
+    pub fn new(config: Config) -> Work {
+        // a folder of this process: two installers opened at once do not share a file
+        let name = format!("HunterResurgence-Installer-{}", std::process::id());
+        let folder = std::env::temp_dir().join(name);
+        Work {
+            config,
+            gate: Gate::default(),
+            status: Mutex::new(Status::Connecting),
+            download: Mutex::new(Download::new(folder.clone())),
+            folder,
+        }
+    }
+
+    pub fn status(&self) -> Status {
+        lock(&self.status).clone()
+    }
+
+    pub fn set(&self, status: Status) {
+        *lock(&self.status) = status;
+    }
+
+    /// Until the Setup has ended or something failed.
+    pub fn run(&self) {
+        if let Err(End::Failed(failure)) = self.install() {
+            self.set(Status::Failed(failure));
+        }
+    }
+
+    fn install(&self) -> Result<(), End> {
+        let mut download = lock(&self.download);
+        let setup = Url::parse(self.config.setup).expect("a fixed address");
+        download.run(&setup, &self.gate, &|progress| {
+            self.set(Status::Downloading(progress.clone()));
+        })?;
+
+        self.set(Status::Checking);
+        // open until the Setup has ended: from the check on nobody can change or replace the file
+        let file = download.lock().inspect_err(|_| download.reset())?;
+        if let Err(why) = signature::check(&file, &download.path(), self.config.publisher.as_ref())
+        {
+            drop(file);
+            download.reset();
+            return Err(Failure::Refused(why).into());
+        }
+
+        if !self.gate.pass(Phase::Starting) {
+            return Err(End::Cancelled);
+        }
+        self.set(Status::Starting);
+        let child = signature::real_path(&file)
+            .and_then(|path| Command::new(path).args(&self.config.setup_args).spawn());
+        let mut child = match child {
+            Ok(child) => child,
+            Err(e) => {
+                drop(file);
+                download.reset();
+                self.gate.reopen();
+                return Err(disk_failure(&e, 0).into());
+            }
+        };
+        unsafe {
+            // this window was in front: the Setup's may come to the front after it
+            AllowSetForegroundWindow(child.id());
+            WaitForInputIdle(child.as_raw_handle(), 10_000);
+        }
+        self.set(Status::Started);
+        let _ = child.wait();
+        drop(file);
+        download.reset();
+        Ok(())
+    }
+
+    /// Deletes what a cancelled download left; false while the check still holds the file.
+    pub fn clean(&self) -> bool {
+        remove(&self.folder)
+    }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().expect("a panic ends the program")
+}
