@@ -358,11 +358,11 @@ public sealed class GameManagementPageTests : UiContext
         Assert.Equal("2", big.Find(".map").GetAttribute("data-s"));  // the other one is half a reserve away
     }
 
-    // on reserve 1 (7536 m wide) a neighbour 30 m away is 40 px off on a 320 px map at 31.4 times; one at the same place does not count
+    // on reserve 1 (7536 m wide) a neighbour 30 m away is 20 px off on a 660 px map at 7.61 times, one 100 m away at 2.28; it opens no nearer than 8 times; one at the same place does not count
     [Theory]
-    [InlineData(30, 31.4)]
-    [InlineData(100, 9.42)]
-    [InlineData(1, 32)]
+    [InlineData(30, 7.61)]
+    [InlineData(100, 2.28)]
+    [InlineData(1, 8)]
     public void TheBigMapOpensZoomedUntilTheNearestFeederStandsApart(double metres, double scale)
     {
         var (x, y) = WorldMap.OnReserve(1, -14500, 3932)!.Value;

@@ -15,8 +15,8 @@
     /// <summary>The marker of the feeder that was asked for.</summary>
     [Parameter, EditorRequired] public int Selected { get; set; }
 
-    // far past the picture's own size: feeders 30 m apart come apart on the largest reserve's smallest map
-    const double MaxZoom = 32;
+    // by hand far past the picture's own size; it opens no nearer than MaxStart, where the land around is still to be made out
+    const double MaxZoom = 32, MaxStart = 8;
     (double X, double Y) centre;
     double start;
 
@@ -24,9 +24,9 @@
     {
         var at = Markers.First(m => m.Id == Selected);
         centre = (at.X, at.Y);
-        // the nearest other feeder at least 40 px away on a phone's map (320 px); one at the same place cannot be told apart
+        // the nearest other feeder 20 px away on the launcher's map (660 px); one at the same place cannot be told apart
         var nearest = Markers.Select(m => double.Hypot(m.X - at.X, m.Y - at.Y)).Where(d => d > 0).DefaultIfEmpty(double.PositiveInfinity).Min();
-        start = Math.Clamp(40 / (nearest / 100 * 320), 2, MaxZoom);
+        start = Math.Clamp(20 / (nearest / 100 * 660), 2, MaxStart);
     }
 
     void Key(KeyboardEventArgs e) { if (e.Key == "Escape") Modal.Close(); }
