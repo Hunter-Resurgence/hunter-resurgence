@@ -228,6 +228,13 @@ public class HuntingSeriesTests : StateTestBase
     }
 
     [Fact]
+    public void MarkersOfOneMomentKeepTheirOrderInEveryLanguage()
+    {
+        Markers(Entry(2, "2026-12-20", "Alpha", """, "titles": {"de": "Zebra"}"""), Entry(1, "2026-12-20", "Beta", """, "titles": {"de": "Affe"}"""), Entry(3, "2026-12-20", "Aardvark"));
+        foreach (var lang in new[] { null, "de" }) Assert.Equal([1L, 2, 3], state.HuntingDays(new(), lang: lang).Markers.Select(m => (long)m.Id!));
+    }
+
+    [Fact]
     public void ATitleHasAtMostTwoHundredCharacters()
     {
         Markers(Entry(int.MaxValue, "2026-12-20", " " + new string('a', 200) + " "));

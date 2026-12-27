@@ -320,7 +320,8 @@ public sealed partial class State
         }
         markers.AddRange(sales.Sales.SelectMany(sale => sale.Runs(EventWindows).Where(run => run.Start < end && run.End > start)
             .Select(run => new StatsMarker(At(run.Start), At(run.End), "sale", sale.Name))));
-        return [.. markers.OrderBy(m => m.At).ThenBy(m => m.Title, StringComparer.Ordinal)];
+        // the page numbers them in this order: the id before the title, which differs per language
+        return [.. markers.OrderBy(m => m.At).ThenBy(m => m.Id).ThenBy(m => m.Title, StringComparer.Ordinal)];
     }
 
     /// <summary>Base gm$ per hour of the last <see cref="WeekDays"/> full days against the <see cref="WeekDays"/> before, for the server, each reserve and each species, with a line of the last <see cref="LineDays"/> full days;
