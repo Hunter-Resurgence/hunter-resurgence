@@ -2264,9 +2264,9 @@ public sealed partial class State
     /// the token of a multiplayer session (<see cref="Games"/>) gets that session's `network`, any other a single-player one. `connection` is how the game reached the server, `direct` or `kit` (null: not recorded): it is logged and
     /// kept on the open hunt (`expeditions.connection`, #1489). `country` and `asn` are the request's (<see cref="Req.Country"/>, <see cref="Req.Asn"/>); they and `ip` are kept on the open hunt too (`expeditions.country`, `ip`, `asn`, #1613): the game's own connection, over what the launch
     /// recorded, a null one leaves the launch's.</summary>
-    public byte[] ConnectReply(long account, string? session = null, string? ip = null, string? connection = null, string? country = null, string? asn = null, string? clientVersion = null)
+    public byte[] ConnectReply(long account, string? session = null, string? ip = null, string? connection = null, string? country = null, string? asn = null, string? clientVersion = null, bool range = false)
     {
-        if (session is not null && Store.IsRangeSession(session))  // a range session opens no hunt and writes nothing (RangeSession.cs)
+        if (range)  // the launch of the request's token is a range session (Store.InRange): it opens no hunt and writes nothing (RangeSession.cs)
             return RangeConnectReply(account);
         if (connection is not null) Console.WriteLine($"connect account {account} via {connection}");
         var shop = GameShop(account, session);

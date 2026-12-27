@@ -2213,14 +2213,6 @@ public sealed class Store
             RangeLaunches[launch] = 0;
     }
 
-    /// <summary>Whether <paramref name="session"/> is a range session's own token: its game gets the range's connect.</summary>
-    public bool IsRangeSession(string session)
-    {
-        if (RangeLaunches.IsEmpty) return false;
-        using var con = Open();
-        return con.Scalar("SELECT 1 FROM tokens WHERE hash = ? AND range_session IS NOT NULL", Hash(session)) is not null;
-    }
-
     /// <summary>Whether nothing a request with these tokens sends may be kept: the launch of the first token that resolves (the one the handlers take) is a range session.</summary>
     public bool InRange(IEnumerable<string> tokens)
     {

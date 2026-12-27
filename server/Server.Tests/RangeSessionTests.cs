@@ -272,6 +272,7 @@ public class RangeSessionTests : StateTestBase, IAsyncLifetime
         await Send(range with { Session = "" }, method, host, save, loadout);
         await Send(range, "POST", Gs, Replay.HEARTBEAT, HarvestEvents(3));
         Assert.True(Lends(await Connect(range)));
+        Assert.True(Lends(await Connect(range with { Session = "" })));  // a connect by any token of the launch is a range connect
         Assert.Equal(before, Stored());
         Assert.Empty(state.NetworkListReply().Where(b => b == '{'));
     }
@@ -304,7 +305,8 @@ public class RangeSessionTests : StateTestBase, IAsyncLifetime
         await Send(hunt, "POST", Gs, Replay.HEARTBEAT, HarvestEvents(1));
         var before = Stored();
 
-        Assert.Equal(409, (await Page("range=1")).Status);
+        var refused = await Page("range=1");
+        Assert.Equal((400, "hunt_running"), (refused.Status, (string)JsonNode.Parse(refused.Body)!["error"]!));
         Assert.Equal(before, Stored());
 
         await Send(hunt, "POST", Gs, Replay.DISCONNECT, "{}");
@@ -319,7 +321,7 @@ public class RangeSessionTests : StateTestBase, IAsyncLifetime
         using (var con = state.Store.Open(Player))
             con.Exec("UPDATE expeditions SET end_ts = start_ts WHERE account_id = $a");  // the hosted game alone, its hunt over
 
-        Assert.Equal(409, (await Page("range=1")).Status);
+        Assert.Equal(400, (await Page("range=1")).Status);
         Assert.True(state.games.Hosts(state.Clock(), Player));
     }
 
