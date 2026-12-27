@@ -70,7 +70,7 @@ public sealed partial class State
     }
 
     /// <summary>Is the objective one a stored event can have finished: a harvest or a clue? A spot, a place and a start leave no stored event the rules can be checked on.</summary>
-    static bool IsReplayed(MissionDef m, long objective) => m.Objectives.FirstOrDefault(o => o.Id == objective)?.Rule.Kind is Kind.Harvest or Kind.Track;
+    static bool IsReplayed(MissionDef m, long objective) => m.Objectives.FirstOrDefault(o => o.Id == objective)?.Rule is { Kind: Kind.Harvest or Kind.Track, OrSpot: false };  // one a spot finishes is kept, as a spot's: the replays read no spots
 
     /// <summary>The harvest and clue objectives of `m` that `events` meet, in order, each with the event that met it. `start` are the objectives counted as done before the first
     /// (those of other kinds, and the ones a restore brought); `after` is the last event the progress is not owed from. A harvest meets only the objectives its hand counts for (<see cref="Counts"/>). `floor` (<see cref="StartFloor"/>): an objective that waits for a start counts the events after it only; any other counts from `after`.</summary>
@@ -736,8 +736,8 @@ public sealed partial class State
             var from = p.Rule.Ordered ? floor : since;  // one that is not ordered may have been finished before an earlier one
             long? at = p.Rule.Kind switch
             {
-                Kind.Harvest or Kind.Track => judged.Where(x => x.Objective.Id == p.Id).Select(x => (long?)x.At).FirstOrDefault(),
-                Kind.Spot => events.FirstOrDefault(e => e.Kind == Kind.Spot && e.Id > from && Counts(p.Rule, e.Hand) && e.Meets(p.Rule, since))?.Id,
+                Kind.Harvest or Kind.Track when !p.Rule.OrSpot => judged.Where(x => x.Objective.Id == p.Id).Select(x => (long?)x.At).FirstOrDefault(),
+                Kind.Spot or Kind.Track => events.FirstOrDefault(e => p.Rule.Takes(e.Kind) && e.Id > from && Counts(p.Rule, e.Hand) && e.Meets(p.Rule, since))?.Id,
                 Kind.Arrive => Entered(from).Where(e => ArrivesAt(p.Rule, e.Arrival) && Counts(p.Rule, e.Hand)).Select(e => (long?)e.Id).FirstOrDefault(),
                 Kind.Start => new[]  // the hunt that started at the lodge, or the lodge entered in a hunt, whichever came first
                 {
@@ -852,7 +852,7 @@ public sealed partial class State
                     // another objective took (an event finishes one objective); the one an open objective is met by now stays: that is the bug the report shows as "no condition refused"
                     var taken = judged.Value.Where(x => x.Objective.Id != o.Id).Select(x => x.At).ToHashSet();
                     var tests = rule.Tests ?? [];
-                    foreach (var e in events.Value.Where(e => e.Id > floor && !taken.Contains(e.Id) && Counts(rule, e.Hand) && e.Ts >= from && e.Kind == rule.Kind && (rule.Species is null || rule.Species == e.Species) && (rule.Gender is null || rule.Gender == e.Gender)  // a pick is the picker's, never a candidate for the shooter's objective (#2000), and an event of a session none for a single-player mission's
+                    foreach (var e in events.Value.Where(e => e.Id > floor && !taken.Contains(e.Id) && Counts(rule, e.Hand) && e.Ts >= from && rule.Takes(e.Kind) && (rule.Species is null || rule.Species == e.Species) && (rule.Gender is null || rule.Gender == e.Gender)  // a pick is the picker's, never a candidate for the shooter's objective (#2000), and an event of a session none for a single-player mission's
                                                               && tests.Where(t => t.Check == Check.Species).All(t => Meets(t, e.Kill, since))))  // a title naming several species: the species is part of the kind
                     {
                         var refused = tests.Where(t => t.Check != Check.Species && !Meets(t, e.Kill, since, rule)).DistinctBy(t => t.Check).ToList();

@@ -21,7 +21,11 @@ public sealed partial class State
     /// (<see cref="AsksHarvest"/>); `Mission`: it is a mission's objective (not the daily mission's or a community mission's); `Solo`: of a single-player mission (the catalogue's `singleplayer`, or a mission group whose title says
     /// single player). The three say which events count for it, its sequences' steps included (<see cref="Counts"/>).</summary>
     sealed record Rule(Kind Kind, long? Species, long? Gender, bool Ordered, string Text, Test[]? Tests = null, bool Unknown = false, string Left = "", Zone? Zone = null, long? After = null, bool Together = false, bool Asks = false,
-                       bool Mission = false, bool Solo = false);
+                       bool Mission = false, bool Solo = false, bool OrSpot = false)
+    {
+        /// <summary>Can an event of kind `kind` meet it? A clue objective whose title adds `or spot one` takes a spot too (#2601).</summary>
+        public bool Takes(Kind kind) => Kind == kind || OrSpot && kind == Kind.Spot;
+    }
 
     /// <summary>Where an arrive objective can be met: the point its title gives in metres (null: none), the reserves of its mission (none listed: any) and the defines of the catalogue's places
     /// the title names by their English name (<see cref="NamedPlaces"/>).</summary>
@@ -79,6 +83,7 @@ public sealed partial class State
     static readonly Regex AtAny = new(@"\A\s*at any (?:point|time)\b(?:\s+(?:(?:during|in|within|throughout)\s+(?:the\s+|a\s+)?(?:same|one|single)\s+(?:hunt|expedition|session)|while\s+in\s+(?<r>[^,:]+)))?\s*[,:]?\s*",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     static readonly Regex GoTo = new(@"\A(?:(?:head|go|travel)(?: over| out)? to|make it to)\b", RegexOptions.CultureInvariant);
+    static readonly Regex OrSpotOne = new(@",?\s+or spot one\b,?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     static readonly Regex OneHunt = new(@"\b(?:same|one|single)\s+(?:hunt|expedition|session|outing)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     // the plurals of species names no `s` makes (`two Grey Wolves`, `5 Snow Geese`)
     static readonly (Regex Plural, string Name)[] Plurals = [(new(@"\bwolves\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant), "wolf"), (new(@"\bgeese\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant), "goose")];
@@ -285,6 +290,9 @@ public sealed partial class State
             var rest = title[ordered.Length..];
             var lead = AtAny.Match(rest);
             rest = rest[lead.Length..];
+            var orSpot = OrSpotOne.Match(rest);
+            if (orSpot.Success)
+                rest = rest.Remove(orSpot.Index, orSpot.Length);
             var body = lead.Groups["r"].Success ? rest.TrimEnd().TrimEnd('.') + " in " + lead.Groups["r"].Value : rest;  // the reserve is read like one at the end of the title
             var text = Normalise(body);
             var animals = body;  // the title as its animals are read, plurals as names (a place keeps its words)
@@ -332,9 +340,13 @@ public sealed partial class State
                 if ((animal.Count > 0 ? animal.Select(s => ((s % 100) + 100) % 100) : permits.Keys).Any(s => permits.TryGetValue(s, out var list) && list.Overlaps(rounds)))
                     tests = [.. tests, new Test(Check.Permitted)];
             }
+            // `or spot one` is read for a clue objective one event finishes: a count of clues or animals has no place for a spot
+            if (orSpot.Success && (kind != Kind.Track || tests.Any(IsCount)))
+                left = (left + " or spot one").TrimStart();
             tests = InReserves(kind, tests, places);
             var point = Reader.PointOf(body);  // a title with coordinates is met near them or by the define of the place it names, not by an area whose name only ends like it (`Test Hill Watchtower` is not `Test Hill`)
-            return new Rule(kind, species, gender, ordered.Success, text, tests, left.Length > 0, left, kind == Kind.Arrive ? new Zone(point, places ?? [], NamedPlaces(catalogueLocations.Values, title, places ?? [], point)) : null);
+            return new Rule(kind, species, gender, ordered.Success, text, tests, left.Length > 0, left, kind == Kind.Arrive ? new Zone(point, places ?? [], NamedPlaces(catalogueLocations.Values, title, places ?? [], point)) : null,
+                            OrSpot: orSpot.Success);
         }
 
         // single-player missions: those the catalogue marks so, and those of a group whose title says single player (the missions of group "... Travel Missions (Single Player)" carry no mark of their own)
@@ -921,7 +933,7 @@ public sealed partial class State
     static List<Objective> Meet(MissionDef m, List<long> done, Kind kind, Func<Rule, long, bool> meets, long after = 0, Hand hand = Hand.Own, bool all = false)
     {
         List<Objective> every = [];  // `all` (<see cref="MissionDef.FinishAll"/>): every open objective the event meets, in list order (but not an ordered one whose predecessors this same event has just finished)
-        bool Open(int i) => m.Objectives[i] is var o && o.Rule.Kind == kind && !done.Contains(o.Id) && (!o.Rule.Ordered || Before(m, i).All(p => done.Contains(p.Id)) && !Before(m, i).Any(p => every.Contains(p))) && Counts(o.Rule, hand);  // `all`: an ordered objective never finishes with the one before it, but by a later event
+        bool Open(int i) => m.Objectives[i] is var o && o.Rule.Takes(kind) && !done.Contains(o.Id) && (!o.Rule.Ordered || Before(m, i).All(p => done.Contains(p.Id)) && !Before(m, i).Any(p => every.Contains(p))) && Counts(o.Rule, hand);  // `all`: an ordered objective never finishes with the one before it, but by a later event
         for (var i = 0; i < m.Objectives.Length; i++)
         {
             var o = m.Objectives[i];

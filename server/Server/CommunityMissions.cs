@@ -52,7 +52,7 @@ public sealed partial class State
         if (HuntEventSent(con, eventId) is { } recorded
                 ? recorded != e.Name : e.OptOut && con.Scalar("SELECT seasonal_events FROM accounts WHERE id = ?", con.Account) is 0L)
             return;
-        foreach (var c in community.Where(c => c.Rule.Kind == kind && meets(c.Rule)).ToList())
+        foreach (var c in community.Where(c => c.Rule.Takes(kind) && meets(c.Rule)).ToList())
             if (Progress(con, e.Name, c) < Needed(c))
             {
                 con.Exec("INSERT INTO community_progress (event, mission_id, account_id, count) VALUES (?, ?, ?, 1)"
