@@ -50,6 +50,7 @@ The other `*_host` keys are optional; one left out is a placeholder no client as
 - **`avatar_uploads`**: where players' uploaded avatars are fetched from. The default comes from the game's avatar list and is often the dead website host. The host you set must also be in `picture_link_hosts`, else nothing is fetched.
 - **`content_sign_in`** ([content packages](#content-packages)): switch it on only when nearly all players have a launcher that sends the session with content requests. Releases before that send none and get no content.
 - **`review_webhook`**: where alerts go, a refused settings file included.
+- **`range_session`** ([range session](#range-session)): leave it off until the launcher you give your players offers it.
 - **`sentry_dsn`** ([error tracking](#error-tracking)): sentry.io or any service that takes Sentry's events, such as GlitchTip.
 - **Picture storage** (`photo_store`) and **backup storage** (`backup_store`): optional private R2 buckets, one each. Each block takes `endpoint`, `bucket`, `access_key_id` and `secret_access_key`. A bucket made in Cloudflare's EU jurisdiction needs that jurisdiction's endpoint, `https://<account>.eu.r2.cloudflarestorage.com`. The secrets belong in `settings.json` and nowhere else. Switching: [pictures](deploy.md#picture-storage-r2), [backups](deploy.md#backups-in-r2).
 
@@ -702,6 +703,22 @@ The launcher's map shows the reserves, their start places and the player's own p
 ### A hunt at a tent
 
 A player's own placed tent is a start like a lodge, and the host's tent is one for a player who joins. The hunt begins a few metres in front of it, because the game pushes a hunter standing on a tent out of its inventory area. No `Start at` objective is met at a tent.
+
+## Range session
+
+With `range_session` on (off by default), `POST /auth/launch` takes a form with `range` and starts the game beside a lodge's shooting range (`range` in the [facts file](#the-facts-file): the lodge's catalogue location, the start in metres and the direction per mille). `GET /catalog/reserves` then carries `range: {reserve}`. While it is off the form is refused (400) and the catalogue says nothing of it. Offline servers have none.
+
+The game gets an ordinary hunt (`mode` 0) with:
+
+- in the lodge's storage, every weapon, scope and ammunition the store sells, lent (one stack of each ammunition), and worn from the start the clothes and binoculars of the [start kit](#starting-data);
+- no animals (every species' license is "not available", nothing is placed), no event, no add-on and an empty store;
+- nobody to join: the session is not a game of the list.
+
+**Nothing of it is kept.** The session is a mark on its session token. Every game request that carries a token of that launch is answered before any handler, as if it had done nothing: heartbeats, the disconnect, inventory moves, loadout saves, purchases, photo uploads, missions, friends, lodge and trophy changes. The lodge and trophy pages are empty, the mission and calendar pages too. Only the connect (which reads and writes nothing), the tokens, the profile block, the catalogue the pages read and the starts of a hunt reach a handler (`GameApi.RangeRoutes`); a route added later is kept out without a change.
+
+What is still written is what a request says about the computer and not about the player: the launch's tokens, the address log, the language the game starts in, crash and problem reports and the content the game reports having. The anti-cheat service is not told about the launch.
+
+A hunt or a tutorial started from the running range game ends the session: the game gets the player's own inventory again and what it sends counts. The range session's first token keeps getting the range and keeps nothing. A server from before this feature does not know the mark: do not roll back while a range session runs.
 
 ## Multiplayer
 

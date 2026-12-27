@@ -868,6 +868,9 @@ public sealed class Facts
         return ([.. (start["items"] as JsonArray ?? []).Select(Py.L)], (JsonObject)(start["wallet"] as JsonObject ?? []).DeepClone());
     }
 
+    /// <summary><c>range</c>: where a range session starts (RangeSession.cs): the catalogue's location of the lodge it is beside, the position in metres and the direction per mille; null without one.</summary>
+    public JsonObject? Range => root["range"] as JsonObject;
+
     /// <summary><c>start.version</c> (1 when absent): raised when items are added to the kit, so accounts with an older kit get the new ones once.</summary>
     // What the versions hold: 1 the original's free start; 2 added the original's free Steam extra equipment and further items; 3 the sawed-off shotgun and silver slugs
     // (the ammunition allowed for the werewolf and the wendigo); 4 the Bust Through minigame (item 65).

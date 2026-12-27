@@ -223,7 +223,7 @@ public static class GameApi
             api.MapExactPost(game, START_TUTORIAL, r => Own(game, r, (a, under) =>
                 {
                     var id = long.TryParse(FormValue(r, "tutorial_id"), out var n) ? (n == 0 ? 1 : n) : 0;  // 0 is the first tutorial
-                    return s.Tutorial(id) is null ? new Reply(400, JsonAnyOrigin(), Py.DumpBytes(new JsonObject { ["err"] = "unknown tutorial" }), "state") : LaunchSession(game, r, a, under, session => s.NoteTutorial(a, session, id));
+                    return s.Tutorial(id) is null ? new Reply(400, JsonAnyOrigin(), Py.DumpBytes(new JsonObject { ["err"] = "unknown tutorial" }), "state") : LaunchSession(game, r, a, under, session => { s.Store.EndRange(a, r.Tokens()); s.NoteTutorial(a, session, id); });
                 }))
                .WithName("StartTutorial").WithSummary("Start a tutorial")
                .WithDescription("Like StartSinglePlayer, for the catalogue's tutorial `tutorial_id` (0 is 1; 400 for any other). Opens no expedition: the session's connect "
@@ -769,7 +769,7 @@ public static class GameApi
         var r = await Req.ReadAsync(ctx);
         try
         {
-            return game.OwnAvatars(handle(r) ?? game.Fallback(r));
+            return game.OwnAvatars(RangeGate(game, r) ?? handle(r) ?? game.Fallback(r));
         }
         catch (Exception e) when (r.Path == Replay.CONNECT)  // the game gets Kestrel's empty 500 and ends its start with 16002 (#1052): the only line of it
         {
@@ -777,6 +777,33 @@ public static class GameApi
             throw;
         }
     };
+
+    /// <summary>What a request of a range session (State.Store.InRange) may reach: what it needs to start and to show its pages, none of which writes into the account, and the starts of a hunt and of a
+    /// tutorial, which end the session (State.NoteLaunch, Store.EndRange). Everything else, a route added later included, is answered here as if it had done nothing.</summary>
+    static readonly HashSet<string> RangeRoutes =
+    [
+        Replay.CONNECT, Replay.JWT, Replay.OAUTH_TOKEN, Replay.ME, Replay.POLL, Replay.APPLICATION, Replay.APPLICATION_TOKEN, Replay.CLIENT_APPLICATION, Replay.AVATARS, Replay.DISCOUNTS,
+        Replay.LAUNCH_START, Replay.LAUNCH_START_MP, Replay.LAUNCH_JOIN, Replay.START_SINGLE_PLAYER, Replay.START_TUTORIAL,
+    ];
+
+    /// <summary>The one place a range session is kept out of the data, before any handler: the reply of a request of one that is not in <see cref="RangeRoutes"/>; null for every other request.</summary>
+    static Reply? RangeGate(Game game, Req r)
+    {
+        if (game.State is not { } s || RangeRoutes.Contains(r.Path) || !s.Store.InRange(WithJsonToken(r))) return null;
+        static Reply Json200(string body) => new(200, JsonAnyOrigin(), Encoding.ASCII.GetBytes(body), "state");
+        return r.Path switch
+        {
+            Replay.HEARTBEAT => new(200, Json(), IdleHeartbeat, "state"),
+            Replay.HEARTBEAT_SCENARIO or Replay.DISCONNECT => new(200, Json(), NoError, "state"),
+            Replay.MOVE_MULTIPLE2 => Json200("null"),
+            Replay.BUY or Replay.ACTIVATE_ITEM or Replay.REFILL_BARREL or Replay.DAILY_ACTIVATE => Json200("{\"success\": false}"),
+            // a lodge page of the range game: its inventory is the lent one, so it shows no lodge and no trophy of the player's, and a save of one is taken and dropped
+            _ when r.Method == "GET" && (OwnLodges.IsMatch(r.Path) || TrophyList.IsMatch(r.Path) || Lodges.Match(r.Path) is { Success: true } m && !m.Groups[2].Success)
+                => new(200, [("Content-Type", "application/json"), .. Cors(r.Header)], "[]"u8.ToArray(), "state"),
+            _ when r.Method is "PUT" or "POST" && (LodgeEdit.IsMatch(r.Path) || TrophyEdit.IsMatch(r.Path)) => new(200, [("Content-Type", "text/plain"), .. Cors(r.Header)], [], "state"),
+            _ => game.Fallback(r),
+        };
+    }
 
     /// <summary>The reply of a session start: `{session_id, network_id}` and the two launch cookies, which the launcher reads from either path. The session is issued under the request's token
     /// (<see cref="Store.AddTokenUnder"/>; offline, none) and `then` runs only once it is: a Sign out everywhere that ended the token meanwhile gets the expired-token reply. It carries the launch of that token:

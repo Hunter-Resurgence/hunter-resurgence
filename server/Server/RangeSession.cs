@@ -1,0 +1,78 @@
+// The range session (#2574, docs/server.md#range-session): a start beside a lodge's shooting range with every weapon, scope and ammunition of the store lent. The game gets it as an ordinary hunt's
+// connect (`mode` 0), so it reports everything a hunt reports; nothing of it is kept. The session is the session token's mark (Store.SetRangeSession); what a request of one gets is decided in one
+// place, before any handler (GameApi.RangeGate). The connect below only reads.
+using System.Text.Json.Nodes;
+
+namespace Resurgence.Server;
+
+public sealed partial class State
+{
+    const long ScopeCategory = 2;
+    // the lent items' numbers: above every number an account has and below 2^31, as the game reads them with atoi. A move of one touches nothing: MoveMultiple2 ignores a number the account has not
+    const long LentGuid = 2_000_000_000;
+    // one stack per ammunition, far more than a visit shoots: off the mat a shot uses a round, and a shot from an emptied slot closes the game. The inventory page's weight counts a stack once
+    const long RangeRounds = 999;
+
+    /// <summary>settings.json `range_session`.</summary>
+    public bool RangeSession { get; set; }
+
+    /// <summary>Whether a range session can be started: switched on, on a community server, with a range in the facts file.</summary>
+    public bool RangeOffered => RangeSession && Online && facts.Range is not null;
+
+    /// <summary>POST /auth/launch with `range`: the session opens the range, and the account leaves the multiplayer game it was in. No hunt is opened or closed.</summary>
+    public void NoteRange(long account, string session)
+    {
+        games.Leave(Clock(), account);
+        Store.SetRangeSession(session);
+    }
+
+    bool Lent(long itemId) => items.GetValueOrDefault(itemId) is { } item && Py.IsNum(item["cat"]) && Py.L(item["cat"]) is WeaponCategory or ScopeCategory or AmmoCategory;
+
+    /// <summary>The connect of a range session: the connect sample with the range's start, a lent inventory and no animal. Writes nothing: no hunt, no queued update taken or added, no price note.</summary>
+    byte[] RangeConnectReply(long account)
+    {
+        var range = facts.Range!;
+        var location = Py.L(range["location"]);
+        var reply = (JsonObject)connect.DeepClone();
+        if (reserveData.TryGetValue((int)(location / 100) + 1, out var data))
+            foreach (var (k, v) in data)
+                reply[k] = C(v);
+
+        var lent = new JsonArray();
+        void Lend(long itemId, JsonNode? slot, JsonNode? units) =>
+            lent.Add((JsonNode)new JsonObject { ["item_id"] = itemId, ["slot"] = slot, ["guid"] = Py.Str(LentGuid + lent.Count), ["metadata"] = new JsonObject(), ["units"] = units });
+        var sample = (JsonObject)connect["inventory"]!;
+        // worn from the start: what the connect sample's start kit wears that is not lent below (clothes, binoculars); the game's inventory page fails without clothing of the player's own
+        foreach (var row in Arr(sample["items"]).OfType<JsonObject>())
+            if (Py.L(row["slot"]) != 0 && !Lent(Py.L(row["item_id"])))
+                Lend(Py.L(row["item_id"]), C(row["slot"]), C(row["units"]));
+        // and in the lodge's storage, everything the store sells of the three kinds, owned or not
+        foreach (var (id, item) in items.Where(i => Lent(i.Key) && (StoreSells(i.Value, "price") || StoreSells(i.Value, "silver_price"))).OrderBy(i => i.Key))
+            Lend(id, 0, Py.L(item["cat"]) == AmmoCategory ? RangeRounds : null);
+
+        var inventory = (JsonObject)sample.DeepClone();
+        inventory["infos"] = new JsonArray(lent.Select(r => Py.L(r!["item_id"])).Distinct().Select(ItemInfo).Where(i => i is not null).Select(i => C(i)).ToArray());
+        inventory["items"] = lent;
+        // no unlimited ammunition: with it the inventory page asks the server to copy a stack and waits for the new number
+        var services = inventory["active_services"] as JsonObject ?? [];
+        services["UNLIMITED_AMMO"] = 0;
+        inventory["active_services"] = services;
+
+        var expedition = (JsonObject)connect["expedition"]!.DeepClone();
+        expedition["expedition_id"] = 0;  // as a tutorial: the game uses it for its telemetry only
+        expedition["mode"] = 0;
+        expedition["lodge"] = location;
+        foreach (var key in (string[])["x", "y", "z", "dir_x", "dir_z"])
+            expedition[key] = C(range[key]);
+        (expedition["dir_y"], expedition["start_time"], expedition["weather"], expedition["end_time"], expedition["disruptive"]) = (0, 720, 0.1, 0, 0);
+
+        PlayerReply(reply, account, inventory, expedition);
+        DropAddonRows(reply, []);
+        TrimAddonSkills(reply["skills"], []);
+        // 2 (not available) empties a species' population; a species past the list's end is one as well
+        reply["spawn_licenses"] = new JsonArray([.. (reply["spawn_licenses"] as JsonArray ?? []).Select(_ => (JsonNode?)2)]);
+        reply["spawn"] = new JsonArray();  // no placed or named animal
+        reply["ingame_store"] = new JsonArray();  // nothing is sold: a purchase would not be kept (GameApi.RangeGate)
+        return Py.DumpBytes(reply, utf8: true);
+    }
+}

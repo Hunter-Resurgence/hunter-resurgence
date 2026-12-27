@@ -1186,8 +1186,9 @@ public sealed class Store
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'max_gap'")! == 0)
             con.Script("ALTER TABLE expeditions ADD COLUMN max_gap REAL");
         // additive columns (#1764), guarded by the column and not by the version (every start); an older server ignores them, so `Version` stays: `launch` is the launch a token was made for (NULL: a token from before the column,
-        // the uploader's and the local server's), `idle_s` marks a refresh token and is the seconds it may go unused (NULL: every other token)
-        foreach (var column in (string[])["launch TEXT", "idle_s INTEGER"])
+        // the uploader's and the local server's), `idle_s` marks a refresh token and is the seconds it may go unused (NULL: every other token), `range_session` (#2574) marks the session token of a range session
+        // (RangeSession.cs): 1 while its launch is in the session, 0 after a hunt was started from that game (NULL: every other token)
+        foreach (var column in (string[])["launch TEXT", "idle_s INTEGER", "range_session INTEGER"])
             if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('tokens') WHERE name = ?", column.Split(' ')[0])! == 0)
                 con.Script($"ALTER TABLE tokens ADD COLUMN {column}");
         con.Script("CREATE INDEX IF NOT EXISTS tokens_launch ON tokens (account_id, launch)");  // #1764, every start: the launch's deadline is read at every refresh
@@ -2189,6 +2190,41 @@ public sealed class Store
         if (con.Scalar("SELECT account_id FROM tokens WHERE hash = ? AND launch IS NULL", Hash(token)) is long account)  // its end is the launch's at the latest, as AddTokenUnder's
             con.Exec("UPDATE tokens SET launch = ?2, expires_ts = CASE WHEN ?3 IS NULL THEN expires_ts ELSE MIN(COALESCE(expires_ts, ?3), ?3) END WHERE hash = ?1", Hash(token), launch, LaunchDeadline(con, account, launch));
         con.Commit();
+    }
+
+    // ---- range sessions (RangeSession.cs, #2574): the mark is on the session token, so it outlives a restart, and goes with the token
+
+    /// <summary>Make <paramref name="session"/> the session token of a range session.</summary>
+    public void SetRangeSession(string session)
+    {
+        using var con = Open();
+        con.Exec("UPDATE tokens SET range_session = 1 WHERE hash = ?", Hash(session));
+    }
+
+    /// <summary>Whether <paramref name="session"/> is a range session's own token: its game gets the range's connect, also after a hunt was started from it.</summary>
+    public bool IsRangeSession(string session)
+    {
+        using var con = Open();
+        return con.Scalar("SELECT 1 FROM tokens WHERE hash = ? AND range_session IS NOT NULL", Hash(session)) is not null;
+    }
+
+    /// <summary>Whether nothing a request with these tokens sends may be kept: the first token that resolves (the one the handlers take) is a range session's own, or belongs to a launch still in one.</summary>
+    public bool InRange(IEnumerable<string> tokens)
+    {
+        using var con = Open();
+        foreach (var token in tokens)
+            if (con.Scalar("SELECT t.range_session IS NOT NULL OR EXISTS (SELECT 1 FROM tokens s WHERE s.account_id = t.account_id AND s.launch = t.launch AND s.range_session = 1)"
+                           + " FROM tokens t JOIN accounts a ON a.id = t.account_id WHERE t.hash = ? AND (t.expires_ts IS NULL OR t.expires_ts > ?) AND a.banned = 0", Hash(token), Now()) is long marked)
+                return marked != 0;
+        return false;
+    }
+
+    /// <summary>A hunt or a tutorial was started with these tokens: a launch of theirs that was in a range session is out of it. The range session's own token keeps its mark (<see cref="InRange"/>).</summary>
+    public void EndRange(long account, IEnumerable<string> tokens)
+    {
+        using var con = Open();
+        foreach (var token in tokens)
+            con.Exec("UPDATE tokens SET range_session = 0 WHERE account_id = ?1 AND range_session = 1 AND launch = (SELECT launch FROM tokens WHERE hash = ?2)", account, Hash(token));
     }
 
     /// <summary>The launch of a token (null: it has none).</summary>

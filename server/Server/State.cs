@@ -2265,6 +2265,8 @@ public sealed partial class State
     /// recorded, a null one leaves the launch's.</summary>
     public byte[] ConnectReply(long account, string? session = null, string? ip = null, string? connection = null, string? country = null, string? asn = null, string? clientVersion = null)
     {
+        if (session is not null && Store.IsRangeSession(session))  // a range session opens no hunt and writes nothing (RangeSession.cs)
+            return RangeConnectReply(account);
         if (connection is not null) Console.WriteLine($"connect account {account} via {connection}");
         var shop = GameShop(account, session);
         var tutorial = session is not null && latestTutorial.TryGetValue(account, out var latest) && latest.Session == session ? Tutorial(latest.Id) : null;
@@ -2384,59 +2386,12 @@ public sealed partial class State
         if (TryKey(reserve, out var r) && reserveData.TryGetValue((int)r, out var data))
             foreach (var (k, v) in data)
                 reply[k] = C(v);
-        reply["inventory"] = inventory;
-        reply["expedition"] = expedition;
-        if (reply["localization"]?["languages"] is JsonArray languages)  // the game finds its language in this list by the launch URL's spelling (#2173)
-            foreach (var language in languages)
-                if (language?["name"] is { } name) language["name"] = GameTokens.Spelled(Py.Str(name));
-        var gameLanguage = LaunchLanguageOf(account);  // the item texts the game shows in its inventory and when it places an item, in the language it started in
-        ItemTexts.ApplyInfos(reply["items_locale"], gameLanguage);
-        ItemTexts.ApplyInfos(inventory["infos"], gameLanguage);
-        ItemTexts.ApplyPlaces(reply["locations_descr"], gameLanguage);
-        var own = Store.AccountJson(account);
-        // The game reads its own gender, face and avatar_url from this block only: a website change shows at its next start (another player's game once the owner restarted); the website at the next page load.
-        own["use_imperial"] = Store.UsesImperial(account) ? 1 : 0;  // the game converts yards and pounds when it is non-zero
-        if (AvatarSite is { } site && AvatarUrl(account, site) is { } shared) own["avatar_url"] = shared;  // the other players' Teams page draws this link: one every PC reaches
-        reply["account"] = own;
-        reply["wallet"] = Wallet(account);
-        // a boost is on when the account owns its item (any slot) or its hunterscore reaches the item's level
-        var owned = inventory["items"]!.AsArray().Select(r => Py.L(r!["item_id"])).ToHashSet();
-        var score = Py.IsNum(reply["account"]!["hunterscore"]) ? Py.L(reply["account"]!["hunterscore"]) : 0;
-        foreach (var o in (reply["boost"]?["boost"] as JsonArray ?? []).OfType<JsonObject>())
-            o["own"] = o["item"] is JsonObject boosted && (owned.Contains(Py.L(boosted["id"])) || Py.IsNum(boosted["hunterscoreGiveLevel"]) && score >= Py.L(boosted["hunterscoreGiveLevel"]));
-        if (reply["boost"] is JsonObject boostBlock)
-            boostBlock["default_inventory_capacity"] = InventoryCapacity;
-        reply["skills"] = SkillNumbers(account, xp => Py.L(Skills.Value(xp)));
-        using (var con = Con(account))
-        {
-            // a restored account has its own stats and login data, not the sample player's; on a community server so has every
-            // other account (a new one has empty statistics), and none shows the sample player's address
-            var me = Online ? MeOf(con, account) : RestoredReads.Me(con);
-            if (me is not null)
-            {
-                RestoredReads.Connect(con, reply, me, Store.SteamId64(account));
-                if (PageLanguageOf(account) is { } started && reply["account_info"] is JsonObject info)
-                    info["locale"] = started;  // the game's language, not the profile's: the in-game pages take the profile's over it (#1320)
-                if (Online && reply["network"] is JsonObject network)
-                    network["ip"] = null;  // single player sends none
-            }
-        }
+        PlayerReply(reply, account, inventory, expedition);
         // a player of a multiplayer session: who the host is and how to reach it
         var mpSession = Online && session is not null ? games.Connect(Clock(), session, ip) : null;
         if (mpSession is { } mp)
             reply["network"] = Network(mp.Game, mp.Me, Store.HandleOf(mp.Me.Account), Store.HandleOf(mp.Game.Host));
-        // no seasonal event unless one runs for this player, whatever the sample carries: the reserve's ammo is the ethical list's, an event's only below
-        reply["ingame_event"] = null;
-        if (reply["species_ammo"] is JsonArray ammo)
-            foreach (var row in ammo.OfType<JsonObject>())
-                if (long.TryParse(Py.Str(row["species_id"]), out var sid) && sid >= 0 && sid < ethicalAmmo.Count)
-                    row["ammo"] = C(ethicalAmmo[(int)sid]);
         var clientReserve = (int)(Py.L(expedition["lodge"]) / 100);  // the game's own reserve number, as it reads it
-        if (reply["populations"] is JsonArray present)  // a sample may carry an event's creatures
-            foreach (var (index, animal) in facts.EventRows(clientReserve))
-                for (var i = present.Count - 1; i >= 0; i--)
-                    if (present[i] is JsonObject row && Py.L(row["index"]) == index && Py.Str(row["animal"]) == animal)
-                        present.RemoveAt(i);
         // the hunt's event decision (EventDecision), made once by its first connect and kept to the hunt's end: every later connect of the hunt (the game started again inside it, a guest's after the session ended or
         // the server restarted, the host's after the window closed or he changed his setting) sends what it says, the event itself and its content, and never the setting, the window or the session. A first
         // connect of a joiner takes his host's decision (HostDecision), whatever the joiner's own setting is; any other first connect decides by the player's own.
@@ -2512,6 +2467,61 @@ public sealed partial class State
         if (reply["ingame_store"] is JsonArray)
             reply["ingame_store"] = shop;
         return Py.DumpBytes(reply, utf8: true);  // the game draws item, lodge and location names from it, and reads a \uXXXX escape as nothing (#1395); the original sent UTF-8
+    }
+
+    /// <summary>What every connect reply says of its player, hunt or not: the inventory and expedition given, the game's language, the account, wallet, boosts, skills and statistics; no seasonal event
+    /// (the reserve's permitted ammunition is the ethical list's) and no event's creature from the sample. Reads only.</summary>
+    void PlayerReply(JsonObject reply, long account, JsonObject inventory, JsonObject expedition)
+    {
+        reply["inventory"] = inventory;
+        reply["expedition"] = expedition;
+        if (reply["localization"]?["languages"] is JsonArray languages)  // the game finds its language in this list by the launch URL's spelling (#2173)
+            foreach (var language in languages)
+                if (language?["name"] is { } name) language["name"] = GameTokens.Spelled(Py.Str(name));
+        var gameLanguage = LaunchLanguageOf(account);  // the item texts the game shows in its inventory and when it places an item, in the language it started in
+        ItemTexts.ApplyInfos(reply["items_locale"], gameLanguage);
+        ItemTexts.ApplyInfos(inventory["infos"], gameLanguage);
+        ItemTexts.ApplyPlaces(reply["locations_descr"], gameLanguage);
+        var own = Store.AccountJson(account);
+        // The game reads its own gender, face and avatar_url from this block only: a website change shows at its next start (another player's game once the owner restarted); the website at the next page load.
+        own["use_imperial"] = Store.UsesImperial(account) ? 1 : 0;  // the game converts yards and pounds when it is non-zero
+        if (AvatarSite is { } site && AvatarUrl(account, site) is { } shared) own["avatar_url"] = shared;  // the other players' Teams page draws this link: one every PC reaches
+        reply["account"] = own;
+        reply["wallet"] = Wallet(account);
+        // a boost is on when the account owns its item (any slot) or its hunterscore reaches the item's level
+        var owned = inventory["items"]!.AsArray().Select(r => Py.L(r!["item_id"])).ToHashSet();
+        var score = Py.IsNum(reply["account"]!["hunterscore"]) ? Py.L(reply["account"]!["hunterscore"]) : 0;
+        foreach (var o in (reply["boost"]?["boost"] as JsonArray ?? []).OfType<JsonObject>())
+            o["own"] = o["item"] is JsonObject boosted && (owned.Contains(Py.L(boosted["id"])) || Py.IsNum(boosted["hunterscoreGiveLevel"]) && score >= Py.L(boosted["hunterscoreGiveLevel"]));
+        if (reply["boost"] is JsonObject boostBlock)
+            boostBlock["default_inventory_capacity"] = InventoryCapacity;
+        reply["skills"] = SkillNumbers(account, xp => Py.L(Skills.Value(xp)));
+        using (var con = Con(account))
+        {
+            // a restored account has its own stats and login data, not the sample player's; on a community server so has every
+            // other account (a new one has empty statistics), and none shows the sample player's address
+            var me = Online ? MeOf(con, account) : RestoredReads.Me(con);
+            if (me is not null)
+            {
+                RestoredReads.Connect(con, reply, me, Store.SteamId64(account));
+                if (PageLanguageOf(account) is { } started && reply["account_info"] is JsonObject info)
+                    info["locale"] = started;  // the game's language, not the profile's: the in-game pages take the profile's over it (#1320)
+                if (Online && reply["network"] is JsonObject network)
+                    network["ip"] = null;  // single player sends none
+            }
+        }
+        // no seasonal event unless one runs for this player, whatever the sample carries: the reserve's ammo is the ethical list's, an event's only below
+        reply["ingame_event"] = null;
+        if (reply["species_ammo"] is JsonArray ammo)
+            foreach (var row in ammo.OfType<JsonObject>())
+                if (long.TryParse(Py.Str(row["species_id"]), out var sid) && sid >= 0 && sid < ethicalAmmo.Count)
+                    row["ammo"] = C(ethicalAmmo[(int)sid]);
+        var clientReserve = (int)(Py.L(expedition["lodge"]) / 100);  // the game's own reserve number, as it reads it
+        if (reply["populations"] is JsonArray present)  // a sample may carry an event's creatures
+            foreach (var (index, animal) in facts.EventRows(clientReserve))
+                for (var i = present.Count - 1; i >= 0; i--)
+                    if (present[i] is JsonObject row && Py.L(row["index"]) == index && Py.Str(row["animal"]) == animal)
+                        present.RemoveAt(i);
     }
 
     /// <summary>The event's `ingame_event` and, on the reserves it covers, what the facts file has for it there: its populations (their window the event's) and, as the ammo
@@ -3309,13 +3319,16 @@ public sealed partial class State
                 return (JsonNode?)start;
             }).ToArray());
         }
-        return new JsonObject
+        var catalogue = new JsonObject
         {
             ["reserves"] = new JsonArray([.. Arr(G(application, "reserves", null)).OfType<JsonObject>().Where(r => TryKey(r["id"], out _))
                 .Select(r => (JsonNode?)new JsonObject { ["id"] = Py.L(r["id"]), ["name"] = Py.IsStr(r["name"]) ? (string)r["name"]! : "", ["starts"] = Starts(Py.L(r["id"])) })]),
             ["tutorials"] = new JsonArray([.. Arr(G(application, "tutorials", null)).OfType<JsonObject>().Where(t => TryKey(t["id"], out _) && TryKey(t["reserve_id"], out _))
                 .Select(t => (JsonNode?)new JsonObject { ["id"] = Py.L(t["id"]), ["name"] = Py.IsStr(t["name"]) ? (string)t["name"]! : "", ["reserve"] = Py.L(t["reserve_id"]) })]),
         };
+        if (RangeOffered)  // a key of its own, not a row of `tutorials`: a launcher that does not know it shows nothing (#2574)
+            catalogue["range"] = new JsonObject { ["reserve"] = Py.L(facts.Range!["location"]) / 100 + 1 };
+        return catalogue;
     }
 
     /// <summary>A tent's catalogue `define`: `TENT` and digits (`TENT06`). It is also the `loctype` a hunt at a placed tent is started with.</summary>
@@ -3530,6 +3543,7 @@ public sealed partial class State
     void NoteLaunch(long account, OrderedDictionary<string, List<string>> form, bool hostTent = false, Req? from = null)
     {
         latestTutorial.TryRemove(account, out _);
+        if (from is not null) Store.EndRange(account, from.Tokens());  // started in a running range game: its pages count again
         var time = Form1(form, "time");
         var (reserve, start) = (Form1(form, "reserve"), Form1(form, "start") is { Length: > 0 } s ? s : Form1(form, "lodge_id"));  // the current build calls the lodge `lodge_id`
         var launcher = Form1(form, "launcher") is { } l && StatsApi.LauncherVersion.IsMatch(l) ? l : null;  // set by POST /auth/launch from the User-Agent; a game's own form has none

@@ -2011,6 +2011,7 @@
      {"level": 5, "min": 220000, "em": 900, "trophy_id": null, "name": "Christmas 2026 Campaign Gold", "image": "christmas_2026_campaign_gold"}]}}
  },
  "trophy_year_fixes": {"year": 2022, "wrong_year": 2026, "ids": [1756, 1757, 1758, 1759, 1760, 1761]},
+ "range": {"location": 1, "x": -13653, "y": 223, "z": 8692, "dir_x": -660, "dir_z": 750},
  "start": {
   "version": 4,
   "items": [257,5,14,10,69,113,1,1049,39,59,188,497,498,499,512,525,513],
