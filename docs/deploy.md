@@ -1500,6 +1500,8 @@ Once, at least three weeks after the first signed release: check SmartScreen wit
 - Settings → Environments → `signing` → Deployment branches and tags: add the tag rule `installer-*`.
 - Settings → Rules: a tag ruleset for `installer-*` like the one for `v*` (no deletion, no update).
 
+**Test** it before every version: the workflow `installer-test` (Actions, **Run workflow**; also on every pull request that changes the program) uses it as a player would on throwaway PCs: Windows Server 2022 and 2025, and virtual machines with Windows Server 2019 (the build of the oldest supported Windows 10) and Windows 10. Each run's summary is a table of what was measured; the pictures are in its artifacts. A row `not tested` says why. What needs the signed file is the comparison below.
+
 **Publish** only when the program itself changed: `git tag -a installer-1.0.0 -m "What changed"` on a commit of `main` whose `ci` passed, then `git push origin installer-1.0.0`. The workflow `installer` builds and signs it, checks that it accepts the latest release's Setup and publishes it as a pre-release. Never mark that release Latest: the launchers' updates and the small installer itself follow that mark.
 
 **Compare it with the normal Setup before the first switch**, both downloaded from their releases:

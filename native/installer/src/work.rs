@@ -6,11 +6,15 @@ use crate::http::Url;
 use crate::signature;
 use std::hash::{BuildHasher, Hasher, RandomState};
 use std::os::windows::io::AsRawHandle;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Mutex, MutexGuard};
+use std::time::Duration;
 use windows_sys::Win32::System::Threading::WaitForInputIdle;
 use windows_sys::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow;
+
+/// How a run's folder in the temp folder starts.
+const FOLDER: &str = "HunterResurgence-Installer-";
 
 #[derive(Clone)]
 pub enum Status {
@@ -35,7 +39,7 @@ impl Work {
     pub fn new(config: Config) -> Work {
         // A folder of this run, with a name nobody can prepare. A program of the same player can still put a DLL beside the Setup, as beside any download he opens; without administrator rights that gains it nothing.
         let random = RandomState::new().build_hasher().finish();
-        let name = format!("HunterResurgence-Installer-{random:016x}");
+        let name = format!("{FOLDER}{random:016x}");
         let folder = std::env::temp_dir().join(name);
         Work {
             config,
@@ -62,6 +66,7 @@ impl Work {
     }
 
     fn install(&self) -> Result<(), End> {
+        tidy(&std::env::temp_dir());
         let mut download = lock(&self.download);
         let setup = Url::parse(self.config.setup).expect("a fixed address");
         download.run(&setup, &self.gate, &|progress| {
@@ -108,6 +113,17 @@ impl Work {
     /// Deletes what a cancelled download left; false while the check still holds the file.
     pub fn clean(&self) -> bool {
         remove(&self.folder)
+    }
+}
+
+/// Deletes what an earlier run left when the PC was switched off in the middle. Only after a day: another installer may be running now.
+fn tidy(temp: &Path) {
+    let day = Duration::from_secs(24 * 60 * 60);
+    for entry in std::fs::read_dir(temp).into_iter().flatten().flatten() {
+        let old = || Some(entry.metadata().ok()?.modified().ok()?.elapsed().ok()? > day);
+        if entry.file_name().to_string_lossy().starts_with(FOLDER) && old() == Some(true) {
+            remove(&entry.path());
+        }
     }
 }
 
