@@ -57,7 +57,7 @@ public class AddonTests : StateTestBase
     /// <summary>The host, whose game was started with <paramref name="addons"/>, opens a game on Redfeather and connects to it; its network id.</summary>
     long Open(string addons, string start = Redfeather)
     {
-        var session = Session(Host, 17, addons);
+        var session = Session(Host, 20, addons);
         state.HostGame(Host, session, Encoding.UTF8.GetBytes($"{start}&name=Camp&max_players=3"));
         Connect(session);
         state.HeartbeatReply(Host, Events(O("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")));
@@ -79,7 +79,7 @@ public class AddonTests : StateTestBase
     [InlineData(Both, "308", "611")]
     public void AHuntHasTheRowsOfTheAddonsItsGameWasStartedWith(string addons, string redfeather, string rougarou)
     {
-        var session = Session(Host, 17, addons);
+        var session = Session(Host, 20, addons);
         Assert.Equal(redfeather, Added(Hunt(session, Redfeather)));
         Assert.Equal(rougarou, Added(Hunt(session, Rougarou)));
         var plain = Hunt(Session(Host, null), Elsewhere)["populations"]!.ToJsonString();
@@ -92,7 +92,7 @@ public class AddonTests : StateTestBase
     [InlineData(Elsewhere, 59, 0)]
     public void AHuntsListsReachItsAddonAndNoFurther(string start, int places, int added)
     {
-        var reply = Hunt(Session(Host, 17, Both), start);
+        var reply = Hunt(Session(Host, 20, Both), start);
         var lists = new[] { reply["ethical"], reply["spawn_licenses"], reply["global"]!["hearing"], reply["global"]!["smell"], reply["global"]!["vision"], reply["skills"]!["spotting"], reply["skills"]!["tracking"] };
         Assert.All(lists, list => Assert.Equal(places, list!.AsArray().Count));
         var rows = reply["species"]!.AsArray().Select(r => Py.L(r!["variant_id"])).ToList();
@@ -111,16 +111,16 @@ public class AddonTests : StateTestBase
     [Fact]
     public void AHuntPickedUpByAGameStartedWithoutAnAddonIsNotSentIt()
     {
-        var session = Session(Host, 17, Both);
+        var session = Session(Host, 20, Both);
         Assert.Equal("611", Added(Hunt(session, Rougarou)));
-        Assert.Equal("", Added(Connect(Session(Host, 16, "wolverine"))));  // the duck switched off, the game started again
+        Assert.Equal("", Added(Connect(Session(Host, 19, "wolverine"))));  // the duck switched off, the game started again
         Assert.Equal("611", Added(Connect(session)));  // the hunt's set stays
     }
 
     [Fact]
     public void AnEventThatStartsDuringAHuntLeavesItsAddons()
     {
-        var session = Session(Host, 17, Both, ok: true);
+        var session = Session(Host, 20, Both, ok: true);
         Assert.Equal("308", Added(Hunt(session, Redfeather)));
         var at = DateTimeOffset.FromUnixTimeSeconds((long)Now);
         state.SetSeasonal(new SeasonalEvent("halloween_brr", "HALLOWEEN_BRR", [3, 6], at.AddDays(-1), at.AddDays(1)));
@@ -134,7 +134,7 @@ public class AddonTests : StateTestBase
     {
         var session = Session(Host, null);
         Assert.Equal("", Added(Hunt(session, Redfeather)));
-        Assert.Equal(State.SpeciesReport.Taken, state.SetSpeciesContent(Host, session, false, new(17, Both)));
+        Assert.Equal(State.SpeciesReport.Taken, state.SetSpeciesContent(Host, session, false, new(20, Both)));
         Assert.Equal("", Added(Connect(session)));
     }
 
@@ -142,9 +142,9 @@ public class AddonTests : StateTestBase
     public void ASpawnerEntryOfAnAddonAnimalIsPlacedOnlyForAHuntWithIt()
     {
         state.Spawns.Add(new Spawner.Request(4, "wolverine", 1, 0, null, null, null, null, null, null, null));
-        var with = Hunt(Session(Host, 17, Both), Redfeather);
+        var with = Hunt(Session(Host, 20, Both), Redfeather);
         Assert.Single(state.Spawns.AppliedOf(Host));
-        var without = Hunt(Session(Host, 17, ""), Redfeather);
+        var without = Hunt(Session(Host, 20, ""), Redfeather);
         Assert.Empty(state.Spawns.AppliedOf(Host));
         Assert.DoesNotContain(without["populations"]!.AsArray(), p => (string?)p!["animal"] == "wolverine");
         Assert.Contains(with["populations"]!.AsArray(), p => (string?)p!["animal"] == "wolverine");
@@ -159,8 +159,8 @@ public class AddonTests : StateTestBase
         state = New();
         state.KeepGames(file);
         Assert.Equal("""["wolverine"]""", Reply(state.NetworkListReply(Mate, website: true))[0]!["addons"]!.ToJsonString());
-        Assert.Equal("content_missing", Join(game, 15).Error);
-        Assert.Null(Join(game, 16).Error);
+        Assert.Equal("content_missing", Join(game, 18).Error);
+        Assert.Null(Join(game, 19).Error);
     }
 
     [Fact]
@@ -175,10 +175,10 @@ public class AddonTests : StateTestBase
 
     [Theory]
     [InlineData(null, "", "")]
-    [InlineData(14, "", "")]
-    [InlineData(15, "", "")]
-    [InlineData(16, "308", "")]
-    [InlineData(17, "308", "611")]
+    [InlineData(17, "", "")]
+    [InlineData(18, "", "")]
+    [InlineData(19, "308", "")]
+    [InlineData(20, "308", "611")]
     public void AGameGetsOnlyTheAddonsItsContentCanLoad(int? version, string redfeather, string rougarou)
     {
         var session = Session(Host, version, Both);
@@ -190,7 +190,7 @@ public class AddonTests : StateTestBase
     public void WithNothingOfferedNoGameHasAnAddon()
     {
         state.OfferedAddons = [];
-        var reply = Hunt(Session(Host, 17, Both), Redfeather);
+        var reply = Hunt(Session(Host, 20, Both), Redfeather);
         Assert.Equal("", Added(reply));
         Assert.Equal(59, reply["skills"]!["spotting"]!.AsArray().Count);  // the sample's species
         Assert.Equal("""{"addons":[]}""", state.AddonStatus(Host).ToJsonString());
@@ -227,9 +227,9 @@ public class AddonTests : StateTestBase
 
     [Theory]
     [InlineData(null, "content_missing")]
-    [InlineData(14, "content_missing")]
-    [InlineData(15, "content_missing")]
-    [InlineData(16, null)]
+    [InlineData(17, "content_missing")]
+    [InlineData(18, "content_missing")]
+    [InlineData(19, null)]
     public void AGuestNeedsTheContentOfTheHostsAddons(int? version, string? refused)
     {
         var game = Open(Both);  // on Redfeather Falls the duck is not asked for
@@ -248,17 +248,17 @@ public class AddonTests : StateTestBase
     [Fact]
     public void AGuestWhoseLaunchReportsOlderContentThanItDeclaredIsRefusedAtTheConnect()
     {
-        var session = Join(Open("wolverine"), 16).Session!;
-        state.SetSpeciesContent(Mate, session, false, new(15, ""));
+        var session = Join(Open("wolverine"), 19).Session!;
+        state.SetSpeciesContent(Mate, session, false, new(18, ""));
         Assert.True(state.RefuseUnreportedJoin(Mate, session));
         Assert.Null(state.Store.ResolveToken(session));
     }
 
     [Theory]
     [InlineData(Elsewhere, null, true)]
-    [InlineData(Elsewhere, 14, true)]
-    [InlineData(Rougarou, 16, false)]
-    [InlineData(Rougarou, 17, true)]
+    [InlineData(Elsewhere, 17, true)]
+    [InlineData(Rougarou, 19, false)]
+    [InlineData(Rougarou, 20, true)]
     public void AGuestIsAskedOnlyForTheContentOfTheReservesAnimals(string start, int? version, bool let)
     {
         var game = Open(Both, start);
@@ -276,13 +276,13 @@ public class AddonTests : StateTestBase
     [Fact]
     public void AHuntKeepsItsAddonsThroughChangesReconnectsAndARestart()
     {
-        var session = Session(Host, 17, Both);
+        var session = Session(Host, 20, Both);
         Assert.Equal("308", Added(Hunt(session, Redfeather)));
         state.OfferedAddons = [];
         state.Store.SetAddonOn(Host, "wolverine", false);
-        Assert.Equal(State.SpeciesReport.Exists, state.SetSpeciesContent(Host, session, false, new(17, "")));  // the launch's first report stands
+        Assert.Equal(State.SpeciesReport.Exists, state.SetSpeciesContent(Host, session, false, new(20, "")));  // the launch's first report stands
         Assert.Equal("308", Added(Connect(session)));
-        Assert.Equal("", Added(Connect(Session(Host, 15, Both))));  // a game that cannot load it is not sent it
+        Assert.Equal("", Added(Connect(Session(Host, 18, Both))));  // a game that cannot load it is not sent it
         state = New();  // the server started again
         state.OfferedAddons = [];
         Assert.Equal("308", Added(Connect(session)));
@@ -296,7 +296,7 @@ public class AddonTests : StateTestBase
     {
         var at = DateTimeOffset.FromUnixTimeSeconds((long)Now);
         state.SetSeasonal(new SeasonalEvent(name, name.ToUpperInvariant(), [3, 6], at.AddDays(-1), at.AddDays(1)));
-        var reply = Hunt(Session(Host, 17, Both, ok: true), Redfeather);
+        var reply = Hunt(Session(Host, 20, Both, ok: true), Redfeather);
         Assert.NotNull(reply["ingame_event"]);
         Assert.Equal("", Added(reply));
         Assert.Equal(59, reply["skills"]!["spotting"]!.AsArray().Count);
@@ -348,18 +348,18 @@ public class AddonTests : StateTestBase
     {
         MountBoth();
         Assert.Equal("2:2", Slots(state.LodgesReply(Host)));  // the owner too
-        Assert.Equal("2:2", Slots(state.LodgesReply(Host, shared: true, contentVersion: 15)));
-        Assert.Equal("1:1 2:2", Slots(state.LodgesReply(Host, contentVersion: 16)));  // the stored slot stays
+        Assert.Equal("2:2", Slots(state.LodgesReply(Host, shared: true, contentVersion: 18)));
+        Assert.Equal("1:1 2:2", Slots(state.LodgesReply(Host, contentVersion: 19)));  // the stored slot stays
     }
 
     [Fact]
     public void TheGamesTrophyListHasNoWolverineForAGameWithoutTheContent()
     {
         MountBoth();
-        Assert.Equal(200, state.SaveLodge(Host, 7, "{\"animal_slots\": [{\"slot_id\": 1, \"trophy_id\": 1, \"pose_id\": 1}, {\"slot_id\": 2, \"trophy_id\": 2, \"pose_id\": 1}]}"u8.ToArray(), 16));
+        Assert.Equal(200, state.SaveLodge(Host, 7, "{\"animal_slots\": [{\"slot_id\": 1, \"trophy_id\": 1, \"pose_id\": 1}, {\"slot_id\": 2, \"trophy_id\": 2, \"pose_id\": 1}]}"u8.ToArray(), 19));
         string Listed(int version) => string.Join(",", Reply(state.TrophiesReply(Host, contentVersion: version)).AsArray().Select(r => Py.L(r!["species"])).Order());
-        Assert.Equal("60", Listed(15));
-        Assert.Equal("59,60", Listed(16));
+        Assert.Equal("60", Listed(18));
+        Assert.Equal("59,60", Listed(19));
     }
 
     [Theory]
@@ -369,8 +369,8 @@ public class AddonTests : StateTestBase
     public void ASaveOfAGameThatWasNotSentAMountKeepsIt(string sent, string stored)
     {
         MountBoth();
-        Assert.Equal(200, state.SaveLodge(Host, 7, Encoding.UTF8.GetBytes($$"""{"animal_slots": [{{sent}}]}"""), 15));
-        Assert.Equal(stored, Slots(state.LodgesReply(Host, contentVersion: 16)));
+        Assert.Equal(200, state.SaveLodge(Host, 7, Encoding.UTF8.GetBytes($$"""{"animal_slots": [{{sent}}]}"""), 18));
+        Assert.Equal(stored, Slots(state.LodgesReply(Host, contentVersion: 19)));
     }
 
     [Theory]
@@ -386,8 +386,8 @@ public class AddonTests : StateTestBase
                 """));
             PlayerRows.AddTrophy(con, "/game/user/trophies", "1", O("""{"id": 1, "species": 59}"""));
         }
-        Assert.Equal(200, state.SaveLodge(Host, 7, """{"animal_slots": [{"slot_id": 2}]}"""u8.ToArray(), 15));
-        Assert.Equal("1:1", Slots(state.LodgesReply(Host, contentVersion: 16)));
+        Assert.Equal(200, state.SaveLodge(Host, 7, """{"animal_slots": [{"slot_id": 2}]}"""u8.ToArray(), 18));
+        Assert.Equal("1:1", Slots(state.LodgesReply(Host, contentVersion: 19)));
     }
 
     [Fact]
@@ -395,22 +395,22 @@ public class AddonTests : StateTestBase
     {
         MountBoth();
         var full = string.Join(',', Enumerable.Range(3, 200).Select(i => $$"""{"slot_id": {{i}}}"""));
-        Assert.Equal(400, state.SaveLodge(Host, 7, Encoding.UTF8.GetBytes($$"""{"animal_slots": [{{full}}]}"""), 15));
-        Assert.Equal("1:1 2:2", Slots(state.LodgesReply(Host, contentVersion: 16)));
+        Assert.Equal(400, state.SaveLodge(Host, 7, Encoding.UTF8.GetBytes($$"""{"animal_slots": [{{full}}]}"""), 18));
+        Assert.Equal("1:1 2:2", Slots(state.LodgesReply(Host, contentVersion: 19)));
     }
 
     [Fact]
     public void TheGamesOwnSaveKeepsAMountItWasNotSent()
     {
         MountBoth();
-        Assert.Equal(200, state.SaveLodgeOfGame(Host, 7, """{"animal_slots": [{"slot_id": 1, "pose_id": 0}, {"slot_id": 2, "trophy_id": 2, "pose_id": 1}]}"""u8.ToArray(), 15));
-        Assert.Equal("1:1 2:2", Slots(state.LodgesReply(Host, contentVersion: 16)));
+        Assert.Equal(200, state.SaveLodgeOfGame(Host, 7, """{"animal_slots": [{"slot_id": 1, "pose_id": 0}, {"slot_id": 2, "trophy_id": 2, "pose_id": 1}]}"""u8.ToArray(), 18));
+        Assert.Equal("1:1 2:2", Slots(state.LodgesReply(Host, contentVersion: 19)));
     }
 
     [Fact]
     public void AnOlderDatabaseGetsTheStorageAndItsHuntsHaveNoAddon()
     {
-        Assert.Equal("308", Added(Hunt(Session(Host, 17, Both), Redfeather)));
+        Assert.Equal("308", Added(Hunt(Session(Host, 20, Both), Redfeather)));
         using (var con = state.Store.Open())
         {
             con.Exec("DROP TABLE addon_reports");
@@ -418,17 +418,17 @@ public class AddonTests : StateTestBase
             con.Exec("ALTER TABLE expeditions DROP COLUMN addons");
         }
         state = New();
-        Assert.Equal("", Added(Connect(Session(Host, 17, Both))));  // the open hunt has no record of them: it stays without
+        Assert.Equal("", Added(Connect(Session(Host, 20, Both))));  // the open hunt has no record of them: it stays without
         Assert.Empty(state.Store.AddonsOff(Host));
         state.Store.SetAddonOn(Host, "mandarin_duck", false);
         Assert.Equal(["mandarin_duck"], state.Store.AddonsOff(Host));
-        Assert.Equal("308", Added(Hunt(Session(Host, 16, "wolverine"), Redfeather)));
+        Assert.Equal("308", Added(Hunt(Session(Host, 19, "wolverine"), Redfeather)));
     }
 
     [Fact]
     public void ADeletedAccountLeavesNoReport()
     {
-        Session(Host, 17, Both);
+        Session(Host, 20, Both);
         state.Store.SetAddonOn(Host, "wolverine", false);
         state.Store.DeleteAccount(Host);
         using var con = state.Store.Open();
