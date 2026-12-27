@@ -142,10 +142,12 @@ public sealed class GalleryTabTests : UiPageContext
 
         cut.Find(".share-details input").Change(true);
         Assert.True(cut.Find(".share-details input").HasAttribute("checked"));  // rendered as clicked, so that going back changes the page too
+        Assert.True(cut.Find(".share-details input").HasAttribute("disabled"));  // no second click while the first is saved
 
         cut.InvokeAsync(() => save.SetResult(Result.Fail("Mis.Failed")));
 
         cut.WaitForAssertion(() => Assert.False(cut.Find(".share-details input").HasAttribute("checked")), Wait);
+        Assert.False(cut.Find(".share-details input").HasAttribute("disabled"));
         Assert.NotNull(Modal.Type);
     }
 

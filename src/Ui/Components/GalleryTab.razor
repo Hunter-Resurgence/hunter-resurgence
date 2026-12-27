@@ -18,7 +18,7 @@ else if (photos is not null)
     @* the switch of the player's own pictures (#2573): what others may see, so it is offered where a row of his says how it stands *@
     @if (Own && photos.Rows.Any(p => p.DetailsShared is not null))
     {
-        <label class="share-details"><input type="checkbox" @bind="shared" @bind:after="SaveShared" /> @L["Prof.GalleryShareDetails"]</label>
+        <label class="share-details"><input type="checkbox" disabled="@saving" @bind="shared" @bind:after="SaveShared" /> @L["Prof.GalleryShareDetails"]</label>
     }
     <ul class="grid">
         @foreach (var (ph, at) in photos.Rows.Select((x, i) => (x, i)))
@@ -42,7 +42,7 @@ else if (photos is not null)
     Page<Photo>? photos;
     bool done;
     int progress;
-    bool shared;  // the switch of the pictures' time and map position: as stored, as read with the page
+    bool shared, saving;  // the switch of the pictures' time and map position: as stored, as read with the page; locked while it is saved
 
     // the zone and formats the times are shown in, cascaded by the shell (as on the score sheet)
     [CascadingParameter(Name = "Zone")] TimeZoneInfo? Zone { get; set; }
@@ -112,8 +112,10 @@ else if (photos is not null)
     // a save that fails puts the switch back to what is stored
     async Task SaveShared()
     {
+        saving = true;
         if ((await Service.SetPhotoDetailsAsync(shared)).Ok) await Read(photos!.Number);
         else { shared = !shared; Modal.Alert(L["Mis.Failed"]); }
+        saving = false;
     }
 
     // the tile's title and alt text: the caption, and for an imported picture what its file's name said of the reserve and the date
