@@ -327,7 +327,7 @@ When the second command prints no number, the sha is wrong or not fetched: decid
 **Do every row that is newer than the version you go back to, not only the nearest.** And always, while the older server runs:
 
 - **Approve no backup, and keep profile claims off** (`archive_db` in `settings.json` names a file that does not exist; set it before the older server starts): an older restore or claim loses things players got here, and the newer server then pays some rewards again.
-- **The older server refuses rules it does not know, and then does not start.** Take the entries the rows name out of `mission_rules.json` or `settings.json` first, The automatic way back does not see this. Put `mission_rules.json` back **before** the roll-forward, with only the copy command of [Data files](#data-files-of-the-community-server) and **no restart**; put the entries of `settings.json` back **after** it.
+- **The older server refuses rules it does not know, and then does not start.** Take the entries the rows name out of `mission_rules.json` or `settings.json` first. The automatic way back does not see this. Put `mission_rules.json` back **before** the roll-forward, with only the copy command of [Data files](#data-files-of-the-community-server) and **no restart**; put the entries of `settings.json` back **after** it.
 - **Before the roll-forward,** look whether the older server's log says `start passes: missions checked`. If not, delete the file `passes.stamp` in `/data`, or the newer server skips work it needs to do.
 
 | Going back to before | Do |
