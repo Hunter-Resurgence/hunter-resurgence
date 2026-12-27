@@ -565,12 +565,13 @@ public sealed partial class State
 
         // a species' own meaning of a coat word, before the global names: the Grey Wolf's (36) four common coats are all `Common`; by their colour 0 is grey (the title's
         // `common`), 1 and 42 (black and tan) dark and 3 brown; the red fox (14), the reindeer (18) and the lynx (49) name a rare type (`grey`, `albino` ...) together with the
-        // Christmas looks of that rare type (content v19), as the Grey Hearth fox is a Grey one
+        // Christmas looks of that rare type (content v19), as the Grey Hearth fox is a Grey one. A `Christmas` Red Fox is one in any Christmas coat, rare types too
         static readonly Dictionary<long, (string Word, long[] Ids)[]> SpeciesCoats = new()
         {
             [36] = [("common", [0]), ("dark", [1, 42]), ("brown", [3])],
             // a rare animal wearing a Christmas look (content v19) is still its rare type: a Grey Hearth fox is a Grey red fox, a red-nosed Albino reindeer bull an Albino reindeer
-            [14] = [("grey", [12, 98, 99, 100]), ("cross", [13, 101, 102, 103]), ("silver tipped", [11, 104, 105, 106]), ("albino", [2, 107, 108])],
+            [14] = [("grey", [12, 98, 99, 100]), ("cross", [13, 101, 102, 103]), ("silver tipped", [11, 104, 105, 106]), ("albino", [2, 107, 108]),
+                    ("christmas", [87, 88, 89, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108])],
             [18] = [("albino", [2, 96]), ("piebald", [5, 97]), ("leucistic", [16, 95])],
             [49] = [("grey", [12, 109]), ("melanistic", [4, 110]), ("albino", [2, 111])],
         };
