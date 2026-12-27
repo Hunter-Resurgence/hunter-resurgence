@@ -805,9 +805,12 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
     {
         WithMissions();
         var (player, _) = SignedIn("player");
+        var (rival, _) = SignedIn("rival");
         state.LoadCompetitions(JsonNode.Parse("""[{"id": 1000001, "name": "Test Cup", "from": "2026-01-01T00:00:00Z", "until": "2026-01-08T00:00:00Z", "rule": {"species": 18, "metric": "score"}, "prizes": [{"place": 1, "em": 400, "trophy": "test_cup"}]}]"""));
         using (var con = state.Store.Open(player))
             con.Exec("INSERT INTO competition_entries (competition, account_id, kill, value, ts) VALUES (1000001, $a, 1, 100, 1767312000)");
+        using (var con = state.Store.Open(rival))  // as good and earlier: the player's row is the shared place's second (place 1 + 2^32)
+            con.Exec("INSERT INTO competition_entries (competition, account_id, kill, value, ts) VALUES (1000001, $a, 1, 100, 1767311000)");
         state.CompetitionPrizes(true);
         Assert.Equal(["Test Cup: 1st place"], Rewarded(player));
         var wallet = state.Wallet(player).ToJsonString();

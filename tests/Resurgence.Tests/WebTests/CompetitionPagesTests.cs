@@ -268,6 +268,26 @@ public sealed class CompetitionPagesTests : UiPageContext
     }
 
     [Fact]
+    public void ASharedPlaceMarksOnlyTheOwnRowLinksToItsPageAndShowsTheSentPodium()
+    {
+        var f = Fake(f =>
+        {
+            f.Details = new(Live(1000003, "Closest Cat", "Started", new(2, "20 m", 2)), false, "", 2, "20 m", 0, 0, [], "", "", "", "", "", "", "", "30 m");
+            f.Participants = new([new(2, "Ann", "20 m"), new(2, "Me", "20 m")], 1, 1, 2);
+        });
+        var cut = Render<CompetitionView>(p => p.Add(c => c.Id, 1000003));
+        Assert.Equal("Me", cut.Find("tr.own td.who").TextContent.Trim());
+        Assert.Single(cut.FindAll("tr.own"));
+        Assert.Empty(cut.FindAll("p.mine"));
+
+        f.Details = new(Live(1000004, "Far Cat", "Started", new(4, "40 m", 25)), false, "", 4, "40 m", 0, 0, [], "", "", "", "", "", "", "", "30 m");
+        var far = Render<CompetitionView>(p => p.Add(c => c.Id, 1000004));
+        Assert.Equal(T("Comp.PodiumAt", "30 m"), far.Find("p.note").TextContent);
+        Assert.EndsWith("1000004/leaderboard/2", far.Find("p.mine a").GetAttribute("href"));
+        Assert.Empty(far.FindAll("tr.own"));
+    }
+
+    [Fact]
     public void ACompetitionThatCannotBeJoinedHasADisabledButton()
     {
         Fake(f => f.Details = Details(Comp(42, "Shut Hunt", joinable: false), false));
