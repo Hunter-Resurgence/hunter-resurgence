@@ -1039,6 +1039,8 @@ Missions, referral rewards, achievements and wallet are unchanged. `admin brough
 
 Commands that write or delete pictures or accounts run inside a running server, which needs a listener marked `"admin": true`; without one they change nothing. With the server stopped they run on their own. The data folder must be a local file system. If the server stops during a restore, check the account afterwards.
 
+A data folder has one server at a time. A second `serve` on it, such as `dotnet server.dll` without a command in a running server's container, ends with one line that says so and lists the commands, and changes nothing. The server holds `one-server.lock` in the folder for this (and `server.lock` for the commands above). Both holds end with the server's process, however it ends: nothing to delete before the next start.
+
 ## Admin API
 
 `/admin/*` and Swagger (`/swagger`) are for a person at the server's machine: `localhost`, an `"admin": true` listener, a loopback peer and no proxy headers, else 403. Give it its own listener, not the proxy's, and use an SSH tunnel.
