@@ -449,7 +449,7 @@ public static class Replay
     {
         static readonly Regex Script = new(@"\A/static/app/[^/]+/client\.js\z", RegexOptions.ECMAScript);
         static readonly Regex Token = new(@"(/(?:client\.js|(?:client|libs)\.css))(\?t=[\w.-]*)?", RegexOptions.ECMAScript);
-        public const string Version = "page13";
+        public const string Version = "page14";
         static readonly Regex TrackerIds = new(@"(""google_(?:tag_manager|analytics)_id""\s*:\s*)""[^""]*""", RegexOptions.ECMAScript);
         // the script's 2 s picture preload and its error-reporting init (skipped on localhost only)
         public static readonly (string From, string To)[] Trackers =
@@ -659,19 +659,21 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
         static int warnedClientFonts, warnedFrameFonts, warnedFrameLeaflet;
         /// <summary>The in-game page's style sheets (`client.css`, `libs.css`) name pictures under `static/img` (the outline of each empty inventory slot, the character outlines, 32 places in `client.css` of 3.0.81), which the current build's browser takes from the
         /// game's install and never from the network (#465), so they were missing. Each `url(...)` whose address, resolved against the sheet's own path (quoted or not; `/static/img/...`, `//host/static/img/...`, `https://host/static/img/...`, `../../img/...`), is a picture under `/static/img/` becomes
-        /// <see cref="PictureAlias"/> + the path below it (query kept), a path the server answers from the mirror (<see cref="Game.PictureMirror"/>). Any other address, data URIs included, stays. Served with `Cache-Control: no-cache` like the page and its script.</summary>
+        /// <see cref="PictureAlias"/> + the path below it (query kept), a path the server answers from the mirror (<see cref="Game.PictureMirror"/>). Any other address, data URIs included, stays. `client.css` also gets <see cref="ClothingBarRule"/> at its end. A changed sheet is served with `Cache-Control: no-cache` like the page and its script.</summary>
         static readonly Regex Sheet = new(@"\A/static/app/[^/]+/(?:client|libs)\.css\z", RegexOptions.ECMAScript), SheetUrl = new(@"url\(\s*([""']?)(?!data:)([^)""'\s]+)\1\s*\)", RegexOptions.ECMAScript | RegexOptions.IgnoreCase),
             PictureTail = new(@"\A" + PictureRest + @"\z", RegexOptions.ECMAScript | RegexOptions.IgnoreCase);
+        /// <summary>The bar with the backpack and capacity boxes is 200 px high and lies over the lower part of the equipment panel. The Clothing tab hides the boxes but not the bar, which then takes the clicks meant for the empty shoe slot and the lower part of the empty legs slot (#2593).</summary>
+        const string ClothingBarRule = "\n.client .equipment-view-container[data-current-view=\"clothing\"] .inventory-bottom{display:none}\n";
         const string StaticImg = "/static/img/";
         static readonly Uri SheetBase = new("https://sheet/static/app/x/client.css");  // the sheets all sit one folder below /static/app/, so the base's depth is theirs
 
-        static Reply MovePictures(Reply reply)
+        static Reply MovePictures(Reply reply, string tail)
         {
             var was = Encoding.Latin1.GetString(reply.Body);  // Latin1 keeps every byte of the rest of a file as it was
             var moved = SheetUrl.Replace(was, m =>
                 Uri.TryCreate(SheetBase, m.Groups[2].Value, out var u) && u.Scheme is "http" or "https" && u.AbsolutePath.StartsWith(StaticImg, StringComparison.Ordinal) && PictureTail.IsMatch(u.AbsolutePath[StaticImg.Length..])
                     ? $"url({m.Groups[1].Value}{PictureAlias}{u.AbsolutePath[StaticImg.Length..]}{u.Query}{u.Fragment}{m.Groups[1].Value})" : m.Value);
-            return moved == was ? reply : NoCache(reply, Encoding.Latin1.GetBytes(moved));
+            return moved == was && tail == "" ? reply : NoCache(reply, Encoding.Latin1.GetBytes(moved + tail));
         }
         public static Reply Apply(Req r, Reply reply, PageTexts pages, State? state)
         {
@@ -686,7 +688,7 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
                 return page == was ? reply : NoCache(reply, Encoding.Latin1.GetBytes(page));
             }
             if (Locale.IsMatch(r.Path)) return AddLabels(r.Path, reply, pages);  // no-cache too, so a copy cached before is not used
-            if (Sheet.IsMatch(r.Path)) return MovePictures(reply);
+            if (Sheet.IsMatch(r.Path)) return MovePictures(reply, r.Path.EndsWith("/client.css", StringComparison.Ordinal) ? ClothingBarRule : "");
             // Latin1 keeps every byte of the rest of a file as it was
             if (AppScript.IsMatch(r.Path) && ReplaceOnce(Encoding.Latin1.GetString(reply.Body), AppUrls, ref warnedApp, "the lodge editor's server addresses") is { } app)
                 return NoCache(reply, Encoding.Latin1.GetBytes(DragGhost.Replace(PictureDir.Replace(FixedPictureHost.Replace(app, "'/content/"), "/content/"), "$1")));
