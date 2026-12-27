@@ -1,7 +1,7 @@
 use crate::game::{Game, Outcome, check_all, h};
 
 /// Geese and ducks could drop from the sky like stones from the second day of a hunt on.
-/// A bird of the flocks carries the state "in the air". The game gives it only when the hunt starts; at the end of the day it puts every duck and goose back among the free birds, and those that had landed, were shot or belong to a group on the ground come back without it.
+/// A bird of the flocks carries the state "in the air". At the end of the day the game puts every duck and goose back among the free birds, and those that had landed, were shot or belong to a group on the ground come back without it. The game gives it back to a bird only after a long rest on the water; a flock takes the others as they are.
 /// Such a bird flies in a flock like the others, but when it turns into a real animal over the landing place, the game takes it for a standing one and it falls.
 /// Every bird that joins a flock passes one function, on the host and on guests. In it the game copies the bird's direction onto itself, which does nothing; these 20 bytes give the bird the state "in the air" instead.
 /// Birds on the ground and on the water are not touched: the function runs only for a bird that starts to fly with a flock.
@@ -20,7 +20,7 @@ impl FlockAir {
             "8B 8D D0 01 00 00 8B 89 88 12 00 00 C7 41 08 0D 00 00 00 90",
         ),
         checks: &[
-            // the direction is loaded and stored back (the 20 bytes from the second store on are replaced), then the start position is stored
+            // the direction is loaded and stored back in two parts (the 20 bytes from the first store on are replaced), then the start position is stored
             (
                 2_749_142,
                 "F3 0F 7E 85 B4 01 00 00 F3 0F 10 0D @10666088 66 0F D6 85 B4 01 00 00 8B 8D BC 01 00 00 89 8D BC 01 00 00 F3 0F 7E 07 66 0F D6 85 C0 01 00 00 0F 57 C0",
