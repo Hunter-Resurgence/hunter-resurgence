@@ -8,6 +8,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 const script = fileURLToPath(new URL('../../deploy/rollout.sh', import.meta.url)).replaceAll('\\', '/');
@@ -24,13 +25,20 @@ if [ -n "\${STUCK:-}" ]; then
   case "$*" in "compose ps -q server"|"run "*) trap '' TERM; exec /bin/sleep 90;; esac
 fi
 case "$*" in
-  "compose pull") [ -z "\${CUT:-}" ] || { kill -TERM $PPID; exit 1; }; [ -z "\${PULLFAIL:-}" ] || exit 1;;
+  "compose pull") [ -z "\${CUT:-}" ] || { read -r pid _ < rollout.pid; kill -TERM "$pid"; exec /bin/sleep 20; }
+    [ -z "\${PULLWAIT:-}" ] || { : > pulling; while [ ! -f pulled ]; do /bin/sleep 0.05; done; }
+    [ -z "\${PULLFAIL:-}" ] || exit 1;;
+  "compose logs "*) echo 'server-1 | 203.0.113.7 joined';;
   "image inspect "*) [ -z "\${GONE:-}" ] || exit 1;;
   "compose up -d --no-deps server") [ -z "\${FIRSTFAIL:-}" ] || exit 1
     # as compose: a progress line between the stop and the start, and dead when it cannot be written
     echo ' Container web-server-1  Recreate' >&2 || exit 141
     : > recreated;;
-  "compose run "*) [ "\${PROBE:-ok}" = ok ] || { echo 'System.InvalidOperationException: the database is from a newer server (schema 9, this one knows 8)'; exit 134; };;
+  "compose run "*) case "\${PROBE:-ok}" in
+      ok) ;;
+      refuse) echo 'System.InvalidOperationException: the database is from a newer server (schema 9, this one knows 8)'; exit 134;;
+      *) echo "$PROBE"; exit 1;;
+    esac;;
   "compose ps -q server") cat server-id 2> /dev/null;;
   "logs -f "*) cat old.log;;
   "logs -t "*) cat new.log;;
@@ -81,7 +89,9 @@ PATH=/usr/bin:/bin exec sed "$@"`,
   // LOCKED: another roll-out holds rollout.lock
   flock: '[ -z "\${LOCKED:-}" ]',
   // KILL: the signal the caller (the measurement) gets while it sleeps
+  // REAL: the sleep takes time too, so that something else can happen during it
   sleep: `[ -z "\${KILL:-}" ] || kill -$KILL $PPID
+[ -z "\${REAL:-}" ] || /bin/sleep 0.1
 echo $(($(cat now) + $1 * \${PACE:-1})) > now`,
   nohup: 'echo "nohup $*" >> log',
 };
@@ -317,9 +327,9 @@ test('a slow server after the second start is reported as running, not as missin
 // ---- a lost connection ----
 
 /** `rollout()` with a caller that is gone: the read ends of stdout and stderr are closed before the script starts. Resolves to the exit status. */
-async function rolloutUnheard(dir, args) {
+async function rolloutUnheard(dir, args, env = {}) {
   const wait = 'while [ ! -f gone ]; do /bin/sleep 0.05; done; PATH="$PWD/bin:$PATH" exec sh "$0" "$@"';
-  const child = spawn('sh', ['-c', wait, script, ...args], { cwd: dir, env: { ...process.env, PYTHON }, stdio: ['ignore', 'pipe', 'pipe'], timeout: 120_000 });
+  const child = spawn('sh', ['-c', wait, script, ...args], { cwd: dir, env: { ...process.env, PYTHON, ...env }, stdio: ['ignore', 'pipe', 'pipe'], timeout: 120_000 });
   child.stdout.destroy();
   child.stderr.destroy();
   writeFileSync(join(dir, 'gone'), '');
@@ -328,10 +338,36 @@ async function rolloutUnheard(dir, args) {
 
 test('a caller that is gone does not stop the roll-out: the server is recreated, and rollout.log holds what was printed', async () => {
   const dir = host();
+  assert.equal(await rolloutUnheard(dir, ['e'], { ROLLOUT_ID: '7-1' }), 0);
+  assert.ok(existsSync(join(dir, 'recreated')), 'the server was stopped and never started');
+  // the first line says which run the log is of
+  assert.match(read(dir, 'rollout.log'), /^== \d+ deploy e e ROLLOUT_ID=7-1\n[\s\S]*Container web-server-1 {2}Recreate/);
+  assert.match(read(dir, '.env'), /^SERVER_TAG=e$/m);
+});
+
+test('a log that cannot be written and a caller that is gone do not stop the roll-out', async () => {
+  const dir = host();
+  mkdirSync(join(dir, 'rollout.log')); // tee cannot open it, as on a full disk: the caller is its only real output
   assert.equal(await rolloutUnheard(dir, ['e']), 0);
   assert.ok(existsSync(join(dir, 'recreated')), 'the server was stopped and never started');
-  assert.match(read(dir, 'rollout.log'), /Container web-server-1 {2}Recreate/);
-  assert.match(read(dir, '.env'), /^SERVER_TAG=e$/m);
+});
+
+test('`wait` goes on while the roll-out of its id is still downloading', async () => {
+  const dir = host();
+  const sh = (args, env) => spawn('sh', ['-c', 'PATH="$PWD/bin:$PATH" exec sh "$0" "$@"', script, ...args], { cwd: dir, env: { ...process.env, PYTHON, ...env }, stdio: ['ignore', 'pipe', 'ignore'], timeout: 120_000 });
+  const rolling = sh(['e'], { ROLLOUT_ID: '7-1', PULLWAIT: '1' });
+  rolling.stdout.resume();
+  while (!existsSync(join(dir, 'pulling'))) await delay(20);
+  const waiting = sh(['wait', '7-1'], { REAL: '1' });
+  let record = '';
+  waiting.stdout.on('data', d => record += d);
+  await delay(1000);
+  assert.equal(waiting.exitCode, null, record);
+  writeFileSync(join(dir, 'pulled'), '');
+  await once(rolling, 'exit');
+  writeFileSync(join(dir, 'rollout-record/7-1/summary.md'), 'the record of 7-1\n');
+  await once(waiting, 'close');
+  assert.equal(record.replaceAll('\r', ''), 'the record of 7-1\n');
 });
 
 test('a lost terminal (HUP) does not stop a roll-out, Ctrl+C does', () => {
@@ -341,10 +377,22 @@ test('a lost terminal (HUP) does not stop a roll-out, Ctrl+C does', () => {
   assert.equal(interrupted.status, 1, interrupted.out);
 });
 
-test('a run refused by the lock leaves the log of the roll-out that runs', () => {
-  const dir = host({ files: { 'rollout.log': 'the running one\n' } });
+test('a run refused by the lock, or a refused rollback, leaves the log of the roll-out before it', () => {
+  const dir = host({ files: { 'rollout.log': 'the one before\n' } });
   assert.equal(rollout(dir, ['e'], { LOCKED: '1' }).status, 1);
-  assert.equal(read(dir, 'rollout.log'), 'the running one\n');
+  assert.match(rollout(dir, ['rollback']).out, /no rollback, nothing changed/);
+  assert.equal(read(dir, 'rollout.log'), 'the one before\n');
+});
+
+test('what a container or the database check printed reaches the caller, rollout.log only names the command that shows it', () => {
+  const dir = host();
+  const r = rollout(dir, ['e'], { PS: restarting, PROBE: 'player 203.0.113.7' });
+  assert.match(r.out, /203\.0\.113\.7 joined/);
+  assert.match(r.out, /player 203\.0\.113\.7/);
+  const log = read(dir, 'rollout.log');
+  assert.doesNotMatch(log, /203\.0\.113\.7/);
+  assert.match(log, /journalctl --since '\d+' CONTAINER_NAME=web-server-1/);
+  assert.match(log, /journalctl --since '\d+' CONTAINER_NAME=rollout-probe/);
 });
 
 // ---- the rollback level and `rollout.sh rollback` ----
@@ -754,7 +802,9 @@ test('a deploy cut off during its pull leaves the state of what runs', () => {
   // the order of the lines in .env does not matter
   const state = () => [read(dir, '.env').split('\n').sort(), read(dir, 'replaced')];
   const before = state();
+  const began = Date.now();
   assert.notEqual(rollout(dir, ['e'], { CUT: '1' }).status, 0);
+  assert.ok(Date.now() - began < 15_000, 'TERM waited for the download to end');
   assert.deepEqual(state(), before);
 });
 
