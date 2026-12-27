@@ -20,7 +20,7 @@ public class RangeSessionTests : StateTestBase, IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         var app = APP;
-        foreach (var (id, cat, price) in new[] { (Rifle, 1, 10), (Scope, 2, 10), (Ammo, 3, 10), (Bow, 1, 10), (Unsold, 1, 0) })
+        foreach (var (id, cat, price) in new[] { (Rifle, 1, 10), (Scope, 2, 10), (Ammo, 3, 10), (Bow, 1, 10), (Unsold, 1, 0), (39L, 4, 10), (59L, 4, 10), (188L, 4, 10) })
             app["items"]!.AsArray().Add(O($$"""
                 {"id": {{id}}, "name": "Test Item {{id}}", "description": "", "define": "TEST_ITEM_{{id}}", "type": {{cat}}, "group": 1, "cat": {{cat}}, "client_type": 1, "image": "x", "variationname": null,
                  "units": null, "fit": {}, "inventory": {"slots": [0, 1, 2, 3, 4, 8], "capacity": 0, "weight": 1}, "price": {{price}}, "silver_price": {{price}}, "notbuyable": 0, "ownMultiple": true, "subcat": {"id": 0}, "hidden": 0}
@@ -226,6 +226,8 @@ public class RangeSessionTests : StateTestBase, IAsyncLifetime
         var lent = items.Where(i => (long)i!["item_id"]! is >= Rifle and <= Unsold).ToDictionary(i => (long)i!["item_id"]!);
         Assert.Equal([Rifle, Scope, Ammo, Bow], lent.Keys.Order());  // not the one the store does not sell
         Assert.Equal(999, (int)lent[Ammo]!["units"]!);
+        // the page's save fails without the clothing it puts into an empty slot
+        Assert.Subset(items.Select(i => (long)i!["item_id"]!).ToHashSet(), new HashSet<long> { 39, 59, 188 });
         var guids = items.Select(i => long.Parse((string)i!["guid"]!)).ToArray();
         Assert.Equal(guids.Length, guids.Distinct().Count());
         Assert.All(guids, g => Assert.InRange(g, 2_000_000_000, int.MaxValue));

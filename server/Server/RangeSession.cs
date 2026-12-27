@@ -10,6 +10,7 @@ public sealed partial class State
     const long ScopeCategory = 2;
     // the lent items' numbers: above every number an account has and below 2^31, as the game reads them with atoi. A move of one touches nothing: MoveMultiple2 ignores a number the account has not
     const long LentGuid = 2_000_000_000;
+    static readonly long[] DefaultClothing = [188, 39, 59];
     // one stack per ammunition, far more than a visit shoots: off the mat a shot uses a round, and a shot from an emptied slot closes the game. The inventory page's weight counts a stack once
     const long RangeRounds = 999;
 
@@ -46,6 +47,10 @@ public sealed partial class State
         foreach (var row in Arr(sample["items"]).OfType<JsonObject>())
             if (Py.L(row["slot"]) != 0 && !Lent(Py.L(row["item_id"])))
                 Lend(Py.L(row["item_id"]), C(row["slot"]), C(row["units"]));
+        // the inventory page fills an empty body, legs or feet slot with these when it saves, and cannot save without them (after "Clear equipment")
+        foreach (var id in DefaultClothing)
+            if (items.ContainsKey(id) && !lent.Any(r => Py.L(r!["item_id"]) == id))
+                Lend(id, 0, null);
         // and in the lodge's storage, everything the store sells of the three kinds, owned or not
         foreach (var (id, item) in items.Where(i => Lent(i.Key) && (StoreSells(i.Value, "price") || StoreSells(i.Value, "silver_price"))).OrderBy(i => i.Key))
             Lend(id, 0, Py.L(item["cat"]) == AmmoCategory ? RangeRounds : null);
