@@ -45,14 +45,17 @@ public sealed class RangeStartTests : UiContext
         Services.AddSingleton(bridge);
         Services.GetRequiredService<HostMode>().Launcher = true;
         var game = Services.GetRequiredService<RunningGame>();
+        var modal = Services.GetRequiredService<ModalService>();
         var cut = Render<Dashboard>();
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#start-range")));
 
         Click(cut, "#start-range");
         cut.WaitForAssertion(() => Assert.True(game.Running));
-        await Until(() => { exit.SetResult(new GameExit(0, 1800, "steam", false, null)); return null; }, () => !game.Running, h => game.Changed += h, h => game.Changed -= h);
+        // the watch says that the game is gone, then decides on a dialog, both under one lock
+        await Until(() => { exit.SetResult(new GameExit(0, 1800, "steam", false, null)); return null; }, () => !game.Running, h => modal.Changed += h, h => modal.Changed -= h);
+        modal.HearExit(); // takes that lock: the watch has decided when it returns
 
-        Assert.Null(Services.GetRequiredService<ModalService>().Type);
+        Assert.Null(modal.Type);
     }
 
     [Fact]
