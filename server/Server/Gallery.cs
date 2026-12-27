@@ -117,7 +117,8 @@ public sealed partial class State
     {
         var others = viewer is { } seen && seen != account;
         // a picture's time and map position (#2573) are for its owner, and for others only when he switched them on
-        bool Details(long owner) => (viewer ?? account) == owner || Store.PhotoDetailsShared(owner);
+        var asked = new Dictionary<long, bool>();
+        bool Details(long owner) => asked.TryGetValue(owner, out var shown) ? shown : asked[owner] = (viewer ?? account) == owner || Store.PhotoDetailsShared(owner);
         var rows = OwnRows(account, site, kills, Details(account), others: others).Select(r => (Owner: account, r.Ts, r.Row)).ToList();
         List<object[]> taken;
         using (var con = Con(account))
@@ -133,7 +134,7 @@ public sealed partial class State
                 rows.Add((owner.Key, row.Ts, row.Row));
             }
         }
-        return [.. rows.OrderByDescending(r => r.Ts ?? double.MinValue).ThenByDescending(r => (long)r.Row["id"]!).Select(r => (r.Owner, r.Row, r.Ts))];
+        return [.. rows.OrderByDescending(r => r.Ts ?? double.MinValue).ThenByDescending(r => (long)r.Row["id"]!).Select(r => (r.Owner, r.Row, Details(r.Owner) ? r.Ts : null))];  // a hidden time does not leave as a zip entry's date either
     }
 
     /// <summary>The account's own gallery pictures, newest first (`photos.ts`, then `id`; a NULL `ts` last), each with its `Ts` and `{id, type, url, thumbnail, label, animal}`: an uploaded camera photo or trophy shot (<see cref="GalleryTypes"/>), or a picture a restore unpacked;

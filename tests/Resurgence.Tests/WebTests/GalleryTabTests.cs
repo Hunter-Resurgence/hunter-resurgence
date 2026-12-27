@@ -107,6 +107,19 @@ public sealed class GalleryTabTests : UiPageContext
     }
 
     [Fact]
+    public void TheArrowKeysKeepTheFocusInTheViewerAndAPictureWithNothingToSayHasNoLine()
+    {
+        var viewer = Viewer("Hunter01", true, 4);
+        var focused = JSInterop.Invocations.Count(i => i.Identifier.EndsWith(".focus", StringComparison.Ordinal));
+
+        viewer.Find(".video").KeyDown("ArrowRight");
+
+        Assert.Equal(focused + 1, JSInterop.Invocations.Count(i => i.Identifier.EndsWith(".focus", StringComparison.Ordinal)));
+        Assert.Empty(viewer.FindAll("p.extra"));
+        Assert.Single(viewer.FindAll("div.extra"));  // its room is kept
+    }
+
+    [Fact]
     public void TheSwitchOfThePhotoDetailsIsSavedAndOnlyOnTheOwnGallery()
     {
         Profile();
@@ -117,6 +130,23 @@ public sealed class GalleryTabTests : UiPageContext
 
         cut.WaitForAssertion(() => Assert.True(cut.Find(".share-details input").HasAttribute("checked")), Wait);
         Assert.Empty(Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter02")).FindAll(".share-details"));
+    }
+
+    [Fact]
+    public void ASwitchThatCannotBeSavedGoesBackToWhatIsStored()
+    {
+        Profile();
+        var save = new TaskCompletionSource<Result>();
+        spy!.Replace[nameof(IProfileService.SetPhotoDetailsAsync)] = _ => save.Task;
+        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true));
+
+        cut.Find(".share-details input").Change(true);
+        Assert.True(cut.Find(".share-details input").HasAttribute("checked"));  // rendered as clicked, so that going back changes the page too
+
+        cut.InvokeAsync(() => save.SetResult(Result.Fail("Mis.Failed")));
+
+        cut.WaitForAssertion(() => Assert.False(cut.Find(".share-details input").HasAttribute("checked")), Wait);
+        Assert.NotNull(Modal.Type);
     }
 
     [Fact]

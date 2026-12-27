@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text;
 using System.Text.Json.Nodes;
 using Resurgence.Server;
@@ -73,6 +74,38 @@ public class GalleryDetailsTests : StateTestBase, IAsyncLifetime
         await Switch("0");
         Assert.Equal(all, Details(await Row(Owner, photo)));
         Assert.Equal((null, null, null), Details(await Row(Other, photo)));
+    }
+
+    [Fact]
+    public async Task AShotTakenOfAnotherMembersKillFollowsItsOwnersSwitchOnThePageAndInTheZip()
+    {
+        // the kill and the picture are the owner's, the other member's game took it: it is in both galleries, and its upload request in the taker's events
+        long photo;
+        using (var con = state.Store.Open(Owner))
+        {
+            photo = con.Insert("INSERT INTO photos (account_id, hash, photo_type, kill_id, taker, ts) VALUES ($a, 5, 2, 701, ?, ?)", Other, (double)Taken);
+            con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", state.PhotoName(Owner, photo, "2"), photo);
+            con.Exec("INSERT INTO kills (account_id, kill_id, individual, species, harvest) VALUES ($a, 701, 1, 1, ?)", """{"player_x":1200,"player_z":-450}""");
+        }
+        using (var con = state.Store.Open(Other))
+            con.Exec("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 4, ?, ?)", """{"event":4,"hash":5}""", (double)Taken);
+        var dir = Path.Combine(tmp, "photos", Owner.ToString());
+        Directory.CreateDirectory(dir);
+        File.WriteAllBytes(Path.Combine(dir, state.PhotoName(Owner, photo, "2")), [255, 216, 255]);
+        async Task<JsonNode> Taker() => JsonNode.Parse((await server.SendAsync("GET", "web.test", "/hunters/third/gallery", [Cookie(Other)])).Body)!["rows"]!.AsArray().Single()!;
+        DateTime ZipDate()
+        {
+            using var zip = new ZipArchive(new MemoryStream(state.GalleryZip(Other)));
+            return zip.Entries.Single().LastWriteTime.DateTime;
+        }
+        var taken = DateTimeOffset.FromUnixTimeSeconds(Taken).ToLocalTime().DateTime;
+
+        Assert.Equal((null, null, null), Details(await Taker()));
+        Assert.NotEqual(taken.Date, ZipDate().Date);
+
+        await Switch("1");
+        Assert.Equal((Taken, 1200L, -450L), Details(await Taker()));
+        Assert.Equal(taken.Date, ZipDate().Date);
     }
 
     [Fact]

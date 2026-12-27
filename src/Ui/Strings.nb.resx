@@ -1243,7 +1243,7 @@
   <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Ikke lukk vinduet</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Er du sikker på at du vil slette dette bildet? Dette kan ikke angres!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Felt av {0}</value></data>
-  <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Poengskjema</value></data>
+  <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Poengark</value></data>
   <data name="Prof.GalleryPosition" xml:space="preserve"><value>Posisjon på kartet: {0}, {1}</value></data>
   <data name="Prof.GalleryShareDetails" xml:space="preserve"><value>Vis andre tidspunkt og posisjon på kartet for bildene mine</value></data>
   <data name="Prof.DogLvl" xml:space="preserve"><value>Nivå:</value></data>
@@ -1680,7 +1680,7 @@
   <data name="Data.Stored.Title" xml:space="preserve"><value>Hva som lagres</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Steam-ID-en din, jegernavnet ditt, spilldataene dine (jakter, poeng, meldinger, venner), bildene dine, sikkerhetskopi-zipene og problemrapportene du sender, og Discord-ID-en din hvis du knytter den til. Også tilkoblingsdata: IP-adressen din, landet ditt og nettleseren eller PC-en du logger inn med.</value></data>
   <data name="Data.Stored.Others" xml:space="preserve"><value>Andre innloggede jegere kan se navnet ditt, jaktene, poengene og bildene dine. Hvem som helst kan åpne avataren din og bildene du deler med en lenke. Spesielle trofeer legges ut på Discord-serveren vår; du kan slå dette av i innstillingene for fellingskortet ditt. I en flerspillerjakt kan spillene til spillerne se hverandres IP-adresser.</value></data>
-  <data name="Data.Stored.Photos" xml:space="preserve"><value>Andre ser tidspunkt og posisjon på kartet for et galleribilde bare hvis du slår det på i galleriet ditt. Poengskjemaet for et felt dyr viser tidspunkt og skuddsted uansett.</value></data>
+  <data name="Data.Stored.Photos" xml:space="preserve"><value>Andre ser tidspunkt og posisjon på kartet for et galleribilde bare hvis du slår det på i galleriet ditt. Jaktkortet og poengarket viser alle datoen for det felte dyret, poengarket også tidspunkt og sted.</value></data>
   <data name="Data.Stored.Report" xml:space="preserve"><value>En problemrapport inneholder logger og opplysninger om PC-en din. Etter en krasj kan den også inneholde en del av spillets minne, som kan ha private data, for eksempel innloggingen din. Du kan slå av automatiske rapporter i launcheren. Spillet sender oss også sine egne krasjrapporter. Bryteren for automatiske rapporter stopper ikke disse. Rapporter slettes etter 30 dager; så lenge en konto er utestengt eller overvåket, beholdes de lenger.</value></data>
   <data name="Data.Stored.Archive" xml:space="preserve"><value>Vi har også et arkiv med offentlige profiler fra originalspillet, slik at spillere kan overta den gamle.</value></data>
   <data name="Data.Stored.Cookies" xml:space="preserve"><value>Informasjonskapsler holder deg innlogget og husker innstillingene dine. Vi bruker ingen til sporing.</value></data>

@@ -16,9 +16,9 @@ else if (photos is not null)
     @if (Own && photos.Rows.Count > 0) { <p class="dl"><a class="btn btn-primary" href="/profile/@Handle/gallery/download">@L["Prof.DownloadGallery"]</a></p> }
     @if (photos.Rows.Count == 0) { <p class="empty">@L["Prof.GalleryEmpty"]</p> }
     @* the switch of the player's own pictures (#2573): what others may see, so it is offered where a row of his says how it stands *@
-    @if (Own && photos.Rows.FirstOrDefault(p => p.DetailsShared is not null)?.DetailsShared is { } shared)
+    @if (Own && photos.Rows.Any(p => p.DetailsShared is not null))
     {
-        <label class="share-details"><input type="checkbox" checked="@shared" @onchange="e => ShareDetails(e.Value is true)" /> @L["Prof.GalleryShareDetails"]</label>
+        <label class="share-details"><input type="checkbox" @bind="shared" @bind:after="SaveShared" /> @L["Prof.GalleryShareDetails"]</label>
     }
     <ul class="grid">
         @foreach (var (ph, at) in photos.Rows.Select((x, i) => (x, i)))
@@ -42,6 +42,7 @@ else if (photos is not null)
     Page<Photo>? photos;
     bool done;
     int progress;
+    bool shared;  // the switch of the pictures' time and map position: as stored, as read with the page
 
     // the zone and formats the times are shown in, cascaded by the shell (as on the score sheet)
     [CascadingParameter(Name = "Zone")] TimeZoneInfo? Zone { get; set; }
@@ -64,7 +65,7 @@ else if (photos is not null)
             for (progress = 0; progress < 100; progress += 20) { StateHasChanged(); await Task.Delay(300); }
             done = true;
         }
-        else photos = await Service.GalleryAsync(Handle, int.TryParse(Sub, out var n) ? n : 1);
+        else await Read(int.TryParse(Sub, out var n) ? n : 1);
     }
 
     // the card's link names the card it was made for, and the lightbox can change the card after the page was read: the picture's links are read again when Share is pressed (the page's own if the read fails)
@@ -96,12 +97,23 @@ else if (photos is not null)
     }
 
     // under the picture in the viewer: the link to the score sheet of the harvest it shows, and its time and position
-    RenderFragment Extra(Photo p) => @<text>@if (p.Kill is { } kill) { <a href="/profile/@(p.Hunter ?? Handle)/score/@kill" @onclick="Modal.Close">@L["Prof.GalleryScoreSheet"]</a> }@foreach (var line in Details(p)) { <span>@line</span> }</text>;
-
-    async Task ShareDetails(bool shared)
+    RenderFragment? Extra(Photo p)
     {
-        if (!(await Service.SetPhotoDetailsAsync(shared)).Ok) Modal.Alert(L["Mis.Failed"]);
-        photos = await Service.GalleryAsync(Handle, photos!.Number);
+        if (p.Kill is null && !Details(p).Any()) return null;
+        return @<text>@if (p.Kill is { } kill) { <a href="/profile/@(p.Hunter ?? Handle)/score/@kill" @onclick="Modal.Close">@L["Prof.GalleryScoreSheet"]</a> }@foreach (var line in Details(p)) { <span>@line</span> }</text>;
+    }
+
+    async Task Read(int page)
+    {
+        photos = await Service.GalleryAsync(Handle, page);
+        shared = photos.Rows.Any(p => p.DetailsShared is true);
+    }
+
+    // a save that fails puts the switch back to what is stored
+    async Task SaveShared()
+    {
+        if ((await Service.SetPhotoDetailsAsync(shared)).Ok) await Read(photos!.Number);
+        else { shared = !shared; Modal.Alert(L["Mis.Failed"]); }
     }
 
     // the tile's title and alt text: the caption, and for an imported picture what its file's name said of the reserve and the date
@@ -116,7 +128,7 @@ else if (photos is not null)
         if (!await Modal.Confirm(L["Prof.GalleryDelete"])) return;
         if (!(await Service.DeleteGalleryImageAsync(p.Id)).Ok) { Modal.Alert(L["Mis.Failed"]); return; }
         var page = photos!.Number;
-        photos = await Service.GalleryAsync(Handle, page);
+        await Read(page);
         var back = photos.Rows.Count == 0 ? page - 1 : photos.Number;
         if (back != page && back > 0) Nav.NavigateTo($"/profile/{Handle}/gallery/{back}");
     }
