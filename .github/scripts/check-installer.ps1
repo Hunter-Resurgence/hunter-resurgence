@@ -50,3 +50,4 @@ if (Test-Path "$env:TEMP\HunterResurgence-Installer-*") { throw 'the download is
 $p = Start-Process "$root\Update.exe" -ArgumentList '--uninstall', '--silent' -Wait -PassThru
 if ($p.ExitCode -ne 0) { throw "uninstall exited with $($p.ExitCode)" }
 Write-Host 'the small installer installed the launcher'
+exit 0 # not the exit code of the last refused file
