@@ -29,7 +29,7 @@ updates:
       - dependency-name: "SkiaSharp*"
         update-types: ["version-update:semver-major"] # 4.157.0 crashes decoding a JPEG on Windows (#799); stay on 3.x until #801. This also stops security pull requests whose fix is only in 4.x: watch the alerts
   - package-ecosystem: cargo
-    directory: /native # the workspace: Cargo.lock of hr_core and hr_core_probe
+    directories: ["/native", "/native/installer"] # two workspaces: the game's fixes, the small installer
     schedule:
       interval: weekly
     commit-message:

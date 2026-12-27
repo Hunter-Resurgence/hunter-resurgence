@@ -81,9 +81,16 @@ jobs:
       # the crates and native/target, keyed by Cargo.lock and the toolchain; written on main only, read by every run
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: native
+          workspaces: |
+            native
+            native/installer
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      # the small installer is a workspace of its own (native/installer/Cargo.toml); its signature check with real certificates is in the job `launcher`
+      - name: Small installer
+        working-directory: native/installer
+        run: cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked
       - name: Rust format
+        if: ${{ !cancelled() }}
         working-directory: native
         run: cargo fmt --all --check
       # each Rust check runs even when an earlier one failed: one run shows every problem
@@ -188,7 +195,9 @@ jobs:
       # the crates and native/target, keyed by Cargo.lock and the toolchain; written on main only, read by every run
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: native
+          workspaces: |
+            native
+            native/installer
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # the launcher: the exe, its settings and the page it shows (the exe loads wwwroot at start), packed with Velopack
       - name: Install vpk
@@ -229,6 +238,10 @@ jobs:
           $p = Start-Process "$root\Update.exe" -ArgumentList "--uninstall", "--silent" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "uninstall exited with $($p.ExitCode)" }
           if (Test-Path "HKCU:\Software\Classes\hunter-resurgence") { throw "the link scheme is still registered" }
+      # the small installer with this Setup, from a server on this runner: whose signature it accepts, and a whole installation
+      - name: Install with the small installer
+        shell: pwsh
+        run: .github\scripts\check-installer.ps1 -Setup "src\Launcher\bin\Release\net10.0-windows10.0.17763.0\win-x64\releases\HunterResurgence-win-Setup.exe"
   # the server's tests, on Linux only: operators run the community server on a VPS. Split over parallel runners by the test class's name (.github/scripts/test-shards.mjs)
   server-tests:
     needs: changes

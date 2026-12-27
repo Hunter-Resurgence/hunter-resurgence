@@ -1,7 +1,7 @@
 name: deploy
 # On a server-X.Y.Z tag of a commit of main whose ci passed: build the website and server images, push them to GHCR as <sha> and latest, roll them out on the VPS (docs/deploy.md).
 # The launcher's vX.Y.Z tags are release.yml's and never deploy. A merge to main deploys nothing by itself.
-# Without the three DEPLOY_* secrets (a fork, or no VPS yet) the job ends with a notice. The repository secrets LINK_SOURCE and LINK_DISCORD (the ones the release uses too) become the website's links, and the repository variable SETUP_RELEASE (optional) the release whose Setup the download page links.
+# Without the three DEPLOY_* secrets (a fork, or no VPS yet) the job ends with a notice. The repository secrets LINK_SOURCE and LINK_DISCORD (the ones the release uses too) become the website's links, and the repository variable SETUP_RELEASE (optional) the release whose Setup or small installer the download page links.
 # The `record` job then writes the roll-out's downtime gap, cut hunts, time to normal and 5xx answers into the run summary (docs/deploy.md, "The roll-out's record") and, over a limit, alerts the
 # staff channel (docs/deploy.md, "The roll-out's alert"); its failure does not fail the run.
 on:
@@ -91,8 +91,8 @@ jobs:
           LINK_DISCORD: ${{ secrets.LINK_DISCORD }}
           # the project's repository, for the feed's development note and the download page; a LINK_SOURCE secret wins
           LINK_SOURCE: ${{ secrets.LINK_SOURCE || format('{0}/{1}', github.server_url, github.repository) }}
-          # the release whose Setup the download page links (docs/deploy.md#the-pinned-setup); the variable unset: the latest release
-          # never delete that release or its Setup: the Download button would answer 404, and no deploy checks it
+          # the release whose Setup (v0.60.2) or small installer (installer-1.0.0) the download page links (docs/deploy.md#the-pinned-setup); the variable unset: the latest release
+          # never delete that release or its file: the Download button would answer 404, and no deploy checks it
           SETUP_RELEASE: ${{ vars.SETUP_RELEASE }}
         run: |
           # the secrets go into .env and into a single-quoted remote command: URL characters only, no ' $ # or spaces
@@ -106,7 +106,7 @@ jobs:
             extra+=" && echo '$v=${!v}' >> .env"
           done
           if [ -n "$SETUP_RELEASE" ]; then
-            [[ $SETUP_RELEASE =~ ^v[0-9][A-Za-z0-9._-]*$ ]] || { echo "::error::SETUP_RELEASE is not a release tag (v0.60.2)"; exit 1; }
+            [[ $SETUP_RELEASE =~ ^(v|installer-)[0-9][A-Za-z0-9._-]*$ ]] || { echo "::error::SETUP_RELEASE is not a release tag (v0.60.2 or installer-1.0.0)"; exit 1; }
             extra+=" && echo 'SETUP_RELEASE=$SETUP_RELEASE' >> .env"
           fi
           install -m 700 -d ~/.ssh
