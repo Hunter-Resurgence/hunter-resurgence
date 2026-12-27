@@ -37,6 +37,7 @@ public class RangeSessionTests : StateTestBase, IAsyncLifetime
     {
         var connect = CONNECT;
         connect["spawn_licenses"] = new JsonArray(1, 1, 1);
+        connect["achievements"] = JsonNode.Parse("""[{"id": 1}]""");  // one definition: a hunt's connect has them, the range's none
         connect["ingame_store"] = JsonNode.Parse($$"""[{"id": {{Rifle}}, "price": 10, "silver_price": 10}]""");
         state = new State(Db, Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: FactsWithLists(connect)) { RangeSession = rangeSession };
         Settings.TryNetwork("127.0.0.1", out var proxy);  // so a request can name its player's address
@@ -230,6 +231,7 @@ public class RangeSessionTests : StateTestBase, IAsyncLifetime
         Assert.Empty(reply["spawn"]!.AsArray());
         Assert.Empty(reply["ingame_store"]!.AsArray());
         Assert.Equal([2, 2, 2], reply["spawn_licenses"]!.AsArray().Select(l => (int)l!));
+        Assert.Empty(reply["achievements"]!.AsArray());  // nothing for the game to announce
 
         var items = reply["inventory"]!["items"]!.AsArray();
         var lent = items.Where(i => (long)i!["item_id"]! is >= Rifle and <= Unsold).ToDictionary(i => (long)i!["item_id"]!);
@@ -284,7 +286,9 @@ public class RangeSessionTests : StateTestBase, IAsyncLifetime
         await Connect(range);
 
         var hunt = await Launch(Hunt);
-        Assert.False(Lends(await Connect(hunt)));
+        var real = await Connect(hunt);
+        Assert.False(Lends(real));
+        Assert.NotEmpty(real["achievements"]!.AsArray());  // a real hunt has them again
         var before = Stored();
         await Send(hunt, "POST", Gs, Replay.HEARTBEAT, HarvestEvents(3));
         Assert.NotEqual(before, Stored());
