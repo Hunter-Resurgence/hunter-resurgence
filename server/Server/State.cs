@@ -765,6 +765,7 @@ public sealed partial class State
     /// <summary>Close and credit the stale hunts of every account (the timer's work: the game often leaves without a disconnect).</summary>
     public void CloseStaleHunts()
     {
+        Store.ForgetRangeLaunches();
         List<long> ids;
         using (var all = Store.Open())
             ids = all.Rows("SELECT id FROM accounts").Select(r => (long)r[0]).ToList();
@@ -3214,7 +3215,8 @@ public sealed partial class State
     {
         using var con = Con(account);
         con.Begin();  // the launch check and the close in one transaction. A solo or join start writes its hunt just before its launch token exists, so a call in that gap can still close it; the first connect reopens it
-        var closed = Store.IsLatestLaunch(con, account, session) && CloseStale(con, double.PositiveInfinity);  // every open hunt counts as stale: the timer's own rule closes it
+        // every open hunt counts as stale: the timer's own rule closes it. The exit of a range game closes none: it played no hunt
+        var closed = Store.IsLatestLaunch(con, account, session) && !Store.IsRangeLaunch(con, session) && CloseStale(con, double.PositiveInfinity);
         con.Commit();
         if (closed)
             UpdateHunterscore(con, account);
@@ -3543,7 +3545,6 @@ public sealed partial class State
     void NoteLaunch(long account, OrderedDictionary<string, List<string>> form, bool hostTent = false, Req? from = null)
     {
         latestTutorial.TryRemove(account, out _);
-        if (from is not null) Store.EndRange(account, from.Tokens());  // started in a running range game: its pages count again
         var time = Form1(form, "time");
         var (reserve, start) = (Form1(form, "reserve"), Form1(form, "start") is { Length: > 0 } s ? s : Form1(form, "lodge_id"));  // the current build calls the lodge `lodge_id`
         var launcher = Form1(form, "launcher") is { } l && StatsApi.LauncherVersion.IsMatch(l) ? l : null;  // set by POST /auth/launch from the User-Agent; a game's own form has none

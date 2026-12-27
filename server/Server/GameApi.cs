@@ -223,7 +223,7 @@ public static class GameApi
             api.MapExactPost(game, START_TUTORIAL, r => Own(game, r, (a, under) =>
                 {
                     var id = long.TryParse(FormValue(r, "tutorial_id"), out var n) ? (n == 0 ? 1 : n) : 0;  // 0 is the first tutorial
-                    return s.Tutorial(id) is null ? new Reply(400, JsonAnyOrigin(), Py.DumpBytes(new JsonObject { ["err"] = "unknown tutorial" }), "state") : LaunchSession(game, r, a, under, session => { s.Store.EndRange(a, r.Tokens()); s.NoteTutorial(a, session, id); });
+                    return s.Tutorial(id) is null ? new Reply(400, JsonAnyOrigin(), Py.DumpBytes(new JsonObject { ["err"] = "unknown tutorial" }), "state") : LaunchSession(game, r, a, under, session => s.NoteTutorial(a, session, id));
                 }))
                .WithName("StartTutorial").WithSummary("Start a tutorial")
                .WithDescription("Like StartSinglePlayer, for the catalogue's tutorial `tutorial_id` (0 is 1; 400 for any other). Opens no expedition: the session's connect "
@@ -778,23 +778,28 @@ public static class GameApi
         }
     };
 
-    /// <summary>What a request of a range session (State.Store.InRange) may reach: what it needs to start and to show its pages, none of which writes into the account, and the starts of a hunt and of a
-    /// tutorial, which end the session (State.NoteLaunch, Store.EndRange). Everything else, a route added later included, is answered here as if it had done nothing.</summary>
+    /// <summary>What a request of a range session (State.Store.InRange) may reach: what it needs to start and to show its pages, none of which writes into the account. Everything else, a route added
+    /// later included, is answered here as if it had done nothing; a start of a hunt or a tutorial is refused.</summary>
     static readonly HashSet<string> RangeRoutes =
     [
         Replay.CONNECT, Replay.JWT, Replay.OAUTH_TOKEN, Replay.ME, Replay.POLL, Replay.APPLICATION, Replay.APPLICATION_TOKEN, Replay.CLIENT_APPLICATION, Replay.AVATARS, Replay.DISCOUNTS,
-        Replay.LAUNCH_START, Replay.LAUNCH_START_MP, Replay.LAUNCH_JOIN, Replay.START_SINGLE_PLAYER, Replay.START_TUTORIAL,
     ];
+
+    /// <summary>The reply of a start of a hunt, a hosted or joined game or a tutorial from a range game: the pages show `error_message` (else `message`) of a failed start.</summary>
+    static readonly byte[] RangeStartRefused = Encoding.ASCII.GetBytes(
+        """{"errorCode": 23, "message": "Close the game and start your hunt from the launcher.", "error_message": "Close the game and start your hunt from the launcher."}""");
 
     /// <summary>The one place a range session is kept out of the data, before any handler: the reply of a request of one that is not in <see cref="RangeRoutes"/>; null for every other request.</summary>
     static Reply? RangeGate(Game game, Req r)
     {
-        if (game.State is not { } s || RangeRoutes.Contains(r.Path) || !s.Store.InRange(WithJsonToken(r))) return null;
+        // a banned address goes on to the handler, which answers it as for every other session
+        if (game.State is not { } s || RangeRoutes.Contains(r.Path) || !s.Store.InRange(WithJsonToken(r)) || s.Ips.Banned(r.Ip)) return null;
         static Reply Json200(string body) => new(200, JsonAnyOrigin(), Encoding.ASCII.GetBytes(body), "state");
         return r.Path switch
         {
             Replay.HEARTBEAT => new(200, Json(), IdleHeartbeat, "state"),
             Replay.HEARTBEAT_SCENARIO or Replay.DISCONNECT => new(200, Json(), NoError, "state"),
+            Replay.LAUNCH_START or Replay.LAUNCH_START_MP or Replay.LAUNCH_JOIN or Replay.START_SINGLE_PLAYER or Replay.START_TUTORIAL => new(200, JsonAnyOrigin(), RangeStartRefused, "state"),
             Replay.MOVE_MULTIPLE2 => Json200("null"),
             Replay.BUY or Replay.ACTIVATE_ITEM or Replay.REFILL_BARREL or Replay.DAILY_ACTIVATE => Json200("{\"success\": false}"),
             // a lodge page of the range game: its inventory is the lent one, so it shows no lodge and no trophy of the player's, and a save of one is taken and dropped

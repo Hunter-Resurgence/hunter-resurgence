@@ -17,22 +17,30 @@ public class RangeSessionTests : StateTestBase, IAsyncLifetime
     const long Rifle = 801, Scope = 802, Ammo = 803, Bow = 804, Unsold = 805;
     Loopback server = null!;
 
+    readonly JsonObject app = APP;
+
     public async ValueTask InitializeAsync()
     {
-        var app = APP;
         foreach (var (id, cat, price) in new[] { (Rifle, 1, 10), (Scope, 2, 10), (Ammo, 3, 10), (Bow, 1, 10), (Unsold, 1, 0), (39L, 4, 10), (59L, 4, 10), (188L, 4, 10) })
             app["items"]!.AsArray().Add(O($$"""
                 {"id": {{id}}, "name": "Test Item {{id}}", "description": "", "define": "TEST_ITEM_{{id}}", "type": {{cat}}, "group": 1, "cat": {{cat}}, "client_type": 1, "image": "x", "variationname": null,
                  "units": null, "fit": {}, "inventory": {"slots": [0, 1, 2, 3, 4, 8], "capacity": 0, "weight": 1}, "price": {{price}}, "silver_price": {{price}}, "notbuyable": 0, "ownMultiple": true, "subcat": {"id": 0}, "hidden": 0}
                 """));
         app["missions"] = JsonNode.Parse("""[{"id": 1, "title": "One", "dependencies": [], "rewards": [], "objectives": [{"id": 0, "title": "Harvest a Test Deer"}]}]""");
+        await Start(rangeSession: true);
+        state.CreateAccount(Player, "player");
+        state.CreateAccount(Other, "other");
+    }
+
+    /// <summary>The server on the test's data folder; started again, it has only what the folder holds.</summary>
+    async Task Start(bool rangeSession)
+    {
         var connect = CONNECT;
         connect["spawn_licenses"] = new JsonArray(1, 1, 1);
         connect["ingame_store"] = JsonNode.Parse($$"""[{"id": {{Rifle}}, "price": 10, "silver_price": 10}]""");
-        state = new State(Db, Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: FactsWithLists(connect)) { RangeSession = true };
-        state.CreateAccount(Player, "player");
-        state.CreateAccount(Other, "other");
-        server = await Loopback.StartAsync(new Replay.Game(Cfg, state, tmp), tmp);
+        state = new State(Db, Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: FactsWithLists(connect)) { RangeSession = rangeSession };
+        Settings.TryNetwork("127.0.0.1", out var proxy);  // so a request can name its player's address
+        server = await Loopback.StartAsync(new Replay.Game(Cfg, state, tmp), tmp, [proxy]);
     }
 
     protected override ValueTask StopServersAsync() => server.DisposeAsync();
@@ -96,7 +104,7 @@ public class RangeSessionTests : StateTestBase, IAsyncLifetime
         return [.. rows];
     }
 
-    /// <summary>A hunt before the session, so the account has a last real hunt, harvests and statistics; the game is left running.</summary>
+    /// <summary>A hunt before the session, so the account has a last real hunt, harvests and statistics; its game is closed.</summary>
     async Task<Game> Hunted()
     {
         using (var con = state.Store.Open(Player))
@@ -104,6 +112,7 @@ public class RangeSessionTests : StateTestBase, IAsyncLifetime
         var hunt = await Launch(Hunt);
         await Connect(hunt);
         await Send(hunt, "POST", Gs, Replay.HEARTBEAT, HarvestEvents(1));
+        await Send(hunt, "POST", Gs, Replay.DISCONNECT, "{}");
         return hunt;
     }
 
@@ -235,22 +244,165 @@ public class RangeSessionTests : StateTestBase, IAsyncLifetime
         Assert.Subset(described, new HashSet<long> { Rifle, Scope, Ammo, Bow });
     }
 
+    const string Refusal = "Close the game and start your hunt from the launcher.";
+
+    /// <summary>The connect's lent inventory: every guid is one no account has.</summary>
+    static bool Lends(JsonNode connect) => connect["inventory"]!["items"]!.AsArray().All(i => long.Parse((string)i!["guid"]!) >= 2_000_000_000);
+
+    [Theory]
+    [InlineData(Replay.LAUNCH_START, "start=101&loctype=LODGE&reserve=2&time=540&loadout_id=0")]
+    [InlineData(Replay.LAUNCH_START_MP, "start=101&loctype=LODGE&reserve=2&time=540&loadout_id=0&name=mine&max_players=8")]
+    [InlineData(Replay.LAUNCH_JOIN, "network_id=1&start=101&loctype=LODGE&loadout_id=0&password=")]
+    [InlineData(Replay.START_SINGLE_PLAYER, "lodge_id=101&reserve=2&time=540&loadout_id=0")]
+    [InlineData(Replay.START_TUTORIAL, "tutorial_id=1&loadout_id=0")]
+    public async Task ARangeGameCannotStartHostOrJoinAHuntAndStaysAtTheRange(string path, string body)
+    {
+        await Hunted();
+        var range = await Launch("range=1");
+        await Connect(range);
+        var before = Stored();
+
+        var reply = JsonNode.Parse((await Send(range, "POST", Api, path, body)).Body)!;
+        Assert.Equal((Refusal, Refusal), ((string)reply["error_message"]!, (string)reply["message"]!));
+        Assert.Null(reply["session"]);
+        Assert.Null(reply["session_id"]);
+
+        // the page's late calls carry the access token alone, the game's its session: neither is kept, and the game is still at the range
+        var (method, host, save, loadout) = Write("loadout save");
+        await Send(range with { Session = "" }, method, host, save, loadout);
+        await Send(range, "POST", Gs, Replay.HEARTBEAT, HarvestEvents(3));
+        Assert.True(Lends(await Connect(range)));
+        Assert.Equal(before, Stored());
+        Assert.Empty(state.NetworkListReply().Where(b => b == '{'));
+    }
+
     [Fact]
-    public async Task AHuntStartedFromTheRangeGameEndsTheSession()
+    public async Task OnlyANewStartFromTheLauncherLeadsOutOfTheRange()
     {
         var range = await Launch("range=1");
         await Connect(range);
-        var started = JsonNode.Parse((await Send(range, "POST", Api, Replay.LAUNCH_START, "start=101&loctype=LODGE&reserve=2&time=540&loadout_id=0")).Body)!;
-        var hunt = range with { Session = (string)started["session"]! };
 
-        var connect = await Connect(hunt);
-        Assert.All(connect["inventory"]!["items"]!.AsArray(), i => Assert.InRange(long.Parse((string)i!["guid"]!), 0, 1_999_999_999));
+        var hunt = await Launch(Hunt);
+        Assert.False(Lends(await Connect(hunt)));
         var before = Stored();
         await Send(hunt, "POST", Gs, Replay.HEARTBEAT, HarvestEvents(3));
         Assert.NotEqual(before, Stored());
+
         before = Stored();
-        await Send(range with { Access = "" }, "POST", Gs, Replay.HEARTBEAT, HarvestEvents(4));  // the range's own session stays out
+        await Send(range, "POST", Gs, Replay.HEARTBEAT, HarvestEvents(4));  // the range game, still open beside it
+        await Send(range, "POST", Gs, Replay.DISCONNECT, "{}");
         Assert.Equal(before, Stored());
+        await Send(hunt, "POST", Gs, Replay.HEARTBEAT, HarvestEvents(5));  // the hunt goes on
+        Assert.NotEqual(before, Stored());
+    }
+
+    [Fact]
+    public async Task ARangeSessionIsNotStartedWhileAHuntRuns()
+    {
+        var hunt = await Launch(Hunt);
+        await Connect(hunt);
+        await Send(hunt, "POST", Gs, Replay.HEARTBEAT, HarvestEvents(1));
+        var before = Stored();
+
+        Assert.Equal(409, (await Page("range=1")).Status);
+        Assert.Equal(before, Stored());
+
+        await Send(hunt, "POST", Gs, Replay.DISCONNECT, "{}");
+        Assert.Equal(200, (await Page("range=1")).Status);
+    }
+
+    [Fact]
+    public async Task ARangeSessionIsNotStartedWhileAHostedGameRunsAndLeavesItOpen()
+    {
+        var host = await Launch(Hunt + "&mp=host&name=mine&max_players=8");
+        await Connect(host);
+        using (var con = state.Store.Open(Player))
+            con.Exec("UPDATE expeditions SET end_ts = start_ts WHERE account_id = $a");  // the hosted game alone, its hunt over
+
+        Assert.Equal(409, (await Page("range=1")).Status);
+        Assert.True(state.games.Hosts(state.Clock(), Player));
+    }
+
+    [Fact]
+    public async Task TheLaunchersExitCallOfARangeGameClosesNoHunt()
+    {
+        var hunt = await Launch(Hunt);
+        await Connect(hunt);
+        await Send(hunt, "POST", Gs, Replay.HEARTBEAT, HarvestEvents(1));
+        var now = Py.Now();
+        state.Clock = () => now + State.HEARTBEAT_TIMEOUT + 30;  // the hunt's game is silent for a while: the range may start, and the timer has not swept
+        var range = await Launch("range=1");
+        await Connect(range);
+        var before = Stored();
+
+        var reply = await server.SendAsync("POST", "web.test", "/account/hunt/end",
+            [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "XMLHttpRequest"), ("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(Player, TimeSpan.FromHours(1))}")],
+            Encoding.UTF8.GetBytes("session=" + range.Session));
+
+        Assert.Equal("none", (string)JsonNode.Parse(reply.Body)!["status"]!);
+        Assert.Equal(before, Stored());
+    }
+
+    [Fact]
+    public async Task ASessionOutlastsARestartAndTheSettingSwitchedOff()
+    {
+        await Hunted();
+        var range = await Launch("range=1");
+        await Connect(range);
+        state.RangeSession = false;
+        Assert.True(Lends(await Connect(range)));
+        var before = Stored();
+        await Send(range, "POST", Gs, Replay.HEARTBEAT, HarvestEvents(2));
+        Assert.Equal(before, Stored());
+
+        await server.DisposeAsync();
+        await Start(rangeSession: false);
+        before = Stored();
+        await Send(range with { Session = "" }, "POST", Gs, Replay.HEARTBEAT, HarvestEvents(3));  // the access token alone, on a server that has not seen the start
+        await Send(range, "POST", Gs, Replay.HEARTBEAT, HarvestEvents(4));
+        Assert.True(Lends(await Connect(range)));
+        Assert.Equal(before, Stored());
+    }
+
+    [Fact]
+    public async Task ABannedPlayerOrAddressGetsTheRefusalOfEverySession()
+    {
+        var range = await Launch("range=1");
+        await Connect(range);
+        Task<Reply> Beat(string ip) => server.SendAsync("POST", Gs, Replay.HEARTBEAT, [("X-Hun-Session", range.Session), ("X-Forwarded-For", ip)], "{}"u8.ToArray());
+
+        Assert.Equal(200, (await Beat("198.51.100.20")).Status);
+        Assert.Null((await state.Ips.BanAsync("203.0.113.7", "x")).Error);
+        Assert.Equal(401, (await Beat("203.0.113.7")).Status);
+        Assert.Equal(200, (await Beat("198.51.100.20")).Status);
+
+        using (var con = state.Store.Open(Player))
+            con.Exec("UPDATE accounts SET banned = 1 WHERE id = $a");
+        Assert.Equal(401, (await Beat("198.51.100.20")).Status);
+    }
+
+    [Fact]
+    public async Task TheOperatorSeesTheRunningSessionsAndEndingThemSignsTheirGamesOut()
+    {
+        Assert.Empty(state.Store.RangeSessions());
+        var range = await Launch("range=1");
+        await Connect(range);
+        Assert.Equal((Player, "player"), state.Store.RangeSessions().Select(s => (s.Account, s.Handle)).Single());
+
+        Assert.Equal(1, state.Store.EndRangeSessions());
+        Assert.Empty(state.Store.RangeSessions());
+        Assert.Equal(401, (await Send(range, "POST", Gs, Replay.HEARTBEAT, "{}")).Status);
+    }
+
+    [Fact]
+    public async Task ASessionWhoseTokensRanOutIsForgotten()
+    {
+        var range = await Launch("range=1");
+        using (var con = state.Store.Open())
+            con.Exec("UPDATE tokens SET expires_ts = 1");
+        state.CloseStaleHunts();
+        Assert.False(state.Store.InRange([range.Session]));
+        Assert.Empty(state.Store.RangeSessions());
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 // The range session (#2574, docs/server.md#range-session): a start beside a lodge's shooting range with every weapon, scope and ammunition of the store lent. The game gets it as an ordinary hunt's
-// connect (`mode` 0), so it reports everything a hunt reports; nothing of it is kept. The session is the session token's mark (Store.SetRangeSession); what a request of one gets is decided in one
-// place, before any handler (GameApi.RangeGate). The connect below only reads.
+// connect (`mode` 0), so it reports everything a hunt reports; nothing of it is kept. The session is a mark on the game's launch (Store.SetRangeSession) that lasts as long as the launch: only a new
+// start from the launcher leads out of the range. What a request of one gets is decided in one place, before any handler (GameApi.RangeGate), a start of a hunt from that game included. The connect
+// below only reads.
 using System.Text.Json.Nodes;
 
 namespace Resurgence.Server;
@@ -8,7 +9,7 @@ namespace Resurgence.Server;
 public sealed partial class State
 {
     const long ScopeCategory = 2;
-    // the lent items' numbers: above every number an account has and below 2^31, as the game reads them with atoi. A move of one touches nothing: MoveMultiple2 ignores a number the account has not
+    // the lent items' numbers: above every number an account has and below 2^31, as the game reads them as 32-bit numbers. A move of one touches nothing: MoveMultiple2 ignores a number the account has not
     const long LentGuid = 2_000_000_000;
     static readonly long[] DefaultClothing = [188, 39, 59];
     // one stack per ammunition, far more than a visit shoots: off the mat a shot uses a round, and a shot from an emptied slot closes the game. The inventory page's weight counts a stack once
@@ -20,12 +21,17 @@ public sealed partial class State
     /// <summary>Whether a range session can be started: switched on, on a community server, with a range in the facts file.</summary>
     public bool RangeOffered => RangeSession && Online && facts.Range is not null;
 
-    /// <summary>POST /auth/launch with `range`: the session opens the range, and the account leaves the multiplayer game it was in. No hunt is opened or closed.</summary>
-    public void NoteRange(long account, string session)
+    /// <summary>Whether a hunt of the account runs (its game is still heard from, or its start is recent) or it hosts a multiplayer game: a range session is not started then. Reads only.</summary>
+    public bool HuntRunning(long account)
     {
-        games.Leave(Clock(), account);
-        Store.SetRangeSession(session);
+        if (games.Hosts(Clock(), account)) return true;
+        using var con = Con(account);
+        return con.Scalar("SELECT 1 FROM expeditions WHERE account_id = $a AND end_ts IS NULL AND (last_seen >= ? OR last_seen IS NULL AND start_ts >= ?)",
+                          SilenceCut(Clock(), HEARTBEAT_TIMEOUT), SilenceCut(Clock(), NoHeartbeatTimeout)) is not null;
     }
+
+    /// <summary>POST /auth/launch with `range`: the session's launch is a range session. No hunt is opened or closed.</summary>
+    public void NoteRange(long account, string session) => Store.SetRangeSession(session);
 
     bool Lent(long itemId) => items.GetValueOrDefault(itemId) is { } item && Py.IsNum(item["cat"]) && Py.L(item["cat"]) is WeaponCategory or ScopeCategory or AmmoCategory;
 

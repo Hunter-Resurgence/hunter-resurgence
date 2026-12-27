@@ -793,7 +793,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     /// player's placed tents in that reserve), and `time` in minutes and `loadout`, a number each, first opens the hunt there as start_single_player does; with `mp=host` it also
     /// opens a multiplayer session (<see cref="State.HostGame"/>: `name`, `description`, `language`, `public_game`, `free_players`, `hs_min`, `hs_max`, `password`, `max_players`); with `mp=join`
     /// and `network_id` (no `reserve`, no `time`) it joins one (<see cref="State.JoinGame"/>, `password`), refused with 400 `{"error": "password" | "full" | "not_allowed" | "own_game" | "banned" | "host_not_ready" | "host_network" | "bad_start" | "gone" | "content_missing"}` (`bad_start`: `host_tent` 1 with a `tent` that is not a tent of the game's host on its reserve; `content_missing`: `species_content` is not 1 and the host's game got the content of an event, or `content_version` is below what the host's add-ons need, see <see cref="State.JoinGame"/>; the join form's `content_version` and `addons` are read like the launcher's report of <see cref="SpeciesContent"/>, and a bad one is a 400), and answers `{url, host_content}` (`host_content`: the host's game got that content); with `host_tent` 1 the `tent` is one of the host's;
-    /// a form with `tutorial` opens that tutorial's session instead, one with `range` a range session (docs/server.md#range-session; 400 while it is not offered); 400 for anything else, and for a tent that is not the player's or not in that reserve. Any of them may carry `lang`, one of
+    /// a form with `tutorial` opens that tutorial's session instead, one with `range` a range session (docs/server.md#range-session; 400 while it is not offered, 409 while a hunt or a hosted game of the player runs); 400 for anything else, and for a tent that is not the player's or not in that reserve. Any of them may carry `lang`, one of
     /// <see cref="GameTokens.GameLanguages"/>, the language the game starts in (the launch URL's `lang` segment; en_US when missing or unknown).</summary>
     public async Task<Reply> LaunchAsync(Req r, GameTokens tokens)
     {
@@ -862,6 +862,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         {
             launched.Kind = "range";
             if (!state.RangeOffered) return Json(400, new JsonObject { ["error"] = "the shooting range is not offered" });
+            if (state.HuntRunning(account)) return Json(409, new JsonObject { ["error"] = "a hunt or a hosted game of yours is still running: close that game first" });
             return Store.CreateTokenUnder(under, account, Lifetimes.Session) is { } session ? Url(session, s => state.NoteRange(account, s)) : signedOut;
         }
         var (mp, reserve, lodge, tent, time, loadout) = (F("mp"), F("reserve"), F("lodge"), F("tent"), F("time"), F("loadout"));

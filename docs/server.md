@@ -706,19 +706,16 @@ A player's own placed tent is a start like a lodge, and the host's tent is one f
 
 ## Range session
 
-With `range_session` on (off by default), `POST /auth/launch` takes a form with `range` and starts the game beside a lodge's shooting range (`range` in the [facts file](#the-facts-file): the lodge's catalogue location and the start in metres). `GET /catalog/reserves` then carries `range: {reserve}`. While it is off the form is refused (400) and the catalogue says nothing of it. Offline servers have none.
+With `range_session` on (off by default), a player can start the game beside a lodge's shooting range with every weapon, scope and ammunition the store sells lent, to try them out. Leave it off until the launcher you give your players offers it. The range and the start beside it are the [facts file](#the-facts-file)'s `range`. Offline servers have none.
 
-The game gets an ordinary hunt (`mode` 0) with:
+At the range there are no animals, no event and nobody to join, and **nothing of the visit is kept**: not the lent items, not a shot, a mission, a purchase or a photo. What the server still records is about the computer, not the player: the sign-in tokens, the addresses, the game's language, crash and problem reports.
 
-- in the lodge's storage, every weapon, scope and ammunition the store sells, lent (one stack of each ammunition), and worn from the start the clothes and binoculars of the [start kit](#starting-data);
-- no animals (every species' license is "not available", nothing is placed), no event, no add-on and an empty store;
-- nobody to join: the session is not a game of the list.
+- The range lasts as long as that run of the game. A hunt, a multiplayer game or a tutorial cannot be started from it; the player closes the game and starts from the launcher.
+- A range session is not started while the player's hunt or hosted game is still running.
 
-**Nothing of it is kept.** The session is a mark on its session token. Every game request that carries a token of that launch is answered before any handler, as if it had done nothing: heartbeats, the disconnect, inventory moves, loadout saves, purchases, photo uploads, missions, friends, lodge and trophy changes. The lodge and trophy pages are empty, the mission and calendar pages too. Only the connect (which reads and writes nothing), the tokens, the profile block, the catalogue the pages read and the starts of a hunt reach a handler (`GameApi.RangeRoutes`); a route added later is kept out without a change.
+**Switching it off** takes effect at once for new starts; running range sessions go on until their game closes. `admin range` lists the sessions whose sign-in still works (a closed game's stays listed for up to 7 days), `admin range --end` ends them all and signs those games out.
 
-What is still written is what a request says about the computer and not about the player: the launch's tokens, the address log, the language the game starts in, crash and problem reports and the content the game reports having. The anti-cheat service is not told about the launch.
-
-A hunt or a tutorial started from the running range game ends the session: the game gets the player's own inventory again and what it sends counts. The range session's first token keeps getting the range and keeps nothing. A server from before this feature does not know the mark: do not roll back while a range session runs.
+**Before rolling back** to a server from before this feature, which does not know a range session and would keep what it sends: switch `range_session` off, then run `admin range --end`.
 
 ## Multiplayer
 
