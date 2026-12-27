@@ -116,13 +116,17 @@ public sealed partial class State
     /// stored before that change; no end ever moves later.</summary>
     void ShortenTowerTimes()
     {
-        using var con = Store.Open();
-        // every account's rows in one statement (`Unchecked`: Db refuses a per-player table without `$a`); it takes no parameters, the numbers are the server's own
-        var latest = ((long)Clock() + TowerSeconds).ToString(CultureInfo.InvariantCulture);
-        var shortened = con.Unchecked($"""
-            UPDATE items SET metadata = json_set(metadata, '$.deployable_timestamp', {latest})
-            WHERE item_id IN ({string.Join(", ", TowerItems)}) AND json_extract(metadata, '$.is_constructing') IN (1, -1) AND json_extract(metadata, '$.deployable_timestamp') > {latest}
-            """);
+        var latest = (long)Clock() + TowerSeconds;
+        var late = $"item_id IN ({string.Join(", ", TowerItems)}) AND json_extract(metadata, '$.is_constructing') IN (1, -1) AND json_extract(metadata, '$.deployable_timestamp') > ";
+        List<long> accounts;
+        using (var all = Store.Open())  // one read over every account (`Unchecked`: Db refuses a per-player table without `$a`; it takes no parameters), so only an account that has such a tower takes the write lock
+            accounts = [.. all.UncheckedRows($"SELECT DISTINCT account_id FROM items WHERE {late}{latest.ToString(CultureInfo.InvariantCulture)}").Select(r => (long)r[0])];
+        var shortened = 0;
+        foreach (var id in accounts)
+        {
+            using var con = Store.Open(id);
+            shortened += con.Exec($"UPDATE items SET metadata = json_set(metadata, '$.deployable_timestamp', ?1) WHERE account_id = $a AND {late}?1", latest);
+        }
         if (shortened > 0)
             Console.WriteLine($"hunting towers: {shortened} end time(s) shortened");
     }
