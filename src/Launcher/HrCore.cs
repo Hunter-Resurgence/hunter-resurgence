@@ -398,6 +398,7 @@ public static class HrCore
         ["hint_places"] = ("The game's hint places patch is applied", "The game's hint places patch is not fully applied: {Why}"),
         ["migration_spot"] = ("The game's migration spot patch is applied", "The game's migration spot patch is not applied, the game starts without it: {Why}"),
         ["shot_scale"] = ("The game's screenshot size patch is applied", "The game's screenshot size patch is not applied, the game starts without it: {Why}"),
+        ["small_turns"] = ("The game's small turns patch is applied", "The game's small turns patch is not applied, the game starts without it: {Why}"),
         ["file_buffering"] = ("The game's file buffering patch is applied", "The game's file buffering patch is not applied, the game starts without it: {Why}"),
         ["animation_list"] = ("The game's animation list patch is applied", "The game's animation list patch is not fully applied: {Why}"),
         ["track_fade"] = ("The game's track fade patch is applied", "The game's track fade patch is not applied, the game starts without it: {Why}"),
