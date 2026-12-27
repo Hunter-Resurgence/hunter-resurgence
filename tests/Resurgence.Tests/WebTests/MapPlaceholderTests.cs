@@ -120,7 +120,7 @@ public sealed class MapPlaceholderTests : UiContext
     }
 
     /// <summary>A clock the test moves, with the one timer the map waits on.</summary>
-    sealed class Hand : TimeProvider
+    internal sealed class Hand : TimeProvider
     {
         public DateTimeOffset Now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
         public TimeSpan? Wait;

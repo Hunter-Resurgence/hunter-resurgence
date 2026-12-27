@@ -3332,10 +3332,10 @@ public sealed partial class State
     ];
 
     /// <summary>The placed items with a map picture of their own within their kind, by catalogue define (the first pattern of the kind that matches): the item's `variant`. A spinning decoy is its bird, and the wood grouse has
-    /// the turkey's picture, the nearest shape. The heated tents are the seven the original's map drew as such. An item of no pattern has no variant; a tower's is told by its state (<see cref="PlacedItems"/>).</summary>
+    /// the turkey's picture, the nearest shape. The heated tents are the nine the catalogue names so. An item of no pattern has no variant; a tower's is told by its state (<see cref="PlacedItems"/>).</summary>
     static readonly (string Kind, string Variant, System.Text.RegularExpressions.Regex Rx)[] Variants =
     [
-        ("tent", "heated", new(@"^TENT(09|10|11|16|17|25|27)$")), ("treestand", "dual", new("^DUAL_")), ("tripod", "dual", new("^DUAL_")), ("feeder", "mineral", new("MINERAL_FEEDER")),
+        ("tent", "heated", new(@"^TENT(09|10|11|16|17|21|22|25|27)$")), ("treestand", "dual", new("^DUAL_")), ("tripod", "dual", new("^DUAL_")), ("feeder", "mineral", new("MINERAL_FEEDER")),
         ("decoy", "duck", new("MALLARD|PINTAIL|BLACK_DUCK|GADWALL")), ("decoy", "goose", new("GOOSE")), ("decoy", "turkey", new("TURKEY|WOOD_GROUSE")),
         ("decoy", "motion-1", new("MOTION_PREDATOR_DECOY_1")), ("decoy", "motion-2", new("MOTION_PREDATOR_DECOY_2")),
         ("flag", "red", new("_01$")), ("flag", "blue", new("_02$")), ("flag", "black", new("_03$")), ("flag", "orange", new("_04$")), ("flag", "yellow", new("_05$")), ("flag", "white", new("_06$")),

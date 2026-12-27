@@ -298,21 +298,21 @@
 
     static string Name(MarkerKind kind) => kind.ToString().ToLowerInvariant();
 
-    /// <summary>The picture slot of a marker on a reserve map, <c>marker-&lt;kind&gt;</c> (<c>-active</c> for an <paramref name="active"/> one, the selected or hovered, when the operator has that picture), or null: the score sheet's map, or no picture of the kind, and the marker is its icon.
-    /// A marker of a variant has its own, <c>marker-&lt;kind&gt;-&lt;variant&gt;</c>, and without that picture the one of its kind.</summary>
-    string? SlotOf(MapMarker m, bool active)
-    {
-        if (Reserve is null) return null;
-        return (m.Variant is null ? null : Pictured(MapMarker.Slot(m.Kind, m.Variant), active)) ?? Pictured(MapMarker.Slot(m.Kind), active);
-    }
+    /// <summary>The picture slot of a marker, <c>marker-&lt;kind&gt;</c> (<c>-active</c> for an <paramref name="active"/> one, the selected or hovered, when the operator has that picture), or null: no picture of the kind, and the marker is its icon.
+    /// A marker of a variant has its own, <c>marker-&lt;kind&gt;-&lt;variant&gt;</c>, and without that picture the one of its kind. The launch map's list of items shows the same.</summary>
+    public static string? SlotOf(AssetImages images, NavigationManager nav, MapMarker m, bool active) =>
+        (m.Variant is null ? null : Pictured(images, nav, MapMarker.Slot(m.Kind, m.Variant), active)) ?? Pictured(images, nav, MapMarker.Slot(m.Kind), active);
+
+    /// <summary>The slot of a marker of this map; none on the score sheet's map (no <see cref="Reserve"/>).</summary>
+    string? SlotOf(MapMarker m, bool active) => Reserve is null ? null : SlotOf(Images, Nav, m, active);
 
     /// <summary><paramref name="slot"/> or its <c>-active</c> when the operator has the picture; else null, and the slot is noted as missing.</summary>
-    string? Pictured(string slot, bool active)
+    static string? Pictured(AssetImages images, NavigationManager nav, string slot, bool active)
     {
         if (active)
-            if (Images.Url(slot + "-active") is not null) return slot + "-active";
-        if (Images.Url(slot) is not null) return slot;
-        Images.NoteMissing(slot, new Uri(Nav.Uri).AbsolutePath);
+            if (images.Url(slot + "-active") is not null) return slot + "-active";
+        if (images.Url(slot) is not null) return slot;
+        images.NoteMissing(slot, new Uri(nav.Uri).AbsolutePath);
         return null;
     }
 

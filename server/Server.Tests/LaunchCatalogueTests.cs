@@ -41,7 +41,8 @@ public class LaunchCatalogueTests : StateTestBase
                                      Gear(923, "TENT09", "Test Heated Tent"), Gear(924, "DUAL_TREE_STAND_02", "Test Two Stand"), Gear(925, "DUAL_TRIPOD_STAND_01", "Test Two Tripod"),
                                      Gear(926, "GOAT_MINERAL_FEEDER", "Test Mineral Feeder", "HOG_BAIT_01"), Gear(927, "TRIPOD_REST_02", "Test Rest"), Gear(928, "DEPLOYABLE_TARGET_ARCHER_01", "Test Archery Target"),
                                      Gear(929, "DEPLOYABLE_SHOOTING_MAT_02", "Test Mat"), Gear(930, "MARKER_FLAG_01", "Test Red Flag"), Gear(931, "MARKER_FLAG_06", "Test White Flag"),
-                                     Gear(932, "DISTANCE_MARKER_FLAG_01", "Test Distance Flag"), Gear(933, "CANADA_GOOSE_FLAG_01", "Test Goose Flag") })
+                                     Gear(932, "DISTANCE_MARKER_FLAG_01", "Test Distance Flag"), Gear(933, "CANADA_GOOSE_FLAG_01", "Test Goose Flag"),
+                                     Gear(934, "TENT21", "Test Large Heated Tent") })
             app["items"]!.AsArray().Add(gear);
         return app;
     }
@@ -601,14 +602,14 @@ public class LaunchCatalogueTests : StateTestBase
     {
         await using var server = await Start(facts: MapFacts);
         foreach (var (guid, item) in new[] { (601, 913), (602, 916), (603, 917), (604, 918), (605, 919), (606, 920), (607, 921), (608, 922), (609, 914),
-                                             (610, 901), (611, 923), (612, 924), (613, 902), (614, 925), (615, 908), (616, 926), (617, 911), (618, 927), (619, 928), (620, 929), (621, 930), (622, 931), (623, 932), (624, 933) })
+                                             (610, 901), (611, 923), (612, 924), (613, 902), (614, 925), (615, 908), (616, 926), (617, 911), (618, 927), (619, 928), (620, 929), (621, 930), (622, 931), (623, 932), (624, 933), (625, 934) })
             Place(guid, item, 1, 0, 0);
 
         var listed = state.PlacedItems(ME)["items"]!.AsArray().Select(i => $"{i!["id"]} {i["kind"]} {(i.AsObject().TryGetPropertyValue("variant", out var v) ? (string)v! : "-")}");
 
         Assert.Equal(["601 decoy goose", "602 decoy duck", "603 decoy goose", "604 decoy turkey", "605 decoy turkey", "606 decoy motion-1", "607 decoy motion-2", "608 decoy -", "609 groundblind -",
                       "610 tent -", "611 tent heated", "612 treestand dual", "613 treestand -", "614 tripod dual", "615 tripod -", "616 feeder mineral", "617 feeder -",
-                      "618 tripodrest -", "619 target -", "620 shootingmat -", "621 flag red", "622 flag white"], listed);  // no distance marker and no goose flag (932, 933)
+                      "618 tripodrest -", "619 target -", "620 shootingmat -", "621 flag red", "622 flag white", "625 tent heated"], listed);  // no distance marker and no goose flag (932, 933)
     }
 
     // #2610: a tower's state is told from its stored end time: what is left of it, none for a tower built, and 0 for one whose taking down is over
