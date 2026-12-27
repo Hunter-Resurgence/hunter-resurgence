@@ -166,7 +166,7 @@ A push of a tag `server-MAJOR.MINOR.PATCH` deploys the website and the community
 ### Before the tag
 
 - Do what the release asks of the operator first (a setting, a file, a one-time step). A backup that a clean-up of the release needs is taken before the deploy, not before its `--apply`: the new server may change data from its first start.
-- Is the level of the release (`git fetch && git show origin/main:deploy/rollback-level`) higher than `SERVER_LEVEL` in `~/web/.env` (no such line: 1)? Then take [the copy before a deploy](#pre-deploy-copies): the older server will not run on the new data.
+- Is the level of the release (`git fetch && git show origin/main:deploy/rollback-level`) higher than `SERVER_LEVEL` in `~/web/.env` (no such line: 1)? Then take [the copy before a deploy](#the-copy-before-a-deploy): the older server will not run on the new data.
 - No roll-out may still be working on the VPS (a run that lost its connection turns red, the script can go on): `pgrep -af rollout.sh` shows at most `rollout.sh measure` and `rollout.sh wait`. A deploy beside another roll-out changes nothing and fails.
 - Don't deploy between 06:00 and 07:00 in the VPS's time zone: it cuts off the running [missions report](#missions-audit).
 - A deploy restarts the server and can cut running hunts: pick a quiet hour.
@@ -255,7 +255,7 @@ The end of the run's log says which case it is, and shows the last lines of the 
 | `do NOT re-run the deploy job` | The new server runs and is healthy, but `/news` or `/stats/online` stayed slow. Nothing is rolled back | Look at the pages. **Once they are fast**, run the command the log prints, with both shas: `sh rollout.sh <sha> <natpt sha>`. It restarts nothing. It worked when it ends without an `::error::` line and `tail -1 versions` names the sha. **If they stay slow:** [go back](#to-the-version-before). A re-run of the job can restart the server. Then run [discord-release-threads](#discord-threads-at-release) with the tag, or leave the replies to the next deploy |
 | `nothing rolled back: the server of <sha> runs and is healthy`, without the line above | The new server runs; Caddy, `web`, `natpt` or an address fails. It may have migrated the database: **don't put the old images back by hand**; `rollout.sh rollback` checks whether they may run | `docker compose ps && docker compose logs --tail 100 <service>`, repair, then `docker compose up -d && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile` |
 | `fails and nothing is put back` | **The game is down.** The release has a higher [rollback level](#the-rollback-level), or the version before was not healthy | `docker compose logs --tail 100 server`, repair, start again with the commands the log prints; `sh rollout.sh <sha> <natpt sha>` must end without an `::error::` line. If it cannot be repaired, the reason in the log decides. **`was not healthy`: the database stays.** Roll out an earlier version that ran well, [by hand](#by-hand); [compare the levels](#the-rollback-level) first. **A higher `rollback level`:** [Going back over a schema change](#going-back-over-a-schema-change), also when the schema is the same |
-| `back to the previous images` | The old images run again, **with the new** `compose.yml` and `Caddyfile`. The script does not check them | `docker compose ps`, open `https://<domain>/`, read the failure, repair, tag again |
+| `back to the previous images` | The old images run again, **with the new** `compose.yml` and `Caddyfile`. The script does not check them. If the old server does not start, look in [the table](#going-back-below-a-version-do-this) for entries it refuses | `docker compose ps`, open `https://<domain>/`, read the failure, repair, tag again |
 | `runs, and the previous images were not put back, but ... still fails` | The new server runs after a second start; what the line names fails | Repair it, then the commands the log prints |
 | `opens the database: starting it again` | The version was started again and nothing checks it | `docker compose ps`; if it fails again, the commands the log prints |
 | `in place and healthy after a second start` | The new release runs; the run stays red | Read why the first start failed or was slow. Don't push the same version again |
@@ -296,13 +296,13 @@ It keeps the database, and checks first that the older server may run on it. It 
 
 After a dropped connection, `tmux attach` first: the command has gone on. Only when it is gone, run it again. If it then says `what ran before the running <older> is not noted`, the rollback is already done: `SERVER_TAG` in `~/web/.env` is the older commit.
 
-3. Before the next `server-*` tag, revert or fix the bad release on `main`, and don't re-run its job.
+3. Before the next `server-*` tag, revert or fix the bad release on `main`, do what [the table](#going-back-below-a-version-do-this) says for the roll-forward, and don't re-run the bad release's job.
 
 **`no rollback, nothing changed: <reason>`:**
 
 - **A lower rollback level:** only with the database copy ([Going back over a schema change](#going-back-over-a-schema-change)).
 - **No recorded level:** [compare the levels](#the-rollback-level). When the older one is not lower and that version ran well before, go back [by hand](#by-hand) and **keep the database**: the copy would lose everything played since. When it is lower, or the schema differs: only with the copy.
-- **Not noted what ran before:** when `SERVER_TAG` in `~/web/.env` is not the bad release, that one did not stay, and there is nothing to go back from.
+- **`SERVER_TAG` in `~/web/.env` is not the bad release** (also `the server runs ..., not ...`): that one is gone already, and there is nothing to go back from.
 - **Otherwise,** and when the version before was not healthy: an earlier version that ran well, [by hand](#by-hand), or [by a new tag](#by-a-new-tag) when it can wait. [Compare the levels](#the-rollback-level) first.
 
 ### The rollback level
@@ -322,13 +322,15 @@ When the second command prints no number, the sha is wrong or not fetched: decid
 - **The older version is server-1.90.1 or later, the schema is the same, and its level is not lower than that of any version that has run on this database since it was last restored from a copy** (also one that failed, or that you went back from with the database kept): keep the database, and do what the table below says.
 - **Otherwise:** only with the copy, [Going back over a schema change](#going-back-over-a-schema-change).
 
+This comparison counts, also where the script says `none recorded, only with the database copy`.
+
 ### Going back below a version, do this
 
-**Do every row that is newer than the version you go back to, not only the nearest.** And always, while the older server runs:
+**Do every row that is newer than the version you go back to, not only the nearest.** And while the older server runs:
 
-- **Approve no backup, and keep profile claims off** (`archive_db` in `settings.json` names a file that does not exist; set it before the older server starts): an older restore or claim loses things players got here, and the newer server then pays some rewards again.
-- **The older server refuses rules it does not know, and then does not start.** Take the entries the rows name out of `mission_rules.json` or `settings.json` first. The automatic way back does not see this. Put `mission_rules.json` and the current mission texts back **before** the roll-forward, with only the copy command of [Data files](#data-files-of-the-community-server) and **no restart**; put the entries of `settings.json` back **after** it (`archive_db` just before it: the running server does not read it again).
-- **Before the roll-forward,** look whether the older server's log says `start passes: missions checked`. If not, delete the file `passes.stamp` in `/data`, or the newer server skips work it needs to do.
+- **Back to before server-1.109.0: approve no backup, and keep profile claims off** (`archive_db` in `settings.json` names a file that does not exist; set it before the older server starts): an older restore or claim loses things players got here, and the newer server then pays some rewards again.
+- **The older server refuses rules it does not know, and then does not start.** Take the entries the rows name out of `mission_rules.json` or `settings.json` first. The automatic way back does not see this. Put `mission_rules.json` and the current mission texts back **before** the roll-forward, with only the copy commands of [Data files](#data-files-of-the-community-server) and of [Mission, item and page texts](#monthly-and-other-regular-tasks), and **no restart**; put the entries of `settings.json` back **after** it (`archive_db` just before it: the running server does not read it again).
+- **Before the roll-forward,** run `docker compose logs server | grep 'start passes: missions checked'`. No line: `docker compose exec -T server-backup rm -f /data/passes.stamp`, or the newer server skips work it needs to do.
 
 | Going back to before | Do |
 |---|---|
@@ -336,14 +338,14 @@ When the second command prints no number, the sha is wrong or not fetched: decid
 | server-1.112.0 | **Before:** list the accounts whose deletion is still ordered (command below). The older server deletes none of them; the roll-forward goes on with it. Meanwhile approve no backup of such an account, and neither `admin ban` and `admin unban` nor `admin revoke --delete` it. Broken daily streaks that could be continued are kept, but not offered. `store_items` does not count: the catalogue's prices apply, and withdrawn items are sold |
 | server-1.111.0 | **First** take every `named animal` rule with a weight range (`<min> to <max> kg`) out of `mission_rules.json` |
 | server-1.110.0 | **First** the same for every `spawn` rule with a weight range |
-| server-1.109.0 | Mute the four [monitors](#monitoring) before, unmute after the roll-forward. **First** take the rewards out of the `referral` block of `settings.json`, but keep the block; after the roll-forward put them back and read the dry runs of `admin referral pay-welcome` and `pay-qualified` before any `--apply`. While it runs: never `admin referral pay-qualified --apply` (held and same-device recruiters are paid too, and keep it); content packages are public, also with `content_sign_in` `true`; with anti-cheat `enforce`, everything left out is on the boards again; a mounted wolverine is served to every game. After the roll-forward: `admin hold --report <account>` for hunts of held accounts, which posted no line; pay [Hard days](https://github.com/hunter-resurgence/hunter-resurgence/blob/server-1.110.0/docs/deploy.md#hard-days-backpay) still due (after the next deploy and again 16 days later) |
+| server-1.109.0 | Mute the four [monitors](#monitoring) before, unmute after the roll-forward. **First** take the rewards out of the `referral` block of `settings.json`, but keep the block; after the roll-forward put them back and read the dry runs of `admin referral pay-welcome` and `pay-qualified` before any `--apply`. While it runs: never `admin referral pay-qualified --apply`; content packages are public, also with `content_sign_in` `true`; with anti-cheat `enforce`, everything left out is on the boards again; a mounted wolverine is served to every game. After the roll-forward: `admin hold --report <account>` for hunts of held accounts, which posted no line; pay [Hard days](https://github.com/hunter-resurgence/hunter-resurgence/blob/server-1.110.0/docs/deploy.md#hard-days-backpay) still due (after the next deploy and again 16 days later) |
 | server-1.108.0 | Nothing more. An account deleted meanwhile, whose player signs in again within an hour of the roll-forward, keeps its anti-cheat hashes as long as the new account |
 | server-1.107.0 | A tag deploys nothing: go back [by hand](#by-hand) |
 | server-1.106.0 | Never `admin harvest-flags --clear` or `--void` on rows of state `carcass`. Running games get the plain looks until restarted. After **every** roll-forward: `admin carcasses`, then `admin carcasses --apply` |
 | server-1.105.0 | Never `admin missions-rollback --apply` on the old server (it reopens objectives that are then paid again). The trophy feed can post an animal a second time |
 | server-1.103.0 | **First** take every `finish_all` entry out of `mission_rules.json`; it must be back before any `admin missions-rollback` or `missions-audit` |
 | server-1.100.0 | **First** take the webhook out of `trophy_feed`: its posts can ping players |
-| server-1.97.0 | **First** take every competition or rule that names a coat added in server-1.97.0 or later out of the settings |
+| server-1.97.0 | **First** take every competition with a coat id of 95 or higher out of `settings.json`, and every rule that names such a coat out of `mission_rules.json` |
 | server-1.95.0 | Never `admin event-prizes --apply` on the old server (it pays all tiers together, not the highest). **First** take out of `settings.json` every `mission_reward_bonus` period with `dailies_only` (the old server pays it on **every** mission) and every competition with `rule.antlers` (the server does not start) |
 | server-1.94.0 | First run the old image's `admin missions-recheck` on a **copy** of the database: if it lists objectives, fix forward instead (they would be paid twice). After the roll-forward: `admin missions-audit`, then `missions-rollback --apply` with the [server stopped](#with-the-server-stopped) |
 | server-1.93.0 | **First** take `visible_from` out of `competitions`, and every `pickup` rule out of `mission_rules.json`. Flagged harvests come back onto the boards and stay there after the roll-forward: open an issue to have them filled again. A restore of an account with a flagged harvest fails with `FOREIGN KEY constraint failed` (below) |
@@ -386,7 +388,7 @@ It worked when it ends without an `::error::` line and `tail -1 versions` names 
 **The players are cut off until step 5 is done, and everything played since the deploy is lost** (keep it in a copy, step 4). It needs [the copy before the deploy](#pre-deploy-copies); without it only an older daily copy is left. The order matters: **tags first**, or the new server starts on the restored copy and migrates it again.
 
 1. Note `SERVER_TAG` in `~/web/.env`: that is `<new sha>`.
-2. Put the old tags into `~/web/.env` and take the level out. The older sha and its natpt sha are the second and third field of its line in `~/web/versions`; a version that is not listed there was not healthy. **Not with `rollout.sh`:** it would start the older server before the copy is back.
+2. Put the old tags into `~/web/.env` and take the level out. The older sha and its natpt sha are the second and third field of its line in `~/web/versions`; a version that is not listed there never passed its checks ([By hand](#by-hand) says how to find its natpt sha). **Not with `rollout.sh`:** it would start the older server before the copy is back.
 
 ```
 sed -i -e 's/^WEB_TAG=.*/WEB_TAG=<older sha>/' -e 's/^SERVER_TAG=.*/SERVER_TAG=<older sha>/' -e 's/^NATPT_TAG=.*/NATPT_TAG=<natpt sha>/' -e '/^SERVER_LEVEL=/d' .env
