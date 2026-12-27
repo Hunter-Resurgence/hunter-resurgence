@@ -1,12 +1,12 @@
 use crate::game::{Game, Outcome, check_all, d, h, rel};
-use crate::patches::track_pick::TrackPick;
+use crate::patches::track_pick::{self, TrackPick};
 
 /// The HunterMate took a collectable only when its box was in the picture, the nearest one by distance, and a click went to it before a track (#2545). This fix gives collectables the rule of `track_pick` (#2401): any
 /// collectable within its pickup reach counts, wherever the player looks, and where he looks only decides: the one nearest to the middle of the picture wins, and it gives way to a track that lies nearer the middle
 /// (both measured to where the thing is, without the track's bonuses). While a heard animal call waits in the HunterMate, a collectable counts only within 15 degrees of the middle, so a click elsewhere answers the call.
 /// Two places of the game's update of the collectables are replaced: the loop's "nearer than the best, and in the picture", and the look at the loop's end at what was found, which now decides whether it is reported.
-/// The click, the indicator and the beep all follow that report, so nothing else is written. The clue's choice read here is that of the frame before (the clues are updated after the collectables); it names a record of
-/// the game's fixed store, and is taken only while still spawned and within the HunterMate's reach. Applied only when `track_pick` is in the game: without it the HunterMate refuses a track outside the picture, and a
+/// The click, the indicator and the beep all follow that report, so nothing else is written. The track read here is the one the HunterMate took at its last look, so it counts by the same rule as for a click (a seated hunter's track outside the picture holds nothing back); it names a record of
+/// the game's fixed store, and is taken only while still spawned. Applied only when `track_pick`'s own jump and page are in the game: without it the HunterMate refuses a track outside the picture, and a
 /// collectable would give way to a track nothing can take. A track record is read as in `track_pick`: +16 and +20 its place, +88 and +92 its marks, +60 its type.
 #[derive(Debug, Clone, Copy)]
 pub struct CollectablePick {
@@ -15,6 +15,22 @@ pub struct CollectablePick {
     /// Offset of the 8 bytes that leave the function with nothing found.
     pub report: u32,
     pub checks: &'static [(u32, &'static str)],
+}
+
+/// The page of `track_pick`, only when its own jump stands at its place and leads into the very page it writes.
+fn track_pick_page(game: &mut impl Game, image: u32) -> Option<u32> {
+    let pick = TrackPick::KNOWN;
+    let site = image.wrapping_add(pick.site);
+    let now = game.read(site, 6)?;
+    if now[0] != 0xE9 || now[5] != 0x90 {
+        return None;
+    }
+    let to = u32::from_le_bytes(now[1..5].try_into().ok()?);
+    let page = site
+        .wrapping_add(5)
+        .wrapping_add(to)
+        .wrapping_sub(track_pick::CODE + track_pick::GATE);
+    (game.read(page, TrackPick::SIZE)? == pick.page(image, page)).then_some(page)
 }
 
 /// The page: the routines' numbers, then the routine for the loop, and at this distance from it the one for the loop's end.
@@ -36,16 +52,17 @@ impl CollectablePick {
                 5650128,
                 "51 F3 0F 10 69 08 F3 0F 10 51 0C F3 0F 10 19 F3 0F 10 B0 2C 05 00 00 F3 0F 10 41 10 F3 0F 10",
             ),
-            // the clue controller's choice and the HunterMate's tests of it: its distance from the camera (offset 344 of the HunterMate)
-            (
-                758610,
-                "A1 @16311872 85 C0 75 0D 68 @10762532 E8 3B 68 3D 00 83 C4 04 8B 40 2C 8B B8 20 01 00 00 85 FF 74 7C F3 0F 10 05 @10666088 F3 0F 5C 47 14 F3 0F 59 05 @10676092 F3 0F 10 4F 10 F3 0F 59 0D @10676092 F3 0F 5C 0D @11103000 8B",
-            ),
+            // what the HunterMate offers (offset 1652): emptied by each of its looks, then a waiting call's record (offset 1656), then the track it takes
+            (758450, "C7 86 74 06 00 00 00 00 00 00"),
+            // that record
+            (758556, "8D 96 78 06 00 00 89 96 74 06 00 00"),
+            // the number of a pickup the host has not answered (offset 2272), minus one for none
+            (753229, "39 86 E0 08 00 00 74 06 89 86 E0 08 00 00"),
         ],
     };
 
     /// The size of the page: the numbers and the routines.
-    pub const SIZE: usize = CODE as usize + 672;
+    pub const SIZE: usize = CODE as usize + 632;
 
     /// The page at `page` for an image loaded at `image`: the numbers, then the routines.
     pub fn page(&self, image: u32, page: u32) -> Vec<u8> {
@@ -60,8 +77,9 @@ impl CollectablePick {
     }
 
     /// The loop's routine (`esi` the collectable, `ebp` the camera's place, on the stack the best number so far at 20 and the found collectable at 28) keeps in the best number one less the cosine of the angle from the
-    /// middle of the picture to the middle of the collectable's box. The end's routine leaves what was found to the game's report, or goes to the function's end with nothing: with no collectable, with a waiting call and
-    /// the collectable over 15 degrees off, or with a spawned track of the clue update's choice within the HunterMate's reach nearer the middle. While the loop's place does not jump here, it reports all as before.
+    /// middle of the picture to the middle of the collectable's box. The end's routine leaves what was found to the game's report, or goes to the function's end with nothing: with no collectable, while the host has not answered
+    /// a pickup (so the HunterMate keeps the one asked for), with a waiting call and
+    /// the collectable over 15 degrees off, or with the track the HunterMate offers (its own last look: spawned, within its reach, and seated in the picture) nearer the middle. While the loop's place does not jump here, it reports all as before.
     fn code(&self, image: u32, page: u32) -> Vec<u8> {
         let at = |n: u32| d(page.wrapping_add(n));
         let of = |n: u32| d(image.wrapping_add(n));
@@ -86,15 +104,13 @@ impl CollectablePick {
 &to(116, 3499573),
 &h("F30F100AF30F5C8858020000F30F105204F30F5C905C020000F30F105A08F30F5C98600200000F28C1F30F5980480200000F28E2F30F59A04C020000F30F58C40F28E3F30F59A050020000F30F58C4F30F59C9F30F59D2F30F59DBF30F58CAF30F58CBF30F51C9F30F5EC1F30F5805"),
 &at(0),
-&h("C38B44241C85C00F84A201000089C6803D"),
+&h("C38B44241C85C00F847A01000089C6803D"),
 &of(3499522),
-&h("E90F858901000031FF8B0D"),
+&h("E90F856101000031FF8B0D"),
 &of(16311816),
-&h("85C90F84790100008B41583B415C0F846D0100008B0085C00F84630100008B80F415000085C00F84550100008B804404000085C00F84470100008B784085FF0F843C01000080BF1C070000007413F30F104424140F2F05"),
+&h("85C90F84510100008B41583B415C0F84450100008B0085C00F843B0100008B80F415000085C00F842D0100008B804404000085C00F841F0100008B784085FF0F841401000083BFE0080000FF0F851101000080BF1C070000007413F30F104424140F2F05"),
 &at(8),
-&h("0F872A010000A1"),
-&of(16311872),
-&h("85C00F84130100008B402C85C00F84080100008B982001000085DB0F84FA000000F64308040F84F000000083EC10F30F104310F30F5905"),
+&h("0F87F50000008B9F7406000085DB0F84DD0000008D877806000039C30F84CF000000F64308040F84C500000083EC10F30F104310F30F5905"),
 &at(12),
 &h("F30F5C05"),
 &at(16),
@@ -104,18 +120,18 @@ impl CollectablePick {
 &at(12),
 &h("F30F5C15"),
 &at(16),
-&h("F30F11542408F30F5C4500F30F5C5508F30F59C0F30F59D2F30F58C2F30F108F58010000F30F59C90F2FC80F86820000008B3D"),
+&h("F30F115424088B3D"),
 &of(16311804),
-&h("8B7F108B4B588B535C39D174218B0185C074125289C289F8E84AFEFFFF5A0F2F442424726183C10839D175E1EB4E8B433C83B84C01000007750AF30F1005"),
+&h("8B7F108B4B588B535C39D174218B0185C074125289C289F8E872FEFFFF5A0F2F442424726183C10839D175E1EB4E8B433C83B84C01000007750AF30F1005"),
 &at(20),
 &h("EB2280BB8400000000740AF30F108388000000EB0FFF35"),
 &of(16311876),
 &h("8D442404E8"),
-&to(627, 5355808),
-&h("F30F1144240489E289F8E8F2FDFFFF0F2F442424720A83C41089F0E9"),
-&to(659, 3499614),
+&to(587, 5355808),
+&h("F30F1144240489E289F8E81AFEFFFF0F2F442424720A83C41089F0E9"),
+&to(619, 3499614),
 &h("83C410E9"),
-&to(667, 3499644),
+&to(627, 3499644),
         ]
         .concat()
     }
@@ -127,8 +143,7 @@ impl CollectablePick {
             return Err("the game's memory could not be read".into());
         }
         check_all(game, image, self.checks)?;
-        let picked = game.read(image.wrapping_add(TrackPick::KNOWN.site), 1);
-        if picked.is_none_or(|now| now != [0xE9]) {
+        if track_pick_page(game, image).is_none() {
             return Err("the track pick patch is not applied".into());
         }
         let page = game.allocate(Self::SIZE, false);
@@ -174,6 +189,7 @@ mod tests {
 
     const KNOWN: CollectablePick = CollectablePick::KNOWN;
     const IMAGE_SIZE: usize = 11_000_000;
+    const TRACK_PAGE: u32 = 10_990_000;
 
     fn game() -> FakeGame {
         let mut memory = vec![0u8; IMAGE_SIZE];
@@ -181,8 +197,21 @@ mod tests {
             let bytes = expect(expected, IMAGE);
             memory[*at as usize..*at as usize + bytes.len()].copy_from_slice(&bytes);
         }
-        memory[TrackPick::KNOWN.site as usize] = 0xE9;
+        with_track_pick(&mut memory);
         FakeGame::new(IMAGE, memory)
+    }
+
+    /// `track_pick`'s jump and page as it writes them, the page at a free place of the image.
+    fn with_track_pick(memory: &mut [u8]) {
+        let (pick, page) = (TrackPick::KNOWN, IMAGE + TRACK_PAGE);
+        let at = TRACK_PAGE as usize;
+        memory[at..at + TrackPick::SIZE].copy_from_slice(&pick.page(IMAGE, page));
+        let site = pick.site as usize;
+        memory[site..site + 6].copy_from_slice(&jump(
+            IMAGE + pick.site,
+            page + track_pick::CODE + track_pick::GATE,
+            6,
+        ));
     }
 
     fn jump(from: u32, to: u32, length: usize) -> Vec<u8> {
@@ -216,13 +245,20 @@ mod tests {
 
     #[test]
     fn without_the_track_pick_patch_nothing_is_written() {
-        let mut game = game();
-        game.memory[TrackPick::KNOWN.site as usize] = 0x0F;
-        assert_eq!(
-            Err("the track pick patch is not applied".to_string()),
-            KNOWN.apply(&mut game)
-        );
-        assert!(game.writes.is_empty());
+        // the game's own jump, another program's jump, another page
+        for (at, value) in [
+            (TrackPick::KNOWN.site, 0x0F),
+            (TrackPick::KNOWN.site + 1, 0x55),
+            (TRACK_PAGE + 100, 0x55),
+        ] {
+            let mut game = game();
+            game.memory[at as usize] ^= value ^ 0xE9;
+            assert_eq!(
+                Err("the track pick patch is not applied".to_string()),
+                KNOWN.apply(&mut game)
+            );
+            assert!(game.writes.is_empty());
+        }
     }
 
     #[test]
@@ -420,7 +456,7 @@ mod tests {
             let mut player = vec![0u32; 0x1600 / 4];
             let mut holder = vec![0u32; 0x448 / 4];
             let mut slot = vec![0u32; 0x44 / 4];
-            let mut mate = vec![0u32; 0x720 / 4];
+            let mut mate = vec![0u32; 0x900 / 4];
             players[0] = address(&player);
             characters[0x58 / 4] = address(&players);
             characters[0x5C / 4] = address(&players) + 4;
@@ -429,11 +465,6 @@ mod tests {
             player[0x15F4 / 4] = address(&holder);
             holder[0x444 / 4] = address(&slot);
             slot[0x40 / 4] = address(&mate);
-            mate[0x158 / 4] = 3.0f32.to_bits();
-            let mut clues = vec![0u32; 0x124 / 4];
-            let mut owner = vec![0u32; 0x30 / 4];
-            owner[0x2C / 4] = address(&clues);
-            image.put(16311872, &d(address(&owner)));
             let mut kind = vec![0u32; 0x150 / 4];
             let mut record = vec![0u32; 0xA4 / 4];
             let mut mark = vec![0u32; 3];
@@ -442,7 +473,7 @@ mod tests {
             image.put(3499522, &[0xE9]);
 
             let mut dice = Dice(2545);
-            let (mut none, mut call, mut track, mut taken) = (0, 0, 0, 0);
+            let (mut none, mut call, mut track, mut taken, mut asked) = (0, 0, 0, 0, 0);
             for view in 0..3000 {
                 let eye = [
                     dice.between(5991.0, 6009.0),
@@ -513,7 +544,10 @@ mod tests {
                     dice.below(8) == 0,
                     dice.below(6) == 0,
                 );
-                let chosen = dice.below(4) != 0;
+                // the HunterMate offers the track, the waiting call's record, or nothing
+                let chosen = dice.below(4);
+                let pending = dice.below(10) == 0;
+                mate[0x8E0 / 4] = if pending { 5 } else { u32::MAX };
                 kind[0x14C / 4] = if water { 7 } else { 0 };
                 record[8 / 4] = if spawned { 5 } else { 1 };
                 record[0x10 / 4] = ((place[0] + 16384.0) / 32768.0).to_bits();
@@ -528,13 +562,16 @@ mod tests {
                 list[0] = address(&mark);
                 record[0x58 / 4] = list.as_ptr() as u32;
                 record[0x5C / 4] = list.as_ptr() as u32 + if marked { 8 } else { 0 };
-                clues[0x120 / 4] = if chosen { address(&record) } else { 0 };
+                mate[0x674 / 4] = match chosen {
+                    0 => 0,
+                    1 => address(&mate[0x678 / 4..]),
+                    _ => address(&record),
+                };
                 // the record's place as the routine reads it back
                 let back = [
                     f32::from_bits(record[0x10 / 4]) * 32768.0 - 16384.0,
                     (1.0 - f32::from_bits(record[0x14 / 4])) * 32768.0 - 16384.0,
                 ];
-                let reach = (back[0] - eye[0]).powi(2) + (back[1] - eye[2]).powi(2);
                 let height = if water {
                     200.0
                 } else if raised {
@@ -549,19 +586,19 @@ mod tests {
                 };
                 let of_track = measure(point);
                 // a hair from a limit may come out either way
-                if (reach - 9.0).abs() < 0.01
-                    || (want.0 - of_track).abs() < 2e-5
-                    || (want.0 - 0.034_074_17).abs() < 2e-5
-                {
+                if (want.0 - of_track).abs() < 2e-5 || (want.0 - 0.034_074_17).abs() < 2e-5 {
                     continue;
                 }
                 let expected = if found == 0 {
                     none += 1;
                     0
+                } else if pending {
+                    asked += 1;
+                    0
                 } else if waiting && want.0 > 0.034_074_17 {
                     call += 1;
                     0
-                } else if chosen && spawned && reach < 9.0 && of_track < want.0 {
+                } else if chosen > 1 && spawned && of_track < want.0 {
                     track += 1;
                     0
                 } else {
@@ -573,8 +610,8 @@ mod tests {
                 assert_eq!(expected, word(0x2008), "view {view}");
             }
             assert!(
-                none > 300 && call > 200 && track > 100 && taken > 500,
-                "{none} {call} {track} {taken}"
+                none > 300 && call > 200 && track > 100 && taken > 500 && asked > 100,
+                "{none} {call} {track} {taken} {asked}"
             );
         }
     }

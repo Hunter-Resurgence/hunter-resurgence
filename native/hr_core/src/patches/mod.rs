@@ -463,7 +463,15 @@ mod tests {
             "collectable_pick",
             collectable_pick::CollectablePick::KNOWN.checks,
             |g| {
-                g.memory[track_pick::TrackPick::KNOWN.site as usize] = 0xE9;
+                // its page at a free place of the image, and its jump to it
+                let (pick, page) = (track_pick::TrackPick::KNOWN, IMAGE + 10_990_000);
+                let written = pick.page(IMAGE, page);
+                g.memory[10_990_000..10_990_000 + written.len()].copy_from_slice(&written);
+                let (at, site) = (pick.site as usize, IMAGE + pick.site);
+                let to = crate::game::rel(site, 5, page + track_pick::CODE + track_pick::GATE);
+                g.memory[at] = 0xE9;
+                g.memory[at + 1..at + 5].copy_from_slice(&to);
+                g.memory[at + 5] = 0x90;
                 collectable_pick::CollectablePick::KNOWN.apply(g)
             },
         ));
