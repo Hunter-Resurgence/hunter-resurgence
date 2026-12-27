@@ -131,7 +131,7 @@ fi
 # `rollout.sh measure <record folder> <server container before the roll-out>`: started by record_start beside the roll-out. It follows that container's log until it stops and asks
 # /stats/online through Caddy every 2 s until the roll-out has ended, 300 s have passed since and the last 180 s of answers came back under 1 s, one slower 200 between two such answers aside (25 min
 # at most), then writes <record folder>/summary.md.
-# Those requests are in the server's log like any other: leave them out when counting traffic after a deploy.
+# Its /stats/game requests are in the server's log like any other: leave them out when counting traffic after a deploy.
 if [ "${1:-}" = measure ]; then
 	record=$2 old=$3
 	domain=$(sed -n 's/^SITE_DOMAIN=//p' .env)
