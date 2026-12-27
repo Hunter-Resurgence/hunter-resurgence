@@ -1,5 +1,5 @@
 # Which files are refused, and temp folders that do not work or are unusual.
-Use-Fake
+$Base = 'fake'; Use-Fake
 
 # --- signatures. "listed" and "revoked" name a list of revoked certificates; first while that list cannot be reached
 Case 'Signature' 'Signed by us, the list of revoked certificates cannot be reached: accepted' { Set-Plan @{ file = "$Work\listed.exe"; crl = $false }; Assert-Installs; Assert (Get-Asked | Where-Object url -EQ '/ca.crl') 'Windows never asked for the list'; 'Windows asked for the list and got no answer' }
@@ -66,7 +66,7 @@ Case 'Temp folder' 'On a network share' {
 }
 Case 'Temp folder' 'Spaces, accents, Cyrillic, Chinese and an emoji in the path' { $t = "$Work\Zoë & Ömer Папка 文件 🦌"; [void](New-Item -ItemType Directory $t); Assert-Installs -Temp $t }
 foreach ($n in 150, 200, 240) {
-    Case 'Temp folder' "Very long path ($n characters, the file's path $($n + 74))" {
+    Case 'Temp folder' "Very long path ($n characters, the file's path $($n + 75))" {
         $t = $Work; while ($t.Length -lt $n - 41) { $t += '\' + ('a' * 39) }; $t += '\' + ('b' * ($n - $t.Length - 1))
         [void][IO.Directory]::CreateDirectory("\\?\$t")
         Assert-Installs -Temp $t
@@ -76,7 +76,7 @@ foreach ($n in 150, 200, 240) {
 # --- virus scanner and "downloaded" mark
 Case 'Antivirus' 'Microsoft Defender with current definitions scans the program' {
     try { Update-MpSignature -ErrorAction Stop } catch { $why = $_.Exception.Message }
-    $s = Get-MpComputerStatus
+    try { $s = Get-MpComputerStatus -ErrorAction Stop } catch { return "not tested: Defender does not run here ($($_.Exception.Message.Trim()))" }
     $tool = (Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe", "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -ErrorAction Ignore | Select-Object -First 1).FullName
     if (-not $tool) { return 'not tested: no Defender here' }
     $answer = & $tool -Scan -ScanType 3 -File $RealExe -DisableRemediation | Out-String
@@ -85,9 +85,9 @@ Case 'Antivirus' 'Microsoft Defender with current definitions scans the program'
 }
 Case 'Antivirus' 'Whole run with Defender watching (real-time protection on)' {
     Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction Ignore
-    Get-MpPreference | ForEach-Object ExclusionPath | Where-Object { $_ } | ForEach-Object { Remove-MpPreference -ExclusionPath $_ }
+    Get-MpPreference -ErrorAction Ignore | ForEach-Object ExclusionPath | Where-Object { $_ } | ForEach-Object { Remove-MpPreference -ExclusionPath $_ }
     Start-Sleep -Seconds 5
-    if (-not (Get-MpComputerStatus).RealTimeProtectionEnabled) { return 'not tested: real-time protection cannot be switched on here' }
+    if (-not (Get-MpComputerStatus -ErrorAction Ignore).RealTimeProtectionEnabled) { return 'not tested: real-time protection cannot be switched on here' }
     Assert-Installs
 }
 Case 'Windows warning' 'What Windows shows for the unsigned test build, marked as downloaded' {

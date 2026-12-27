@@ -3,7 +3,7 @@
 //   https 127.0.0.1:443   the fixed address, the release's address and the file's address, as GitHub answers them
 //   http  127.0.0.1:8081  POST /plan (what the next requests get), GET /log (what was asked)
 //   http  127.0.0.1:8082  /ca.crl, the test authority's list of revoked certificates
-//   http  127.0.0.1:8888  a proxy; 8889: one that wants a name and a password
+//   http  127.0.0.1:8888  a proxy, to this server or (plan.real) to the real address at plan.rate; 8889: one that wants a name and a password
 import { createReadStream, readFileSync, statSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
@@ -15,7 +15,7 @@ import tls from 'node:tls';
 const folder = process.argv[2];
 // file: what is served; version: in the address; delay: before each answer (ms); rate: bytes per second;
 // faults: one per request for the bytes, then none: { status } | { cut: bytes } | { stall: bytes, ms } | { location }; always: the same for every request; untrusted: a certificate nobody trusts
-const calm = { file: '', version: '9.9.9', delay: 0, rate: 0, faults: [], always: null, untrusted: false, crl: true };
+const calm = { file: '', version: '9.9.9', delay: 0, rate: 0, faults: [], always: null, untrusted: false, crl: true, real: false };
 let plan = { ...calm };
 let log = [];
 
@@ -75,8 +75,15 @@ for (const [port, closed] of [[8888, false], [8889, true]]) {
     socket.on('error', () => {});
     log.push({ proxy: port, connect: request.url });
     if (closed) return socket.end('HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="test"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n');
-    const target = net.connect(443, '127.0.0.1', () => { socket.write('HTTP/1.1 200 OK\r\n\r\n'); target.pipe(socket).pipe(target); });
+    const { real, rate } = plan;
+    const target = net.connect(443, real ? request.url.split(':')[0] : '127.0.0.1', () => { socket.write('HTTP/1.1 200 OK\r\n\r\n'); socket.pipe(target); });
+    target.on('data', (piece) => {
+      socket.write(piece);
+      if (rate) { target.pause(); setTimeout(() => target.resume(), piece.length * 1000 / rate); }
+    });
+    target.on('end', () => socket.end());
     target.on('error', () => socket.destroy());
+    socket.on('close', () => target.destroy());
   });
   proxy.listen(port, '127.0.0.1');
 }

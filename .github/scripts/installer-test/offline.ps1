@@ -1,5 +1,5 @@
 # Without a network. Last: a mistake here cuts the runner off, so Windows switches the network on again by itself after five minutes.
-Use-Real
+$Base = 'real'; Use-Real
 $adapters = @(Get-NetAdapter | Where-Object Status -EQ Up | ForEach-Object Name)
 $again = New-ScheduledTaskAction -Execute powershell.exe -Argument '-NoProfile -Command "Get-NetAdapter | Enable-NetAdapter -Confirm:$false"'
 Register-ScheduledTask installertest -Action $again -Trigger (New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5)) -User SYSTEM -RunLevel Highest | Out-Null
@@ -16,22 +16,24 @@ try {
         Set-Network $true; Push-Button $w '^Try again$'
         $text = Wait-Text $w 'of \d\d+ MB' 40; Push-Button $w '^Cancel$'; $code = Wait-End $p 20; Assert-Clean; "window: `"$text`", then cancelled (exit code $code)"
     }
-    Case 'Connection' 'Network switched off in the middle of a real download, on again 5 s later' {
-        $p = Start-Installer -Exe $RealExe; $w = Get-Window $p.Id
-        try { [void](Wait-Text $w '\b[1-9]\d* of \d\d+ MB' 40) } catch { return 'not tested: the download was over before the network could be switched off' }
-        $adapters | ForEach-Object { Disable-NetAdapter $_ -Confirm:$false }
-        try { $before = Get-Text $w } catch { Set-Network $true; return 'not tested: the download was over before the network was off' }
-        if ($before -notmatch 'of \d\d+ MB') { Set-Network $true; $p.Kill(); return "not tested: the download was over before the network was off ($before)" }
-        Start-Sleep 5; Set-Network $true
-        $seen = $before
-        for ($i = 0; $i -lt 600 -and -not $p.HasExited; $i++) {
-            try { $t = Get-Text $w } catch { break }
-            if ($t -match 'The download stopped') { $seen += " > $t"; Push-Button $w '^Continue$'; Start-Sleep 1 }
-            if ($t -match 'Checking|Starting') { break }
-            Start-Sleep -Milliseconds 100
-        }
-        Assert ($t -match 'Checking|Starting' -or (Get-Process HunterResurgence-win-Setup -ErrorAction Ignore)) "stuck at: $t"
-        Get-Process HunterResurgence-win-Setup -ErrorAction Ignore | Stop-Process -Force
-        "at the cut: $seen; afterwards it finished and the file passed the check"
+    Case 'Connection' 'Network card off in the middle of a real download from GitHub, on again 5 s later' {
+        # GitHub is too fast for a runner: a proxy on this PC slows it to 3 MB/s
+        Set-Plan @{ real = $true; rate = 3000000 }
+        $internet = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'
+        Set-ItemProperty $internet ProxyServer '127.0.0.1:8888'; Set-ItemProperty $internet ProxyEnable 1
+        try {
+            $p = Start-Installer -Exe $RealExe; $w = Get-Window $p.Id
+            $seen = @(Wait-Text $w 'Downloading.*\b[5-9] of \d\d+ MB' 60)
+            $adapters | ForEach-Object { Disable-NetAdapter $_ -Confirm:$false }
+            Start-Sleep 5; $seen += Get-Text $w; Set-Network $true
+            for ($i = 0; $i -lt 1200 -and -not (Get-Process HunterResurgence-win-Setup -ErrorAction Ignore); $i++) {
+                try { $t = Get-Text $w } catch { continue }
+                if ($t -match 'The download stopped') { $seen += $t; Push-Button $w '^Continue$'; Start-Sleep 1 }
+                if ($t -match "can't be reached|failed the check") { throw "ended with: $t" }
+                Start-Sleep -Milliseconds 100
+            }
+            Assert (Get-Process HunterResurgence-win-Setup -ErrorAction Ignore) "stuck at: $t"
+            "seen: $($seen -join ' > '); then the rest came, the file passed the check and the Setup started"
+        } finally { Set-ItemProperty $internet ProxyEnable 0; Get-Process HunterResurgence-win-Setup -ErrorAction Ignore | Stop-Process -Force; Set-Network $true }
     }
 } finally { Get-NetAdapter | Enable-NetAdapter -Confirm:$false; Unregister-ScheduledTask installertest -Confirm:$false }

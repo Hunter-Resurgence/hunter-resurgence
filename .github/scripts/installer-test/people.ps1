@@ -1,5 +1,5 @@
 # Other Windows users, cancelling and closing at every stage, two at once, a PC switched off in the middle.
-Use-Fake
+$Base = 'fake'; Use-Fake
 Set-Plan @{ file = "$Work\good.exe" }
 $Password = 'Aa1!' + [guid]::NewGuid().ToString('N').Substring(0, 12)
 function New-Player([string]$Name) {
@@ -51,15 +51,12 @@ Case 'Cancel' 'While it waits between two attempts' {
     Assert ($code -eq 1) "exit code $code"; Assert-Clean; 'ended, nothing left'
 }
 Case 'Cancel' 'While it checks the file' {
-    # 1.5 GB, so that the check takes long enough to be hit
-    $f = [IO.File]::Create("$Work\big.exe"); $f.SetLength(1500MB); $f.Close()
     Set-Plan @{ file = "$Work\big.exe" }
     $p = Start-Installer; $w = Get-Window $p.Id
     try { [void](Wait-Text $w 'Checking the download' 180) } catch { return "not tested: the check was too fast to be hit ($($_.Exception.Message))" }
     [void][Native]::PostMessage($w, 0x10, 0, 0); $code = Wait-End $p 60
     Assert ($code -eq 1 -and -not (Get-Ran)) "exit code $code"; Assert-Clean; 'ended, nothing left'
 }
-Remove-Item "$Work\big.exe" -ErrorAction Ignore
 Case 'Cancel' 'On an error page, with the X' {
     Set-Plan @{ file = "$Work\good.exe"; always = @{ status = 404 } }
     $p = Start-Installer; $w = Get-Window $p.Id; [void](Wait-Text $w "can't be reached")

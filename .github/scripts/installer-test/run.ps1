@@ -41,11 +41,12 @@ if ($Part -eq 'prepare') {
         $ca
     }
     $ours = New-Authority 'ci ours'; $other = New-Authority 'ci other'
-    $list = '2.5.29.31={text}URL=http://127.0.0.1:8082/ca.crl'
-    function New-Signer([string]$name, $authority, [string[]]$extension, $until = (Get-Date).AddYears(1)) { New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=$name" -Signer $authority -TextExtension $extension -NotAfter $until -CertStoreLocation Cert:\CurrentUser\My }
-    $listed = New-Signer 'ci publisher' $ours $list
-    $revoked = New-Signer 'ci publisher' $ours $list
-    $short = New-Signer 'ci publisher' $ours @() (Get-Date).AddMinutes(2)
+    # where the list is; Windows takes this extension only in its encoded form
+    $list = '2.5.29.31={hex}' + [Convert]::ToHexString([Security.Cryptography.X509Certificates.CertificateRevocationListBuilder]::BuildCrlDistributionPointExtension([string[]]'http://127.0.0.1:8082/ca.crl', $false).RawData)
+    function New-Signer([string]$name, $authority, [hashtable]$more = @{}) { New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=$name" -Signer $authority -CertStoreLocation Cert:\CurrentUser\My @more }
+    $listed = New-Signer 'ci publisher' $ours @{ TextExtension = $list }
+    $revoked = New-Signer 'ci publisher' $ours @{ TextExtension = $list }
+    $short = New-Signer 'ci publisher' $ours @{ NotAfter = (Get-Date).AddMinutes(2) }
     $signers = @{ good = (New-Signer 'ci publisher' $ours); renewed = (New-Signer 'ci publisher' $ours); 'other-name' = (New-Signer 'somebody else' $ours); 'other-authority' = (New-Signer 'ci publisher' $other); listed = $listed; revoked = $revoked; expired = $short }
     $signers['self-made'] = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=ci publisher, O=ci ours' -CertStoreLocation Cert:\CurrentUser\My
     $crl = [Security.Cryptography.X509Certificates.CertificateRevocationListBuilder]::new()
@@ -70,6 +71,12 @@ if ($Part -eq 'prepare') {
     $bytes = [IO.File]::ReadAllBytes("$Work\good.exe")
     [IO.File]::WriteAllBytes("$Work\short.exe", $bytes[0..($bytes.Length - 100001)])
     $bytes[2MB] = $bytes[2MB] -bxor 1; [IO.File]::WriteAllBytes("$Work\changed.exe", $bytes)
+    # large ones: a signed one whose check takes long enough to be interrupted, and one whose download never ends within a test
+    Copy-Item "$Work\unsigned.exe" "$Work\big.exe"
+    $f = [IO.File]::OpenWrite("$Work\big.exe"); $f.SetLength(800MB); $f.Close()
+    $env:SIGN_PARAMS = "/sha1 $($signers.good.Thumbprint) /fd sha256"
+    & "$Repo\.github\scripts\sign-file.ps1" "$Work\big.exe" | Out-Null
+    [IO.File]::WriteAllBytes("$Work\medium.exe", [byte[]]::new(60MB))
     '<html><body>Sign in to this Wi-Fi</body></html>' | Set-Content "$Work\page.exe"
 
     Start-Process node -ArgumentList "`"$PSScriptRoot\server.mjs`"", "$Work\web" -RedirectStandardOutput "$Work\server.log" -RedirectStandardError "$Work\server-errors.log" -WindowStyle Hidden

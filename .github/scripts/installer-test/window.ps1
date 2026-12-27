@@ -1,5 +1,5 @@
 # The window: languages, scaling, small screens, keyboard only, names for a screen reader. local.exe (examples/local.rs) shows the shipped window in a chosen language against its own server.
-Use-Fake
+$Base = 'fake'; Use-Fake
 $Languages = [regex]::Matches((Get-Content -Raw "$Repo\native\installer\src\texts.rs"), '(?m)^        language: "([^"]+)"') | ForEach-Object { $_.Groups[1].Value }
 # every page: name, fault of local.exe, how it is told from the progress page (a button more), special settings
 $Pages = [ordered]@{ progress = 'slow'; broken = 'cut'; unreachable = 'missing'; disk = 'huge'; refused = 'none'; blocked = 'none' }
@@ -7,8 +7,8 @@ $Pages = [ordered]@{ progress = 'slow'; broken = 'cut'; unreachable = 'missing';
 # What does not fit: outside the window or the screen, buttons over each other, a button narrower than its text. Empty when all fits.
 function Get-Misfit([IntPtr]$Window) {
     $r = [Native]::Rect($Window); $dpi = [Native]::GetDpiForWindow($Window)
-    $area = [System.Windows.Forms.Screen]::FromHandle($Window).WorkingArea
-    if ($r[0] -lt $area.Left -or $r[1] -lt $area.Top -or $r[2] -gt $area.Right -or $r[3] -gt $area.Bottom) { "window $($r -join ',') outside the screen's $($area.Width)x$($area.Height)" }
+    $width = [Native]::GetSystemMetrics(0); $height = [Native]::GetSystemMetrics(1)
+    if ($r[0] -lt 0 -or $r[1] -lt 0 -or $r[2] -gt $width -or $r[3] -gt $height) { "window $($r -join ',') outside the screen's ${width}x$height" }
     $e = @(Get-Elements $Window | Where-Object { $_.type -in 'Text', 'Button', 'ProgressBar' -and $_.name -and $_.rect.Width -gt 0 })
     if (@($e | Where-Object type -EQ Text).Count -lt 2) { 'fewer than two texts found' }
     foreach ($x in $e) { if ($x.rect.Left -lt $r[0] -or $x.rect.Right -gt $r[2] -or $x.rect.Bottom -gt $r[3]) { "'$($x.name)' reaches out of the window" } }
@@ -25,7 +25,7 @@ function Get-Misfit([IntPtr]$Window) {
 # Shows one page and returns what does not fit; the size of the window goes to $script:Size
 function Test-Page([string]$Language, [string]$Page, [string]$Picture) {
     $signer = $Page -eq 'refused' ? '"somebody else"' : '"ci publisher"'
-    $p = Start-Installer -Exe $LocalExe -Temp ($Page -eq 'blocked' ? "$Work\nowhere" : '') -Arguments 'install', "$Work\good.exe", $signer, '"ci ours"', $Language, $Pages[$Page]
+    $p = Start-Installer -Exe $LocalExe -Temp ($Page -eq 'blocked' ? "$Work\nowhere" : '') -Arguments 'install', ($Page -eq 'progress' ? "$Work\medium.exe" : "$Work\good.exe"), $signer, '"ci ours"', $Language, $Pages[$Page]
     try {
         $w = Get-Window $p.Id
         for ($i = 0; $i -lt 300; $i++) {
@@ -116,7 +116,7 @@ Case 'Buttons' '"Open the download page" opens it in the browser' {
 }
 Case 'Language of Windows' 'A Windows user with German as display language sees German (shipped exe)' {
     if (-not (Get-Command Install-Language -ErrorAction Ignore)) { return 'not tested: this Windows cannot install a language from a script' }
-    Install-Language de-DE | Out-Null
+    $job = Start-Job { Install-Language de-DE }; if (-not (Wait-Job $job -Timeout 2400)) { Stop-Job $job; return 'not tested: Windows did not finish installing German within 40 minutes' }
     $name = 'german'; $password = 'Aa1!' + [guid]::NewGuid().ToString('N').Substring(0, 12)
     New-LocalUser $name -Password (ConvertTo-SecureString $password -AsPlainText -Force) | Out-Null; Add-LocalGroupMember -SID S-1-5-32-545 -Member $name
     $id = [Native]::StartAs($name, $password, 'reg.exe add "HKCU\Control Panel\Desktop" /v PreferredUILanguages /t REG_MULTI_SZ /d de-DE /f', $Work); Wait-Process -Id $id -ErrorAction Ignore

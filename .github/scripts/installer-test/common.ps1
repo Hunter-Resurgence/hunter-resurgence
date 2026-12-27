@@ -22,7 +22,7 @@ function Case([string]$Group, [string]$What, [scriptblock]$Do) {
         if ($proof -match '^not tested: ') { $result = 'not tested'; $proof = $proof -replace '^not tested: ' }
     } catch {
         $result = 'FAILED'; $proof = "$($_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber))"
-        try { Save-Screen "failed-$($Rows.Count)" } catch { }
+        try { Save-Screen "failed-$Part-$($Rows.Count)" } catch { }
     }
     # the names on the real certificate do not belong into a public log
     foreach ($n in $Private) { if ($n) { $proof = $proof.Replace($n, '***') } }
@@ -32,7 +32,10 @@ function Case([string]$Group, [string]$What, [scriptblock]$Do) {
 }
 function Assert($Ok, [string]$Why) { if (-not $Ok) { throw $Why } }
 
+# After every case, also a failed one: the address, proxy and processes a case may have changed go back to what its part began with
 function Reset-All {
+    if ($Base -eq 'fake') { Use-Fake } else { Use-Real }
+    Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' ProxyEnable 0
     Remove-Item "$Work\hold" -ErrorAction Ignore
     Get-Process $InstallerName, local, HunterResurgence-win-Setup -ErrorAction Ignore | Stop-Process -Force -ErrorAction Ignore
     $env:TEMP = $env:TMP = $TempBefore
@@ -48,6 +51,15 @@ function Set-Plan([hashtable]$Plan) { [void](Invoke-RestMethod http://127.0.0.1:
 function Get-Asked { @(Invoke-RestMethod http://127.0.0.1:8081/log -NoProxy) }
 
 # --- windows
+# How much of the launcher's window is pure black, in percent (a window that has not drawn anything yet)
+function Get-Black([string]$Name) {
+    $w = Get-Process resurgence-launcher -ErrorAction Ignore | ForEach-Object MainWindowHandle | Where-Object { $_ -ne 0 } | Select-Object -First 1
+    if (-not $w) { return 'no window' }
+    Save-Picture $w $Name
+    $b = [Drawing.Bitmap]::new("$Out\$Name.png"); $black = 0; $all = 0
+    for ($x = 5; $x -lt $b.Width; $x += 9) { for ($y = 5; $y -lt $b.Height; $y += 9) { $c = $b.GetPixel($x, $y); $all++; if ($c.R + $c.G + $c.B -eq 0) { $black++ } } }
+    $b.Dispose(); "$([int](100 * $black / $all)) %"
+}
 function Get-Window([int]$ProcessId, [double]$Seconds = 20) {
     $until = (Get-Date).AddSeconds($Seconds)
     do {

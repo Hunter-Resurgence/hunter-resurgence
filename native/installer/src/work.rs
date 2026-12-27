@@ -20,7 +20,7 @@ const FOLDER: &str = "HunterResurgence-Installer-";
 pub enum Status {
     Connecting,
     Downloading(Progress),
-    Checking,
+    Checking(Progress),
     Starting,
     /// The Setup has its own window now.
     Started,
@@ -73,7 +73,7 @@ impl Work {
             self.set(Status::Downloading(progress.clone()));
         })?;
 
-        self.set(Status::Checking);
+        self.set(Status::Checking(download.progress().clone()));
         // open until the Setup has ended: from the check on nobody can change or replace the file
         let file = download.lock().inspect_err(|_| download.reset())?;
         if let Err(why) = signature::check(&file, &download.path(), self.config.publisher.as_ref())

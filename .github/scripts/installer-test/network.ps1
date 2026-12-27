@@ -1,6 +1,6 @@
 # Connection lost, server errors, proxies and slow lines, against the fake GitHub.
 $Good = "$Work\good.exe"
-Use-Fake
+$Base = 'fake'; Use-Fake
 
 Case 'Connection' 'Undisturbed download' { Set-Plan @{ file = $Good }; Assert-Installs }
 Case 'Connection' 'Lost in the middle, back at once: the download continues' {

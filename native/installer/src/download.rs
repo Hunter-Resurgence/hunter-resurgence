@@ -140,6 +140,10 @@ impl Download {
         self.folder.join(FILE)
     }
 
+    pub fn progress(&self) -> &Progress {
+        &self.progress
+    }
+
     /// Downloads what is still missing. After `Broken` the next call continues.
     pub fn run(&mut self, setup: &Url, gate: &Gate, report: &dyn Fn(&Progress)) -> Result<(), End> {
         let mut failed = 0;

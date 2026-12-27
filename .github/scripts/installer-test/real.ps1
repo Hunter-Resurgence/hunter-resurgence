@@ -2,7 +2,7 @@
 $Root = "$env:LOCALAPPDATA\HunterResurgence"
 $Latest = $State.latest -replace '^v'; $Previous = $State.previous -replace '^v'
 $UninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\HunterResurgence'
-Use-Real
+$Base = 'real'; Use-Real
 
 function Get-Version([string]$At = $Root) { if (Test-Path "$At\current\sq.version") { ([xml](Get-Content -Raw "$At\current\sq.version")).package.metadata.version } }
 function Stop-Launcher { Get-Process resurgence-launcher -ErrorAction Ignore | Stop-Process -Force; Start-Sleep 2 }
@@ -39,10 +39,15 @@ function Invoke-Real([string]$Press = 'none', [int]$Seconds = 240, [string]$Pict
 function Assert-Launcher { for ($i = 0; -not (Get-Process resurgence-launcher -ErrorAction Ignore) -and $i -lt 60; $i++) { Start-Sleep -Milliseconds 500 }; Assert (Get-Process resurgence-launcher -ErrorAction Ignore) 'the launcher does not run'; 'the launcher started by itself' }
 
 [void](Remove-Launcher)
+Case 'For comparison' 'The normal Setup alone on the same PC: the launcher''s window afterwards' {
+    $p = Start-Process "$Work\latest\HunterResurgence-win-Setup.exe" -PassThru; Assert ($p.WaitForExit(240000)) 'still running after 240 s'
+    Assert-Launcher; Start-Sleep 12; $a = Get-Black 'normal-launcher-12s'; Start-Sleep 33; $b = Get-Black 'normal-launcher-45s'
+    [void](Remove-Launcher); "installed $Latest; black part of its window: $a after 12 s, $b after 45 s"
+}
 Case 'Real install' 'Fresh PC, published Setup from the real GitHub' {
     Invoke-Real -Picture 'real-fresh'
     Assert ((Get-Version) -eq $Latest) "installed $(Get-Version), the newest is $Latest"; "installed $(Get-Version), the newest release"
-    Assert-Launcher; Start-Sleep 12; Save-Screen 'real-launcher'
+    Assert-Launcher; Start-Sleep 12; $a = Get-Black 'small-launcher-12s'; Start-Sleep 33; $b = Get-Black 'small-launcher-45s'; "black part of the launcher's window: $a after 12 s, $b after 45 s"
 }
 Case 'After the install' 'Shortcuts' { $s = Get-Shortcuts; Assert $s 'none'; $s | ForEach-Object { $_ -replace [regex]::Escape($env:USERPROFILE), '~' } }
 Case 'After the install' 'Entry in Installed apps' { $u = Get-ItemProperty $UninstallKey; Assert ($u.DisplayVersion -eq $Latest -and $u.UninstallString) "entry: $u"; "$($u.DisplayName) $($u.DisplayVersion), $($u.EstimatedSize / 1024 -as [int]) MB" }
@@ -53,7 +58,7 @@ Case 'After the install' 'Invite link hunter-resurgence:// starts the launcher' 
 }
 Case 'Over an install' 'Same version, launcher running' {
     Assert (Get-Process resurgence-launcher -ErrorAction Ignore) 'no launcher runs'
-    Invoke-Real -Press 'Repair|Overwrite|Yes|Update|Continue|OK' -Picture 'real-same'
+    Invoke-Real -Press 'Repair|Update' -Picture 'real-same'
     Assert ((Get-Version) -eq $Latest) "installed $(Get-Version)"; "installed $(Get-Version)"; Assert-Launcher
 }
 Case 'Over an install' 'Same version, the question answered with no' {
@@ -65,13 +70,13 @@ Case 'Over an install' 'Older version, launcher closed' {
     [void](Remove-Launcher)
     Start-Process "$Work\previous\HunterResurgence-win-Setup.exe" -ArgumentList '--silent' -Wait; Stop-Launcher
     Assert ((Get-Version) -eq $Previous) "before: $(Get-Version)"
-    "before: $(Get-Version)"; Invoke-Real -Press 'Repair|Overwrite|Yes|Update|Continue|OK' -Picture 'real-older'
+    "before: $(Get-Version)"; Invoke-Real -Press 'Repair|Update' -Picture 'real-older'
     Assert ((Get-Version) -eq $Latest) "installed $(Get-Version)"; "after: $(Get-Version)"
 }
 Case 'Over an install' 'Another program of the same player runs on (stands in for the running game)' {
     # the game is not on a runner: what is tested is that neither program ends or touches a program outside the launcher's folder
     Copy-Item "$env:SystemRoot\System32\PING.EXE" "$Work\game.exe"; $game = Start-Process "$Work\game.exe" -ArgumentList '-t', '127.0.0.1' -PassThru -WindowStyle Hidden
-    Invoke-Real -Press 'Repair|Overwrite|Yes|Update|Continue|OK'
+    Invoke-Real -Press 'Repair|Update'
     $alive = -not $game.HasExited; Stop-Process $game -ErrorAction Ignore
     Assert $alive 'it was ended'; 'it kept running; the real game was not running (none on this PC)'
 }
@@ -79,10 +84,10 @@ Case 'Self-update' 'Installed by the small installer, then a newer release: the 
     [void](Remove-Launcher)
     # the fake GitHub offers the previous published release as the newest one
     Use-Fake; Set-Plan @{ file = "$Work\previous\HunterResurgence-win-Setup.exe"; version = $Previous }
-    Invoke-Real | Out-Null; Assert ((Get-Version) -eq $Previous) "installed $(Get-Version)"
+    try { Invoke-Real | Out-Null } finally { Use-Real }
+    Assert ((Get-Version) -eq $Previous) "installed $(Get-Version)"
     "the small installer installed $(Get-Version)"
-    Stop-Launcher; Use-Real; Start-Process "$Root\current\resurgence-launcher.exe"
-    $log = "$Root\current\launcher.log", "$env:APPDATA\HunterResurgence\launcher.log", "$env:LOCALAPPDATA\HunterResurgence\launcher.log", "$env:APPDATA\Resurgence\launcher.log", "$env:LOCALAPPDATA\Resurgence\launcher.log"
+    Stop-Launcher; Start-Process "$Root\current\resurgence-launcher.exe"
     for ($i = 0; $i -lt 120; $i++) { $line = Select-String "downloaded $([regex]::Escape($Latest))" (Get-ChildItem $env:APPDATA, $env:LOCALAPPDATA -Recurse -Filter launcher.log -ErrorAction Ignore | ForEach-Object FullName) -ErrorAction Ignore | Select-Object -Last 1; if ($line) { break }; Start-Sleep 1 }
     Assert $line 'the launcher never wrote that it downloaded the update'
     Save-Screen 'real-self-update'

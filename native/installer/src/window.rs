@@ -142,8 +142,9 @@ impl Window {
                 send(hwnd, TDM_SET_PROGRESS_BAR_POS, position as usize, 0);
                 self.set_details(hwnd, &amount(t, &progress));
             }
-            Status::Checking => {
+            Status::Checking(progress) => {
                 self.set_heading(hwnd, t.checking);
+                self.set_details(hwnd, &amount(t, &progress));
                 self.set_marquee(hwnd, true);
             }
             Status::Starting => {

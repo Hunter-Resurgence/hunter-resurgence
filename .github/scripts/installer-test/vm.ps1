@@ -12,6 +12,7 @@ $c = (Get-AuthenticodeSignature $Setup).SignerCertificate
 $Private = foreach ($n in @(@($c.SubjectName, '2.5.4.3'), @($c.IssuerName, '2.5.4.10'))) { ($n[0].EnumerateRelativeDistinguishedNames() | Where-Object { $_.GetSingleElementType().Value -eq $n[1] } | Select-Object -First 1).GetSingleElementValue() }
 . "$PSScriptRoot\common.ps1"
 $Root = "$env:LOCALAPPDATA\HunterResurgence"
+$Base = 'real'
 
 try {
     if ($Part -eq 'first') {

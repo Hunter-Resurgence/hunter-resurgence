@@ -19,7 +19,7 @@ jobs:
       matrix:
         os: [windows-2022, windows-2025]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    timeout-minutes: 150
     env:
       TEST_WHERE: runner ${{ matrix.os }}
     defaults:
@@ -30,19 +30,20 @@ jobs:
         with:
           persist-credentials: false
       - name: Build, certificates, fake GitHub
+        id: prepare
         env:
           GH_TOKEN: ${{ github.token }}
         run: .github\scripts\installer-test\run.ps1 prepare
       - run: .github\scripts\installer-test\run.ps1 network
-      - if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         run: .github\scripts\installer-test\run.ps1 files
-      - if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         run: .github\scripts\installer-test\run.ps1 people
-      - if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         run: .github\scripts\installer-test\run.ps1 window
-      - if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         run: .github\scripts\installer-test\run.ps1 real
-      - if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         run: .github\scripts\installer-test\run.ps1 offline
       - name: Table
         if: ${{ !cancelled() }}
