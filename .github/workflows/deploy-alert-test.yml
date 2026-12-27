@@ -1,0 +1,26 @@
+name: deploy-alert-test
+# One message to the staff channel, marked as a test, through the same step as the alert of a real deploy (docs/deploy.md, "The roll-out's alert"), with made-up numbers. It reaches no server: of the
+# `deploy` environment only the webhook is read. The run fails when the message was not sent. Run it by hand from main (the environment accepts no other branch).
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    environment: deploy
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: deploy
+          persist-credentials: false
+      - name: Send a test alert
+        env:
+          DEPLOY_ALERT_WEBHOOK: ${{ secrets.DEPLOY_ALERT_WEBHOOK }}
+          DEPLOY_ALERT_TEST: "1"
+          TAG: server-0.0.0
+          SHA: "0000000" # no commit: the message's rollback command refuses on every host
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          printf '%s\n' '### Roll-out record of 0000000: healthy' '| Gap: last answered request to the new server'"'"'s first | 40 s |' '| Hunts running before / cut | 40 / 12 |' '| `/stats/online` back under 1 s | 300 s after the last answered request |' "| 5xx answers in the new server's first 5 minutes | 99 |" > record.md
+          sh deploy/rollout.sh alert record.md
