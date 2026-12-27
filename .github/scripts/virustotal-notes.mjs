@@ -13,6 +13,9 @@ const API = 'https://www.virustotal.com/api/v3';
 const SMALL = 32 * 1024 * 1024; // POST /files takes up to 32 MB; larger files go to the address of /files/upload_url
 const MARKER = '## VirusTotal';
 
+// the launcher's releases and the small installer's; the tag goes into an API address and the output
+export const isReleaseTag = (tag) => /^(v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?|installer-\d+\.\d+\.\d+)$/.test(tag);
+
 // "3/68 (Avast, AVG: FileRepMalware; Trapmine: ML)": detections / engines that gave a verdict, the flagging engines grouped by their result name
 export function summarize(analysis) {
   const { stats = {}, results = {} } = analysis.data.attributes;
@@ -107,8 +110,8 @@ async function main() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  if (!/^v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/.test(process.env.TAG ?? '')) {
-    console.log('::error::TAG is not vMAJOR.MINOR.PATCH[-suffix]');
+  if (!isReleaseTag(process.env.TAG ?? '')) {
+    console.log('::error::TAG is not vMAJOR.MINOR.PATCH[-suffix] or installer-MAJOR.MINOR.PATCH');
     process.exit(1);
   }
   // the release is published and complete: a failed scan is a notice, never a failed release

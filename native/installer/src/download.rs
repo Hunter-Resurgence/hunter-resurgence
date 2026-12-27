@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::time::Duration;
 use windows_sys::Win32::Foundation::{
-    ERROR_DISK_FULL, ERROR_DISK_QUOTA_EXCEEDED, ERROR_HANDLE_DISK_FULL,
+    ERROR_DISK_FULL, ERROR_DISK_QUOTA_EXCEEDED, ERROR_HANDLE_DISK_FULL, ERROR_SHARING_VIOLATION,
 };
 use windows_sys::Win32::Networking::WinHttp::{
     ERROR_WINHTTP_CONNECTION_ERROR, ERROR_WINHTTP_INVALID_SERVER_RESPONSE,
@@ -204,9 +204,8 @@ impl Download {
                 301 | 302 | 303 | 307 | 308 => {
                     let next = response
                         .header("Location")
-                        .and_then(|l| url.join(&l))
                         // the host is GitHub's choice and has changed before, so it is not pinned; https is
-                        .filter(|next| next.secure || !setup.secure)
+                        .and_then(|l| url.join(&l))
                         .ok_or(Failure::Unreachable(ERROR_WINHTTP_INVALID_SERVER_RESPONSE))?;
                     version = version_of(&next.path).or(version);
                     url = next;
@@ -253,13 +252,14 @@ impl Download {
             received: 0,
             total,
         };
-        self.etag = etag;
+        // it goes back to the server in `If-Range`, which knows only the quoted form (not `W/"..."`)
+        self.etag = etag.filter(|e| e.starts_with('"') && e.bytes().all(|b| b.is_ascii_graphic()));
         let blocked = |e| disk_failure(&e, total);
-        fs::create_dir_all(&self.folder).map_err(blocked)?;
+        // both new: a folder or a link that somebody else put there is not used
+        fs::create_dir(&self.folder).map_err(blocked)?;
         let file = OpenOptions::new()
             .write(true)
-            .create(true)
-            .truncate(true)
+            .create_new(true)
             // deletable, so that a cancelled download can be removed while a read still waits for the network
             .share_mode(FILE_SHARE_READ | FILE_SHARE_DELETE)
             .open(self.path())
@@ -282,14 +282,15 @@ impl Download {
         let mut buffer = vec![0u8; 32 * 1024];
         report(&self.progress);
         while self.progress.received < total {
-            let read = response.read(&mut buffer).map_err(Stop::Again)?;
+            // never past the total, however much the server sends
+            let left = (total - self.progress.received).min(buffer.len() as u64) as usize;
+            let read = response.read(&mut buffer[..left]).map_err(Stop::Again)?;
             if gate.cancelled() {
                 return Err(End::Cancelled.into());
             }
             if read == 0 {
                 return Err(Stop::Again(ERROR_WINHTTP_CONNECTION_ERROR));
             }
-            // more than announced: WinHTTP ends the body at Content-Length, so this cannot pass the total
             file.write_all(&buffer[..read])
                 .map_err(|e| disk_failure(&e, total))?;
             self.progress.received += read as u64;
@@ -302,11 +303,21 @@ impl Download {
     /// Opens the finished file so that nobody can write, rename or delete it until the handle is closed. What is checked through this handle is what starts.
     pub fn lock(&mut self) -> Result<File, Failure> {
         self.file = None;
-        OpenOptions::new()
-            .read(true)
-            .share_mode(FILE_SHARE_READ)
-            .open(self.path())
-            .map_err(|e| disk_failure(&e, self.progress.total))
+        let mut tries = 20;
+        loop {
+            let file = OpenOptions::new()
+                .read(true)
+                .share_mode(FILE_SHARE_READ)
+                .open(self.path());
+            match file {
+                // a virus scanner often looks at a new file first: no reason to download it again
+                Err(e) if tries > 0 && e.raw_os_error() == Some(ERROR_SHARING_VIOLATION as i32) => {
+                    tries -= 1;
+                    std::thread::sleep(Duration::from_millis(250));
+                }
+                file => return file.map_err(|e| disk_failure(&e, self.progress.total)),
+            }
+        }
     }
 
     /// Forgets and deletes what was downloaded.

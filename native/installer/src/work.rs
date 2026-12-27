@@ -4,6 +4,7 @@ use crate::Config;
 use crate::download::{Download, End, Failure, Gate, Phase, Progress, disk_failure, remove};
 use crate::http::Url;
 use crate::signature;
+use std::hash::{BuildHasher, Hasher, RandomState};
 use std::os::windows::io::AsRawHandle;
 use std::path::PathBuf;
 use std::process::Command;
@@ -32,8 +33,9 @@ pub struct Work {
 
 impl Work {
     pub fn new(config: Config) -> Work {
-        // a folder of this process: two installers opened at once do not share a file
-        let name = format!("HunterResurgence-Installer-{}", std::process::id());
+        // A folder of this run, with a name nobody can prepare. A program of the same player can still put a DLL beside the Setup, as beside any download he opens; without administrator rights that gains it nothing.
+        let random = RandomState::new().build_hasher().finish();
+        let name = format!("HunterResurgence-Installer-{random:016x}");
         let folder = std::env::temp_dir().join(name);
         Work {
             config,

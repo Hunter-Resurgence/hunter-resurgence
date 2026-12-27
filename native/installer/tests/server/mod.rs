@@ -18,6 +18,8 @@ pub enum Fault {
     Newer(Release),
     /// An answer to `Range` that starts at the wrong byte.
     WrongPart,
+    /// An answer to `Range` with this many bytes more than the rest.
+    Longer(usize),
 }
 
 #[derive(Clone)]
@@ -113,6 +115,7 @@ impl Server {
         state.ranges.push(range.clone());
         let mut cut = usize::MAX;
         let mut shift = 0;
+        let mut extra = 0;
         match state.faults.pop_front() {
             Some(Fault::Cut(after)) => cut = after,
             Some(Fault::Status(status)) => {
@@ -132,6 +135,7 @@ impl Server {
             }
             Some(Fault::Newer(release)) => state.newest = release,
             Some(Fault::WrongPart) => shift = 1,
+            Some(Fault::Longer(by)) => extra = by,
             None => {}
         }
         let Release { version, file } = state.newest.clone();
@@ -154,9 +158,10 @@ impl Server {
                     file.len() - 1,
                     file.len()
                 );
-                ("206 Partial Content", &file[from..], part)
+                let body = [&file[from..], &vec![0; extra]].concat();
+                ("206 Partial Content", body, part)
             }
-            None => ("200 OK", &file[..], String::new()),
+            None => ("200 OK", file, String::new()),
         };
         write!(
             stream,

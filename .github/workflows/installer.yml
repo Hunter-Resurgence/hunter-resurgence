@@ -13,11 +13,12 @@ jobs:
     runs-on: windows-latest
     environment: signing # the signing secrets; the environment must accept installer-* tags (docs/deploy.md, "The small installer")
     env:
-      GH_TOKEN: ${{ github.token }}
       TAG: ${{ github.ref_name }}
       EXE: native\installer\target\release\HunterResurgence-Installer.exe
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # the build and the signing action have no use for the token
       - name: Version from the tag
         shell: pwsh
         run: |
@@ -64,6 +65,8 @@ jobs:
       # the rule built in above must accept what it will download: the Setup of the latest release
       - name: Check the latest Setup with this build
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           gh release download --pattern HunterResurgence-win-Setup.exe --dir "$env:RUNNER_TEMP\latest"
           if ($LASTEXITCODE -ne 0) { exit 1 }
@@ -77,9 +80,19 @@ jobs:
           subject-path: ${{ env.EXE }}
       - name: Release
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $sha = (Get-FileHash $env:EXE -Algorithm SHA256).Hash.ToLower()
-          @"
+          # checkout may turn an annotated tag into a lightweight one: fetch the real tag object, then use its message if there is one
+          git fetch --force origin "refs/tags/${env:TAG}:refs/tags/${env:TAG}"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $notes = ""
+          if ((git cat-file -t "refs/tags/$env:TAG") -eq "tag") {
+            $msg = (git tag -l --format='%(contents)' $env:TAG) -join "`n"
+            $notes = "## Changes`n`n$($msg.Trim())`n`n"
+          }
+          $notes + @"
           The small installer: it downloads the newest launcher's Setup from this repository's latest release, checks that we signed it and starts it. It installs nothing itself, needs no administrator rights and stays the same file over many launcher versions. The launcher's own releases are the ones named v...
 
           SHA-256 of HunterResurgence-Installer.exe:

@@ -336,6 +336,7 @@ This comparison counts, also where the script says `none recorded, only with the
 
 | Going back to before | Do |
 |---|---|
+| the release with the small installer (#2630) | When `SETUP_RELEASE` names an `installer-` tag: **first** put a launcher release's tag into the repository variable and into `~/web/.env`, or the older page's Download button leads to no file. After an automatic way back, do it then and run `docker compose up -d web` in `~/web` |
 | the release with daily 2107 by clue or spot (#2601) | **When you upload its [mission texts](server.md#mission-texts),** keep the previous `<lang>.mt.json` files and put them back **before** the older server starts (after an automatic way back, put them back and restart the server): it asks for a spot only |
 | server-1.113.0 (the easier Christmas dailies, #2561) | **When you upload its [mission texts](server.md#mission-texts),** keep the previous `<lang>.mt.json` files. Put those back **before** the older server starts, or players in other languages read the new targets while it judges the old ones; after an automatic way back, put them back and restart the server. An account without the event's content that has daily 2128 or 2133 open keeps it until the UTC day ends, and an open spot step asks for a coat its game does not show |
 | server-1.112.0 | **Before:** list the accounts whose deletion is still ordered (command below). The older server deletes none of them; the roll-forward goes on with it. Meanwhile approve no backup of such an account, and neither `admin ban` and `admin unban` nor `admin revoke --delete` it. Broken daily streaks that could be continued are kept, but not offered. `store_items` does not count: the catalogue's prices apply, and withdrawn items are sold |
@@ -1507,7 +1508,7 @@ Once, at least three weeks after the first signed release: check SmartScreen wit
 2. The Windows warning: download each with Edge on a PC that never ran it, and open it.
 3. The install: a clean Windows user or virtual machine, never a real install. The launcher must show the newest version without an update.
 
-**Give it out:** set `SETUP_RELEASE` to its tag, then deploy. The download page then has a second line with the normal Setup. **Go back:** set `SETUP_RELEASE` to a launcher release's tag (or delete it), then deploy.
+**Give it out:** only when the running website already knows it (`server-` tag with #2630), so that an automatic way back leads to a page that does too. Set `SETUP_RELEASE` to its tag, then deploy. The download page then has a second line with the normal Setup. **Go back:** set `SETUP_RELEASE` to a launcher release's tag (or delete it), then deploy.
 
 **The certificate:** it accepts a Setup signed under the same publisher name by the same certificate authority as itself, so a renewed certificate needs no new version. When the name or the authority changes, go back to the normal Setup first, make the launcher release, then publish a new version of the small installer.
 

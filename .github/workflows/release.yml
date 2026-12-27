@@ -13,7 +13,7 @@ jobs:
   release:
     runs-on: windows-latest
     # whoever holds CERTUM_USERNAME and CERTUM_OTP_URI signs as the maintainer: never repository secrets, which pull request branches could read
-    environment: signing # the signing secrets: readable by v* tag runs only (docs/deploy.md, "Code signing")
+    environment: signing # the signing secrets: readable by v* and installer-* tag runs only (docs/deploy.md, "Code signing")
     env:
       RestoreLockedMode: "true" # every restore of this job (build, test, publish.cmd) fails with NU1004 when a packages.lock.json does not match its project
       # what payload hr_core.dll accepts, built into it (native/hr_core/build.rs): the Ed25519 public key (64 hex digits) and the lowest payload build version. Repository variables, not secrets: a public key is public.

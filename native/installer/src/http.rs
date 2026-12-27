@@ -40,14 +40,15 @@ impl Url {
         })
     }
 
-    /// The address a `Location` header names: a whole one, or a path on this host.
+    /// The address a `Location` header names: a whole one, or a path on this host. Never from https to http.
     pub fn join(&self, location: &str) -> Option<Url> {
-        if location.starts_with('/') && !location.starts_with("//") {
+        let next = if location.starts_with('/') && !location.starts_with("//") {
             let scheme = if self.secure { "https" } else { "http" };
             Url::parse(&format!("{scheme}://{}:{}{location}", self.host, self.port))
         } else {
             Url::parse(location)
-        }
+        };
+        next.filter(|next| next.secure || !self.secure)
     }
 }
 
@@ -220,7 +221,15 @@ mod tests {
             url.join("/y?z").unwrap(),
             Url::parse("https://a.example/y?z").unwrap()
         );
-        assert!(!url.join("http://b.example/").unwrap().secure);
+        assert_eq!(url.join("https://b.example/z").unwrap().host, "b.example");
+    }
+
+    #[test]
+    fn a_redirect_never_leaves_https() {
+        let secure = Url::parse("https://a.example/x").unwrap();
+        assert_eq!(secure.join("http://a.example/x"), None);
+        let plain = Url::parse("http://a.example/x").unwrap();
+        assert!(plain.join("https://a.example/x").unwrap().secure);
     }
 
     #[test]

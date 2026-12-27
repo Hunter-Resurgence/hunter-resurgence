@@ -99,6 +99,25 @@ fn starts_over_when_the_server_continues_at_the_wrong_byte() {
 }
 
 #[test]
+fn takes_no_more_bytes_than_the_file_has() {
+    let mut case = Case::new("longer", [Fault::Cut(HALF), Fault::Longer(1000)]);
+    let seen = case.run().unwrap();
+    assert_eq!(case.file(), release("1.2.3", 1).file);
+    assert_eq!(seen.last().unwrap().received, 300_000);
+}
+
+#[test]
+fn a_folder_somebody_else_made_is_not_used() {
+    let mut case = Case::new("planted", []);
+    std::fs::create_dir(&case.folder).unwrap();
+    std::fs::write(case.folder.join("version.dll"), "planted").unwrap();
+    assert!(matches!(
+        case.run().unwrap_err(),
+        End::Failed(Failure::Blocked(_))
+    ));
+}
+
+#[test]
 fn gives_up_after_repeated_breaks_and_keeps_the_part_for_the_next_try() {
     let none = || Fault::Status(503);
     let mut case = Case::new("broken", [Fault::Cut(HALF), none(), none(), none()]);
@@ -141,6 +160,22 @@ fn a_cancelled_download_stops_and_can_be_deleted_while_it_runs() {
         assert!(installer::download::remove(&folder));
     });
     assert_eq!(end, Err(End::Cancelled));
+}
+
+#[test]
+fn waits_for_a_program_that_still_has_the_file_open() {
+    let mut case = Case::new("scanner", []);
+    case.run().unwrap();
+    let scanner = std::fs::OpenOptions::new()
+        .write(true)
+        .open(case.download.path())
+        .unwrap();
+    let scanning = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(600));
+        drop(scanner);
+    });
+    case.download.lock().unwrap();
+    scanning.join().unwrap();
 }
 
 #[test]

@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::ptr::null_mut;
 use windows_sys::Win32::Foundation::{
     CERT_E_REVOCATION_FAILURE, CRYPT_E_NO_REVOCATION_CHECK, CRYPT_E_REVOCATION_OFFLINE, HANDLE,
-    HWND,
+    HWND, TRUST_E_NOSIGNATURE,
 };
 use windows_sys::Win32::Security::Cryptography::{
     CERT_CONTEXT, CERT_NAME_ATTR_TYPE, CERT_NAME_ISSUER_FLAG, CertGetNameStringW,
@@ -95,17 +95,29 @@ fn signer(
         let result = if trusted != 0 {
             Err(trusted)
         } else {
-            let provider = WTHelperProvDataFromStateData(data.hWVTStateData);
-            let signer = WTHelperGetProvSignerFromChain(provider, 0, 0, 0);
-            let certificate = (*(*signer).pasCertChain).pCert;
-            Ok(Publisher {
-                name: name(certificate, 0, szOID_COMMON_NAME),
-                issuer: name(certificate, CERT_NAME_ISSUER_FLAG, szOID_ORGANIZATION_NAME),
-            })
+            certificate(data.hWVTStateData)
+                .map(|certificate| Publisher {
+                    name: name(certificate, 0, szOID_COMMON_NAME),
+                    issuer: name(certificate, CERT_NAME_ISSUER_FLAG, szOID_ORGANIZATION_NAME),
+                })
+                .ok_or(TRUST_E_NOSIGNATURE)
         };
         data.dwStateAction = WTD_STATEACTION_CLOSE;
         WinVerifyTrust(no_window, &mut action, (&raw mut data).cast());
         result
+    }
+}
+
+/// The signer's certificate in WinVerifyTrust's state, valid until that is closed.
+unsafe fn certificate(state: HANDLE) -> Option<*const CERT_CONTEXT> {
+    unsafe {
+        let provider = WTHelperProvDataFromStateData(state);
+        if provider.is_null() {
+            return None;
+        }
+        let signer = WTHelperGetProvSignerFromChain(provider, 0, 0, 0).as_ref()?;
+        let certificate = signer.pasCertChain.as_ref()?.pCert;
+        (!certificate.is_null()).then_some(certificate)
     }
 }
 
