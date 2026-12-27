@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Prodat</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Prodat {0} zpět obchodu za {1} {2}? Předmět bude odebrán z vašeho inventáře. Nelze to vrátit zpět.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Předmět se nepodařilo prodat zpět. Zkuste to znovu.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Cena se změnila. Zkontrolujte novou částku a prodejte znovu.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Jste v honu: nic nelze prodat zpět, dokud ho neopustíte, protože hra drží váš inventář. Opusťte hon a načtěte stránku znovu.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Odhlásit</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Vaše HunterScore</value></data>
@@ -674,15 +675,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>Pro odemčení mise {0} musíte dokončit tyto mise:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Obory</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Odměny</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Neaktivní</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Splněno</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Aktivní</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Naváže na vaši poslední přerušenou sérii.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Naváže na vaši přerušenou sérii.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Vlastníte: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Není co obnovit</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>AKTIVOVAT</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Vaše série je přerušena. Stiskněte AKTIVOVAT a začněte novou, nebo KOUPIT/POUŽÍT Obnovení série a pokračujte v poslední sérii.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Denní mise zůstanou neaktivní, dokud se nerozhodnete sérii aktivovat nebo obnovit.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Vaše série byla přerušena a běží nová. Tu starou můžete obnovit do konce dne {0} (UTC).</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Aktivace dokončena!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Lovu zdar!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Aktivovat všechny</value></data>
@@ -865,6 +864,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Nákup dokončen!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Užijte si svůj nákup: {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Jejda.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Cena se změnila. Zkontrolujte novou cenu a kupte znovu.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Tento předmět se už neprodává.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Zavřít</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Ušetříte</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Moje peněženka</value></data>
@@ -1481,7 +1482,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Každý den dostane každý hráč novou denní misi (dále jen DM) ke splnění. Různí hráči dostávají různé DM.</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Splněním DM se vaše série DM zvýší o 1. {0}Série{1} je řada po sobě splněných DM.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Přeskočení nebo nesplnění DM „přeruší vaši sérii“ a vrátí vás zpět na den jedna.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Pokud sérii přerušíte, denní mise se deaktivují, dokud je neaktivujete a nezačnete tak novou sérii, nebo dokud neobnovíte tu poslední. Přerušenou sérii lze zachránit službou {0}Obnovení série{1} z obchodu a pokračovat od poslední splněné denní mise.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Pokud sérii přerušíte, nová začne sama. Přerušenou můžete ještě 14 dní zachránit službou {0}Obnovení série{1} z obchodu: pokračuje od poslední splněné denní mise a dny nové série se k ní přičtou.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Ochrana série</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>Jednou za 14 dní jeden zmeškaný DM vaši sérii nepřeruší: ten den se počítá jako chráněný, nevyplácí žádnou odměnu a nepočítá se jako splněný a vaše série pokračuje dalším dnem. Dva zmeškané dny po sobě, nebo druhý zmeškaný den do 14 dnů od chráněného, sérii přeruší, jak je popsáno výše. Stránka Denní mise ukazuje, zda je vaše ochrana připravena, a pokud ne, od kterého data.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Úrovně obtížnosti</value></data>
@@ -1534,9 +1535,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Unikátní trofej ({0} těžkých DM)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Unikátní trofej (1 rok)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Jak název napovídá, tato služba vám umožňuje obnovit sérii DM. Pokud jste například měli dlouhou sérii splněných DM a pak jste nějakou zmeškali nebo nesplnili, můžete tuto službu použít k obnovení série a pokračovat od poslední splněné DM.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Výhodou je, že nezáleží na tom, kolik času uplynulo od přerušení série. Obnovit ji můžete vždy, i kdybyste ji přerušili třeba před rokem.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Máte na to 14 dní ode dne, kdy začne nová série (tento den se počítá); potom je přerušená série pryč. Pokud se v té době přeruší i nová série, obnovit můžete tu delší z obou přerušených.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Tuto službu si můžete koupit předem a aktivovat ji, až bude potřeba. Počet karet, které můžete koupit nebo vlastnit, není nijak omezen.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Službu můžete koupit přímo na stránce DM: jakmile sérii přerušíte, vlevo od vaší DM „Den 1“ se objeví tlačítko, které vás vyzve k jejímu nákupu (nebo použití, pokud už alespoň jednu vlastníte).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Službu můžete koupit přímo na stránce DM: tlačítko vlevo od první DM v řadě vás vyzve k jejímu nákupu (nebo použití, pokud už alespoň jednu vlastníte).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Případně ji můžete koupit v {0}obchodě{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Po zakoupení budete moci službu použít přímo na stránce DM:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Jak hrát na Hunter Resurgence</value></data>
@@ -1643,11 +1644,13 @@
   <data name="Restore.Next.claimRejected" xml:space="preserve"><value>Můžete požádat jen o jeden profil. Pokud máte zip se zálohou, nahrajte ho místo toho.</value></data>
   <data name="Restore.Next.empty" xml:space="preserve"><value>Vyberte svůj zip se zálohou a nahrajte ho.</value></data>
   <data name="Restore.Delete.Title" xml:space="preserve"><value>Smazat mé údaje</value></data>
-  <data name="Restore.Delete.Text" xml:space="preserve"><value>Tím smažete svůj účet na tomto serveru i vše, co je s ním uloženo: své jméno, herní data, uchované zipy záloh a své fotky. Zůstane jen vaše Steam ID a čas smazání, na 24 hodin, aby nový účet nemohl hned převzít starý profil; pokud o vašem Steam ID provozovatel vede bezpečnostní záznam (zablokování, sledování nebo uzamčení), zůstane i tento záznam. Budete odhlášeni a přihlášení v launcheru přestane fungovat. Nelze to vrátit zpět.</value></data>
-  <data name="Restore.Delete.Discord" xml:space="preserve"><value>Pokud jste propojili Discord, zůstane ještě jedna věc: klíčovaný otisk (hash) vašeho ID na Discordu, bez účtu, jména a data, aby se odměna za propojení nikdy nevyplatila dvakrát. Vaše ID na Discordu a tokeny se smažou.</value></data>
-  <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Rozumím, smazat vše</value></data>
+  <data name="Restore.Delete.Text" xml:space="preserve"><value>Tím smažete svůj účet na tomto serveru: své jméno, herní data, zipy záloh a obrázky.</value></data>
+  <data name="Restore.Delete.SignedOut" xml:space="preserve"><value>Budete odhlášeni. Nelze to vrátit zpět.</value></data>
+  <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Rozumím, smazat mé údaje</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Smazat mé údaje</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Údaje se nepodařilo smazat. Zkuste to znovu.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Váš účet je uzavřen</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Vaše údaje se právě mažou. Až to bude hotové, můžete se zaregistrovat znovu.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Váš účet a vše, co jste na tomto serveru dělali (lovy, trofeje, myslivny, peníze, fotky), se smaže navždy.&#10;Nelze to vzít zpět.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Získejte zpět starý profil</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Vaše staré jméno lovce</value></data>
@@ -1668,21 +1671,31 @@
   <data name="Claim.State.rejected" xml:space="preserve"><value>Vaše žádost o {0} (podaná {1}) byla zamítnuta.</value></data>
   <data name="Claim.Result.restored" xml:space="preserve"><value>Váš starý profil je obnoven.</value></data>
   <data name="Claim.Result.review" xml:space="preserve"><value>Operátor žádost zkontroluje; zprávu dostanete do schránky.</value></data>
+  <data name="Page.Updated" xml:space="preserve"><value>Naposledy aktualizováno: {0}</value></data>
   <data name="Data.Title" xml:space="preserve"><value>Vaše údaje</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>Co o vás tento server uchovává a jak se toho zbavit.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Co se ukládá</value></data>
-  <data name="Data.Stored.Text" xml:space="preserve"><value>Váš účet a herní data (lovy, skóre, zprávy), vaše obrázky (a jejich kopie s vaší kartou úlovku pro odkazy ke sdílení, smazané z našeho úložiště spolu s obrázkem; náhledy, které si uložily jiné weby, tam vyprší samy), zálohy ve formátu zip a hlášení problémů, které odešlete, vaše Discord id, pokud ho propojíte, a údaje o připojení. Ostatní lovci vidí vaši přezdívku, lovy, skóre a obrázky.</value></data>
-  <data name="Data.Stored.Hang" xml:space="preserve"><value>Pokud hra zamrzne, může hlášení problému obsahovat i malý technický záznam: programové soubory načtené ve hře (název, verze, velikost, kontrolní součet, časové razítko, umístění v paměti a název a ID jejich souboru se symboly), vlákna hry a místo v programu, kde každé z nich bylo, váš procesor a verzi Windows a některá čísla z paměti hry. Je udělán tak, aby vynechal vaše texty, jména a hesla. Hlášení problémů se mažou po 30 dnech; dokud je účet zablokovaný nebo sledovaný (hold), jeho hlášení se uchovávají déle.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>Vaše Steam ID, vaše lovecké jméno, herní data (lovy, skóre, zprávy, přátelé), vaše obrázky, zálohy ve formátu zip a hlášení problémů, které odešlete, a vaše Discord id, pokud ho propojíte. Dále údaje o připojení: vaše IP adresa, vaše země a prohlížeč nebo počítač, ze kterého se přihlašujete.</value></data>
+  <data name="Data.Stored.Others" xml:space="preserve"><value>Ostatní přihlášení lovci vidí vaše jméno, lovy, skóre a obrázky. Váš avatar a obrázky, které sdílíte odkazem, si může otevřít kdokoli. Mimořádné trofeje se zveřejňují na našem Discord serveru; můžete to vypnout v nastavení své karty úlovku. Při lovu pro více hráčů mohou hry hráčů navzájem vidět své IP adresy.</value></data>
+  <data name="Data.Stored.Report" xml:space="preserve"><value>Hlášení problému obsahuje záznamy (logy) a údaje o vašem počítači. Po pádu může obsahovat i část paměti hry, v níž mohou být soukromé údaje, například vaše přihlášení. Automatická hlášení můžete v launcheru vypnout. Hra nám posílá také vlastní hlášení o pádech. Vypínač automatických hlášení je nezastaví. Hlášení se mažou po 30 dnech; dokud je účet zablokovaný nebo sledovaný, uchovávají se déle.</value></data>
+  <data name="Data.Stored.Archive" xml:space="preserve"><value>Uchováváme také archiv veřejných profilů z původní hry, aby si hráči mohli převzít svůj starý profil.</value></data>
+  <data name="Data.Stored.Cookies" xml:space="preserve"><value>Cookies vás udržují přihlášené a pamatují si vaše nastavení. Žádné nepoužíváme ke sledování.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Smazání vašich údajů</value></data>
-  <data name="Data.Delete.Text" xml:space="preserve"><value>Přihlaste se, otevřete „Obnovit zálohu“ a použijte „Smazat mé údaje“. Smaže se váš účet, herní data, obrázky a zipy a budete odhlášeni. Několik záznamů zůstane na krátkou dobu nebo z bezpečnostních důvodů (například zákaz), a vaše data zmizí z našich záloh, až se staré zálohy smažou.</value></data>
+  <data name="Data.Delete.Text" xml:space="preserve"><value>Přihlaste se, otevřete „Obnovit zálohu“ a použijte „Smazat mé údaje“.</value></data>
+  <data name="Data.Delete.Records" xml:space="preserve"><value>Některé záznamy zůstávají: vaše Steam ID na 24 hodin, nebo natrvalo, pokud jste někdy zadali kód pozvánky; značky bez vašeho jména, aby se žádná odměna nevyplatila dvakrát; bezpečnostní záznamy; serverové logy s vaším jménem po dobu nejvýše 30 dní; a upozornění na Discordu s vaším jménem a Steam ID, dokud je operátor nesmaže. Snímek zvířete jiného hráče, který jste pořídili, zůstane tomuto hráči, bez vašeho jména. Data zablokovaného nebo sledovaného účtu mohou být uchována jako důkaz, a to výhradně pro operátora. Zálohy a testovací kopie vaše data stále obsahují, dokud nebudou nahrazeny nebo smazány.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Podmínky použití</value></data>
   <data name="Terms.Intro" xml:space="preserve"><value>Hunter Resurgence je bezplatný, neoficiální fanouškovský projekt. Není spojen s vydavatelem hry.</value></data>
   <data name="Terms.AsIs" xml:space="preserve"><value>Služba je poskytována tak, jak je, bez záruky, že bude fungovat, zůstane dostupná nebo zachová vaše údaje.</value></data>
-  <data name="Terms.Change" xml:space="preserve"><value>Služba a její účty se mohou kdykoli změnit nebo skončit.</value></data>
+  <data name="Terms.Change" xml:space="preserve"><value>Služba, její účty i tyto podmínky se mohou kdykoli změnit nebo skončit. Změny těchto podmínek oznamujeme v novinkách.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Pravidla chování</value></data>
   <data name="Terms.Conduct.Text" xml:space="preserve"><value>Neobtěžujte ani neurážejte ostatní lovce, nepoužívejte cizí účet ani nedovolte, aby někdo jiný používal ten váš (patří sem sdílení přihlášení, souborů cookie nebo tokenů), nepřivlastňujte si cizí archivovaný profil ani nenahrávejte cizí zálohu a neútočte na službu ani ji nepřetěžujte.</value></data>
-  <data name="Terms.Cheats" xml:space="preserve"><value>Nepoužívejte cheaty, úpravy paměti ani upravené herní soubory.</value></data>
-  <data name="Terms.Suspend" xml:space="preserve"><value>Operátor může pozastavit nebo zablokovat všechny zúčastněné účty, pokud jsou tato pravidla porušena.</value></data>
+  <data name="Terms.Cheats" xml:space="preserve"><value>Nepoužívejte cheaty, úpravy paměti ani upravené herní soubory. Změny, které provádí náš vlastní launcher, jsou povolené.</value></data>
+  <data name="Terms.Suspend" xml:space="preserve"><value>Operátor může pozastavit nebo zablokovat všechny zúčastněné účty, pokud jsou tato pravidla porušena. Pokud si myslíte, že šlo o omyl, napište nám na Discordu nebo na kontaktní adresu.</value></data>
+  <data name="Terms.Trade" xml:space="preserve"><value>Neprodávejte ani nekupujte účty nebo herní peníze.</value></data>
+  <data name="Terms.Abuse" xml:space="preserve"><value>Nezneužívejte chyby ani odměny za pozvánky. Chyby raději nahlaste.</value></data>
+  <data name="Terms.Offensive" xml:space="preserve"><value>Nepoužívejte urážlivá jména ani obrázky.</value></data>
+  <data name="Terms.Money" xml:space="preserve"><value>Em$ a gm$ jsou herní peníze. Nemají žádnou skutečnou hodnotu a nelze je vyplatit. Za příspěvek (dar) nic nezískáte.</value></data>
+  <data name="Terms.Uploads" xml:space="preserve"><value>Jména a obrázky, které nahrajete, zůstávají vaše. Můžeme je zobrazovat na webu, v launcheru, ve hře a na našem Discord serveru.</value></data>
   <data name="Terms.Game" xml:space="preserve"><value>Samotná hra zůstává pod vlastní licencí; tyto podmínky ji nemění.</value></data>
   <data name="Terms.Data" xml:space="preserve"><value>Jak se nakládá s vašimi údaji, vysvětluje stránka {0}.</value></data>
   <data name="Data.Who.Title" xml:space="preserve"><value>Kdo službu provozuje</value></data>
@@ -1690,12 +1703,9 @@
   <data name="Data.Why.Title" xml:space="preserve"><value>Proč se údaje uchovávají</value></data>
   <data name="Data.Why.Text" xml:space="preserve"><value>K provozu herního serveru a webu a k jejich zabezpečení. Nic se neprodává ani nepoužívá k reklamě.</value></data>
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Kdo nám pomáhá</value></data>
-  <data name="Data.Helpers.Text" xml:space="preserve"><value>Naši poskytovatelé hostingu, sítě, úložiště a sledování chyb. Data zpracovávají jen pro nás.</value></data>
+  <data name="Data.Helpers.Text" xml:space="preserve"><value>Naši poskytovatelé hostingu, sítě, úložiště a sledování chyb. Steam vás přihlašuje. Discord dostává trofeje, které se tam zveřejňují, a upozornění zasílaná operátorovi. Pokud propojíte Discord, dostane také vaše lovecké jméno, HunterScore a role.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Jak dlouho se uchovávají</value></data>
-  <data name="Data.Keep.Text" xml:space="preserve"><value>Dokud je nesmažete. Údaje o připojení, zabezpečení a chybách se automaticky mažou po několika týdnech, nejpozději po třech měsících, pokud se neuchovávají z bezpečnostních důvodů (například zákaz).</value></data>
-  <data name="Data.Keep.Holds" xml:space="preserve"><value>Provozovatel může vést bezpečnostní záznam o Steam ID: zablokování, nebo sledování (hold), kterým hlídá účet kvůli zneužití, aniž by ho zablokoval. Záznam o sledování tvoří Steam ID, čas, důvod provozovatele a jeho datované poznámky; zůstane, dokud ho provozovatel nezruší, a zůstane i po smazání účtu. U sledovaného účtu dostává soukromý kanál upozornění provozovatele řádek s účtem a jeho jménem za každé přihlášení, spuštění hry a vyhledání profilu (s časem a IP adresou), za každou žádost o přejmenování (s novým jménem), za žádost o archivovaný profil, která čeká na provozovatele (se jménem, ID a skóre toho profilu, odkazem na profil na Steamu, údajem, zda byla obnovena záloha, a daty dřívějšího zablokování, které bylo zrušeno), a po každém lovu, a znovu, pokud ten lov po svém řádku pokračuje (s oborou, číslem lovu, časem jeho konce a dobou trvání, usmrcenými a ulovenými zvířaty, vyplacenými gm$, nejlepší trofejí a náznaky neobvyklých hodnot, které vznikají porovnáním lovu s lovy ostatních hráčů a z toho, odkud a kdy se střílelo). Pokud je smazán sledovaný nebo zablokovaný účet, nebo se jeho smazání nezdaří, soukromý kanál upozornění provozovatele dostane řádek s číslem účtu. Žádná z těchto zpráv se nemaže po 14 ani 30 dnech: zůstanou, dokud je provozovatel nesmaže. Na rozdíl od toho, co je uvedeno výše, si provozovatel ponechá archiv údajů takového účtu, včetně jeho obrázků, zipů záloh a propojeného Discord ID, jako důkaz, dokud ho provozovatel nesmaže, a to i po zrušení sledování.</value></data>
-  <data name="Data.Keep.Bounty" xml:space="preserve"><value>Pokud bylo některé vaše hlášení chyby odměněno, uchováme si jeho zakódovanou značku, aby se nemohlo odměnit dvakrát. Značka neobsahuje účet, jméno ani částku a bez tajného klíče serveru se nedá převést zpět na hlášení.</value></data>
-  <data name="Data.Keep.Terms" xml:space="preserve"><value>Údaje potřebné k řešení porušení Podmínek použití mohou být po smazání uchovány, a to výhradně pro provozovatele.</value></data>
+  <data name="Data.Keep.Text" xml:space="preserve"><value>Dokud je nesmažete. IP adresy, údaje o přihlášení a údaje o chybách se mažou automaticky, nejpozději tři měsíce po posledním použití, pokud se neuchovávají z bezpečnostních důvodů (například zákaz). Upozornění maže operátor ručně.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Prohlížeč se otevřel. Přihlaste se tam přes Steam.</value></data>
   <data name="Signin.LinkCopy" xml:space="preserve"><value>Prohlížeč se neotevřel? Zkopírujte tuto adresu do svého prohlížeče.</value></data>
   <data name="Signin.LinkNotOpened" xml:space="preserve"><value>Prohlížeč se nepodařilo otevřít: zkopírujte tuto adresu do svého prohlížeče.</value></data>
@@ -1781,11 +1791,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Tento účet Steam je zablokován a nemůže se přihlásit.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Tento formulář nepochází z tohoto serveru.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Toto přihlášení už bylo potvrzeno.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Váš účet se právě maže. Až to bude hotové, můžete se zaregistrovat znovu. Zkuste to později.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Tento účet je uzamčen. Kontaktujte nás na Discordu.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Propojeno</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Váš účet Discord je propojen s vaším lovcem a získali jste 5000 gm$ a 250 em$. Vaše role na serveru Discord se řídí vaším HunterScore.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Váš účet Discord je propojen s vaším lovcem. Odměnu 5000 gm$ a 250 em$ za propojení jste již získali, takže další odměna nepřijde. Vaše role na serveru Discord se řídí vaším HunterScore.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Tento účet Discord je propojen s jiným lovcem. Účet Discord lze propojit pouze s jedním lovcem.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Tento účet Discord je stále propojen s účtem, který se právě maže. Zkuste to později.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Váš lovec je již propojen s jiným účtem Discord. Lovce lze propojit pouze s jedním účtem Discord.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Propojení se nezdařilo. Vraťte se do Discordu a zkuste to znovu.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Vaše role na Discordu: {0}</value></data>
@@ -1817,11 +1829,12 @@
   <data name="Report.Offer" xml:space="preserve"><value>Něco se pokazilo? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Odesílat hlášení o problémech?</value></data>
   <data name="Report.ConsentIntro" xml:space="preserve"><value>Pokud se hra nespustí, může nám launcher poslat svůj protokol, protokoly hry, události pádu hry, launcheru a WebView2 ve Windows a poslední výpis pádu hry, abychom to opravili. Pokud hra zamrzla, může poslat i malý záznam paměti hry.</value></data>
+  <data name="Report.Dump" xml:space="preserve"><value>Výpis pádu může obsahovat soukromé údaje, například vaše přihlášení.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Zobrazit soubory</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Odesílat automaticky</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Ptát se pokaždé</value></data>
   <data name="Report.NoticeTitle" xml:space="preserve"><value>Novinka v automatických hlášeních</value></data>
-  <data name="Report.NoticeText" xml:space="preserve"><value>Povolili jste launcheru posílat hlášení problémů samočinně. Nově: pokud hra zamrzla, takové hlášení obsahuje i malý výpis paměti hry. Ukazuje mimo jiné, které části hry běžely, a názvy v ní načtených programových souborů. Je udělán tak, aby vynechal vaše texty, jména a hesla. Vše, co obsahuje, a jak dlouho se uchovává, uvádí stránka „{0}“.</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Povolili jste launcheru posílat hlášení problémů samočinně. Nově: pokud hra zamrzla, takové hlášení obsahuje i malý výpis paměti hry. Ukazuje mimo jiné, které části hry běžely, a názvy v ní načtených programových souborů. Je udělán tak, aby vynechal vaše texty, jména a hesla. Jak dlouho se hlášení uchovávají, uvádí stránka „{0}“.</value></data>
   <data name="Report.NoticeWith" xml:space="preserve"><value>Posílat i výpis</value></data>
   <data name="Report.NoticeWithout" xml:space="preserve"><value>Posílat hlášení bez něj</value></data>
   <data name="Report.NoticeOff" xml:space="preserve"><value>Vypnout automatická hlášení</value></data>
@@ -2098,6 +2111,7 @@ Vypnuto: launcher ji spustí přímo.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Doplnit za {0} em$ +{1} (koupit {2} {3} za {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Doplnit za {0} gm$ +{1} (koupit {2} {3} za {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Krmítko se nepodařilo doplnit. Zkuste to znovu.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Cena se změnila. Zkontrolujte novou cenu a doplňte znovu.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Aktivní</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Neaktivní</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Penalizace</value></data>

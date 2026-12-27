@@ -503,7 +503,7 @@ public sealed partial class State
     {
         var r = c.Rule;
         JsonArray Picks(WeaponPick[] picks) => new([.. picks.Select(p => (JsonNode?)(p.Item is { } id
-            ? new JsonObject { ["id"] = id, ["name"] = items.TryGetValue(id, out var item) ? Py.Str(item["name"]) : "" }
+            ? new JsonObject { ["id"] = id, ["name"] = items.TryGetValue(id, out var item) ? ItemTexts.ShownName(item) ?? Py.Str(item["name"]) : "" }
             : new JsonObject { ["category"] = p.Category }))]);
         var reserveNames = facts.ReserveSpecies.ToDictionary(x => x.Id, x => x.Name);
         return new()

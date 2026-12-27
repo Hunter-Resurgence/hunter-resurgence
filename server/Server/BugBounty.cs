@@ -173,14 +173,14 @@ public sealed partial class State
     }
 
     /// <summary>The item's name in the language for an inbox message.</summary>
-    string InboxItemName(string? lang, long id) => ItemInfo(id) is { } info ? Py.Str(ItemTexts.Name(lang, info)!) : $"item {id}";
+    string InboxItemName(string? lang, long id) => ItemInfo(id) is { } info ? ItemTexts.ItemName(lang, id, Py.Str(info["name"])) : $"item {id}";
 
     /// <summary>The message the role bot posts in the paid forum post: it mentions the thread's owner and names the level and what was paid (the amounts of <see cref="BountyNotice"/>). Built from the level's name, numbers and catalogue names only, never from the issue's text;
     /// an `@` is dropped from the names, and the post's `allowed_mentions` lets only the owner be pinged anyway.</summary>
     internal string BountyThreadText(string owner, string level, Reward paid, IReadOnlyList<long> items)
     {
         static string Clean(string s) => s.Replace("@", "");
-        string Name(long id) => ItemInfo(id) is { } info ? Py.Str(info["name"]) : $"item {id}";
+        string Name(long id) => ItemInfo(id) is { } info ? ItemTexts.Shown("i", id, "name", Py.Str(info["name"])) : $"item {id}";
         var parts = new[] { paid.Gm > 0 ? $"{paid.Gm.ToString("N0", CultureInfo.InvariantCulture)} gm$" : null, paid.Em > 0 ? $"{paid.Em.ToString("N0", CultureInfo.InvariantCulture)} em$" : null }.OfType<string>()
             .Concat(items.GroupBy(i => i).Select(g => $"{g.Count()} x {Clean(Name(g.Key))}"));
         return $"<@{owner}> This report was rewarded: {string.Join(", ", parts)} ({Clean(level)}). Thank you!";
@@ -206,7 +206,7 @@ public sealed partial class State
             BountyResult.Paid => (true, $"issue #{issue}: paid {key} ({DescribeReward(outcome.Reward!)}) to account {found} {handle}"),
             BountyResult.WouldPay => (true, $"issue #{issue}: would pay {key} ({DescribeReward(outcome.Reward!)}) to account {found} {handle}; add --apply to pay"),
             BountyResult.Already => (false, $"issue #{issue} or its thread was already paid"),
-            BountyResult.Banned => (false, $"account {found} {handle} is banned or locked"),
+            BountyResult.Banned => (false, $"account {found} {handle} is banned, locked or being deleted"),
             _ => (false, "no account has linked that Discord id"),
         };
     }
@@ -374,7 +374,7 @@ public sealed class BugBountyHook(State state, LinkedRoles discord)
                 return Answer(200, "paid");
             case BountyResult.Already: return Skip(number, "already paid: it was paid before");
             // Nothing else records this debt: only this log line, which is cleared after 30 days (the level is on the GitHub issue).
-            case BountyResult.Banned: return Skip(number, $"account {account} is banned or locked");
+            case BountyResult.Banned: return Skip(number, $"account {account} is banned, locked or being deleted");
             case BountyResult.NoLevel: return Failed(number, $"the level {level} has no reward now: the settings changed during the delivery", "settings");
             default: return Failed(number, $"account {account} is no longer linked to that Discord id: it changed during the delivery", "account");
         }

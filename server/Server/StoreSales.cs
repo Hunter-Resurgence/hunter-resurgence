@@ -211,7 +211,8 @@ public sealed partial class State
         var r = sale.Random!;
         ulong Hash(long id, int salt) => BitConverter.ToUInt64(SHA256.HashData(Encoding.UTF8.GetBytes($"{sale.Name}|{start.ToString(CultureInfo.InvariantCulture)}|{id.ToString(CultureInfo.InvariantCulture)}|{salt}")));
         double lowest = Math.Ceiling(r.Min / 5) * 5, steps = Math.Floor(r.Max / 5) - Math.Ceiling(r.Min / 5) + 1;
-        return items.Values.Where(i => Matches(sale, r, i)).Select(i => Py.L(i["id"])).OrderBy(id => Hash(id, 0)).ThenBy(id => id).Take(r.Count)
+        // from the catalogue, not from `store_items`: a changed price does not change what a running sale has on sale, also after a restart
+        return catalogueShelf.Items.Values.Where(i => Matches(sale, r, i)).Select(i => Py.L(i["id"])).OrderBy(id => Hash(id, 0)).ThenBy(id => id).Take(r.Count)
             .ToDictionary(id => id, id => lowest + 5 * (Hash(id, 1) % (ulong)steps));
     }
 
@@ -287,7 +288,7 @@ public sealed partial class State
                         .Where(x => x.Item2 > 0).Select(x => $"{x.Item1} {x.Item2} -> {Discounted(x.Item2, percent)}");
                     lines.Add($"    {id} {Py.Str(item["name"])}: {P(percent)} %, {string.Join(", ", prices)}");
                 }
-                foreach (var bundle in Arr(G(application, "bundles", null)).Where(b => s.Bundles.Contains(Py.L(b!["id"]))))
+                foreach (var bundle in Shop.Bundles.Where(b => s.Bundles.Contains(Py.L(b["id"]))))
                 {
                     var list = Whole(bundle!["price"]);
                     var prices = new[] { s.Em ? ("em$", list) : default, s.Gm ? ("gm$", list * GmPerEm) : default }

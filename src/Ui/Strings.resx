@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Sell</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Sell {0} back to the store for {1} {2}? The item is removed from your inventory. This cannot be undone.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>The item could not be sold back. Try again.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>The price has changed. Check the new amount and sell again.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>You are in a hunt: nothing can be sold back until you leave it, because the game holds your inventory. Leave the hunt and reload this page.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Sign Out</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Your HunterScore</value></data>
@@ -674,15 +675,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>You need to complete the following missions to unlock {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Reserves</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Rewards</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Inactive</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Completed</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Active</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Continues your last broken streak.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Continues your broken streak.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>You own: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Nothing to resume</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>ACTIVATE</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Your streak is broken. Press ACTIVATE to start a new one or BUY/USE Resume Streak to continue your last streak.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Daily Missions will remain inactive until you choose to activate or resume a streak.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Your streak was broken and a new one is running. You can resume the old one until the end of {0} (UTC).</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Activation complete!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Enjoy your service!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Activate All</value></data>
@@ -865,6 +864,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Purchase complete!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Enjoy your {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Oops.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>The price has changed. Check the new price and buy again.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>This item is no longer sold.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Close</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>You save</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>My Wallet</value></data>
@@ -1481,7 +1482,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Each day every player receives a new Daily Mission to complete. Different players will receive different Daily Missions (DM from now on).</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Completing a DM increases your DM streak by 1. A {0}streak{1} is defined as a series of completed consecutive DMs.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Skipping or failing to complete a DM will "break your streak" and will bring you back to day one.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>If you break your streak, Daily Missions will become inactive until you either Activate them to start a new streak or resume your last streak. A broken streak can be recovered using a {0}Resume Streak{1} service from the Store to continue from your last completed Daily Mission.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>If you break your streak, a new one starts by itself. For 14 days you can still bring back the broken one with a {0}Resume Streak{1} service from the Store: it continues from your last completed Daily Mission, and the days of the new streak are added to it.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Streak protection</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>Once every 14 days, one missed DM does not break your streak: that day counts as protected, pays no reward and is not counted as completed, and your streak goes on with the next day. Two missed days in a row, or a second missed day within 14 days of a protected one, break your streak as described above. The Daily Missions page shows whether your protection is ready and, if not, from which date.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Difficulty Levels</value></data>
@@ -1534,9 +1535,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Unique trophy ({0} Hard DMs)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Unique trophy (1 year)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>As the name suggests, this service allows you to resume a DM's streak. For example, if you have a long streak of completed DMs and then missed or failed a DM, you can use this service to resume your streak and continue from your last completed DM.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>The good thing is, it doesn't matter how much time has passed since you broke your streak, you will always be able to resume it - even if you broke it, say, a year before.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>You have 14 days, counted from the day the new streak starts, that day included; after that the broken streak is gone. If the new streak breaks too within that time, the longer of the two broken streaks is the one you can resume.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>This service can be purchased in advance and activated when needed. There is no limit to how many of these cards you can purchase or own.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>You can purchase this service directly on the DM page: as soon as you break your streak a button will appear to the left of your "Day 1" DM, prompting you to buy it (or use it, if you already own at least one).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>You can purchase this service directly on the DM page: the button to the left of your first DM of the row prompts you to buy it (or use it, if you already own at least one).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Alternatively, you can purchase it from the {0}Store{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Once purchased you will be able to use this service directly on the DM page:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>How to play on Hunter Resurgence</value></data>
@@ -1643,11 +1644,13 @@
   <data name="Restore.Next.claimRejected" xml:space="preserve"><value>You can claim only one profile. If you have a backup zip, upload it instead.</value></data>
   <data name="Restore.Next.empty" xml:space="preserve"><value>Choose your backup zip and upload it.</value></data>
   <data name="Restore.Delete.Title" xml:space="preserve"><value>Delete my data</value></data>
-  <data name="Restore.Delete.Text" xml:space="preserve"><value>This deletes your account on this server and everything stored with it: your name, your game data, the backup zips kept, and your photos. Only your Steam id and the time of the deletion stay, for 24 hours, so that a new account cannot claim an old profile at once; if the operator keeps a security record on your Steam id (a ban, a hold or a lock), that record stays too. You are signed out, and the launcher's sign-in stops working. It cannot be undone.</value></data>
-  <data name="Restore.Delete.Discord" xml:space="preserve"><value>If you linked Discord, one more thing stays: a keyed hash of your Discord id, with no account, name or date, so that the reward for linking is never paid twice. Your Discord id and tokens are deleted.</value></data>
-  <data name="Restore.Delete.Confirm" xml:space="preserve"><value>I understand, delete everything</value></data>
+  <data name="Restore.Delete.Text" xml:space="preserve"><value>This deletes your account on this server: your name, your game data, your backup zips and your pictures.</value></data>
+  <data name="Restore.Delete.SignedOut" xml:space="preserve"><value>You are signed out. It cannot be undone.</value></data>
+  <data name="Restore.Delete.Confirm" xml:space="preserve"><value>I understand, delete my data</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Delete my data</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>The data could not be deleted. Try again.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Your account is closed</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Your data is being deleted. Once that is done you can sign up again.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Your account and everything you did on this server (hunts, trophies, lodges, money, photos) are deleted for good.&#10;This cannot be undone.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Claim your old profile</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Your old hunter name</value></data>
@@ -1668,21 +1671,31 @@
   <data name="Claim.State.rejected" xml:space="preserve"><value>Your claim for {0} (made {1}) was rejected.</value></data>
   <data name="Claim.Result.restored" xml:space="preserve"><value>Your old profile is restored.</value></data>
   <data name="Claim.Result.review" xml:space="preserve"><value>An operator will check this claim; you will get a message in your inbox.</value></data>
+  <data name="Page.Updated" xml:space="preserve"><value>Last updated: {0}</value></data>
   <data name="Data.Title" xml:space="preserve"><value>Your data</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>What this server keeps about you, and how to get rid of it.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>What is stored</value></data>
-  <data name="Data.Stored.Text" xml:space="preserve"><value>Your account and game data (hunts, scores, messages), your pictures (and the copies of them with your harvest card for share links, deleted from our storage with the picture; previews that other sites cached expire there on their own), the backup zips and problem reports you send, your Discord id if you link it, and connection data. Other hunters can see your handle, hunts, scores and pictures.</value></data>
-  <data name="Data.Stored.Hang" xml:space="preserve"><value>If the game freezes, a problem report can also hold a small technical record of it: the program files loaded in the game (name, version, size, checksum, date stamp, place in memory, and the name and ID of their symbol file), the game's threads and where in the program each of them was, your processor and Windows version, and some numbers from the game's memory. It is made to leave out your texts, names and passwords. Problem reports are deleted after 30 days; while an account is banned or on hold, its reports are kept longer.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>Your Steam id, your hunter name, your game data (hunts, scores, messages, friends), your pictures, the backup zips and problem reports you send, and your Discord id if you link it. Also connection data: your IP address, your country, and the browser or PC you sign in with.</value></data>
+  <data name="Data.Stored.Others" xml:space="preserve"><value>Other signed-in hunters can see your name, hunts, scores and pictures. Anyone can open your avatar and the pictures you share by link. Special trophies are posted on our Discord server; you can turn this off in your harvest card settings. In a multiplayer hunt, the players' games can see each other's IP address.</value></data>
+  <data name="Data.Stored.Report" xml:space="preserve"><value>A problem report holds logs and details of your PC. After a crash it can also hold a piece of the game's memory, which may contain private data such as your sign-in. You can turn automatic reports off in the launcher. The game also sends us its own crash reports. The switch for automatic reports doesn't stop those. Reports are deleted after 30 days; while an account is banned or on hold, they are kept longer.</value></data>
+  <data name="Data.Stored.Archive" xml:space="preserve"><value>We also keep an archive of public profiles from the original game, so that players can claim their old one.</value></data>
+  <data name="Data.Stored.Cookies" xml:space="preserve"><value>Cookies keep you signed in and remember your settings. We use none for tracking.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Deleting your data</value></data>
-  <data name="Data.Delete.Text" xml:space="preserve"><value>Sign in, open Restore your backup and use Delete my data. It deletes your account, game data, pictures and zips, and signs you out. A few records stay a short time or for security (for example a ban), and your data leaves our backups as old ones are deleted.</value></data>
+  <data name="Data.Delete.Text" xml:space="preserve"><value>Sign in, open Restore your backup and use Delete my data.</value></data>
+  <data name="Data.Delete.Records" xml:space="preserve"><value>Some records stay: your Steam id for 24 hours, or for good if you ever entered an invitation code; marks without your name, so that no reward is paid twice; security records; server logs with your name, for up to 30 days; and alerts on Discord with your name and Steam id, until the operator deletes them. A picture you took of another player's animal stays with that player, without your name. The data of a banned or held account may be kept as evidence, for the operator only. Backups and test copies still hold your data until they are replaced or deleted.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Terms of use</value></data>
   <data name="Terms.Intro" xml:space="preserve"><value>Hunter Resurgence is a free, unofficial fan project. It is not affiliated with the publisher of the game.</value></data>
   <data name="Terms.AsIs" xml:space="preserve"><value>The service is provided as it is, with no guarantee that it works, stays available or keeps your data.</value></data>
-  <data name="Terms.Change" xml:space="preserve"><value>The service and its accounts can change or stop at any time.</value></data>
+  <data name="Terms.Change" xml:space="preserve"><value>The service, its accounts and these terms can change or stop at any time. We announce changes to these terms in the news.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Rules of conduct</value></data>
   <data name="Terms.Conduct.Text" xml:space="preserve"><value>Do not harass or insult other hunters, use another person's account or let someone else use yours (this includes sharing your sign-in, cookies or tokens), claim an archived profile or upload a backup that is not yours, or attack or overload the service.</value></data>
-  <data name="Terms.Cheats" xml:space="preserve"><value>Do not use cheats, memory editing or modified game files.</value></data>
-  <data name="Terms.Suspend" xml:space="preserve"><value>The operator may suspend or ban every account involved when these rules are broken.</value></data>
+  <data name="Terms.Cheats" xml:space="preserve"><value>Do not use cheats, memory editing or modified game files. What our own launcher changes is allowed.</value></data>
+  <data name="Terms.Suspend" xml:space="preserve"><value>The operator may suspend or ban every account involved when these rules are broken. If you think this was a mistake, write to us on Discord or at the contact address.</value></data>
+  <data name="Terms.Trade" xml:space="preserve"><value>Do not sell or buy accounts or in-game money.</value></data>
+  <data name="Terms.Abuse" xml:space="preserve"><value>Do not abuse bugs or invitation rewards. Report bugs instead.</value></data>
+  <data name="Terms.Offensive" xml:space="preserve"><value>Do not use offensive names or pictures.</value></data>
+  <data name="Terms.Money" xml:space="preserve"><value>Em$ and gm$ are play money. They have no real value and can't be paid out. A donation buys nothing.</value></data>
+  <data name="Terms.Uploads" xml:space="preserve"><value>Names and pictures you upload stay yours. We may show them on the website, in the launcher, in the game and on our Discord server.</value></data>
   <data name="Terms.Game" xml:space="preserve"><value>The game itself stays under its own license; these terms do not change it.</value></data>
   <data name="Terms.Data" xml:space="preserve"><value>How your data is handled is explained on the {0} page.</value></data>
   <data name="Data.Who.Title" xml:space="preserve"><value>Who runs this service</value></data>
@@ -1690,12 +1703,9 @@
   <data name="Data.Why.Title" xml:space="preserve"><value>Why it is kept</value></data>
   <data name="Data.Why.Text" xml:space="preserve"><value>To run the game server and the website, and to keep them safe. Nothing is sold or used for advertising.</value></data>
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Who helps us</value></data>
-  <data name="Data.Helpers.Text" xml:space="preserve"><value>Our hosting, network, storage and error-tracking providers. They handle the data only for us.</value></data>
+  <data name="Data.Helpers.Text" xml:space="preserve"><value>Our hosting, network, storage and error-tracking providers. Steam signs you in. Discord receives the trophies posted there and the alerts sent to the operator. If you link Discord, it also gets your hunter name, HunterScore and roles.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>How long it is kept</value></data>
-  <data name="Data.Keep.Text" xml:space="preserve"><value>Until you delete it. Connection, security and error data go automatically after a few weeks, at most three months, unless kept for security (for example a ban).</value></data>
-  <data name="Data.Keep.Holds" xml:space="preserve"><value>The operator can keep a security record on a Steam id: a ban, or a hold used to watch an account for abuse without banning it. A hold record is the Steam id, the time, the operator's reason and his dated notes; it is kept until the operator lifts it and stays when the account is deleted. For an account on hold, the operator's private alert channel receives a line with the account and its name for each sign-in, game start and profile lookup (with the time and the IP address), for each rename request (with the new name), for a claim of an archived profile that waits for the operator (with that profile's name, id and score, a link to the Steam profile, whether a backup was restored, and the dates of an earlier ban that was lifted), and after each hunt, again if that hunt goes on after its line (with the reserve, the hunt's number, end time and duration, the animals killed and harvested, the gm$ paid, the best trophy and hints about unusual figures, made by comparing the hunt with other players' hunts and from where and when shots were fired). If an account on hold or a banned account is deleted, or its deletion fails, the operator's private alert channel receives a line with the account's number. None of these messages is cleared after 14 or 30 days: they stay until the operator deletes them. Unlike what is said above, the operator keeps an archive of such an account's data, including its pictures, backup zips and linked Discord id, as evidence until the operator deletes it, also after a hold is lifted.</value></data>
-  <data name="Data.Keep.Bounty" xml:space="preserve"><value>If one of your bug reports was rewarded, we keep a scrambled mark of that report, so it cannot be rewarded twice. The mark holds no account, name or amount, and cannot be turned back into the report without the server's secret key.</value></data>
-  <data name="Data.Keep.Terms" xml:space="preserve"><value>Data needed to handle a breach of the Terms of use may be kept after a deletion, for the operator only.</value></data>
+  <data name="Data.Keep.Text" xml:space="preserve"><value>Until you delete it. IP addresses, sign-in data and error data go automatically, three months at most after their last use, unless kept for security (for example a ban). The operator deletes alerts by hand.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Your browser is open. Sign in with Steam there.</value></data>
   <data name="Signin.LinkCopy" xml:space="preserve"><value>The browser didn't open? Copy this address into your browser.</value></data>
   <data name="Signin.LinkNotOpened" xml:space="preserve"><value>Your browser could not be opened: copy this address into your browser.</value></data>
@@ -1781,11 +1791,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>This Steam account is banned and cannot sign in.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>This form is not from this server.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>This sign-in was already confirmed.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Your account is being deleted. Once that is done you can sign up again. Try again later.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>This account is locked. Contact us on Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Linked</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Your Discord account is linked to your hunter and you received 5000 gm$ and 250 em$. Your roles on the Discord server follow your HunterScore.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Your Discord account is linked to your hunter. You already received the 5000 gm$ and 250 em$ for linking, so there is no new reward. Your roles on the Discord server follow your HunterScore.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>This Discord account is linked to another hunter. A Discord account can be linked to one hunter only.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>This Discord account is still linked to an account that is being deleted. Try again later.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Your hunter is already linked to another Discord account. A hunter can be linked to one Discord account only.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Linking did not work. Go back to Discord and try again.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Your role on Discord: {0}</value></data>
@@ -1817,11 +1829,12 @@
   <data name="Report.Offer" xml:space="preserve"><value>Something went wrong? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Send problem reports?</value></data>
   <data name="Report.ConsentIntro" xml:space="preserve"><value>If the game fails to start, the launcher can send us its own log, the game's logs, Windows crash events of the game, the launcher and WebView2, and the game's last crash dump so we can fix it. If the game froze, it can also send a small record of the game's memory.</value></data>
+  <data name="Report.Dump" xml:space="preserve"><value>A crash dump can contain private data, such as your sign-in.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Show files</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Send automatically</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Ask me each time</value></data>
   <data name="Report.NoticeTitle" xml:space="preserve"><value>New in automatic problem reports</value></data>
-  <data name="Report.NoticeText" xml:space="preserve"><value>You let the launcher send problem reports by itself. New: if the game froze, such a report now also holds a small memory dump of the game. Among other things it shows which parts of the game were running and the names of the program files loaded in it. It is made to leave out your texts, names and passwords. The page “{0}” says everything it holds and how long it is kept.</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>You let the launcher send problem reports by itself. New: if the game froze, such a report now also holds a small memory dump of the game. Among other things it shows which parts of the game were running and the names of the program files loaded in it. It is made to leave out your texts, names and passwords. The page “{0}” says how long reports are kept.</value></data>
   <data name="Report.NoticeWith" xml:space="preserve"><value>Send it too</value></data>
   <data name="Report.NoticeWithout" xml:space="preserve"><value>Send reports without it</value></data>
   <data name="Report.NoticeOff" xml:space="preserve"><value>Stop automatic reports</value></data>
@@ -2099,6 +2112,7 @@ Off: the launcher starts it directly.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Refill for {0} em$ +{1} (buy {2} {3} for {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Refill for {0} gm$ +{1} (buy {2} {3} for {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>The feeder could not be refilled. Try again.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>The price has changed. Check the new price and refill again.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Active</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inactive</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Penalty</value></data>

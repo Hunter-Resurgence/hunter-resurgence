@@ -17,8 +17,8 @@ public sealed partial class State
     // `regular spacing`: 6 kills or more, on average 60 s or more apart, with a standard deviation of the gaps of at most 15 % of the average.
     // `far apart`: 2 kills or more came 120 s or less after the one before, 600 m or more from it and faster than 30 m/s (MaxSpeed with a margin), the shots taken one heartbeat (20 s) further apart than the times say.
     // For the spacing rules a kill is its last hit at the time the server received it: heartbeats come about every 20 s, so a gap is that rough. A fast travel to a tent or lodge looks like `far apart`.
-    // The review channel is outside the 14-day clearing of addresses and the 30-day clearing of logs: a message with a held account's address stays until the operator deletes it. The players are told so,
-    // field by field, in `Data.Keep.Holds` (src/Ui/Strings.resx and its translations); probably a new field in an alert needs that text changed too.
+    // The review channel is outside the 14-day clearing of addresses and the 30-day clearing of logs: a message with a held account's address stays until the operator deletes it. The players are told so
+    // in general, in `Data.Keep.Text` and `Data.Delete.Records` (src/Ui/Strings.resx and its translations); an alert that holds something new about a player may need that text changed too.
     const int FlagDays = 14, FlagMinSeconds = 20 * 60, FlagMinServerHunts = 20, FlagMinServerHarvests = 50, FlagMinTop = 3, FlagRegularKills = 6, FlagFarPairs = 2;
     const double TopRating = 0.9, FlagTopTimes = 3, FlagRegularGap = 60, FlagRegularSpread = 0.15, FlagFarSeconds = 120, FlagFarMetres = 600,
         FlagFarSpeed = 1.2 * MaxSpeed;  // faster than anyone drives, with a margin

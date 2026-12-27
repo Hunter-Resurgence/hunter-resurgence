@@ -8,7 +8,7 @@ namespace Resurgence.Server.Tests;
 public class PageTextTests : IDisposable
 {
     readonly string tmp = Directory.CreateTempSubdirectory("pagetexts").FullName;
-    public void Dispose() => Directory.Delete(tmp, true);
+    public void Dispose() => Fixtures.DeleteDir(tmp);
 
     const string English = "hunterSetLocale({\n\"hun_web_gui_show\": \"Hide/Show Lodge in Multiplayer\",\n\"filter\": \"Filter\",\n\"done\": \"Hide completed\",\n\"ok\": \"OK\",\n\"link\": \"Visit <a href=\\\"%s\\\">the Test Deer page</a> {name}<br>\",\n\"num\": \"12\",\n\"avail\": \"Available\",\n\"kit\": \"Test Rifle, Test Mount, Test Pose, Dog\"\n});\n";
     const string French = "hunterSetLocale({\n\"hun_web_gui_show\": \"Masquer/Afficher la loge en multijoueur\",\n\"filter\": \"Filter\",\n\"done\": \"Cach\\u00e9s\",\n\"ok\": \"OK\",\n\"link\": \"Link\",\n\"num\": \"12\",\n\"kit\": \"Trousse\"\n});\n";
@@ -185,6 +185,110 @@ public class PageTextTests : IDisposable
         Assert.Same(English, texts.Merge("de_de", English));  // another language
         Assert.Same("something else", texts.Merge("fr_fr", "something else"));
         Assert.Same(French, Texts("""{"done": "Autre", "nope": "x"}""").Merge("fr_fr", French));  // the original's text, and a key the English lacks
+    }
+
+    // invented words; `link` and `kit` hold what a correction must keep
+    const string FixEnglish = """{"filter": "Filter", "done": "Hide completed", "link": "Visit <a href=\"%s\">here</a> {name}</script>", "kit": "%1$s of %2$s", "avail": "Available", "hun_web_gui_show": "Show", "hr_players_lodges": "Players Lodges", "hun_species_test_deer": "Test Deer"}""";
+    const string FixScript = "hunterSetLocale({\n\"filter\": \"Trier\",\n\"done\": \"Hide completed\",\n\"link\": \"Voir <a href=\\\"%s\\\">ici</a> {name}<\\/script>\",\n\"kit\": \"%1$s sur %2$s\",\n\"hun_web_gui_show\": \"Show\",\n\"hun_species_test_deer\": \"Cerf test\"\n});\n";
+
+    string FixFolder(string? fix, string? mt = null)
+    {
+        var dir = Path.Combine(tmp, "fixed");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "en.json"), FixEnglish);
+        foreach (var (suffix, text) in new[] { ("fix", fix), ("mt", mt) })
+            if (text is null) File.Delete(Path.Combine(dir, $"fr.{suffix}.json"));
+            else File.WriteAllText(Path.Combine(dir, $"fr.{suffix}.json"), text);
+        return dir;
+    }
+
+    [Fact]
+    public void TestACorrectionWinsOverTheOriginalAndOursAndChangesOnlyItsKeys()
+    {
+        const string Mt = """{"done": "Fini", "avail": "Libre"}""";  // `avail`: the script lacks it, and both files have it
+        var plain = PageTexts.Load(FixFolder(null, Mt)).Merge("fr_fr", FixScript);
+        var fixedTexts = PageTexts.Load(FixFolder("""{"filter": "Choisir", "done": "Masqués", "hr_players_lodges": "Cabanes", "avail": "Dispo"}""", Mt)).Merge("fr_fr", FixScript);
+        // the original's "Trier", our "Fini" and our lacked "Libre" give way; the lacked label of the corrections alone is added after ours, and every other byte stays
+        Assert.Equal(plain.Replace("\"Trier\"", "\"Choisir\"").Replace("\"Fini\"", "\"Masqu\\u00e9s\"").Replace("\"Libre\",\n", "\"Dispo\",\n\"hr_players_lodges\": \"Cabanes\",\n"), fixedTexts);
+        // the server's own labels come after and leave the correction
+        Assert.Equal("Cabanes", PageTexts.ReadScript(Replay.TimerFix.Labelled("fr_fr", fixedTexts))["hr_players_lodges"]);
+        // without a file the script is as before, with our translation or with none of ours
+        Assert.Equal(plain, PageTexts.Load(FixFolder(null, Mt)).Merge("fr_fr", FixScript));
+        Assert.Same(FixScript, PageTexts.Load(FixFolder(null)).Merge("fr_fr", FixScript));
+        Assert.Same(FixScript, PageTexts.Load(FixFolder("""{"filter": "Trier"}""")).Merge("fr_fr", FixScript));  // says what the original says
+        Assert.Same(FixScript, PageTexts.Load(FixFolder("""{"filter": "Choisir"}""")).Merge("de_de", FixScript));  // another language
+    }
+
+    [Fact]
+    public void TestACorrectionWithQuotesLineBreaksTagsAndOtherLettersParsesAsWritten()
+    {
+        const string Filter = "\"q\" \\ 'a'\nb\r\tc < > & \u2028 \u2029 Žluťoučký ąę Ёж ğış 😀";
+        const string Link = "</script> {name} <a href=\"%s\">\u00e9</a>";
+        var served = PageTexts.Load(FixFolder(new JsonObject { ["filter"] = Filter, ["link"] = Link, ["kit"] = "%2$s: %1$s" }.ToJsonString())).Merge("fr_fr", FixScript);
+        Assert.True(served.All(c => c is '\n' or (>= ' ' and <= '~')));  // Latin-1 safe, and no raw U+2028
+        var parsed = PageTexts.ReadScript(served);
+        Assert.Equal((Filter, Link, "%2$s: %1$s"), (parsed["filter"], parsed["link"], parsed["kit"]));
+        Assert.Equal(FixScript.Split('\n').Length, served.Split('\n').Length);  // one line an entry still
+    }
+
+    [Fact]
+    public void TestACorrectionThatWouldBreakThePageIsLeftOutWithOneLineAndCheckReportsIt()
+    {
+        var dir = FixFolder("""{"link": "Voir <a href=\"%s\">ici</a></script>", "kit": "%1$s %2$s %3$s", "done": "<b>Fini</b>", "nope": "x", "avail": " ", "hun_web_gui_show": "<b Voir", "filter": "Choisir"}""");
+        var log = new StringWriter();
+        var served = PageTexts.Load(dir, log).Merge("fr_fr", FixScript);
+        Assert.Equal(FixScript.Replace("\"Trier\"", "\"Choisir\""), served);  // only the sound one
+        var line = Assert.Single(log.ToString().Split('\n'), l => l.Contains("fr.fix.json"));
+        Assert.EndsWith("link, kit, done, hun_web_gui_show", line.TrimEnd());  // lost {name}, added %3$s, added tag, a tag left open
+        Assert.Equal(
+            [
+                "fr.fix link: placeholders or markup differ: expected </a> </script> <a href=\"%s\"> {name}, found </a> </script> <a href=\"%s\">",
+                "fr.fix kit: placeholders or markup differ: expected %1$s %2$s, found %1$s %2$s %3$s",
+                "fr.fix done: placeholders or markup differ: expected , found </b> <b>",
+                "fr.fix nope: no such text",
+                "fr.fix avail: empty",
+                "fr.fix hun_web_gui_show: placeholders or markup differ: expected , found <b Voir",
+            ], PageTextsTool.Check(dir));
+    }
+
+    [Theory]
+    [InlineData("""{"filter": 1}""")]  // not a text
+    [InlineData("""["Choisir"]""")]
+    [InlineData("")]
+    [InlineData("""{"filter": "Choi""")]  // half written
+    public void TestACorrectionFileThatCannotBeReadMeansTodaysPagesAndOneLine(string file)
+    {
+        var dir = FixFolder(file, """{"done": "Fini"}""");
+        var log = new StringWriter();
+        var served = PageTexts.Load(dir, log).Merge("fr_fr", FixScript);
+        Assert.Equal(FixScript.Replace("\"Hide completed\"", "\"Fini\""), served);
+        Assert.Single(log.ToString().Split('\n'), l => l.Contains("fr.fix.json"));
+        Assert.StartsWith("fr.fix: ", Assert.Single(PageTextsTool.Check(dir), p => p.StartsWith("fr.fix", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task TestAReloadShowsAChangedAndARemovedCorrectionAtOnceAndTheSpeciesNamesStayTheOriginals()
+    {
+        var app = Path.Combine(tmp, "mirror", "game_web.test", "static", "app", "9.9.9", "locale");
+        Directory.CreateDirectory(app);
+        File.WriteAllText(Path.Combine(app, "fr_fr.js"), FixScript.Replace("<\\/script>", ""));
+        var cfg = new JsonObject(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test")))) { ["install_dir"] = "no-install" };
+        var state = new State(Path.Combine(tmp, "state.db"), Py.DumpBytes(Fixtures.CONNECT), Fixtures.BASE, Fixtures.ICON, Fixtures.APP, Fixtures.LOCALE, Fixtures.TEXTURES);
+        var game = new Replay.Game(cfg, state, Path.Combine(tmp, "mirror"));
+        await using var server = await Loopback.StartAsync(game, tmp);
+        async Task<(string? Filter, string Species, bool NoCache)> Get(string? fix)
+        {
+            game.PageTexts = PageTexts.Load(FixFolder(fix));  // as a reload of the settings does
+            var reply = await server.SendAsync("GET", "game_web.test", "/static/app/9.9.9/locale/fr_fr.js", []);
+            var texts = PageTexts.ReadScript(Encoding.Latin1.GetString(reply.Body));
+            var names = SpeciesNames.Load(Path.Combine(tmp, "mirror"), "game_web.test");
+            Assert.Equal(["test_deer"], names.Defines(State.ShotKey("Cerf test")));
+            return (texts["filter"], texts["hun_species_test_deer"], reply.Headers.Any(h => h is ("Cache-Control", "no-cache")));
+        }
+        Assert.Equal(("Trier", "Cerf test", true), await Get(null));
+        Assert.Equal(("Choisir", "Daim test", true), await Get("""{"filter": "Choisir", "hun_species_test_deer": "Daim test"}"""));
+        Assert.Equal(("Classer", "Cerf test", true), await Get("""{"filter": "Classer"}"""));
+        Assert.Equal(("Trier", "Cerf test", true), await Get(null));
     }
 
     [Fact]

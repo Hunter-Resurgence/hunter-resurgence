@@ -34,8 +34,8 @@ public static class ServerAccountApi
     /// (<c>activate</c> and <c>mission_id</c>, <c>activate_all_available</c>, <c>update_automatic_activation</c> and <c>auto_mission_activate</c>, <c>update_activate_only_favourite</c> and
     /// <c>activate_only_favourite</c>, <c>update_hide_completed_favourite</c> and <c>hide_completed_favourite</c> as <c>true</c> or <c>false</c>, <c>update_favourite</c> with <c>group_id</c> and <c>is_favourite</c>): 200, or 409 for a mission that is not available.</summary>
     public const string Missions = "/account/missions";
-    /// <summary>GET with the cookie: 200 the player's daily missions page (<see cref="ServerDaily"/>), or 404 for a server without daily missions; POST with <c>X-Requested-With</c> to <c>/activate</c>:
-    /// 200 once the streak is active (a frozen one starts at day 1); to <c>/resume</c>: 200 once a Resume Streak card is used up and the broken streak goes on, 409 (nothing used) without a broken streak or a card.</summary>
+    /// <summary>GET with the cookie: 200 the player's daily missions page (<see cref="ServerDaily"/>), or 404 for a server without daily missions; POST with <c>X-Requested-With</c> to <c>/resume</c>:
+    /// 200 once a Resume Streak card is used up and the broken streak goes on, 409 (nothing used) without a resumable streak or a card.</summary>
     public const string DailyMissions = "/account/missions/daily";
     /// <summary>POST with <c>X-Requested-With</c> and the form <c>id</c>: deletes a photo of the player's own gallery; 200, or 404 for one that is not theirs.</summary>
     public const string GalleryDelete = "/account/gallery/delete";
@@ -244,11 +244,12 @@ public sealed record ServerDailyMission(string Title, string Desc, string[] Obje
 /// <summary>The Resume Streak card the daily missions page offers: its store item <c>Id</c>, <c>Name</c> and how many the player <c>Owned</c>.</summary>
 public sealed record ServerResume(int Id, string Name, int Owned);
 
-/// <summary>The daily missions page: <c>Today</c> is the number of today's day, <c>EndsIn</c> the seconds until the day ends, <c>Frozen</c> true until the player activates the streak;
-/// <c>Missions</c> are in the order of <c>Days</c>; <c>Broken</c> is true when the frozen streak was broken; <c>Resume</c> the Resume Streak card (null when the server's catalogue has none);
-/// <c>ProtectionFrom</c> the date (yyyy-MM-dd) the streak's protection is ready again, null while it is ready.</summary>
-public sealed record ServerDaily(int Today, [property: System.Text.Json.Serialization.JsonPropertyName("ends_in")] int EndsIn, bool Frozen, bool Broken, ServerDailyDay[] Days, ServerDailyMission[] Missions, ServerResume? Resume = null,
-                                 [property: System.Text.Json.Serialization.JsonPropertyName("protection_from")] string? ProtectionFrom = null);
+/// <summary>The daily missions page: <c>Today</c> is the number of today's day, <c>EndsIn</c> the seconds until the day ends;
+/// <c>Missions</c> are in the order of <c>Days</c>; <c>Resume</c> the Resume Streak card (null when the server's catalogue has none);
+/// <c>ProtectionFrom</c> the date (yyyy-MM-dd) the streak's protection is ready again, null while it is ready; <c>ResumeUntil</c> the last date (yyyy-MM-dd) a broken streak can be resumed, null without one.</summary>
+public sealed record ServerDaily(int Today, [property: System.Text.Json.Serialization.JsonPropertyName("ends_in")] int EndsIn, ServerDailyDay[] Days, ServerDailyMission[] Missions, ServerResume? Resume = null,
+                                 [property: System.Text.Json.Serialization.JsonPropertyName("protection_from")] string? ProtectionFrom = null,
+                                 [property: System.Text.Json.Serialization.JsonPropertyName("resume_until")] string? ResumeUntil = null);
 
 public sealed record ServerMissions(ServerMission[] Missions, ServerMissionGroup[] Groups, int Completed,
     [property: System.Text.Json.Serialization.JsonPropertyName("auto_mission_activate")] bool Auto,

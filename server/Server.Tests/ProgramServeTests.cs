@@ -66,15 +66,24 @@ public class ProgramServeTests : IDisposable
     {
         await using var server = await host.ServeAsync();
         await Until(() => server.Out.Contains(" ms after the process started", StringComparison.Ordinal));  // the ports answer before the line is printed
-        var lines = server.Out.Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.StartsWith("start: ", StringComparison.Ordinal)).ToList();
+        var lines = server.Out.Split('\n').Select(l => l.TrimEnd('\r'))
+            .Where(l => l.StartsWith("start: ", StringComparison.Ordinal) && !l.StartsWith("start: after listening: ", StringComparison.Ordinal)).ToList();
         Assert.All(lines.SkipLast(1), l => Assert.Matches(@"^start: .+: \d+ ms$", l));
         var total = long.Parse(Regex.Match(lines[^1], @"^start: listening (\d+) ms after the process started$").Groups[1].Value, CultureInfo.InvariantCulture);
         var steps = lines.SkipLast(1).Select(l => (Name: l[7..l.LastIndexOf(':')], Ms: long.Parse(l[(l.LastIndexOf(':') + 2)..^3], CultureInfo.InvariantCulture))).ToList();
         Assert.Equal(["process and settings", "server lock", "archive index", "game files and data files", "items and facts", "database: opened, write lock taken", "database: schema", "database: aggregate tables",
                       "database: schema after the aggregate tables", "database: trophy post keys", "database: rest of the schema step, commit", "database: data passes", "accounts: tokens, start items, add-on skills",
                       "settings in force", "competitions", "picture and avatar names", "places, NAT clients, games", "lodge backfill", "ownership limits", "server services", "anti-cheat decisions", "server routes",
-                      "purges", "server built", "ports opened"], steps.Select(s => s.Name));
+                      "server built", "ports opened"], steps.Select(s => s.Name));
         Assert.InRange(steps.Sum(s => s.Ms), 0, total + steps.Count);  // each line its own time, not the time so far (+ the rounding of each)
+        await server.StopAsync();
+
+        // the next start: the ownership limits pass has run, so the lodges too are backfilled after the ports open, as the purges always are
+        await using var next = await host.ServeAsync();
+        string[] after = ["old addresses", "reports and deletion records", "sessions, device keys, decisions", "lodge backfill"];
+        await Until(() => after.All(step => next.Out.Contains($"start: after listening: {step}: ", StringComparison.Ordinal)));
+        Assert.DoesNotContain("start: lodge backfill: ", next.Out);
+        Assert.True(next.Out.IndexOf("start: ports opened: ", StringComparison.Ordinal) < next.Out.IndexOf("start: after listening: ", StringComparison.Ordinal));
     }
 
     static async Task Until(Func<bool> done)
