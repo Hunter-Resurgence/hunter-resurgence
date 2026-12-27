@@ -11,7 +11,7 @@ public sealed record DxvkPlan(bool On, string Text, bool Blocked = false, bool P
 }
 
 /// <summary>
-/// The Vulkan renderer (docs/launcher.md#vulkan-renderer-dxvk, #1637): DXVK's 32-bit <c>d3d9.dll</c> next to the game's exe replaces the game's Direct3D 9, which keeps a system-memory copy of every texture inside the 4 GB of the 32-bit game.
+/// The Vulkan renderer (docs/launcher.md#vulkan-renderer-dxvk, #1637): DXVK's 32-bit <c>d3d9.dll</c> next to the game's exe replaces the game's Direct3D 9, which keeps a system-memory copy of every texture inside the 4 GB of the 32-bit game (on one NVIDIA card DXVK left the game about 1 GB more room).
 /// Off by default (<see cref="Prefs.Dxvk"/>); on, it runs when the PC can: before each start the PC is asked for a Vulkan 1.4 device (<see cref="Vulkan.ProbeOnce"/>), the DLL shipped with the launcher is the pinned one (<see cref="Sha256"/>, the official
 /// release's) and the game folder has no other <c>d3d9.dll</c>. Then the two files are put there (a <c>dxvk.conf</c> of the player's stays and DXVK runs with it); in any other case the files this launcher wrote are taken away again, and the game starts on its own Direct3D 9.
 /// A game that closes while it starts with DXVK on turns it off for this PC (<see cref="Fallback"/>); the player turns it on again in the Game settings.
