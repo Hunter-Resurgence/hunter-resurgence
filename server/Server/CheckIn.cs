@@ -20,7 +20,8 @@ public static class CheckIn
         return Send(cfg, monitor, args[1] == "ok", output, error, http) ? 0 : 2;
     }
 
-    /// <summary>One check-in, tried up to 3 times. False when it was not sent; true when it was, or there is no sentry_dsn. Never throws, and never writes the address or the key.</summary>
+    /// <summary>One check-in, tried up to 3 times. False when it was not sent; true when it was, or there is no sentry_dsn. Never throws, and never writes the address or the key.
+    /// The service answers 202 for a monitor it does not know and drops it, so `sent` does not prove that anything watches.</summary>
     public static bool Send(JsonObject cfg, string monitor, bool ok, TextWriter output, TextWriter error, HttpClient? http = null)
     {
         if ((string?)cfg["sentry_dsn"] is not { Length: > 0 } dsn) return true;

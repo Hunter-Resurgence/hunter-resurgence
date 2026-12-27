@@ -9,7 +9,7 @@
 # (docs/deploy.md, "Rollback").
 # A started deploy or rollback runs on when the connection to its caller is lost; what it prints is also in rollout.log of this folder.
 set -u
-bound=300 # seconds the server may take from its start to answering, start_period in compose.yml (ci checks they match): about 10 s on the live data, more on the first start after a schema change
+bound=300 # seconds the server may take from its start to answering, start_period in compose.yml (ci checks they match): about 20 s on the live data, longer on the first start after a schema change or when the personal bests are filled again (88 s seen)
 py_image=python:3.12-alpine # the staging scripts use it too
 # The record's two reads of the server's data, in $py_image: `snapshot <state.db> <now>` prints the ids of the hunts running, `report <state.db> <record folder> ...` the summary. The database is
 # opened read-only and no account is read or printed.
@@ -132,6 +132,7 @@ fi
 # `rollout.sh measure <record folder> <server container before the roll-out>`: started by record_start beside the roll-out. It follows that container's log until it stops and asks
 # /stats/online through Caddy every 2 s until the roll-out has ended, 300 s have passed since and the last 180 s of answers came back under 1 s, one slower 200 between two such answers aside (25 min
 # at most), then writes <record folder>/summary.md.
+# Its /stats/game requests are in the server's log like any other: leave them out when counting traffic after a deploy.
 if [ "${1:-}" = measure ]; then
 	record=$2 old=$3
 	domain=$(sed -n 's/^SITE_DOMAIN=//p' .env)
@@ -450,7 +451,8 @@ trap 'exit 1' INT TERM PIPE
 # the services that are not running (restarting, exited) or whose own health check says so
 bad() { docker compose ps -a --format '{{.Service}} {{.State}} {{.Health}}' | awk '$2 != "running" || $3 == "starting" || $3 == "unhealthy" {print $1}'; }
 server_healthy() { docker compose ps -a --format '{{.Service}} {{.State}} {{.Health}}' | grep -qx 'server running healthy'; }
-# Caddy answers on this host with the site's Host header and its origin certificate (not trusted here): anything but a failed dial or Caddy's 502/503/504 counts
+# Caddy answers on this host with the site's Host header and its origin certificate (not trusted here): anything but a failed dial or Caddy's 502/503/504 counts.
+# So a green roll-out proves neither that the certificate covers *.<domain> (else Cloudflare answers players 526) nor that /stats/game serves (a 404 passes: offline_mode not false, no connect sample).
 answers() { # host path
 	code=$(curl -ks -o /dev/null -w '%{http_code}' --max-time 5 --resolve "$1:443:127.0.0.1" "https://$1$2") || return 1
 	case $code in 000|502|503|504) return 1;; esac
@@ -661,6 +663,7 @@ timeout 60 docker compose stop server
 probe=$(SERVER_TAG=$back_server timeout 120 docker compose run --rm --no-deps -T --name rollout-probe --entrypoint dotnet server-backup server.dll admin news list 2>&1); status=$?
 docker rm -f rollout-probe > /dev/null 2>&1 # timeout stops the compose client, not always its container
 if [ "$status" = 0 ]; then
+	# only the images: the new compose.yml and Caddyfile stay, so a release must keep working with the next one's files
 	# a healthy version run again, or a rollback finished by hand: the way back is the release itself
 	if [ "$back_server" = "$sha" ]; then echo "::error::$sha opens the database: starting it again"; else echo "::error::$older opens the database: back to $older_images"; fi
 	printf '%s\n' "$back" | set_env "$back_level"
