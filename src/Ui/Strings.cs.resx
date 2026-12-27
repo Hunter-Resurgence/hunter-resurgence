@@ -1109,7 +1109,7 @@
   <data name="Stat.Ammo" xml:space="preserve"><value>Střelivo</value></data>
   <data name="Stat.Shots" xml:space="preserve"><value>Výstřely</value></data>
   <data name="Stat.Accuracy" xml:space="preserve"><value>Přesnost</value></data>
-  <data name="Stat.PerHit" xml:space="preserve"><value>Úlovků na zásah</value></data>
+  <data name="Stat.PerHit" xml:space="preserve"><value>Úlovky na zásah</value></data>
   <data name="Stat.Longest" xml:space="preserve"><value>Nejdelší zásah</value></data>
   <data name="Stat.Species" xml:space="preserve"><value>Druh</value></data>
   <data name="Stat.Spotted" xml:space="preserve"><value>Spatřeno</value></data>

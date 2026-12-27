@@ -553,16 +553,16 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Niciun rezultat de afișat</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Competiții în desfășurare și viitoare</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Încă nu există competiții.</value></data>
-  <data name="Comp.OpenEntry" xml:space="preserve"><value>Participare nelimitată: fiecare captură care respectă regulile se numără automat.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Participare nelimitată: fiecare doborâre care respectă regulile se numără automat.</value></data>
   <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Participare liberă</value></data>
   <data name="Comp.NonePrevious" xml:space="preserve"><value>Nicio competiție nu s-a încheiat încă.</value></data>
   <data name="Comp.NotRanked" xml:space="preserve"><value>Fără clasare</value></data>
-  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Nu sunteți încă clasat. O captură care respectă regulile vă pune în clasament.</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Nu sunteți încă clasat. O doborâre care respectă regulile vă pune în clasament.</value></data>
   <data name="Comp.DidNotTake" xml:space="preserve"><value>Nu ați participat.</value></data>
   <data name="Comp.OnPodium" xml:space="preserve"><value>Sunteți pe podium.</value></data>
   <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Ați terminat pe podium.</value></data>
   <data name="Comp.PodiumAt" xml:space="preserve"><value>Podiumul începe de la {0} (locul 3).</value></data>
-  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Încă nimeni nu are un rezultat. Prima captură care respectă regulile ia primul loc.</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Încă nimeni nu are un rezultat. Prima doborâre care respectă regulile ia primul loc.</value></data>
   <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Nimeni nu a participat.</value></data>
   <data name="Comp.You" xml:space="preserve"><value>Dvs.</value></data>
   <data name="Comp.ShowMine" xml:space="preserve"><value>Arătați-mi locul ({0})</value></data>
@@ -590,7 +590,7 @@
   <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Cel mai ușor animal</value></data>
   <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Cel mai îndepărtat foc</value></data>
   <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Cel mai apropiat foc</value></data>
-  <data name="Comp.Sum" xml:space="preserve"><value>Suma celor mai bune {0} capturi ale dvs.</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>Suma celor mai bune {0} doborâri ale dvs.</value></data>
   <data name="League.Title" xml:space="preserve"><value>LIGA COMUNITĂȚII</value></data>
   <data name="League.P1" xml:space="preserve"><value>Bun venit în Liga comunității Hunter Resurgence, care va înlocui actualul nostru format de competiție de weekend.</value></data>
   <data name="League.P2" xml:space="preserve"><value>În fiecare vineri, vânați un alt animal în rezervația desemnată (animalele vânate în afara acelei rezervații nu se punctează). Aveți o săptămână întreagă și 7 încercări pentru a participa. Competiția se activează și se dezactivează ca de obicei. În săptămâna în care este vânat un anumit animal, toate competițiile obișnuite dedicate acelui animal vor fi suspendate. Și da, reducerile vor dura acum o săptămână întreagă. Recompensele pentru fiecare competiție din Ligă vor fi aceleași ca la competițiile de weekend pe care le înlocuiesc.</value></data>
@@ -1125,7 +1125,7 @@
   <data name="Stat.NoShots" xml:space="preserve"><value>Niciun foc tras</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>Niciun foc tras în această expediție.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>Nicio interacțiune cu animalele în această expediție.</value></data>
-  <data name="Stat.Carcass" xml:space="preserve"><value>Carcasă găsită: nu se consideră vânat recoltat.</value></data>
+  <data name="Stat.Carcass" xml:space="preserve"><value>Carcasă găsită: nu se consideră vânat doborât.</value></data>
   <data name="Stat.NoKillsExp" xml:space="preserve"><value>Nicio doborâre confirmată în această expediție.</value></data>
   <data name="Stat.NoExpeditions" xml:space="preserve"><value>Acest vânător nu a participat la nicio expediție.</value></data>
   <data name="Stat.Start" xml:space="preserve"><value>Start</value></data>
@@ -1145,7 +1145,7 @@
   <data name="Stat.BestAllNone" xml:space="preserve"><value>{0} nu a participat încă la nicio expediție, deci recordul personal din toate timpurile nu poate fi calculat.</value></data>
   <data name="Stat.Score" xml:space="preserve"><value>Scor</value></data>
   <data name="Stat.Range" xml:space="preserve"><value>Distanță</value></data>
-  <data name="Stat.TimeOfHarvest" xml:space="preserve"><value>Momentul colectării</value></data>
+  <data name="Stat.TimeOfHarvest" xml:space="preserve"><value>Data doborârii</value></data>
   <data name="Stat.Refresh" xml:space="preserve"><value>Reîmprospătare</value></data>
   <data name="Stat.Ongoing" xml:space="preserve"><value>În desfășurare</value></data>
   <data name="Stat.Taxidermy" xml:space="preserve"><value>Taxidermie</value></data>
@@ -2238,7 +2238,7 @@ Dezactivat: launcherul îl pornește direct.</value></data>
   <data name="Sheet.statistics_trophy_integrity" xml:space="preserve"><value>Integritatea trofeului:</value></data>
   <data name="Sheet.score_locality" xml:space="preserve"><value>Locul tragerii jucătorului:</value></data>
   <data name="Sheet.statistics_weapon_stats_column_shots" xml:space="preserve"><value>Focuri:</value></data>
-  <data name="Sheet.score_harvest_time" xml:space="preserve"><value>Timpul colectării:</value></data>
+  <data name="Sheet.score_harvest_time" xml:space="preserve"><value>Data doborârii:</value></data>
   <data name="Sheet.score_hunter" xml:space="preserve"><value>Vânător:</value></data>
   <data name="Sheet.statistics_harvest_value" xml:space="preserve"><value>Valoarea trofeului:</value></data>
   <data name="Sheet.trophy_shot" xml:space="preserve"><value>Fotografia trofeului</value></data>
@@ -2541,7 +2541,7 @@ Dezactivat: launcherul îl pornește direct.</value></data>
   <data name="Events.RewardPerDay" xml:space="preserve"><value>Recompensa pe zi, în gm$</value></data>
   <data name="Events.OpenDaily" xml:space="preserve"><value>Deschideți misiunile zilnice</value></data>
   <data name="Events.CompTitle" xml:space="preserve"><value>Depășiți locul trei pentru un premiu</value></data>
-  <data name="Events.CompLede" xml:space="preserve"><value>Contează fiecare captură care respectă regulile.</value></data>
+  <data name="Events.CompLede" xml:space="preserve"><value>Contează fiecare doborâre care respectă regulile.</value></data>
   <data name="Events.CompRunning" xml:space="preserve"><value>În desfășurare</value></data>
   <data name="Events.CompLater" xml:space="preserve"><value>Viitoare și încheiate</value></data>
   <data name="Events.ColCompetition" xml:space="preserve"><value>Competiție</value></data>

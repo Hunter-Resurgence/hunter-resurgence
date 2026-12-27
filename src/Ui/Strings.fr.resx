@@ -1104,12 +1104,12 @@
   <data name="Stat.Best" xml:space="preserve"><value>Records personnels</value></data>
   <data name="Stat.Misc" xml:space="preserve"><value>Divers</value></data>
   <data name="Stat.Antlers" xml:space="preserve"><value>Bois collectés</value></data>
-  <data name="Stat.Kills" xml:space="preserve"><value>Morts confirmées</value></data>
+  <data name="Stat.Kills" xml:space="preserve"><value>Prélèvements confirmés</value></data>
   <data name="Stat.Weapon" xml:space="preserve"><value>Arme</value></data>
   <data name="Stat.Ammo" xml:space="preserve"><value>Munitions</value></data>
   <data name="Stat.Shots" xml:space="preserve"><value>Tirs</value></data>
   <data name="Stat.Accuracy" xml:space="preserve"><value>Précision de tir</value></data>
-  <data name="Stat.PerHit" xml:space="preserve"><value>Morts par tir</value></data>
+  <data name="Stat.PerHit" xml:space="preserve"><value>Prélèvements par coup au but</value></data>
   <data name="Stat.Longest" xml:space="preserve"><value>Plus long tir</value></data>
   <data name="Stat.Species" xml:space="preserve"><value>Espèces</value></data>
   <data name="Stat.Spotted" xml:space="preserve"><value>Repérés</value></data>
@@ -1133,7 +1133,7 @@
   <data name="Stat.Reserve" xml:space="preserve"><value>Réserve</value></data>
   <data name="Stat.Lodge" xml:space="preserve"><value>Loge</value></data>
   <data name="Stat.CollectablesCol" xml:space="preserve"><value>Collectés</value></data>
-  <data name="Stat.KillsCol" xml:space="preserve"><value>Tués</value></data>
+  <data name="Stat.KillsCol" xml:space="preserve"><value>Prélèvements</value></data>
   <data name="Stat.AllTime" xml:space="preserve"><value>Depuis le début</value></data>
   <data name="Stat.Season" xml:space="preserve"><value>Saison {0}</value></data>
   <data name="Stat.BestDisabled" xml:space="preserve"><value>La fonction de record personnel est actuellement désactivée.</value></data>
@@ -1618,12 +1618,12 @@
   <data name="Restore.UploadAnother" xml:space="preserve"><value>Envoyer une autre sauvegarde</value></data>
   <data name="Restore.NoRoom" xml:space="preserve"><value>Vous ne pouvez pas envoyer une autre sauvegarde maintenant : la limite de zips conservés pour l’opérateur est atteinte, ou les envois sont suspendus. Réessayez quand un opérateur les aura examinés.</value></data>
   <data name="Shots.Title" xml:space="preserve"><value>Ajoutez vos photos de trophée</value></data>
-  <data name="Shots.Text" xml:space="preserve"><value>Le jeu a enregistré chaque photo de trophée comme une image sur ce PC. Envoyez-les : un opérateur vérifie chacune avant qu’elle apparaisse sur votre prise. Une photo sans prise de votre part qui lui corresponde peut quand même aller dans votre galerie, sans score, une fois qu’un opérateur l’a regardée.</value></data>
+  <data name="Shots.Text" xml:space="preserve"><value>Le jeu a enregistré chaque photo de trophée comme une image sur ce PC. Envoyez-les : un opérateur vérifie chacune avant qu’elle apparaisse sur votre prélèvement. Une photo sans prélèvement de votre part qui lui corresponde peut quand même aller dans votre galerie, sans score, une fois qu’un opérateur l’a regardée.</value></data>
   <data name="Shots.Choose" xml:space="preserve"><value>Images des photos de trophée</value></data>
   <data name="Shots.Find" xml:space="preserve"><value>Les chercher sur ce PC</value></data>
   <data name="Shots.Working" xml:space="preserve"><value>Envoi de {0} sur {1}…</value></data>
   <data name="Shots.Summary" xml:space="preserve"><value>{0} images sur {1} envoyées pour vérification.</value></data>
-  <data name="Shots.has_picture" xml:space="preserve"><value>Cette prise a déjà une image</value></data>
+  <data name="Shots.has_picture" xml:space="preserve"><value>Ce prélèvement a déjà une image</value></data>
   <data name="Shots.review" xml:space="preserve"><value>Envoyée pour vérification : elle apparaît dès qu’un opérateur l’approuve</value></data>
   <data name="Shots.already" xml:space="preserve"><value>Déjà envoyée</value></data>
   <data name="Shots.invalid" xml:space="preserve"><value>Pas une photo de trophée du jeu</value></data>
