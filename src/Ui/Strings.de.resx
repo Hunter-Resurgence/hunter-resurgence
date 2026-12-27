@@ -249,6 +249,9 @@
   <data name="Launch.Group.Target" xml:space="preserve"><value>Zielscheiben ({0})</value></data>
   <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Schießmatten ({0})</value></data>
   <data name="Launch.Group.Flag" xml:space="preserve"><value>Markierungsfahnen ({0})</value></data>
+  <data name="Launch.Group.PowerLine" xml:space="preserve"><value>Stromleitungen ({0})</value></data>
+  <data name="Launch.Group.WindTurbine" xml:space="preserve"><value>Windräder ({0})</value></data>
+  <data name="Launch.Group.Archaeology" xml:space="preserve"><value>Ausgrabungsstätten ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Sie haben keine Zelte in diesem Revier. Zelte, die Sie in einem Revier aufstellen, dienen als mobile Startpunkte und Zugriffspunkte auf Ihr Inventar. Zelte erhalten Sie im {0}Shop{1}.</value></data>
   <data name="Launch.Animals" xml:space="preserve"><value>Tiere:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Vergrößern</value></data>

@@ -249,6 +249,9 @@
   <data name="Launch.Group.Target" xml:space="preserve"><value>Hedefler ({0})</value></data>
   <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Atış matları ({0})</value></data>
   <data name="Launch.Group.Flag" xml:space="preserve"><value>İşaret bayrakları ({0})</value></data>
+  <data name="Launch.Group.PowerLine" xml:space="preserve"><value>Elektrik hatları ({0})</value></data>
+  <data name="Launch.Group.WindTurbine" xml:space="preserve"><value>Rüzgar türbinleri ({0})</value></data>
+  <data name="Launch.Group.Archaeology" xml:space="preserve"><value>Arkeolojik alanlar ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Bu rezervde hiç çadırınız yok. Bir rezerve kurduğunuz çadırlar taşınabilir doğuş noktası ve envanter erişim noktası görevi görür. Çadırlarınızı {0}mağazadan{1} edinin.</value></data>
   <data name="Launch.Animals" xml:space="preserve"><value>Hayvanlar:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Yakınlaştır</value></data>

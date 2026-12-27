@@ -113,9 +113,10 @@ public sealed class MapPlaceholderTests : UiContext
     {
         var cut = Render<MapPlaceholder>(p => p.Add(m => m.Markers,
             [new MapMarker(1, MarkerKind.Lodge, "Lodge", 10, 10), new(-2, MarkerKind.Tent, "Tent", 10, 10), new(-3, MarkerKind.Flag, "Flag", 10, 10, Variant: "red"),
-             new(-4, MarkerKind.Target, "Target", 10, 10), new(-5, MarkerKind.ShootingMat, "Mat", 10, 10), new(-6, MarkerKind.TripodRest, "Rest", 10, 10)]));
+             new(-4, MarkerKind.Target, "Target", 10, 10), new(-5, MarkerKind.ShootingMat, "Mat", 10, 10), new(-6, MarkerKind.TripodRest, "Rest", 10, 10),
+             new(7, MarkerKind.PowerLine, "Line", 10, 10), new(8, MarkerKind.WindTurbine, "Turbine", 10, 10)]));
 
-        Assert.Equal(["Flag", "Target", "Mat", "Rest", "Lodge", "Tent"], cut.FindAll("button.marker").Select(b => b.GetAttribute("aria-label")));
+        Assert.Equal(["Flag", "Target", "Mat", "Rest", "Line", "Turbine", "Lodge", "Tent"], cut.FindAll("button.marker").Select(b => b.GetAttribute("aria-label")));
         Assert.Equal(["Lodge", "Tent"], cut.FindAll("button.marker:not([disabled])").Select(b => b.GetAttribute("aria-label")));
     }
 

@@ -86,17 +86,17 @@ else
         <h3>@reserves.FirstOrDefault(r => r.Id == reserve)?.Name</h3>
         <div class="strip">
             @{ var now = Clock.GetUtcNow(); }
-            @foreach (var m in markers.Where(m => strips.Contains(m.Kind)).Select(m => m.At(now)).OfType<MapMarker>().OrderBy(m => m.Kind))
+            @foreach (var m in markers.Where(m => strips.Contains(m.Kind) && Group(m) is null).Select(m => m.At(now)).OfType<MapMarker>().OrderBy(m => m.Kind))
             {
                 var slot = MapPlaceholder.SlotOf(Images, Nav, m, hover == m.Id);
                 <button type="button" class="hover-tint @(slot is null ? "" : "pic")" data-tip="@m.Name" aria-label="@m.Name" @onmouseenter="() => hover = m.Id" @onmouseleave="() => hover = null" @onclick="() => mapView?.CentreOn(m.Id)">@Picture(slot, m.Kind)</button>
             }
-            @foreach (var group in markers.Where(m => groups.Contains(m.Kind)).GroupBy(m => m.Kind).OrderBy(g => g.Key))
+            @foreach (var group in markers.Where(m => Group(m) is not null).GroupBy(m => Group(m)!).OrderBy(g => g.First().Kind))
             {
                 var name = L[$"Launch.Group.{group.Key}", group.Count()].Value;
-                @* the group shows its kind's picture, not that of one of its variants *@
-                var slot = MapPlaceholder.SlotOf(Images, Nav, group.First() with { Variant = null }, group.Any(m => m.Id == hover));
-                <button type="button" class="hover-tint @(slot is null ? "" : "pic")" data-tip="@name" aria-label="@name" @onmouseleave="() => hover = null" @onclick="() => Next(group)">@Picture(slot, group.Key)</button>
+                @* the group shows its kind's picture, not that of one of its variants; archaeology sites are a variant themselves *@
+                var slot = MapPlaceholder.SlotOf(Images, Nav, group.First() with { Variant = group.Key == "Archaeology" ? "archaeology" : null }, group.Any(m => m.Id == hover));
+                <button type="button" class="hover-tint @(slot is null ? "" : "pic")" data-tip="@name" aria-label="@name" @onmouseleave="() => hover = null" @onclick="() => Next(group)">@Picture(slot, group.First().Kind)</button>
             }
         </div>
         <p class="legend"><Icon Name="house" /> @L["Launch.Lodges"]</p>
@@ -146,7 +146,10 @@ else
     // "patching" ends when the launcher reports its ready state, which PatchWatcher keeps current
     bool ready => Status.State is PatchState.Ready or PatchState.Done;
     static readonly MarkerKind[] strips = [MarkerKind.Tower, MarkerKind.Campsite, MarkerKind.Interest, MarkerKind.Bait, MarkerKind.Feeder, MarkerKind.TreeStand, MarkerKind.GroundBlind, MarkerKind.WaterfowlBlind, MarkerKind.Caller, MarkerKind.Tripod, MarkerKind.DeployableTower, MarkerKind.Climbing, MarkerKind.Decoy];
-    static readonly MarkerKind[] groups = [MarkerKind.TripodRest, MarkerKind.Target, MarkerKind.ShootingMat, MarkerKind.Flag];  // one entry a kind: there are dozens of them
+    static readonly MarkerKind[] groups = [MarkerKind.TripodRest, MarkerKind.Target, MarkerKind.ShootingMat, MarkerKind.Flag, MarkerKind.PowerLine, MarkerKind.WindTurbine];  // one entry a kind: there are dozens of them
+
+    /// <summary>The group whose one strip entry stands for the marker, or null for a marker with an entry of its own. Archaeology sites are points of interest with their own picture, grouped apart.</summary>
+    static string? Group(MapMarker m) => m is { Kind: MarkerKind.Interest, Variant: "archaeology" } ? "Archaeology" : groups.Contains(m.Kind) ? m.Kind.ToString() : null;
 
     /// <summary>What a strip entry shows: the picture of its marker on the map, the kind's icon without one.</summary>
     RenderFragment Picture(string? slot, MarkerKind kind) => slot is null

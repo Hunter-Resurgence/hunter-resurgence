@@ -160,7 +160,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         };
         if (kind is not { } k)
             return null;
-        var variant = MapMarker.Variants.TryGetValue(k, out var known) && known.Contains(i.Variant) ? i.Variant : null;
+        var variant = Known(k, i.Variant);
         DateTimeOffset? until = variant is not null && i.Left is { } left ? Clock.GetUtcNow().AddSeconds(left) : null;  // seconds left, not the end time: the player's clock may be wrong
         return new(-(int)i.Id, k, i.Name, i.X, i.Y, Variant: variant, Until: until);
     }
@@ -276,9 +276,14 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         "lodge" => new MapMarker(s.Id, MarkerKind.Lodge, s.Name, s.X, s.Y, Description: s.Description),
         "campsite" => new MapMarker(s.Id, MarkerKind.Campsite, s.Name, s.X, s.Y),
         "tower" => new MapMarker(s.Id, MarkerKind.Tower, s.Name, s.X, s.Y),
-        "interest" => new MapMarker(s.Id, MarkerKind.Interest, s.Name, s.X, s.Y),
+        "interest" => new MapMarker(s.Id, MarkerKind.Interest, s.Name, s.X, s.Y, Variant: Known(MarkerKind.Interest, s.Variant)),
+        "powerline" => new MapMarker(s.Id, MarkerKind.PowerLine, s.Name, s.X, s.Y),
+        "windturbine" => new MapMarker(s.Id, MarkerKind.WindTurbine, s.Name, s.X, s.Y),
         _ => null,
     };
+
+    /// <summary>The variant if the launcher knows it for the kind, else null: the marker is a plain one.</summary>
+    static string? Known(MarkerKind kind, string? variant) => MapMarker.Variants.TryGetValue(kind, out var known) && known.Contains(variant) ? variant : null;
 
     /// <param name="late">Fields that depend on the PC and are read as late as possible (a walk of the content folder, off the UI thread): after the refusal check, right before the request, so whatever a start prepares first (a download of the content) counts. It gets the fields that say what the content step mounted.</param>
     async Task<Result> LaunchAsync((string, string)[] form, Action<string>? urlKnown = null, Func<(string, string)[], (string, string)[]>? late = null)

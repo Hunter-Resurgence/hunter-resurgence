@@ -249,6 +249,9 @@
   <data name="Launch.Group.Target" xml:space="preserve"><value>Doelen ({0})</value></data>
   <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Schietmatten ({0})</value></data>
   <data name="Launch.Group.Flag" xml:space="preserve"><value>Markeringsvlaggen ({0})</value></data>
+  <data name="Launch.Group.PowerLine" xml:space="preserve"><value>Hoogspanningslijnen ({0})</value></data>
+  <data name="Launch.Group.WindTurbine" xml:space="preserve"><value>Windturbines ({0})</value></data>
+  <data name="Launch.Group.Archaeology" xml:space="preserve"><value>Archeologische vindplaatsen ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Je hebt geen tenten in dit reservaat. Tenten die je in een reservaat plaatst, fungeren als draagbare spawnpunten en toegangspunten tot je inventaris. Koop je tenten in de {0}winkel{1}.</value></data>
   <data name="Launch.Animals" xml:space="preserve"><value>Dieren:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Inzoomen</value></data>

@@ -331,8 +331,8 @@
         _ => "location-dot",
     };
 
-    /// <summary>The small things a hunter drops by the dozen: they never cover a lodge, a tent or another marker.</summary>
-    static bool IsSmall(MarkerKind kind) => kind is MarkerKind.TripodRest or MarkerKind.Target or MarkerKind.ShootingMat or MarkerKind.Flag;
+    /// <summary>The markers a map has by the dozen (what a hunter drops, power lines, wind turbines): they never cover a lodge, a tent or another marker.</summary>
+    static bool IsSmall(MarkerKind kind) => kind is MarkerKind.TripodRest or MarkerKind.Target or MarkerKind.ShootingMat or MarkerKind.Flag or MarkerKind.PowerLine or MarkerKind.WindTurbine;
 
     /// <summary>The icon of a marker kind, for the lists beside the map.</summary>
     public static string IconFor(MarkerKind kind) => IconOf(kind);

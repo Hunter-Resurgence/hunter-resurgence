@@ -249,6 +249,9 @@
   <data name="Launch.Group.Target" xml:space="preserve"><value>Cibles ({0})</value></data>
   <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Tapis de tir ({0})</value></data>
   <data name="Launch.Group.Flag" xml:space="preserve"><value>Drapeaux de repérage ({0})</value></data>
+  <data name="Launch.Group.PowerLine" xml:space="preserve"><value>Lignes électriques ({0})</value></data>
+  <data name="Launch.Group.WindTurbine" xml:space="preserve"><value>Éoliennes ({0})</value></data>
+  <data name="Launch.Group.Archaeology" xml:space="preserve"><value>Sites archéologiques ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Vous ne possédez aucune tente dans cette réserve. Les tentes que vous placez dans une réserve servent de points de départ mobiles et d’accès à votre inventaire. Obtenez vos tentes à la {0}boutique{1}.</value></data>
   <data name="Launch.Animals" xml:space="preserve"><value>Animaux :</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Zoom avant</value></data>

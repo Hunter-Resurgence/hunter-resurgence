@@ -3244,6 +3244,7 @@ public sealed partial class State
     static readonly Dictionary<string, (string Kind, string Word)> StartKinds = new()
     {
         ["LODGE"] = ("lodge", "Lodge"), ["CAMPSITE"] = ("campsite", "Campsite"), ["HUNTING_TOWER"] = ("tower", "Tower"), ["INTEREST"] = ("interest", "Point of interest"),
+        ["POWERLINE"] = ("powerline", "Power line"), ["WIND_TURBINE"] = ("windturbine", "Wind turbine"),
     };
 
     Dictionary<long, string>? placeTexts;
@@ -3285,17 +3286,20 @@ public sealed partial class State
 
     static double Percent(double world, double from, double to) => Math.Round((world - from) / (to - from) * 100, 2);
 
-    /// <summary>`GET /catalog/reserves`: the catalogue's reserves, each with its starts of <see cref="StartKinds"/> by id, and its tutorials. A start's `x` and `y` are percent
-    /// (two decimals) of the reserve's map picture, world x to the right and z down (<see cref="MapBox"/>). A lodge's start also has its `description`, the catalogue's text with its `&lt;br/&gt;` and `&lt;b&gt;` markup (none when the catalogue has none).</summary>
+    /// <summary>`GET /catalog/reserves`: the catalogue's reserves, each with its starts of <see cref="StartKinds"/> by id, then the places only the maps draw (<see cref="Facts.MapOnlyLocations"/>), and its tutorials. A start's `x` and `y` are percent
+    /// (two decimals) of the reserve's map picture, world x to the right and z down (<see cref="MapBox"/>). A lodge's start also has its `description`, the catalogue's text with its `&lt;br/&gt;` and `&lt;b&gt;` markup (none when the catalogue has none).
+    /// A place with its own symbol (<see cref="Facts.LocationSymbols"/>) keeps its kind, so an older launcher shows it as before, and names the symbol as `variant`.</summary>
     public JsonObject LaunchCatalogue()
     {
         var starts = StartLocations();
+        var mapOnly = facts.MapOnlyLocations().OfType<JsonObject>().ToLookup(l => Py.L(l["reserve"]));
+        var symbols = facts.LocationSymbols();
         JsonArray Starts(long reserve)
         {
             var list = starts.GetValueOrDefault(reserve) ?? [];
             var (left, top, right, bottom) = MapBox(reserve, list);
             var seen = new Dictionary<string, int>();
-            return new(list.Select(l =>
+            return new(list.Concat(mapOnly[reserve]).Select(l =>
             {
                 var (kind, word) = StartKinds[(string)l["type"]!];
                 seen[kind] = seen.GetValueOrDefault(kind) + 1;
@@ -3306,6 +3310,8 @@ public sealed partial class State
                 };
                 if (kind == "lodge" && Py.IsStr(l["description"]) && ((string)l["description"]!).Length > 0)
                     start["description"] = ItemTexts.Shown("l", Py.L(l["id"]), "desc", (string)l["description"]!);
+                if (symbols.TryGetValue(Py.L(l["id"]), out var symbol))
+                    start["variant"] = symbol;
                 return (JsonNode?)start;
             }).ToArray());
         }
