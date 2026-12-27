@@ -8,20 +8,25 @@ const tracked = new Set(files([]));
 const folders = new Set(['.']);
 for (const f of tracked) for (let d = posix.dirname(f); !folders.has(d); d = posix.dirname(d)) folders.add(d);
 
-// GitHub's anchor for a heading: the text as it is shown, lowercased, only letters, numbers, _, - and spaces, spaces as -
+const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' };
+const entities = (s) =>
+  s.replace(/&(?:#(\d{1,6})|#[xX]([0-9a-fA-F]{1,5})|(amp|lt|gt|quot|apos|nbsp));/g, (_, dec, hex, name) => (name ? named[name] : String.fromCodePoint(dec ? Number(dec) : parseInt(hex, 16))));
+
+// GitHub's anchor for a heading: the text as it is shown, lowercased, only letters, numbers, _, - and spaces, spaces as -.
+// Trimmed before anything is taken out: the space beside a removed image or tag becomes a - there.
 function slug(heading) {
   const kept = [];
   const keep = (s) => `\0${kept.push(s) - 1}\0`;
-  return heading
+  return entities(heading
+    .trim()
     .replace(/(?<!`)(`+)(?!`)([\s\S]*?)(?<!`)\1(?!`)|\\([!-/:-@[-`{-~])/g, (_, ticks, code, escaped) => keep(escaped ?? code))
     .replace(/!\[[^\]]*\](\([^)]*\)|\[[^\]]*\])/g, '')
     .replace(/\[((?:[^[\]]|\[[^\]]*\])*)\](\([^()]*(?:\([^()]*\)[^()]*)*\)|\[[^\]]*\])/g, '$1')
     .replace(/<(https?:[^>]*)>/g, '$1')
     .replace(/<\/?[a-z][^>]*>|<!--.*?-->/gi, '')
     .replace(/(?<![\p{L}\p{N}])(_{1,3})(?=\S)(.+?)(?<=\S)\1(?![\p{L}\p{N}])/gu, '$2')
-    .replace(/&(amp|lt|gt|quot|nbsp);/g, (_, e) => ({ amp: '&', lt: '<', gt: '>', quot: '"', nbsp: '\u00a0' })[e])
+  )
     .replace(/\0(\d+)\0/g, (_, i) => kept[i])
-    .trim()
     .toLowerCase()
     .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, '')
     .replaceAll(' ', '-');
@@ -51,13 +56,16 @@ function parse(path) {
     if (!block.length) return;
     const text = block.join('\n').replace(/\\[\s\S]|(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|`+|<!--[\s\S]*?-->/g,
       (m) => (m[0] === '\\' || /^`+$/.test(m) ? m : m.replace(/[^\n]/g, ' ')));
-    const link = (at, to) => links.push({ line: start + text.slice(0, at).split('\n').length, to: to.replace(/^<(.*)>$/, '$1') });
+    const link = (at, to) => links.push({ line: start + text.slice(0, at).split('\n').length, to: entities(to) });
+    // a target as Markdown writes it: maybe in <>, with backslash escapes
+    const written = (at, to) => link(at, to.replace(/^<(.*)>$/, '$1').replace(/\\([!-/:-@[-`{-~])/g, '$1'));
     // inline links and images; the text before "](" is not looked at, so a linked image gives both
-    for (const m of text.matchAll(/(?<!\\)\]\(\s*(<[^<>\n]*>|(?:\\.|[^\s()\\]|\((?:\\.|[^\s()\\])*\))*)(?:\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?\s*\)/g)) link(m.index, m[1]);
-    // reference definitions
-    for (const m of text.matchAll(/^ {0,3}(?:> ?)*\[(?!\^)(?:\\.|[^\]\\\n])+\]:[ \t]*(<[^<>\n]*>|\S+)/gm)) link(m.index, m[1]);
+    for (const m of text.matchAll(/(?<!\\)\]\(\s*(<[^<>\n]*>|(?:\\.|[^\s()\\]|\((?:\\.|[^\s()\\])*\))*)(?:\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?\s*\)/g)) written(m.index, m[1]);
+    // reference definitions: only at the start of a block (they cannot interrupt a paragraph), only a title after the target
+    const definition = /(?: {0,3}> ?)* {0,3}\[(?!\^)(?:\\.|[^\]\\\n])+\]:[ \t]*(<[^<>\n]*>|\S+)(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'|\([^()\n]*\)))?[ \t]*(?:\n|$)/y;
+    for (let m; (m = definition.exec(text)); ) written(m.index, m[1]);
     for (const m of text.matchAll(/<(?:a|img|source)\b[^>]*?\s(?:href|src)\s*=\s*(["'])(.*?)\1/gi)) link(m.index, m[2]);
-    for (const m of text.matchAll(/<a\b[^>]*?\s(?:id|name)\s*=\s*(["'])(.*?)\1/gi)) anchors.add(m[2]);
+    for (const m of text.matchAll(/<(?:[a-z][a-z0-9-]*\b[^<>]*?\sid|a\b[^<>]*?\sname)\s*=\s*(["'])(.*?)\1/gi)) anchors.add(m[2]);
     for (const m of text.matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi)) heading(m[2]);
     block = [];
   };
@@ -68,6 +76,7 @@ function parse(path) {
 
   let fence = null;
   let comment = false;
+  const lists = []; // the text columns of the open list items: indented code starts four columns further in
   let i = 0;
   if (lines[0] === '---') i = lines.indexOf('---', 1) + 1; // front matter
   for (; i < lines.length; i++) {
@@ -86,6 +95,16 @@ function parse(path) {
       flush();
       comment = true;
       continue;
+    }
+    if (bare.trim()) {
+      const indent = bare.match(/^[ \t]*/)[0].replaceAll('\t', '    ').length;
+      if (!block.length || /^\s*(#|```|~~~)/.test(bare)) while (lists.at(-1) > indent) lists.pop();
+      if (!block.length && indent >= (lists.at(-1) ?? 0) + 4) continue; // indented code
+      const item = bare.match(/^\s*([-*+]|\d+[.)])(\s+)/);
+      if (item) {
+        while (lists.at(-1) > indent) lists.pop();
+        lists.push(indent + item[1].length + (item[2].length > 4 ? 1 : item[2].length));
+      }
     }
     const open = bare.match(/^\s*(?:(?:[-*+]|\d+[.)])\s+)?(`{3,}(?=[^`]*$)|~{3,})/);
     if (open) {
@@ -133,6 +152,7 @@ for (const f of tracked) {
     const anchor = hash < 0 ? '' : decode(to.slice(hash + 1));
     // a leading / is the repository's root, as GitHub reads it
     let target = !path ? f : posix.normalize(path.startsWith('/') ? `.${decode(path)}` : posix.join(posix.dirname(f), decode(path))).replace(/(?<=.)\/$/, '');
+    if (/^\.\.(\/|$)/.test(target)) continue; // above the root: a page of the repository's site, as ../../issues
     if (!tracked.has(target) && !folders.has(target)) {
       problems.push(`${f}:${line}: ${to}: no file or folder ${target}`);
       continue;

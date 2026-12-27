@@ -43,20 +43,65 @@ test("headings get GitHub's anchors", () => {
   assert.equal(run.status, 0);
 });
 
+test('the space beside a removed image or tag stays in the anchor', () => {
+  const run = check({
+    'a.md': lines(
+      '## <a id="run"></a> Run it', '## <img src="a.md"> Install', '## ![](a.md) Logo',
+      '[1](#-run-it) [2](#-install) [3](#-logo) [4](#run)',
+      '[5](#install)',
+    ),
+  });
+  assert.deepEqual(run.stderr.trim().split('\n'), ['docs-links: a.md:5: #install: no anchor #install in a.md']);
+});
+
+test('an id on any tag is an anchor', () => {
+  const run = check({
+    'a.md': lines('<h2 id="setup">Setup</h2>', '<div id="ports"></div> <span id="keys"></span>', '<p id=\'p\'>x</p> <details id="more"></details>', '[1](#setup) [2](#ports) [3](#keys) [4](#p) [5](#more)'),
+  });
+  assert.equal(run.stderr, '');
+});
+
+test('indented code blocks hold no links, indented list text does', () => {
+  const run = check({
+    'a.md': lines(
+      'text', '', '    [code](none.md)', '', '    ```', '    [code](none.md)', '## Title', '    [code](none.md)',
+      '', '- item', '', '      [code in an item](none.md)', '', '    [text of the item](item.md)', '- outer', '  - inner', '', '    [text of the inner item](inner.md)',
+      '', 'paragraph', '    [its continuation](more.md)', '', '    [code after the list](none.md)',
+    ),
+  });
+  assert.deepEqual(run.stderr.trim().split('\n').map((l) => l.match(/: (\S+): no file/)[1]), ['item.md', 'inner.md', 'more.md']);
+});
+
+test('a definition needs a whole line at the start of a block', () => {
+  const run = check({
+    'a.md': lines('[Note]: this needs a restart.', '', 'A paragraph', '[x]: y', '', '[one]: one.md "title"', "> [two]: two.md", '[three]: <three.md> (title)'),
+  });
+  assert.deepEqual(run.stderr.trim().split('\n').map((l) => l.match(/: (\S+): no file/)[1]), ['one.md', 'two.md', 'three.md']);
+});
+
+test('escapes and entities in targets are read as GitHub reads them', () => {
+  const run = check({
+    'my_file.md': '# A & B\n',
+    'a&b.md': '',
+    'a.md': lines('[1](my\\_file.md) [2](a&amp;b.md) [3](a&#38;b.md) [4](<my\\_file.md#a--b>) <a href="a&#x26;b.md">5</a>', '', '[r]: my\\_file.md'),
+  });
+  assert.equal(run.stderr, '');
+});
+
 test('a missing file or anchor is reported with its file and line, whatever the arguments', () => {
   const run = check(
     {
       'README.md': '# Top\n',
       'docs/a.md': lines(
-        'text', '![picture](img/none.png)', '[case](../readme.md)', '[x](../README.md#gone)', '[ref]: none.md', '<img src="none.svg">',
-        '| `a` | [![i](../README.md)](gone/) |', '[out](../../elsewhere)', '## Once', '[y](#once-1)',
+        'text', '![picture](img/none.png)', '[case](../readme.md)', '[x](../README.md#gone)', '', '[ref]: none.md', '<img src="none.svg">',
+        '| `a` | [![i](../README.md)](gone/) |', '[site](../../issues) [releases](../../releases/latest)', '## Once', '[y](#once-1)',
       ),
     },
     ['README.md'],
   );
   assert.equal(run.status, 1);
   assert.deepEqual(run.stderr.trim().split('\n').map((l) => l.match(/^docs-links: docs\/a\.md:(\d+): (\S+):/).slice(1).join(' ')), [
-    '2 img/none.png', '3 ../readme.md', '4 ../README.md#gone', '5 none.md', '6 none.svg', '7 gone/', '8 ../../elsewhere', '10 #once-1',
+    '2 img/none.png', '3 ../readme.md', '4 ../README.md#gone', '6 none.md', '7 none.svg', '8 gone/', '11 #once-1',
   ]);
 });
 
