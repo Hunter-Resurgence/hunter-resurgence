@@ -249,6 +249,9 @@
   <data name="Launch.Group.Target" xml:space="preserve"><value>Tarče ({0})</value></data>
   <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Strelske podloge ({0})</value></data>
   <data name="Launch.Group.Flag" xml:space="preserve"><value>Označevalne zastavice ({0})</value></data>
+  <data name="Launch.Group.PowerLine" xml:space="preserve"><value>Daljnovodi ({0})</value></data>
+  <data name="Launch.Group.WindTurbine" xml:space="preserve"><value>Vetrne turbine ({0})</value></data>
+  <data name="Launch.Group.Archaeology" xml:space="preserve"><value>Arheološka najdišča ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>V tem rezervatu nimaš šotorov. Šotori, ki jih postaviš v rezervatu, služijo kot prenosne začetne točke in dostop do inventarja. Šotore dobiš v {0}trgovini{1}.</value></data>
   <data name="Launch.Animals" xml:space="preserve"><value>Živali:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Približaj</value></data>

@@ -88,6 +88,41 @@ public class LaunchCatalogueTests : StateTestBase
             catalogue["tutorials"]!.AsArray().Select(t => $"{t!["id"]}:{t["name"]}:{t["reserve"]}"));
     }
 
+    // #2610: the facts file also lists what only the maps draw, and the symbol of a place that has its own; the game's catalogue gets neither
+    [Fact]
+    public async Task TheMapsDrawPlacesTheCatalogueDoesNotAndAPlaceWithItsOwnSymbolKeepsItsKind()
+    {
+        var facts = Facts.Parse("""
+            {"format": 1, "reserves": [{"id": 1, "name": "First Reserve", "map": [-500, -500, 1500, 1500]}, {"id": 2, "name": "Test Reserve", "map": [-7000, 2000, -5000, 4000]}],
+             "locations": [{"id": 102, "reserve": 2, "type": "INTEREST", "x": -6000, "y": 150, "z": 3000, "symbol": "archaeology"},
+                           {"id": 10001, "reserve": 1, "type": "POWERLINE", "x": 500, "y": 1, "z": 500},
+                           {"id": 10002, "reserve": 1, "type": "WIND_TURBINE", "x": 0, "y": 1, "z": 0}]}
+            """);
+        await using var server = await Start(facts: facts);
+
+        var reserves = JsonNode.Parse((await server.SendAsync("GET", "web.test", "/catalog/reserves", [])).Body)!["reserves"]!.AsArray();
+
+        Assert.Equal("""{"id":102,"kind":"interest","name":"Old Mill","x":50.0,"y":50.0,"variant":"archaeology"}""", reserves[0]!["starts"]![1]!.ToJsonString());
+        Assert.Equal(["""{"id":10001,"kind":"powerline","name":"Power line 1","x":50.0,"y":50.0}""", """{"id":10002,"kind":"windturbine","name":"Wind turbine 1","x":25.0,"y":25.0}"""],
+            reserves[1]!["starts"]!.AsArray().Skip(4).Select(s => s!.ToJsonString()));
+        Assert.Equal([102L], facts.ApplicationLocations().Select(l => (long)l!["id"]!));
+    }
+
+    // #2610: every such place of the shipped facts is on its reserve's map picture
+    [Fact]
+    public void TheShippedMapPlacesAreOnTheirReserves()
+    {
+        var places = Facts.Default.MapOnlyLocations();
+        Assert.Equal(["POWERLINE x17", "WIND_TURBINE x3"], places.GroupBy(l => (string)l!["type"]!).Select(g => $"{g.Key} x{g.Count()}").Order());
+        Assert.All(places, l =>
+        {
+            var box = Facts.Default.Map((long)l!["reserve"]!)!;
+            Assert.InRange((double)l["pos"]!["x"]!, box[0], box[2]);
+            Assert.InRange((double)l["pos"]!["z"]!, box[1], box[3]);
+        });
+        Assert.Equal(6, Facts.Default.LocationSymbols().Values.Count(s => s == "archaeology"));
+    }
+
     [Fact]
     public async Task WithoutReservesThereIsNoCatalogue()
     {

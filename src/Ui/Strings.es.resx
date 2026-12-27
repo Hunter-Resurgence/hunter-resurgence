@@ -249,6 +249,9 @@
   <data name="Launch.Group.Target" xml:space="preserve"><value>Dianas ({0})</value></data>
   <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Esterillas de tiro ({0})</value></data>
   <data name="Launch.Group.Flag" xml:space="preserve"><value>Banderas de señalización ({0})</value></data>
+  <data name="Launch.Group.PowerLine" xml:space="preserve"><value>Líneas eléctricas ({0})</value></data>
+  <data name="Launch.Group.WindTurbine" xml:space="preserve"><value>Aerogeneradores ({0})</value></data>
+  <data name="Launch.Group.Archaeology" xml:space="preserve"><value>Yacimientos arqueológicos ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>No tienes ninguna tienda de campaña en esta reserva. Las tiendas de campaña que colocas en una reserva funcionan como puntos de aparición portátiles y como puntos de acceso al inventario. Consigue tus tiendas de campaña en la {0}tienda{1}.</value></data>
   <data name="Launch.Animals" xml:space="preserve"><value>Animales:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Acercar</value></data>

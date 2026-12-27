@@ -1,8 +1,8 @@
 namespace Resurgence.Services;
 
 public sealed record Reserve(int Id, string Name);
-public enum MarkerKind { Lodge, Tent, Campsite, Tower, Interest, Bait, Feeder, TreeStand, GroundBlind, Caller, Tripod, DeployableTower, Climbing, WaterfowlBlind, Decoy, TripodRest, Target, ShootingMat, Flag }
-/// <summary>A place on a reserve map; X and Y are percent of the map pane (the reserve's map picture). A start's Id is the catalogue's location number; a placed item (tent, caller, blind, stand, tripod, tower, climbing rope, decoy, rifle rest, target, shooting mat, flag)
+public enum MarkerKind { Lodge, Tent, Campsite, Tower, Interest, Bait, Feeder, TreeStand, GroundBlind, Caller, Tripod, DeployableTower, Climbing, WaterfowlBlind, Decoy, TripodRest, Target, ShootingMat, Flag, PowerLine, WindTurbine }
+/// <summary>A place on a reserve map; X and Y are percent of the map pane (the reserve's map picture). A start's Id is the location number (the catalogue's, or the facts file's for a power line or a wind turbine); a placed item (tent, caller, blind, stand, tripod, tower, climbing rope, decoy, rifle rest, target, shooting mat, flag)
 /// has the negated guid of the item, so no two markers of a map share an Id. <c>Only</c>: the marker is shown, never picked as a start (a host's stand or caller on a join map). <c>Description</c>: a lodge's text, with
 /// <c>&lt;br/&gt;</c>, <c>&lt;b&gt;</c> and <c>&lt;/b&gt;</c> as its only markup; null for the rest, and for a server that sends none.
 /// <c>Variant</c>: which of its kind's <see cref="Variants"/> it is, for its picture; null for a plain one, and for a server that sends none.
@@ -12,6 +12,7 @@ public sealed record MapMarker(int Id, MarkerKind Kind, string Name, double X, d
     /// <summary>The kinds with more than one picture and what tells them apart, <c>marker-&lt;kind&gt;-&lt;variant&gt;</c>; a spread of decoys with as many of two takes the first.</summary>
     public static readonly IReadOnlyDictionary<MarkerKind, string[]> Variants = new Dictionary<MarkerKind, string[]>
     {
+        [MarkerKind.Interest] = ["archaeology"],
         [MarkerKind.Tent] = ["heated"],
         [MarkerKind.Feeder] = ["mineral"],
         [MarkerKind.TreeStand] = ["dual"],

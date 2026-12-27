@@ -249,6 +249,9 @@
   <data name="Launch.Group.Target" xml:space="preserve"><value>Ținte ({0})</value></data>
   <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Saltele de tir ({0})</value></data>
   <data name="Launch.Group.Flag" xml:space="preserve"><value>Steaguri de marcaj ({0})</value></data>
+  <data name="Launch.Group.PowerLine" xml:space="preserve"><value>Linii electrice ({0})</value></data>
+  <data name="Launch.Group.WindTurbine" xml:space="preserve"><value>Turbine eoliene ({0})</value></data>
+  <data name="Launch.Group.Archaeology" xml:space="preserve"><value>Situri arheologice ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Nu aveți niciun cort în această rezervație. Corturile pe care le amplasați într-o rezervație funcționează ca puncte portabile de apariție și de acces la inventar. Cumpărați corturi din {0}magazin{1}.</value></data>
   <data name="Launch.Animals" xml:space="preserve"><value>Animale:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Măriți</value></data>

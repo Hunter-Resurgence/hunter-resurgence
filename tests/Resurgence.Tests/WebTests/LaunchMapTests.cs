@@ -589,6 +589,22 @@ public sealed class LaunchMapTests : UiContext
         cut.WaitForAssertion(() => Assert.Contains("Two stand: marker-treestand-dual-active.png", Shown()));
     }
 
+    // #2610: archaeology sites have their own entry, apart from the other points of interest; power lines and wind turbines one each
+    [Fact]
+    public void TheStripHasOneEntryForEachGroupOfMapPlaces()
+    {
+        Services.AddSingleton(new AssetImages(new[] { "marker-interest", "marker-interest-archaeology" }.ToDictionary(k => k + ".png", _ => "1")));
+        Services.AddSingleton<IServersService>(new Recording
+        {
+            Markers = [new(101, MarkerKind.Lodge, "Lodge 1", 10, 80), new(1, MarkerKind.Interest, "Old Mill", 1, 1),
+            new(2, MarkerKind.Interest, "Old Site", 2, 2, Variant: "archaeology"), new(3, MarkerKind.PowerLine, "Power line 1", 3, 3), new(4, MarkerKind.PowerLine, "Power line 2", 4, 4), new(5, MarkerKind.WindTurbine, "Wind turbine 1", 5, 5)]
+        });
+        var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
+
+        cut.WaitForAssertion(() => Assert.Equal(["Old Mill", "Archaeology sites (1)", "Power lines (2)", "Wind turbines (1)"], cut.FindAll(".strip button").Select(b => b.GetAttribute("aria-label"))));
+        Assert.Contains("marker-interest-archaeology.png", cut.Find(".strip button[aria-label='Archaeology sites (1)'] img").GetAttribute("src"));
+    }
+
     // #1660: the chosen reserve's animals, by their names in the player's language; the mock's reserve 2 (the first shown) and reserve 3 differ, reserve 5 has none
     [Fact]
     public void TheAnimalListIsThatOfTheChosenReserveInThePlayersLanguage()

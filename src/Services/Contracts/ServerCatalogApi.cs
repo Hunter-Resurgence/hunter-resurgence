@@ -81,7 +81,7 @@ public sealed record ServerReserve(int Id, string Name, ServerStart[] Starts);
 /// <param name="X">Percent of the reserve's map picture, from the left (two decimals).</param>
 /// <param name="Y">Percent of the reserve's map picture, from the top (two decimals).</param>
 /// <param name="Description">A lodge's text (a few sentences, its common prey, its ranges) with <c>&lt;br/&gt;</c>, <c>&lt;b&gt;</c> and <c>&lt;/b&gt;</c> as its only markup; null for another kind, and from a server that does not send it.</param>
-public sealed record ServerStart(int Id, string Kind, string Name, double X, double Y, string? Description = null);
+public sealed record ServerStart(int Id, string Kind, string Name, double X, double Y, string? Description = null, string? Variant = null);
 
 public sealed record ServerTutorial(int Id, string Name, int Reserve);
 
