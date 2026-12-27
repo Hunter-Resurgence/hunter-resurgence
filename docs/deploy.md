@@ -166,7 +166,7 @@ A push of a tag `server-MAJOR.MINOR.PATCH` deploys the website and the community
 ### Before the tag
 
 - Do what the release asks of the operator first (a setting, a file, a one-time step). A backup that a clean-up of the release needs is taken before the deploy, not before its `--apply`: the new server may change data from its first start.
-- Is `git show main:deploy/rollback-level` higher than `SERVER_LEVEL` in `~/web/.env` (no such line: 1)? Then take [the copy before a deploy](#pre-deploy-copies): the older server will not run on the new data.
+- Is the level of the release (`git fetch && git show origin/main:deploy/rollback-level`) higher than `SERVER_LEVEL` in `~/web/.env` (no such line: 1)? Then take [the copy before a deploy](#pre-deploy-copies): the older server will not run on the new data.
 - No roll-out may still be working on the VPS (a run that lost its connection turns red, the script can go on): `pgrep -af rollout.sh` shows at most `rollout.sh measure` and `rollout.sh wait`. A deploy beside another roll-out changes nothing and fails.
 - Don't deploy between 06:00 and 07:00 in the VPS's time zone: it cuts off the running [missions report](#missions-audit).
 - A deploy restarts the server and can cut running hunts: pick a quiet hour.
@@ -261,12 +261,12 @@ The end of the run's log says which case it is, and shows the last lines of the 
 | `in place and healthy after a second start` | The new release runs; the run stays red | Read why the first start failed or was slow. Don't push the same version again |
 | `NOT in place` | **The game is down** | `docker compose ps && docker compose logs --tail 100 server`, repair (a refused `settings.json`, a full disk, a missing file), then `docker compose up -d && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile`. If it cannot be repaired, the log decides. **`migrated the database`:** [Going back over a schema change](#going-back-over-a-schema-change). **`could not be checked`:** repair what the check printed, then [go back to the version before](#to-the-version-before), which keeps the database; only when the older server says `the database is from a newer server`, the copy |
 
-**After a repair, finish with `sh rollout.sh <sha> <natpt sha>`** (`SERVER_TAG` and `NATPT_TAG` in `~/web/.env`). It restarts nothing that runs well, and only then can the next release be rolled back to this one.
+**After a repair or a second start, finish with `sh rollout.sh <sha> <natpt sha>`** (`SERVER_TAG` and `NATPT_TAG` in `~/web/.env`). It restarts nothing that runs well, and only then can the next release be rolled back to this one.
 
 **After a run that was cancelled or lost its connection,** the server may be stopped. Wait until `pgrep -af rollout.sh` shows at most `rollout.sh measure` and `rollout.sh wait`, then look at `grep _TAG ~/web/.env`:
 
 - **It names the new version:** finish with `sh rollout.sh <sha> <natpt sha>`, both from `.env`, inside `tmux`. If its server fails, the version before comes back when that is safe.
-- **It names the old version:** if `docker compose ps -a` shows a stopped container, `docker compose up -d`. Then Re-run failed jobs.
+- **It names the old version:** if `docker compose ps -a` shows a stopped container, `docker compose up -d`. Then `cat replaced`: when it starts with the new sha, the release failed and the old images were put back, so don't re-run it (see `back to the previous images`). Otherwise Re-run failed jobs.
 
 After an automatic rollback to before server-1.109.0, mute the [monitors](#monitoring).
 
@@ -301,7 +301,7 @@ After a dropped connection, `tmux attach` first: the command has gone on. Only w
 **`no rollback, nothing changed: <reason>`:**
 
 - **A lower rollback level:** only with the database copy ([Going back over a schema change](#going-back-over-a-schema-change)).
-- **No recorded level:** [compare the levels](#the-rollback-level). When the older one is not lower and that version ran well before, go back [by hand](#by-hand) and **keep the database**: the copy would lose everything played since. Otherwise only with the copy.
+- **No recorded level:** [compare the levels](#the-rollback-level). When the older one is not lower and that version ran well before, go back [by hand](#by-hand) and **keep the database**: the copy would lose everything played since. When it is lower, or the schema differs: only with the copy.
 - **Not noted what ran before:** when `SERVER_TAG` in `~/web/.env` is not the bad release, that one did not stay, and there is nothing to go back from.
 - **Otherwise,** and when the version before was not healthy: an earlier version that ran well, [by hand](#by-hand), or [by a new tag](#by-a-new-tag) when it can wait. [Compare the levels](#the-rollback-level) first.
 
@@ -309,30 +309,43 @@ After a dropped connection, `tmux attach` first: the command has gone on. Only w
 
 `deploy/rollback-level` is one number. A pull request raises it, to one more than on `main`, when an older server must not run on the data the new one writes, and always when the database schema changes. Then neither the roll-out nor `rollback` puts an older server on that data.
 
-**Compare the levels before you go back by hand or by a new tag:** neither checks anything. Look both versions up in the repository, the running one and the older one, because the VPS does not always know them:
+**Compare the levels before you go back by hand or by a new tag:** neither checks anything. Look both versions up in the repository, the running one (`SERVER_TAG` in `~/web/.env`) and the older one, because the VPS does not always know them:
 
 ```
-git show <sha>:deploy/rollback-level                              # no such file: 1
+git fetch
+git show <sha>:deploy/rollback-level                              # "does not exist in": level 1
 git show <sha>:server/Server/Store.cs | grep "const int Version"  # the database schema
 ```
 
-- **The older level is not lower, and the schema is the same:** keep the database, and do what the table below says.
+Another error means a mistyped or unknown sha, not level 1.
+
+- **The schema is the same, and the older level is not lower than that of any version that has run on this database** (also one that failed, or that you already went back from): keep the database, and do what the table below says.
 - **Otherwise:** only with the copy, [Going back over a schema change](#going-back-over-a-schema-change).
 
 ### Going back below a version, do this
 
+**Do every row that is newer than the version you go back to, not only the nearest.** And always, while the older server runs:
+
+- **Approve no backup, and keep profile claims off** (`archive_db` in `settings.json` names a file that does not exist): an older restore or claim loses things players got here, and the newer server then pays some rewards again.
+- **The older server refuses rules it does not know, and then does not start.** Take the entries the rows name out of `mission_rules.json` or `settings.json` first, and put the current file back **before** the roll-forward. The automatic way back does not see this.
+
 | Going back to before | Do |
 |---|---|
-| server-1.112.0 | **Before:** list the accounts whose deletion is still ordered (command below). The older server deletes none of them; the roll-forward goes on with it. Meanwhile approve no backup of such an account, and neither `admin ban` and `admin unban` nor `admin revoke --delete` it. Broken daily streaks that could be continued are kept, but not offered |
-| server-1.109.0 | Mute the four [monitors](#monitoring) before, unmute after the roll-forward. While it runs: never `admin referral pay-qualified --apply` (held and same-device recruiters are paid too, and keep it); content packages are public, also with `content_sign_in` `true`; with anti-cheat `enforce`, everything left out is on the boards again; a mounted wolverine is served to every game. After the roll-forward: `admin hold --report <account>` for hunts of held accounts, which posted no line; pay [Hard days](https://github.com/hunter-resurgence/hunter-resurgence/blob/server-1.110.0/docs/deploy.md#hard-days-backpay) still due (after the next deploy and again 16 days later) |
+| server-1.112.0 | **Before:** list the accounts whose deletion is still ordered (command below). The older server deletes none of them; the roll-forward goes on with it. Meanwhile approve no backup of such an account, and neither `admin ban` and `admin unban` nor `admin revoke --delete` it. Broken daily streaks that could be continued are kept, but not offered. `store_items` does not count: the catalogue's prices apply, and withdrawn items are sold |
+| server-1.111.0 | **First** take every `named animal` rule with a weight range (`<min> to <max> kg`) out of `mission_rules.json` |
+| server-1.110.0 | **First** the same for every `spawn` rule with a weight range |
+| server-1.109.0 | Mute the four [monitors](#monitoring) before, unmute after the roll-forward. **First** take the rewards out of the `referral` block of `settings.json`, but keep the block; after the roll-forward put them back and read the dry runs of `admin referral pay-welcome` and `pay-qualified` before any `--apply`. While it runs: never `admin referral pay-qualified --apply` (held and same-device recruiters are paid too, and keep it); content packages are public, also with `content_sign_in` `true`; with anti-cheat `enforce`, everything left out is on the boards again; a mounted wolverine is served to every game. After the roll-forward: `admin hold --report <account>` for hunts of held accounts, which posted no line; pay [Hard days](https://github.com/hunter-resurgence/hunter-resurgence/blob/server-1.110.0/docs/deploy.md#hard-days-backpay) still due (after the next deploy and again 16 days later) |
 | server-1.108.0 | Nothing. An account deleted meanwhile, whose player signs in again within an hour of the roll-forward, keeps its anti-cheat hashes as long as the new account |
 | server-1.107.0 | A tag deploys nothing: go back [by hand](#by-hand) |
 | server-1.106.0 | Never `admin harvest-flags --clear` or `--void` on rows of state `carcass`. Running games get the plain looks until restarted. After **every** roll-forward: `admin carcasses`, then `admin carcasses --apply` |
 | server-1.105.0 | Never `admin missions-rollback --apply` on the old server (it reopens objectives that are then paid again). The trophy feed can post an animal a second time |
-| server-1.95.0 | **First** take out of `settings.json` every `mission_reward_bonus` period with `dailies_only` (the old server pays it on **every** mission) and every competition with `rule.antlers` (the server does not start) |
+| server-1.103.0 | **First** take every `finish_all` entry out of `mission_rules.json`; it must be back before any `admin missions-rollback` or `missions-audit` |
+| server-1.100.0 | **First** take the webhook out of `trophy_feed`: its posts can ping players |
+| server-1.97.0 | **First** take every competition or rule that names a coat added in server-1.97.0 or later out of the settings |
+| server-1.95.0 | Never `admin event-prizes --apply` on the old server (it pays all tiers together, not the highest). **First** take out of `settings.json` every `mission_reward_bonus` period with `dailies_only` (the old server pays it on **every** mission) and every competition with `rule.antlers` (the server does not start) |
 | server-1.94.0 | First run the old image's `admin missions-recheck` on a **copy** of the database: if it lists objectives, fix forward instead (they would be paid twice). After the roll-forward: `admin missions-audit`, then `missions-rollback --apply` with the [server stopped](#with-the-server-stopped) |
-| server-1.93.0 | **First** take `visible_from` out of `competitions` (the server does not start). A restore of an account with a flagged harvest fails with `FOREIGN KEY constraint failed` (below) |
-| server-1.92.0 | A restore of an account with a voided competition result fails the same way: delete its rows of `competition_voids` too, and void again after the roll-forward |
+| server-1.93.0 | **First** take `visible_from` out of `competitions`, and every `pickup` rule out of `mission_rules.json`. Flagged harvests come back onto the boards and stay there after the roll-forward: open an issue to have them filled again. A restore of an account with a flagged harvest fails with `FOREIGN KEY constraint failed` (below) |
+| server-1.92.0 | Harvests made meanwhile are missing from the competitions after the roll-forward: **no `admin competition-prizes`** until they are filled again; open an issue for that. A restore of an account with a voided competition result fails the same way: delete its rows of `competition_voids` too, and void again after the roll-forward |
 
 The ordered deletions:
 
