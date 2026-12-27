@@ -258,7 +258,7 @@ The end of the run's log says which case it is, and shows the last lines of the 
 | `runs, and the previous images were not put back, but ... still fails` | The new server runs after a second start; what the line names fails | Repair it, then the commands the log prints |
 | `opens the database: starting it again` | The version was started again and nothing checks it | `docker compose ps`; if it fails again, the commands the log prints |
 | `in place and healthy after a second start` | The new release runs; the run stays red | Read why the first start failed or was slow. Don't push the same version again |
-| `NOT in place` | **The game is down** | `docker compose ps && docker compose logs --tail 100 server`, repair (a refused `settings.json`, a full disk, a missing file), then `docker compose up -d && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile`. If it cannot be repaired: [Going back over a schema change](#going-back-over-a-schema-change) |
+| `NOT in place` | **The game is down** | `docker compose ps && docker compose logs --tail 100 server`, repair (a refused `settings.json`, a full disk, a missing file), then `docker compose up -d && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile`. If it cannot be repaired, the log decides. **`migrated the database`:** [Going back over a schema change](#going-back-over-a-schema-change). **`could not be checked`:** repair what the check printed, then [go back to the version before](#to-the-version-before), which keeps the database; only when the older server says `the database is from a newer server`, the copy |
 
 **After a run that was cancelled or lost its connection,** wait until `pgrep -af rollout.sh` shows no roll-out, then compare `grep _TAG ~/web/.env` with `docker compose ps`. When `.env` names the new version, finish it in `tmux`: `sh rollout.sh <SERVER_TAG> <NATPT_TAG>`. When you put older tags back by hand, delete the `SERVER_LEVEL` line too.
 
@@ -286,6 +286,7 @@ It keeps the database, and checks first that the older server may run on it. It 
 - `opens the database: back to the images of <bad>`: the older server failed, and the bad release runs again. Read why in the lines above.
 - `rolled back to <older> and its server runs, but ... still fails`: the older version runs; repair what the line names.
 - `the rollback from <bad> to <older> is not finished`: run the command it names.
+- Anything else: [When a deploy fails](#when-a-deploy-fails).
 
 After a dropped connection, `tmux attach` first: the command has gone on. Only when it is gone, run it again. If it then says `what ran before the running <older> is not noted`, the rollback is already done: `SERVER_TAG` in `~/web/.env` is the older commit.
 
@@ -348,14 +349,14 @@ For a version other than the one before (or that one, when only its level is not
 sh rollout.sh <older sha> <natpt sha>
 ```
 
-It worked when it ends without an `::error::` line and `tail -1 versions` names the older sha; otherwise see [When a deploy fails](#when-a-deploy-fails). `manifest unknown` for `natpt`: give the running one, the `NATPT_TAG` line of `~/web/.env`. A version from before server-1.105.0 exists only under the repository's previous owner: put that owner into the three `*_IMAGE` lines, and the current one back before the next deploy, or at once when the command fails. The next deploy writes the tags again.
+It worked when it ends without an `::error::` line and `tail -1 versions` names the older sha; otherwise see [When a deploy fails](#when-a-deploy-fails). `manifest unknown` for `natpt`: give the running one, the `NATPT_TAG` line of `~/web/.env`. A version from before server-1.105.0 exists only under the repository's previous owner: put that owner into the three `*_IMAGE` lines, and the current one back before the next deploy, or at once when the command fails (then `sh rollout.sh <newer sha> <its natpt sha>`). The next deploy writes the tags again.
 
 ### Going back over a schema change
 
 **The players are cut off until step 5 is done, and everything played since the deploy is lost** (keep it in a copy, step 4). It needs [the copy before the deploy](#pre-deploy-copies); without it only an older daily copy is left. The order matters: **tags first**, or the new server starts on the restored copy and migrates it again.
 
 1. Note `SERVER_TAG` in `~/web/.env`: that is `<new sha>`.
-2. Put the old tags into `~/web/.env` and take the level out. The older sha and its natpt sha are the second and third field of its line in `~/web/versions`. **Not with `rollout.sh`:** it would start the older server before the copy is back.
+2. Put the old tags into `~/web/.env` and take the level out. The older sha and its natpt sha are the second and third field of its line in `~/web/versions`; a version that is not listed there was not healthy. **Not with `rollout.sh`:** it would start the older server before the copy is back.
 
 ```
 sed -i -e 's/^WEB_TAG=.*/WEB_TAG=<older sha>/' -e 's/^SERVER_TAG=.*/SERVER_TAG=<older sha>/' -e 's/^NATPT_TAG=.*/NATPT_TAG=<natpt sha>/' -e '/^SERVER_LEVEL=/d' .env
