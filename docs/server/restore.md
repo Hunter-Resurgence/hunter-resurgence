@@ -23,7 +23,7 @@ Restores the zip and prints the report: what was restored, what was dropped and 
 dotnet run --project server/Server -c Release -- import pictures <zip> --account <id>
 ```
 
-Adds only the pictures of a zip to an existing account and sets its avatar. Nothing else changes, and no picture is removed or added twice. Run it with the kept zip after a restore that said not all pictures were stored, or for an account restored before the server stored pictures that has played since.
+Adds only the pictures of a zip to an existing account and sets its avatar. No picture is removed or added twice. With a zip that was restored on this account it also fills the gallery entries a failed restore left without a picture, and removes the ones left over ([Pictures](../restore.md#pictures)). Nothing else changes. Run it with the kept zip after a restore that said not all pictures were stored, or for an account restored before the server stored pictures that has played since.
 
 ```
 dotnet run --project server/Server -c Release -- admin gallery-details [--account <id or handle>]
@@ -107,9 +107,15 @@ Nothing undoes a revoke: read the dry run, run [`backup`](../deploy.md#backups),
 
 ## <a id="what-a-delete-keeps"></a>Delete my data
 
-The player's button, and `admin revoke --delete`, remove the account and everything of it: rows, sessions and tokens, pictures, kept zips and reports. If a picture cannot be deleted first (the picture store is down), the account stays, though some pictures may be gone already, and the player can try again. Signing in again later makes a new account.
+The player's button, and `admin revoke --delete`, remove the account and everything of it: rows, sessions and tokens, pictures, kept zips and reports. Signing in again later makes a new account.
 
-**By hand after a failure.** An alert or warning that pictures remained means: remove the objects under `photos/<id>/` and `photos/-<id>/` once the store is back. A log line that a folder remains means: remove that folder. Nothing tries again. Likewise, if moving pictures to an adopted user id fails part way, the rest stay under the old id until you move them.
+The button (`POST /account/delete`) answers at once: it stores an order (table `account_deletions`) and closes the account (`accounts.banned = 3`: sessions and tokens end, no sign-in, restore or claim, off the boards and every page of others). The server deletes it no sooner than 2 minutes later (longer for a large gallery) and tries again with growing pauses until it went through; a locked account waits for its unlock. It can't be taken back: `unban` doesn't open it. Each failed try is a log line, and the fifth also sends `⚠️ Account delete keeps failing` to `review_webhook`.
+
+A start also reports an account that is closed with no order (`⚠️ Account closed with no delete order`): `admin revoke <account> --delete --apply` deletes it, `admin unlock-account <account>` opens it.
+
+If a picture cannot be deleted first (the picture store is down), the account stays, though some pictures may be gone already: a player's order is tried again, and after `admin revoke --delete` you run it again.
+
+**By hand after a failure.** An alert or warning that pictures remained means: remove the objects under `photos/<id>/` and `photos/-<id>/` once the store is back. A log line that a folder remains means: remove that folder. A player's order tries both again by itself; after `admin revoke --delete` nothing does. Likewise, if moving pictures to an adopted user id fails part way, the rest stay under the old id until you move them.
 
 **What stays:**
 
@@ -126,7 +132,7 @@ The player's button, and `admin revoke --delete`, remove the account and everyth
 
 A trophy shot the player took of another member's kill is that member's photo and stays; only the name of who took it is cleared. The daily database backups still hold the account until they age out ([deploy.md](../deploy.md#backups)).
 
-**Evidence archive.** Deleting a **held** or **banned** account (not one that is only locked) first writes `<data_dir>/evidence/<account id>-<UTC time>.zip`: its database rows, pictures, reports, kept and refused zips and waiting trophy shots. It includes the Discord id, but no login secrets. If the archive cannot be written, nothing is deleted. You get an alert (none from a command run while the server is stopped). The archive holds personal data, nothing but you deletes it, and the daily backup does not copy it: the volume holds the only copy.
+**Evidence archive.** Deleting a **held** or **banned** account (not one that is only locked) first writes `<data_dir>/evidence/<account id>-<UTC time>.zip`: its database rows, pictures, reports, kept and refused zips and waiting trophy shots. It includes the Discord id, but no login secrets. A player's delete has one archive: a picture, trophy shot or backup zip that arrives later has it written again, keeping all it held (the first `db.json` as `db-first.json`, the first version of a changed file under `first/`). If the archive cannot be written, nothing is deleted, and a player's delete stays ordered and is tried again. You get an alert (none from a command run while the server is stopped). The archive holds personal data, nothing but you deletes it, and the daily backup does not copy it: the volume holds the only copy.
 
 ```
 admin evidence list

@@ -1,6 +1,6 @@
 use crate::game::{Game, Outcome, check_all, d, h, rel};
 
-/// The game asks its camera whether a point is in the picture before a track, a blood trail or a bed can be picked with the HunterMate, before it draws the small birds and insects or presses down the grass at the beds and
+/// The game asks its camera whether a point is in the picture before a track, a blood trail or a bed can be picked with the HunterMate (not with `track_pick` on), before it draws the small birds and insects or presses down the grass at the beds and
 /// feeding places nearby, before it shows another player's name, the range finder's distance or an interface window over a point in the world, and before it plays a location's music. How far to the sides the picture reaches is worked out from the angle of view: the game takes the tangent of half the height's angle times the picture's shape (width / height), where the tangent
 /// times the shape is right. Up to 21:9 that only makes the test too wide. With the walking view (65 degrees high) the angle passes 90 degrees at a shape of about 2.77 and its tangent is negative up to about 5.5 (32:9 is 3.56, 48:9 is 5.33): no point is in the picture (#2293).
 /// Past that the tangent is positive again but at first too small (three 21:9 screens side by side, 7.17): the points near the sides are missed.

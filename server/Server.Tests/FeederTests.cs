@@ -250,13 +250,17 @@ public class FeederTests : StateTestBase
     }
 
     [Fact]
-    public void AFeederRefilledBeforeTheRuleIsRecomputedAtTheNextStartFromItsRefillEvents()
+    public void AFeederRefilledBeforeTheRuleIsRecomputedByTheUpgradeFromItsRefillEventsAndByNoLaterStart()
     {
         Place(O(Broken));
         using (var con = state.Store.Open(ME))
             foreach (var (at, amount) in new[] { (Start, 30), (Start + 60, 40), (Start + 120, 50) })  // the game's three refills, which the server stored as `bait_amount` alone
                 con.Exec("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 23, ?, ?)", """{"event": 23, "item": "300", "metadata": {"bait_amount": """ + amount + "}}", (double)at + 0.5);
-        for (var run = 0; run < 2; run++)  // the second start changes nothing
+        var old = Items(state)["300"]!["metadata"]!.ToJsonString();
+        Assert.Equal(old, Items(Open(Start + 4 * Hour))["300"]!["metadata"]!.ToJsonString());  // a database of this schema: every server that wrote it applied the rule
+        using (var con = state.Store.Open())
+            con.Script("PRAGMA user_version = 36");
+        for (var run = 0; run < 2; run++)  // the upgrade, then a later start that changes nothing
         {
             var restarted = Open(Start + 4 * Hour);
             var md = Items(restarted)["300"]!["metadata"]!;
@@ -270,6 +274,10 @@ public class FeederTests : StateTestBase
     {
         Place(O(Broken));
         Hb(O("""{"event": 23, "item": "300", "metadata": {"bait_amount": 50}}"""));
+        using (var con = state.Store.Open(ME))  // bait eaten later: a lower amount, which the rule leaves alone
+            con.Exec("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 23, ?, ?)", """{"event": 23, "item": "300", "metadata": {"bait_amount": 10}}""", (double)Start + 600);
+        using (var all = state.Store.Open())
+            all.Script("PRAGMA user_version = 36");  // the upgrade looks at it
         var before = Meta().ToJsonString();
         var restarted = Open(Start);
         Assert.Equal(before, Items(restarted)["300"]!["metadata"]!.ToJsonString());
@@ -296,6 +304,27 @@ public class FeederTests : StateTestBase
     {
         using var con = state.Store.Open(ME);
         return Convert.ToInt64(con.Scalar("SELECT COALESCE(SUM(units), 0) FROM items WHERE account_id = $a AND item_id = 137"));
+    }
+
+    /// <summary>#2510: `store_items` prices the refill service; a refill dearer than the game started with, or than the page showed, is refused.</summary>
+    [Fact]
+    public void TheRefillChargesThePriceInForceAndNeverMoreThanWasShown()
+    {
+        Place(O(Broken));
+        Stock();
+        var before = Snapshot();  // Snapshot connects, so before the start of the game below
+        state.ConnectReply(ME, "start");
+        state.LoadStoreItems(JsonNode.Parse("""{"items": {"791": {"gm": 90}}}"""));
+
+        Assert.Equal(90, (long)state.AccountFeeders(ME)["refill_price"]!["gm"]!);
+        Eq("""{"success": false}""", Reply(Refill("silver")));  // the game still shows 85
+        var page = state.AccountRefill(ME, Barrel, """{"currency": "gm", "max_amount": 50, "max_price": 85}"""u8.ToArray());  // the page showed 85
+        Assert.False((bool)page.Body!["success"]!);
+        Assert.Equal("price_changed", (string)page.Body!["status"]!);
+        Assert.Equal(before, Snapshot());
+
+        state.LoadStoreItems(JsonNode.Parse("""{"items": {"791": {"gm": 60}}}"""));
+        Eq("60.0", Reply(Refill("silver"))["price"]!);
     }
 
     [Fact]
@@ -468,7 +497,7 @@ public class FeederTests : StateTestBase
         Place(O(Broken));
         Stock(units: 0, amount: 1000);
         var before = Snapshot();
-        Eq("""{"success": false}""", Reply(Refill("silver", max: 20, buy: true, cost: 509)));
+        Eq("""{"success": false, "status": "price_changed"}""", Reply(Refill("silver", max: 20, buy: true, cost: 509)));
         Assert.Equal(before, Snapshot());
         var reply = Reply(Refill("silver", max: 20, buy: true, cost: 510));  // the cost it showed is what it is now
         Eq("[85.0, 510.0, true]", T(reply["price"], reply["bait_price"], reply["success"]));
@@ -520,7 +549,7 @@ public class FeederTests : StateTestBase
         Place(O(Broken));
         Stock(units: 0, amount: 1000);
         var before = Snapshot();
-        Eq("""{"success": false}""", Reply(Refill("silver", max: 20, buy: true, cost: 254)));  // the sale is 255
+        Eq("""{"success": false, "status": "price_changed"}""", Reply(Refill("silver", max: 20, buy: true, cost: 254)));  // the sale is 255
         Assert.Equal(before, Snapshot());
         var reply = Reply(Refill("silver", max: 20, buy: true, cost: 255));
         Eq("[85.0, 255.0, true]", T(reply["price"], reply["bait_price"], reply["success"]));

@@ -139,7 +139,7 @@ public sealed partial class State
                 ["rewards"] = RewardList(defs.GetValueOrDefault(id)?["rewards"], e.Name, done.State != 3),
             };
         }).ToList();
-        var storeItems = Ids(content?["items"]).Where(items.ContainsKey).Select(id => new JsonObject { ["id"] = id, ["name"] = Py.Str(G(items[id], "name", "")).Split(" (")[0] }).ToList();
+        var storeItems = Ids(content?["items"]).Where(items.ContainsKey).Select(id => new JsonObject { ["id"] = id, ["name"] = (ItemTexts.ShownName(items[id]) ?? "").Split(" (")[0] }).ToList();
         lap?.Invoke("texts");
         var campaign = CampaignPanel(account, e, site, standing);
         lap?.Invoke("campaign");

@@ -15,12 +15,12 @@ public static class PageTextsTool
         <folder> is the setting `page_texts_dir` (default <data_dir>/page-texts); build creates it. build reads the served locale scripts of <locale folder> (en_us.js, fr_fr.js, ... as the server serves them, the labels it adds included)
         and writes en.json (every English text by key), <lang>.original.json (the original's texts that differ from the English one) and, where missing, an empty <lang>.mt.json; with the two catalogue arguments (the
         English Application/application reply and the same reply per language, as for mission-texts) also names/<lang>.json (the names that stay as the game shows them); then it does todo. todo writes todo/<lang>.json: the English
-        texts with a letter that neither the original nor <lang>.mt.json has. check verifies every <lang>.mt.json (keys that exist, texts that are not empty, protected names kept, placeholders and markup as in English); it prints one line
-        per problem and exits 1 when there is one.
+        texts with a letter that neither the original nor <lang>.mt.json has. check verifies every <lang>.mt.json (keys that exist, texts that are not empty, protected names kept, placeholders and markup as in English) and every
+        <lang>.fix.json (the operator's corrections: the same but for the names); it prints one line per problem and exits 1 when there is one.
         """;
 
-    // what a translation must keep as it is: `%s`, `%1$s`, `{name}`, tags with their attributes
-    static readonly Regex Keep = new(@"%(?:\d+\$)?[sd]|\{\w+\}|</?[A-Za-z][^>]*>", RegexOptions.CultureInvariant);
+    // what a translation must keep as it is: `%s`, `%1$s`, `{name}`, tags with their attributes (one left open too: it would swallow what follows it)
+    static readonly Regex Keep = new(@"%(?:\d+\$)?[sd]|\{\w+\}|</?[A-Za-z][^>]*>?", RegexOptions.CultureInvariant);
 
     /// <summary>Runs the command (the words after `page-texts`: the folder, the command and its arguments); 0 when it did what was asked.</summary>
     public static int Run(string[] args, TextWriter output, TextWriter error)
@@ -53,6 +53,13 @@ public static class PageTextsTool
     }
 
     static bool HasLetter(string text) => text.Any(char.IsLetter);
+
+    static List<string> Kept(string text) => Keep.Matches(text).Select(m => m.Value).Order(StringComparer.Ordinal).ToList();
+
+    /// <summary>Whether <paramref name="text"/> has the placeholders and tags of <paramref name="source"/>, in any order.</summary>
+    internal static bool SameMarkup(string source, string text) => Kept(source).SequenceEqual(Kept(text));
+
+    static string MarkupProblem(string source, string text) => $"placeholders or markup differ: expected {string.Join(" ", Kept(source))}, found {string.Join(" ", Kept(text))}";
 
     /// <summary>The texts the server serves for a language's script: the recorded file with the labels it adds.</summary>
     static Dictionary<string, string> Served(string folder, string code)
@@ -110,13 +117,25 @@ public static class PageTextsTool
         }
     }
 
-    /// <summary>Every problem of the <c>&lt;lang&gt;.mt.json</c> files: a key the English texts lack, an empty text, a protected name that is not kept, a placeholder or markup that differs from the English text's.</summary>
+    /// <summary>Every problem of the <c>&lt;lang&gt;.mt.json</c> and <c>&lt;lang&gt;.fix.json</c> files: a key the English texts lack, an empty text, a placeholder or markup that differs from the English text's, and in
+    /// <c>mt.json</c> a protected name that is not kept.</summary>
     public static List<string> Check(string dir)
     {
         var english = MissionTexts.ReadFile(Path.Combine(dir, MissionTextsTool.English));
         List<string> problems = [];
         foreach (var lang in MissionTexts.Languages)
         {
+            try
+            {
+                foreach (var (key, text) in MissionTextsTool.ReadOrEmpty(MissionTextsTool.FileOf(dir, lang, "fix")))
+                    if (!english.TryGetValue(key, out var source)) problems.Add($"{lang}.fix {key}: no such text");
+                    else if (MissionTextsTool.Blank(text)) problems.Add($"{lang}.fix {key}: empty");
+                    else if (!SameMarkup(source, text)) problems.Add($"{lang}.fix {key}: {MarkupProblem(source, text)}");
+            }
+            catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                problems.Add($"{lang}.fix: {e.Message}");
+            }
             Dictionary<string, string> ours;
             MissionTextsTool.NameMatcher matcher;
             try
@@ -138,9 +157,7 @@ public static class PageTextsTool
                 else
                 {
                     if (matcher.Missing(source, text) is { Count: > 0 } lost) problems.Add($"{lang} {key}: protected name lost: {string.Join(", ", lost)}");
-                    var want = Keep.Matches(source).Select(m => m.Value).Order(StringComparer.Ordinal).ToList();
-                    var have = Keep.Matches(text).Select(m => m.Value).Order(StringComparer.Ordinal).ToList();
-                    if (!want.SequenceEqual(have)) problems.Add($"{lang} {key}: placeholders or markup differ: expected {string.Join(" ", want)}, found {string.Join(" ", have)}");
+                    if (!SameMarkup(source, text)) problems.Add($"{lang} {key}: {MarkupProblem(source, text)}");
                 }
         }
         return problems;

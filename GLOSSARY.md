@@ -381,20 +381,20 @@ A group of missions about one species, weapon or theme; some missions need earli
 _Avoid_: mission group, chain
 
 **Daily mission**:
-The mission on a player's daily calendar, picked by the date and the difficulty of the player's streak day (a calendar frozen after a broken streak keeps the one it showed); finishing it continues that streak.
+The mission on a player's daily calendar, picked by the date and the difficulty of the player's streak day; finishing it continues that streak.
 _Avoid_: daily challenge
 
 **Giver**:
 The character who gives a daily mission, shown with their portrait.
 
 **Streak**:
-The days in a row a player finished their daily mission, numbered Day 1, 2, 3 and on (not again from 1 every 7 days); a missed day breaks it, unless it is protected, and the player then resumes it or starts again at day 1; a streak that was never broken starts by itself.
+The days in a row a player finished their daily mission, numbered Day 1, 2, 3 and on (not again from 1 every 7 days); a missed day breaks it, unless it is protected. A streak always starts by itself, also after a broken one.
 
 **Streak protection**:
 One free protected day in any 14 days: a single missed day goes by unpaid and uncounted, and the streak goes on.
 
 **Resume Streak**:
-The store card that continues a broken streak at the day after its last one, however long ago it broke.
+The store card that continues a broken streak at the day after its last one, with the days of the new streak added, for 14 days from the new one's start.
 
 **Difficulty**:
 Easy, Medium or Hard: the level of a day's daily mission, set by the day of the streak; a harder one pays more.

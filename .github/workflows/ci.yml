@@ -287,8 +287,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # HEAD^1: the base of the pull request, the previous commit of main
       - name: Check the workflows
         run: docker run --rm -v "$PWD:/repo" -w /repo mirror.gcr.io/rhysd/actionlint:1.7.7 -shellcheck=
+      # docs/deploy.md, "Rollback": `rollout.sh rollback` goes back only to a version whose level is not lower, so the level never goes down and goes up with every schema step
+      - name: Check the rollback level
+        run: |
+          schema() { git show "$1:server/Server/Store.cs" | sed -n 's/.*const int Version = \([0-9]*\);.*/\1/p'; }
+          level() { git cat-file -e "$1:deploy/rollback-level" 2> /dev/null && git show "$1:deploy/rollback-level" || echo 0; }
+          old=$(level HEAD^1) new=$(level HEAD) was=$(schema HEAD^1) is=$(schema HEAD)
+          [[ $new =~ ^[1-9][0-9]*$ ]] || { echo "::error::deploy/rollback-level is not a whole number: '$new'"; exit 1; }
+          [ -n "$was" ] && [ -n "$is" ] || { echo "::error::Store.Version not found in server/Server/Store.cs"; exit 1; }
+          [ "$new" -ge "$old" ] || { echo "::error::deploy/rollback-level went down, from $old to $new"; exit 1; }
+          [ "$is" = "$was" ] || [ "$new" -gt "$old" ] || { echo "::error::Store.Version went from $was to $is: raise deploy/rollback-level above $old"; exit 1; }
       - name: Check the compose file
         run: |
           docker compose -f deploy/compose.yml --env-file deploy/.env.example config -q
@@ -390,9 +402,10 @@ jobs:
           tag=$(sed -n 's/^SERVER_TAG=//p' .env)
           echo "docker $* [$tag]" >> "$LOG"
           case "$*" in
+            "inspect -f {{.State"*) echo "running healthy repo:$tag";; # the look before anything changes
             "compose ps"*)
               if [ "$(cat "$NOW")" -lt "$START" ]; then echo 'server running starting'
-              elif [ -n "$AGAIN" ] && [ "$(grep -c 'compose up -d' "$LOG")" -ge 2 ]; then printf '%b' "$AGAIN"
+              elif [ -n "$AGAIN" ] && [ "$(grep -c 'compose up -d \[' "$LOG")" -ge 2 ]; then printf '%b' "$AGAIN"
               else printf '%b' "$PS"; fi;;
             "compose run"*)
               [ "$*" = 'compose run --rm --no-deps -T --name rollout-probe --entrypoint dotnet server-backup server.dll admin news list' ] || echo "unexpected probe: $*" >> "$FAIL"
@@ -406,7 +419,7 @@ jobs:
               esac;;
           esac
           EOF
-          printf '%s\n' '#!/bin/sh' 'case "$*" in *://play.*) echo "${PLAY:-$CODE}";; *) echo "$CODE";; esac' > "$dir/curl"
+          printf '%s\n' '#!/bin/sh' 'case "$*" in *time_total*) echo "$CODE 0.010";; *://play.*) echo "${PLAY:-$CODE}";; *) echo "$CODE";; esac' > "$dir/curl"
           printf '%s\n' '#!/bin/sh' 'cat "$NOW"' > "$dir/date"
           printf '%s\n' '#!/bin/sh' 'echo $(($(cat "$NOW") + $1)) > "$NOW"' > "$dir/sleep"
           chmod +x "$dir"/*
@@ -427,11 +440,11 @@ jobs:
             if [ -s "$FAIL" ]; then cat "$FAIL"; exit 1; fi
             return $s
           }
-          new() { grep -qx WEB_TAG=0123abc .env && grep -qx SERVER_TAG=0123abc .env && grep -qx NATPT_TAG=0123abc .env && ! grep -q 'compose up -d \[old2\]' "$LOG"; }
+          new() { grep -qx WEB_TAG=0123abc .env && grep -qx SERVER_TAG=0123abc .env && grep -qx NATPT_TAG=0123abc .env && ! grep -q 'compose up -d.*\[old2\]' "$LOG"; }
           healthy='web running healthy\nserver running healthy\ncaddy running\n'
           restarting='web running healthy\nserver restarting \ncaddy running\n'
           run "$healthy" 200
-          new && [ "$(grep -c 'compose up -d' "$LOG")" = 1 ]
+          new && [ "$(grep -c 'compose up -d \[' "$LOG")" = 1 ]
           if grep -q 'compose logs' "$LOG"; then exit 1; fi
           START=150 run "$healthy" 200
           new && [ "$(cat "$NOW")" -ge 150 ]
@@ -442,7 +455,7 @@ jobs:
           # the server fails and the previous one opens the database: rollback
           if run "$restarting" 200; then exit 1; fi
           grep -qx WEB_TAG=old1 .env && grep -qx SERVER_TAG=old2 .env && grep -qx NATPT_TAG=latest .env
-          [ "$(grep -c 'compose up -d' "$LOG")" = 2 ] && grep -q 'compose up -d \[old2\]' "$LOG"
+          [ "$(grep -c 'compose up -d \[' "$LOG")" = 2 ] && grep -q 'compose up -d \[old2\]' "$LOG"
           grep -qxF 'docker compose logs --no-color --tail 30 server [0123abc]' "$LOG" && grep -q 'not healthy: server$' out
           if grep -q 'compose start server' "$LOG"; then exit 1; fi
           # a healthy server beside a failing part: never stopped, nothing rolled back, the failing part named

@@ -59,7 +59,7 @@ The other `*_host` keys are optional; one left out is a placeholder no client as
 - **A good file** is in force within 5 seconds. A hunt in progress keeps the event it started with (until a server restart).
 - **A wrong file** changes nothing: the log says `settings: not applied, every setting in force stays: <key>: <why>`, and the same goes to `review_webhook`. **Fix it at once:** the refused file stays on disk, so it stops the next start, the next deploy and also the rollback of that deploy.
 - After each edit, wait for its log line (`<key>: ...` or `settings: not applied, ...`). A few keys log none (`client_pages`).
-- An item, species, coat or weapon the catalogue lacks, in `referral`, `bug_bounty`, `daily_links` or `competitions`, is refused for that block alone: `<key>: not applied, ...`. At a start, an unknown one in `competitions` stops the server.
+- An item, species, reserve, coat or weapon the catalogue lacks, in `stats_markers`, `referral`, `bug_bounty`, `daily_links` or `competitions`, is refused for that block alone: `<key>: not applied, ...`. At a start, an unknown one in `competitions` stops the server.
 - Some keys need a restart and log `<key>: changed, needs a restart`. The list, with the reasons, is in [the settings watcher's source](../server/Server/GmBonusWatch.cs). `attestation_keep_days` needs one too and logs nothing.
 
 <a id="admin-commands-lock"></a>
@@ -91,6 +91,8 @@ A staging server runs a copy of the live data beside production ([setup, reset a
 ### The start log
 
 `serve` logs `start: <step>: <ms> ms` for each step. A step that fails prints no line: it is the one after the last `start:` line. A long `server lock` or `database: opened, write lock taken` means it waited for another process.
+
+The deletion of what is past its keep time and, on a community server, the lodge backfill run after the ports open, each with a line `start: after listening: <step>: <ms> ms`.
 
 ## How a request is answered
 
@@ -388,7 +390,7 @@ An entry replaces the title's conditions. Without a `reserve` it still counts on
 | `clues: <kinds or any> x<count>` | `blood`, `footprints`, `droppings`, `call`, `bedding`, `other` |
 | `presents: <colours or any> x<count>` | for `pickup` |
 | `in the hunt: <n>`, `... within <m> min`, `<n>, each within <m> min of the one before`, `<n> killed by one shot`, `<n> different animals`, `in the mission: <n> different animals` | several events (`n` from 2) |
-| `named animal near (x, z) m[, <n> animals][, otherwise place NAME]`, `named animal, no place` | animals the server places (with `spawn_named_animals`) |
+| `named animal near (x, z) m[, <n> animals[, <min> to <max> kg]][, otherwise place NAME]`, `named animal, no place` | animals the server places (with `spawn_named_animals`). A group of 2 or more may state a weight range in whole kilograms, as `spawn` does; entries naming one group must state the same range. An older server refuses the words: on a rollback put the old rules file back first |
 | `spawn <n> <species> near (x, z) m[, <min> to <max> kg]` | places a group (with `spawn_named_animals`; males unless the rule says `female`) and judges nothing by itself. With a range in whole kilograms, each animal gets a weight from it. In an event that draws the species as its own kind, the group is of that kind. A server from before the range refuses to start with these words: before a rollback, put the old rules file back |
 | `footprints of each of <species> within <r> m of (x, z)` | a clue of each species near the point |
 
@@ -443,14 +445,17 @@ The game's toast font lacks some letters; a toast that needs one is sent in Engl
 
 Item, bundle, place, species and reserve names are display only too. They are in `item_texts_dir`, made with `item-texts <folder> build <english catalogue.json> <apps folder> [install folder]`, `todo`, `check`. Keep brands, calibres, numbers and units when translating.
 
+To correct an English text, add `en.fix.json` there with the same keys as the other files. It changes what players see (a species' or reserve's name not on the boards, statistics or the map), never a rule or a price; `check` reports a key that has no English text and an empty one.
+
 ## Page texts
 
-Words of the in-game web pages that the original left in English are filled from our translations; the original's own always wins. The game's own files (menus, HUD lines) cannot be changed from the server.
+Words of the in-game web pages that the original left in English are filled from our translations, and the operator can correct any of them. A label shows as `<lang>.fix.json` has it, else as the original translated it, else as `<lang>.mt.json` has it, else in English. The game's own files (menus, HUD lines) cannot be changed from the server.
 
 <a id="page-texts-scripts"></a>Fixed English words in the page scripts are replaced too ([`FixedTexts.cs`](../server/Server/FixedTexts.cs)).
 
 <a id="page-texts-files"></a>The files are in `page_texts_dir`, not in the repository. Run `page-texts <folder> build <locale folder> [<english catalogue.json> <apps folder>]`, `todo`, `check`; add to `<lang>.mt.json`, upload and restart.
 
+- `<lang>.fix.json` is written by hand, optional, with the keys of `<lang>.mt.json`. It also wins over the labels the server itself fixes or adds (the lodge page's show button, the Players tab). `check` reports a key without an English text, an empty one, and placeholders or tags that differ from the English text's; the server leaves those entries out (one log line for the placeholders and tags), so the page stays as it was. A file it cannot read is logged and ignored. Trophy shots are still matched by the original's species and reserve names.
 - A text the original left identical to English (a name, "OK") stays in `todo` until `<lang>.mt.json` has it.
 - A folder made before #1554 can hold a `hun_web_gui_show` translation of the original's double label "Hide/Show Lodge in Multiplayer" (cs, da, nl, ro, tr). It would be served again and `todo` does not list it: put the word for "Show" there, or delete it.
 - For a native speaker's review, list key, English and ours from `en.json` and `<lang>.mt.json`; corrections go into `<lang>.mt.json`.
@@ -461,11 +466,11 @@ A community server gives each player one mission a day (facts file, `daily_missi
 
 <a id="event-dailies"></a>**Event templates.** While a seasonal event runs (on whole UTC days), its templates replace the year-round ones for every player, also those who switched events off. A template with `needs_content` is offered only to an account that plays events and whose newest launch reported the event's content. Completing enough event days earns the event's daily trophy.
 
-<a id="the-streak"></a>**The streak** starts by itself at the first read. A day ending without its mission done, or a date skipped, breaks a streak of at least one day, and the account waits until the player resumes it or starts a new one (ACTIVATE).
+<a id="the-streak"></a>**The streak** starts by itself at the first read. A day ending without its mission done, or a date skipped, breaks a streak of at least one day, and a new one starts by itself.
 
 <a id="streak-protection"></a>**Streak protection.** One missed date is free when no day was protected in the 14 days before. The protected day pays nothing and counts for no statistic.
 
-<a id="resume-streak"></a>**Resume Streak** (store item 1051) puts a broken streak back at the day after the last one reached; without a broken streak nothing is used.
+<a id="resume-streak"></a>**Resume Streak** (store item 1051) brings a broken streak back for 14 days from the day the new one starts, with the new one's days added; without one to bring back, nothing is used. Of two broken streaks the longer is kept.
 
 <a id="special-rewards"></a>**Special rewards** (`daily_missions.special_rewards`) pay items, trophies or em$ for the Hard missions of a streak, once above the best earlier streak.
 
@@ -516,15 +521,20 @@ Signed-in players also see the figures per UTC day, the last week against the we
 - **Cache.** A day that is over is computed once and kept in memory; today is computed again at most once an hour. A ban or a removed account counts everything again. gm$ paid later for an old harvest (`admin rescore`) shows after the server restarts.
 - **The operator** reads the daily figures without the floor at `GET /admin/hunting/daily`, or writes them to a file for a spreadsheet: `admin hunting daily --csv <file>` (`--help` lists the filters).
 
-**Markers** are the changes drawn on the timeline so that their effect can be judged. Every bonus period, event and [store sale](#store-sales) of the settings appears by itself. Add one for a change that nothing records, such as a species' payout or behaviour that ships with a deploy:
+**Markers** are the changes drawn on the timeline so that their effect can be judged. Every harvest bonus period, event and [store sale](#store-sales) of the settings appears by itself (a [mission reward bonus](#mission-reward-bonus) does not: the figures count no mission reward). A change that nothing records, such as a species' payout or behaviour that ships with a deploy, is an entry in `stats_markers` of `settings.json`, read again while the server runs:
 
-```
-admin stats-marker add <YYYY-MM-DD[THH:MM]> <kind> "<title>" [--species <id>] [--reserve <id>] [--issue <number>]
-admin stats-marker list
-admin stats-marker remove <id>
+```json
+"stats_markers": [
+  {"id": 1, "at": "2026-12-01T14:30:00Z", "kind": "payout", "title": "Deer pay more", "species": 1, "issue": 100}
+]
 ```
 
-The kind is `payout` (a species' reward, the base rewards, a new reward source), `behaviour`, `missions`, `store` or `other`, and players read the title as written (English). The time is UTC; with a time other than 00:00 the 7 days after the change start on the next day, and the day itself counts on neither side. `--species` and `--reserve` take ids of the server's catalogue. A marker for one species or reserve is left out when a player looks at another one. A running server shows a change at once.
+- **`id`**: a whole number you pick, 1 or more, unique in the list; links to a change use it, so keep it when you edit an entry.
+- **`at`**: an ISO time, no zone means UTC; a date alone is 00:00. With a time other than 00:00 the 7 days after the change start on the next day, and the day itself counts on neither side. A marker shows once its time has come.
+- **`kind`**: `payout` (a species' reward, the base rewards, a new reward source), `behaviour`, `missions`, `store` or `other`.
+- **`title`**: 1 to 200 characters, shown to players as written (English).
+- **`species`, `reserve`** (optional): ids of the server's catalogue. A marker for one species or reserve is left out when a player looks at another one.
+- **`issue`** (optional): the number of the issue about the change.
 
 ## Achievements
 
@@ -618,7 +628,7 @@ The game's and website's wallet pages list the restored backup's rows and every 
 
 ## Reward bases and events
 
-A payment under a bonus keeps its amount without it (`base`) and the event that changed it, in `events_log`. Bonuses of `settings.json` are recorded by themselves; add others with `admin event add <name> <start> <end> [--kind seasonal]` and see `admin event list`. Referral and daily-link rewards are never multiplied.
+A payment under a bonus keeps its amount without it (`base`) and the event that changed it, in `events_log`. Bonuses of `settings.json` are recorded by themselves, and the server corrects a row that no longer matches a period of its settings and has not ended: one not begun is removed, a running one ends at the reload (at a start, with its last payment; with none it is removed), and a running period's row that an older, longer bonus left behind starts with that period; add others with `admin event add <name> <start> <end> [--kind seasonal]` and see `admin event list`. Referral and daily-link rewards are never multiplied.
 
 For payments made before the log existed: with the server stopped, after `backup`, run `admin backfill-rewards --events <file>` (the command's usage text says what the file holds; dry run), check the lines, then add `--apply`.
 
@@ -724,9 +734,36 @@ Overlapping periods refuse the file. Write `from` for every period: one without 
 - The pages show completed missions and past days at the catalogue's amount, not what was paid; the wallet history has that.
 - Write `from`: a moved start also changes what a late confirmation pays.
 
+## Store items
+
+<a id="store-items"></a>
+
+The `store_items` block of `settings.json` sets an item's or a bundle's price and whether the store sells it. It is read again while the server runs, like [`store_sales`](#store-sales); `catalogue.json` is never written.
+
+```json
+"store_items": {
+  "items":   {"1234": {"buyable": true, "em": 90, "gm": 1530}, "1235": {"buyable": false}},
+  "bundles": {"56": {"em": 400}}
+}
+```
+
+- The keys are ids. `buyable`, `em` and `gm` are each optional; what is left out stays as in the catalogue, and an entry taken out puts the original back. A bundle takes `buyable` and `em`: its gm$ price is 17 × its em$ price.
+- `buyable: true` also shows an item the catalogue hides or marks as not for sale; it needs an em$ price of at least 1 (or, for an item without an em$ price, a gm$ one). `buyable: false` takes it out of the store; copies players own stay as they are and can be used (a Resume Streak card too), and the item stays on the permitted ammunition page and in mission needs.
+- The highest `em` is 1,000,000, the highest `gm` 17,000,000.
+- `em` without `gm`: the gm$ price is 17 × `em` only when the catalogue has no gm$ price either; otherwise the catalogue's stays.
+- A block of wrong form (not a JSON object, a negative or fractional price) refuses the whole file, as for other settings. The catalogue refuses the block alone: an unknown item or bundle, a price of 0 for something for sale, no em$ price for something newly for sale, a service or another kind the store cannot deliver, a bundle with an item the catalogue lacks. Then at start the catalogue's own prices apply, and at a reload the last good block stays; the log says the key and the reason.
+- `admin store-items [--check <file>]` prints the entries, in force or of a candidate settings file, with name, old and new values; exit 1 on an error. Under a changed item it also names each bundle holding it whose price the block leaves alone, and each reward or present gift of it with the gm$ it then pays.
+- The reduction of a bundle's price for items the player owns is worked out by the prices in force and by the catalogue's; the smaller one applies.
+- A sale takes its percentage off the new price.
+- **The game's own shop** has no store page and sells no bundles: it is the trophy shot pose dialog and the small offers (tent, scent eliminator, face paint and the like), the items of the connect reply's `ingame_store`. Its connect sends the price charged now for an item the block changed (a sale taken off) and leaves out one not for sale; an item that list does not hold gets no offer there, also when the block makes it buyable. A sale on an item the block does not change is not in the list: the shop shows the price without it and the lower one is charged.
+- A running game shows what it was sent when it started (one hunt per start); a purchase there is refused when the price rose since, also after a restart of the server. What was sent is kept with the account for its last two starts of the game (`extras`, `ShownStore.json`; no backup zip can bring it in), so each of two running games is judged by its own list; a third start drops the oldest, and that game, like one started under an older server version, is then charged the price in force. The refill of a feeder is not in the list: after a restart of the server a running game pays the refill's price in force.
+- `POST /account/buy` takes `price` (what the page showed; dearer now: 409 `price_changed`; no longer sold: 409 `not_sold`), a feeder refill `max_price` (dearer now: `status` `price_changed`); `POST /account/sell` takes `refund` (what the page offered; another amount now: 409 `price_changed`).
+- A restored copy sells by the catalogue's gm$ price or a lower one in the block, never a raised one. Presents and rewards for something owned already follow the item's new regular price, never a sale price.
+- A [random sale](#store-sales) picks from the catalogue as it is: its picks stay when a price changes. An item made buyable here is not picked, and one taken out may be picked and then shows no sale.
+
 ## Store sales
 
-`store_sales` is the only way to lower a price. A sale is fixed (`items`, `bundles`) or a random pick, optionally tied to a seasonal event or harvest bonus:
+`store_sales` puts things on sale ([`store_items`](#store-items) changes the regular price). A sale is fixed (`items`, `bundles`) or a random pick, optionally tied to a seasonal event or harvest bonus:
 
 ```json
 "store_sales": [
@@ -870,7 +907,7 @@ Providers in some countries cut connections to the server's Cloudflare host: sta
 
 `admin traffic [--country XX] [--since <time>] [--gap <seconds>]`: a provider problem shows as one country's `failed %` and `heartbeat gaps` against the others'. A hunt silent for 120 s is closed, so gaps mostly show silences the game recovered from; longer cuts show under `no disconnect`.
 
-**Privacy promise.** Addresses are kept 14 days at most (longer for banned, locked or held accounts). Alerts in the review channel hold addresses too (held accounts, session alerts), and stay until you delete them. The privacy page says connection data goes after three months at most unless kept for security; with bucket backups an address lasts about 22 days. Check that sum before keeping anything longer. A local copy not proven to be in the bucket is never deleted, and `pre-*`/`post-*` copies have no age limit: remove hand-kept ones before 75 days ([deploy.md](deploy.md#old-copies)). Deleting an account does not reach backups.
+**Privacy promise.** Addresses are kept 14 days at most (longer for banned, locked or held accounts). Alerts in the review channel hold addresses too (held accounts, session alerts), and stay until you delete them. The privacy page says IP addresses go three months at most after their last use unless kept for security; with bucket backups an address lasts about 22 days. Check that sum before keeping anything longer. A local copy not proven to be in the bucket is never deleted, and `pre-*`/`post-*` copies have no age limit: remove hand-kept ones before 75 days ([deploy.md](deploy.md#old-copies)). Deleting an account does not reach backups.
 
 ## IP bans
 
@@ -957,6 +994,8 @@ Flags on a held hunt are hints, not proof. *Harvests per hour* fires for a hunt 
 A lock freezes an account (dispute, legal request, takeover): no sign-in or play, others find no such player, nothing is deleted. It follows the Steam id.
 
 `admin lock-account <account | Steam id> [reason]`, `admin unlock-account <...>`, `admin lock --list`
+
+`unlock-account` also opens an account that a start reports as `⚠️ Account closed with no delete order` ([Delete my data](server/restore.md#what-a-delete-keeps)).
 
 After an unlock, what was skipped is not paid by itself: `admin referral pay-qualified` and `pay-welcome`, and `admin bounty pay` for bounties the log shows skipped. A locked contributor gets no event prize: unlock before `admin event-prizes`, but never just for the prize of a taken-over account.
 

@@ -500,6 +500,26 @@ public class PresentsTests : StateTestBase
         Assert.Contains("Test present hediyesi 2: Test Beanie sende var: 400 gm$.", Toasts(ME));
     }
 
+    /// <summary>#2510: a gift owned already pays back 40 % of the regular gm$ price `store_items` set, also while a sale runs.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]  // a 90 % sale on it
+    public void TestAGiftOwnedAlreadyPaysBackByTheRegularPriceInForce(bool sale)
+    {
+        state = New();
+        Assert.Single(state.StoreItemsReport(JsonNode.Parse("""{"items": {"901": {"gm": 500}}}""")),
+            l => l.StartsWith("  present gift (", StringComparison.Ordinal) && l.EndsWith("): 200 gm$ when the player owns it already", StringComparison.Ordinal));
+        state.ConnectReply(ME);
+        Hb(ME, Pickup(1, 1032), Pickup(2, 1032), Pickup(3, 1034));  // the first tier: the beanie
+        state.LoadStoreItems(JsonNode.Parse("""{"items": {"901": {"gm": 500}}}"""));
+        if (sale)
+            state.LoadStoreSales(JsonNode.Parse("""[{"name": "Most", "from": "2000-01-01T00:00:00Z", "until": "2100-01-01T00:00:00Z", "percent": 90, "currencies": ["gm"], "items": [901]}]"""));
+
+        Hb(ME, Pickup(4, 1034), Pickup(5, 1034));  // the second tier: the beanie once more
+
+        Assert.Equal(200.0, state.WalletPage(ME, "gm", 0).Single(r => (string)r!["summary"]! == "Test present gift (Test Beanie)")!["amount"]!.GetValue<double>());
+    }
+
     [Fact]
     public void TestATierPassedGivesEachQualifiedContributorItsItemOnceAndTheSellBackFallbackWhenOwned()
     {

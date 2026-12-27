@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Resurgence.Server;
 using static Resurgence.Server.Tests.Fixtures;
 
@@ -44,12 +45,9 @@ public class HuntingSeriesTests : StateTestBase
         con.Exec("INSERT INTO wallet_log (account_id, ts, currency, amount, after, summary, item_ids, base) VALUES ($a, ?, 'gm', ?, 0, ?, '[]', ?)", (long)at, paid, $"CSS Reward (Animal Id: {kill})", baseGm ?? paid);
     }
 
-    string Marker(params string[] words)
-    {
-        var (output, error) = (new StringWriter(), new StringWriter());
-        var code = StatsMarkers.Run(words, () => state.Store, () => state, output, error);
-        return code == 0 ? output.ToString() : "error: " + error;
-    }
+    void Markers(params string[] entries) => state.LoadStatsMarkers(JsonNode.Parse($"[{string.Join(',', entries)}]"));
+
+    static string Entry(int id, string at, string title, string more = "", string kind = "payout") => $$"""{"id": {{id}}, "at": "{{at}}", "kind": "{{kind}}", "title": "{{title}}"{{more}}}""";
 
     [Fact]
     public void AHuntAcrossMidnightSplitsItsHoursAndAHarvestCountsOnTheDayOfItsKill()
@@ -118,16 +116,10 @@ public class HuntingSeriesTests : StateTestBase
     }
 
     [Fact]
-    public void MarkersAreAddedListedRemovedAndFilteredAndBonusesAndSalesNeedNoCommand()
+    public void MarkersOfTheSettingAreFilteredAndBonusesAndSalesNeedNone()
     {
-        Assert.StartsWith("marker 1 added: 2026-12-20T00:00:00Z payout", Marker("add", "2026-12-20", "payout", "Deer pay more", "--species", "1", "--issue", "7"));
-        Marker("add", "2026-12-21T08:30", "behaviour", "Bigger flocks", "--reserve", "2");
-        Marker("add", "2026-12-19", "other", "For everyone");
-        Marker("add", "2026-12-23", "store", "Not yet");
-        Assert.StartsWith("error: ", Marker("add", "2026-12-20", "rewards", "No such kind"));
-        Assert.StartsWith("error: ", Marker("add", "20.12.2026", "other", "No such date"));
-        Assert.StartsWith("error: ", Marker("add", "2026-12-20", "other", "Odd", "--species"));
-        Assert.Contains("2 | 2026-12-21T08:30:00Z | behaviour | Bigger flocks | reserve 2", Marker("list"));
+        Markers(Entry(1, "2026-12-20", "Deer pay more", ", \"species\": 1, \"issue\": 7"), Entry(2, "2026-12-21T08:30:00Z", "Bigger flocks", ", \"reserve\": 2", "behaviour"),
+            Entry(3, "2026-12-19", "  For everyone ", "", "other"), Entry(4, "2026-12-23", "Not yet", "", "store"));
         using (var con = state.Store.Open())
             RewardEvents.Record(con, "Weekend", RewardEvents.GmBonus, (long)On(4, 0), (long)On(2, 0), 2, RewardEvents.HarvestGm);
         state.LoadStoreSales(SALES(19, 50));
@@ -135,16 +127,98 @@ public class HuntingSeriesTests : StateTestBase
         var markers = state.HuntingDays(new()).Markers;
         Assert.Equal(["Test sale/sale", "Weekend/bonus", "For everyone/other", "Deer pay more/payout", "Bigger flocks/behaviour"], markers.Select(m => $"{m.Title}/{m.Kind}"));
         Assert.Equal((DateTimeOffset.FromUnixTimeSeconds((long)On(4, 0)), DateTimeOffset.FromUnixTimeSeconds((long)On(2, 0)), 2.0), (markers[1].At, markers[1].End, markers[1].Multiplier));
+        Assert.Equal(new DateTimeOffset(2026, 12, 20, 0, 0, 0, TimeSpan.Zero), markers[3].At);
         Assert.Equal((1L, 7L, (long?)null), (markers[3].Species, markers[3].Issue, markers[3].Reserve));
         Assert.Equal([null, null, 3L, 1L, 2L], markers.Select(m => m.Id));
         string[] Titles(long? reserve, long? species) => [.. state.HuntingDays(new(Reserve: reserve, Species: species)).Markers.Where(m => m.Kind is not ("sale" or "bonus")).Select(m => m.Title)];
         Assert.Equal(["For everyone", "Bigger flocks"], Titles(null, 3));
         Assert.Equal(["For everyone", "Deer pay more"], Titles(0, null));
         Assert.Equal(["Bigger flocks"], state.HuntingDays(new(Today.AddDays(-1), Today.AddDays(-1))).Markers.Where(m => m.Kind is not "sale").Select(m => m.Title));
+    }
 
-        Assert.StartsWith("marker 3 removed", Marker("remove", "3"));
-        Assert.StartsWith("error: no marker 3", Marker("remove", "3"));
-        Assert.DoesNotContain("For everyone", Marker("list"));
+    [Fact]
+    public void MarkersAreAddedChangedAndRemovedByEditingTheSettingsWithoutARestart()
+    {
+        var file = Path.Combine(tmp, "settings.json");
+        var log = new List<string>();
+        var watch = new GmBonusWatch(state, file, null) { Log = log.Add };
+        var edits = 0;
+        void Edit(string settings)
+        {
+            File.WriteAllText(file, SettingsJson(settings));
+            File.SetLastWriteTimeUtc(file, new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(++edits));
+            log.Clear();
+            watch.Check();
+        }
+        void Set(params string[] entries) => Edit($$"""{"stats_markers": [{{string.Join(',', entries)}}]}""");
+        string[] Shown() => [.. state.HuntingDays(new()).Markers.Select(m => $"{m.Id} {m.Title}")];
+        var kept = state.HuntingLastWeek();
+        Assert.Empty(kept.Species);
+
+        Set(Entry(5, "2026-12-20", "Rabbits", ", \"species\": 17"));
+        Assert.Equal(["5 Rabbits"], Shown());
+        Assert.Contains($"stats_markers: 1 read from {file}", log);
+        // the kept answer of the last week has its row for the newly marked species, and is not worked out again
+        var last = state.HuntingLastWeek();
+        var row = Assert.Single(last.Species);
+        Assert.Equal((17L, "Test Rabbit", true), (row.Id, row.Name, row.Hidden));
+        Assert.Same(kept.Server, last.Server);
+
+        Set(Entry(5, "2026-12-20", "Rabbits pay more", ", \"reserve\": 2"), Entry(6, "2026-12-21", "Second"));
+        Assert.Equal(["5 Rabbits pay more", "6 Second"], Shown());
+        Assert.Contains($"stats_markers: 2 read from {file}", log);
+
+        // an unknown species or reserve refuses this block alone: the rest of the file is applied
+        foreach (var (unknown, said, days) in new[] { (", \"species\": 3", "species 3", 20), (", \"reserve\": 9", "reserve 9", 21) })
+        {
+            Edit($$"""{"stats_markers": [{{Entry(7, "2026-12-20", "Odd", unknown)}}], "rename_cooldown_days": {{days}}}""");
+            Assert.Contains($"stats_markers: not applied, the markers in force stay: stats_markers: marker 7: {said} is not in the catalogue", log);
+            Assert.Equal(days, state.RenameCooldownDays);
+            Assert.Equal(["5 Rabbits pay more", "6 Second"], Shown());
+        }
+
+        // a wrong value refuses the whole file
+        Edit($$"""{"stats_markers": [{{Entry(5, "2026-12-20", "A")}}, {{Entry(5, "2026-12-20", "B")}}], "rename_cooldown_days": 40}""");
+        Assert.Equal("settings: not applied, every setting in force stays: stats_markers[1].id: 5 is used by another marker", Assert.Single(log));
+        Assert.Equal(21, state.RenameCooldownDays);
+        Assert.Equal(["5 Rabbits pay more", "6 Second"], Shown());
+
+        Set(Entry(6, "2026-12-21", "Second"));
+        Assert.Equal(["6 Second"], Shown());
+        Set();
+        Assert.Empty(Shown());
+        Set(Entry(6, "2026-12-21", "Second"));
+        Edit("{}");  // the key removed
+        Assert.Empty(Shown());
+        Assert.Contains($"stats_markers: 0 read from {file}", log);
+    }
+
+    [Theory]
+    [InlineData("""{"a": 1}""", "stats_markers: a list of markers")]
+    [InlineData("[1]", "stats_markers[0]: an object")]
+    [InlineData("""[{"at": "2026-12-20", "kind": "payout", "title": "A"}]""", "stats_markers[0].id: missing")]
+    [InlineData("""[{"id": 0, "at": "2026-12-20", "kind": "payout", "title": "A"}]""", "stats_markers[0].id: a whole number")]
+    [InlineData("""[{"id": 2147483648, "at": "2026-12-20", "kind": "payout", "title": "A"}]""", "stats_markers[0].id: a whole number")]
+    [InlineData("""[{"id": 1.5, "at": "2026-12-20", "kind": "payout", "title": "A"}]""", "stats_markers[0].id: a whole number")]
+    [InlineData("""[{"id": 1, "kind": "payout", "title": "A"}]""", "stats_markers[0].at:")]
+    [InlineData("""[{"id": 1, "at": "soon", "kind": "payout", "title": "A"}]""", "stats_markers[0].at:")]
+    [InlineData("""[{"id": 1, "at": "2026-12-20", "kind": "rewards", "title": "A"}]""", "stats_markers[0].kind:")]
+    [InlineData("""[{"id": 1, "at": "2026-12-20", "kind": "payout", "title": "  "}]""", "stats_markers[0].title:")]
+    [InlineData("""[{"id": 1, "at": "2026-12-20", "kind": "payout", "title": 4}]""", "stats_markers[0].title:")]
+    [InlineData("""[{"id": 1, "at": "2026-12-20", "kind": "payout", "title": "A", "species": "1"}]""", "stats_markers[0].species:")]
+    [InlineData("""[{"id": 1, "at": "2026-12-20", "kind": "payout", "title": "A", "reserve": 1.5}]""", "stats_markers[0].reserve:")]
+    [InlineData("""[{"id": 1, "at": "2026-12-20", "kind": "payout", "title": "A", "issue": 0}]""", "stats_markers[0].issue:")]
+    [InlineData("""[{"id": 1, "at": "2026-12-20", "kind": "payout", "title": "A", "issue": 2147483648}]""", "stats_markers[0].issue:")]
+    [InlineData("""[{"id": 1, "at": "2026-12-20", "kind": "payout", "title": "A", "specie": 1}]""", "stats_markers[0].specie: unknown key")]
+    public void AWrongMarkerIsRefusedByName(string setting, string message) =>
+        Assert.StartsWith(message, Assert.Throws<InvalidDataException>(() => Settings.ParseStatsMarkers(JsonNode.Parse(setting))).Message);
+
+    [Fact]
+    public void ATitleHasAtMostTwoHundredCharacters()
+    {
+        Markers(Entry(int.MaxValue, "2026-12-20", " " + new string('a', 200) + " "));
+        Assert.Equal(200, Assert.Single(state.HuntingDays(new()).Markers).Title.Length);
+        Assert.Throws<InvalidDataException>(() => Markers(Entry(1, "2026-12-20", new string('a', 201))));
     }
 
     [Fact]
@@ -172,21 +246,6 @@ public class HuntingSeriesTests : StateTestBase
         // nine harvests' base over the nine hours of the last week, the four hunters' among them: the server row has five hunters
         Assert.Equal(511.11, last.Server.BasePerHour);
         Assert.Equal(30, last.Server.Line.Count);
-    }
-
-    [Fact]
-    public void AMarkerForAnUnknownSpeciesOrReserveOrAnImpossibleIssueIsRefused()
-    {
-        Assert.Empty(state.HuntingLastWeek().Species);
-        Assert.Contains("--species 3: the server's catalogue has no species with this id", Marker("add", "2026-12-20", "payout", "Odd", "--species", "3"));
-        Assert.Contains("--reserve 9: the server's catalogue has no reserve with this id", Marker("add", "2026-12-20", "payout", "Odd", "--reserve", "9"));
-        Assert.Contains("--issue 2147483648: an issue number is at most 2147483647", Marker("add", "2026-12-20", "payout", "Odd", "--issue", "2147483648"));
-        Assert.StartsWith("no markers", Marker("list"));
-
-        Assert.StartsWith("marker 1 added", Marker("add", "2026-12-20", "payout", "Rabbits", "--species", "17", "--issue", "2147483647"));
-        // the answer of the last week is kept, its row for the newly marked species is not missing from it
-        var row = Assert.Single(state.HuntingLastWeek().Species);
-        Assert.Equal((17L, "Test Rabbit", true), (row.Id, row.Name, row.Hidden));
     }
 
     [Fact]
@@ -220,17 +279,6 @@ public class HuntingSeriesTests : StateTestBase
         var deer = state.HuntingLastWeek().Species.Single();
         Assert.Equal(new StatsTotal(100, 100, 1, 5, 5), deer.Since);
         Assert.Equal((100.0, 100.0), (deer.BasePerHour, deer.Line[^1]));
-    }
-
-    [Fact]
-    public void TheDaysAreReadFromADatabaseFromBeforeTheMarkers()
-    {
-        Players(1);
-        using (var con = state.Store.Open())
-            con.Exec("DROP TABLE stats_markers");
-        var output = new StringWriter();
-        Assert.Equal(0, HuntingExport.Parse(["--csv", "-"], out _)!.Write(state, output, TextWriter.Null));
-        Assert.StartsWith("day,partial,hours,", output.ToString());
     }
 
     [Fact]

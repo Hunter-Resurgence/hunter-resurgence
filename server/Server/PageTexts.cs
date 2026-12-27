@@ -1,5 +1,5 @@
 // Page texts in the player's language (docs/server.md, "Page texts"): the in-game pages' words are the locale scripts `locale/<code>.js` the server serves, the original's own files. Where the original left a text
-// English (or has none), the operator's machine translation fills it; the original's own translation always wins.
+// English (or has none), the operator's machine translation (`<lang>.mt.json`) fills it; the original's own translation wins over that one, and the operator's corrections (`<lang>.fix.json`) win over both.
 // This reaches the in-game web pages only: menus and HUD lines are the game's own files, which the server cannot change.
 using System.Collections.Concurrent;
 using System.Text;
@@ -12,7 +12,7 @@ namespace Resurgence.Server;
 public sealed class PageTexts
 {
     /// <summary>No texts at all: every script is served as recorded.</summary>
-    public static PageTexts None => new([], []);
+    public static PageTexts None => new([], [], []);
 
     public const string Opening = "hunterSetLocale({";
 
@@ -26,15 +26,16 @@ public sealed class PageTexts
 
     readonly Dictionary<string, string> english;
     readonly Dictionary<string, Dictionary<string, string>> ours;
+    // only texts that are not blank, of keys `en.json` has, with its placeholders and tags
+    readonly Dictionary<string, Dictionary<string, string>> fixes;
 
-    /// <summary><paramref name="english"/> is the served English script's texts by key, <paramref name="ours"/> our translations by locale file code (`fr_fr`) and key.</summary>
-    public PageTexts(Dictionary<string, string> english, Dictionary<string, Dictionary<string, string>> ours) => (this.english, this.ours) = (english, ours);
+    PageTexts(Dictionary<string, string> english, Dictionary<string, Dictionary<string, string>> ours, Dictionary<string, Dictionary<string, string>> fixes) => (this.english, this.ours, this.fixes) = (english, ours, fixes);
 
     /// <summary>The locale file code of a launcher language: `fr` is `fr_fr`, `pt-BR` is `pt_br`.</summary>
     public static string FileCode(string lang) => GameTokens.GameLanguageOf(lang)?.ToLowerInvariant() ?? throw new ArgumentException($"no page file for {lang}");
 
-    /// <summary>`en.json` and the `&lt;lang&gt;.mt.json` files of <paramref name="dir"/> (setting `page_texts_dir`, which is not in the repository: it is game text). A missing folder, `en.json` or file, or one that is not a flat JSON object of texts,
-    /// means no texts for it (the scripts as recorded), never an error; <paramref name="log"/> gets one line for each and one for what was loaded.</summary>
+    /// <summary>`en.json` and the `&lt;lang&gt;.mt.json` and `&lt;lang&gt;.fix.json` files of <paramref name="dir"/> (setting `page_texts_dir`, which is not in the repository: it is game text). A missing folder, `en.json` or file, or one that is not a flat JSON object of texts,
+    /// means no texts for it (the scripts as recorded), never an error; <paramref name="log"/> gets one line for each, one for the corrections of a file that are left out for their placeholders or tags, and one for what was loaded.</summary>
     public static PageTexts Load(string dir, TextWriter? log = null)
     {
         if (!Directory.Exists(dir))
@@ -49,31 +50,45 @@ public sealed class PageTexts
             log?.WriteLine($"page texts: {e.Message}: the pages keep the original's words");
             return None;
         }
-        Dictionary<string, Dictionary<string, string>> ours = [];
+        Dictionary<string, Dictionary<string, string>> ours = [], fixes = [];
         foreach (var lang in MissionTexts.Languages)
         {
-            var path = MissionTextsTool.FileOf(dir, lang, "mt");
-            if (!File.Exists(path))
+            if (Read(MissionTextsTool.FileOf(dir, lang, "mt"))?.Where(t => t.Value.Length > 0).ToDictionary() is { Count: > 0 } texts)  // an empty text is a missing one, never a blank label
+                ours[FileCode(lang)] = texts;
+            var path = MissionTextsTool.FileOf(dir, lang, "fix");
+            if (Read(path) is not { } corrections)
                 continue;
-            try
-            {
-                if (MissionTexts.ReadFile(path).Where(t => t.Value.Length > 0).ToDictionary() is { Count: > 0 } texts)  // an empty text is a missing one, never a blank label
-                    ours[FileCode(lang)] = texts;
-            }
+            var known = corrections.Where(t => !MissionTextsTool.Blank(t.Value) && english.ContainsKey(t.Key)).ToList();  // `check` reports the others
+            var broken = known.Where(t => !PageTextsTool.SameMarkup(english[t.Key], t.Value)).Select(t => t.Key).ToHashSet();
+            if (broken.Count > 0)
+                log?.WriteLine($"page texts: {path}: left out, placeholders or markup differ from the English text's: {string.Join(", ", broken)}");
+            if (known.Where(t => !broken.Contains(t.Key)).ToDictionary() is { Count: > 0 } good)
+                fixes[FileCode(lang)] = good;
+        }
+        log?.WriteLine($"page texts: {dir}: {string.Join(", ", ours.Keys.Union(fixes.Keys).Order())}");
+        return new(english, ours, fixes);
+
+        Dictionary<string, string>? Read(string path)
+        {
+            if (!File.Exists(path))
+                return null;
+            try { return MissionTexts.ReadFile(path); }
             catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
             {
                 log?.WriteLine($"page texts: {path} is not read ({e.Message}): the original's words for it");
+                return null;
             }
         }
-        log?.WriteLine($"page texts: {dir}: {string.Join(", ", ours.Keys.Order())}");
-        return new(english, ours);
     }
 
-    /// <summary>The script with our texts: each key whose text is the English one (<c>en.json</c>) gets ours in place, each of ours the script lacks (and <c>en.json</c> has) is added after the opening line. Any other text is the
-    /// original's and stays, and so do the keys, their order and the wrapper. The script itself (the same string) when nothing changes: no texts for the language, or a script that is not one line an entry.</summary>
+    /// <summary>The script with our texts: each key with a correction gets it in place, else each key whose text is the English one (<c>en.json</c>) gets our translation; each of either the script lacks (and <c>en.json</c> has)
+    /// is added after the opening line. Any other text is the original's and stays, and so do the keys, their order and the wrapper. The script itself (the same string) when nothing changes: no texts for the language, or a
+    /// script that is not one line an entry.</summary>
     public string Merge(string code, string script)
     {
-        if (!ours.TryGetValue(code, out var mine) || !script.StartsWith(Opening + "\n", StringComparison.Ordinal))
+        var mine = ours.GetValueOrDefault(code);
+        var fix = fixes.GetValueOrDefault(code);
+        if (mine is null && fix is null || !script.StartsWith(Opening + "\n", StringComparison.Ordinal))
             return script;
         var lines = script.Split('\n');
         HashSet<string> seen = [];
@@ -84,10 +99,16 @@ public sealed class PageTexts
                 continue;
             var key = JsonSerializer.Deserialize<string>(m.Groups[1].Value)!;
             seen.Add(key);
-            if (mine.TryGetValue(key, out var text) && english.TryGetValue(key, out var en) && JsonSerializer.Deserialize<string>(m.Groups[2].Value) == en && text != en)
+            var corrected = fix?.GetValueOrDefault(key);
+            var text = corrected ?? mine?.GetValueOrDefault(key);
+            if (text is null)
+                continue;
+            var now = JsonSerializer.Deserialize<string>(m.Groups[2].Value);
+            if (text != now && (corrected is not null || english.TryGetValue(key, out var en) && now == en))
                 (lines[i], changed) = ($"{m.Groups[1].Value}: {Quote(text)}{m.Groups[3].Value}", true);
         }
-        var added = mine.Where(p => !seen.Contains(p.Key) && english.ContainsKey(p.Key)).Select(p => $"{Quote(p.Key)}: {Quote(p.Value)},").ToList();
+        var added = (mine?.Keys ?? Enumerable.Empty<string>()).Union(fix?.Keys ?? Enumerable.Empty<string>()).Where(k => !seen.Contains(k) && english.ContainsKey(k))
+            .Select(k => $"{Quote(k)}: {Quote(fix?.GetValueOrDefault(k) ?? mine![k])},").ToList();
         if (!changed && added.Count == 0)
             return script;
         return string.Join('\n', [lines[0], .. added, .. lines[1..]]);

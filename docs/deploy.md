@@ -30,7 +30,7 @@ One Ubuntu 24.04 VPS behind Cloudflare runs the Docker Compose project `web` of 
 
 | Where | What it holds |
 |---|---|
-| `~/web/` | `compose.yml`, `Caddyfile` and `rollout.sh` (every deploy replaces them), `.env`, `certs/`, `sites/`, `compose.override.yml`. Changes of this host only go into the override: no deploy touches it |
+| `~/web/` | `compose.yml`, `Caddyfile`, `rollout.sh` and `rollback-level` (every deploy replaces them), `.env`, the files `rollout.sh` writes (`versions`, `replaced`, `rollout.lock`, `rollout-record/`, `incoming/`: leave them alone), `certs/`, `sites/`, `compose.override.yml`. Changes of this host only go into the override: no deploy touches it |
 | `~/server/` (`SERVER_DIR`) | the operator's files: `settings.json`, `install/`, `mirror/`, `images/` ([The community server](#the-community-server)) |
 | Volume `web_serverdata` (`/data`) | the database, the key file, the data files |
 | Volume `web_serverbackups` (`/backups`) | the database copies |
@@ -93,7 +93,7 @@ SERVER_DIR=/home/deploy/server
 SENTRY_DSN=
 ```
 
-Every line is needed: a deploy rewrites the three `*_TAG` lines but never adds one, and without `NATPT_IMAGE` nothing can be pulled. A deploy also writes the lines `LINK_DISCORD`, `LINK_SOURCE` and `SETUP_RELEASE` itself. `SENTRY_DSN` stays empty until [Error tracking](#error-tracking) is set up.
+Every line is needed: a deploy rewrites the three `*_TAG` lines but never adds one, and without `NATPT_IMAGE` nothing can be pulled. A deploy also writes the lines `LINK_DISCORD`, `LINK_SOURCE`, `SETUP_RELEASE` and `SERVER_LEVEL` itself (the [rollback level](#the-rollback-level) of the version that runs). `SENTRY_DSN` stays empty until [Error tracking](#error-tracking) is set up.
 
 The website's own `settings.json` is optional ([launcher.md](launcher.md#settingsjson); `LINK_DISCORD` and `LINK_SOURCE` win over its links). To use one, put it in `~/web/`, add it to `compose.override.yml` as below, then `docker compose up -d web`:
 
@@ -107,15 +107,16 @@ Then fill `SERVER_DIR` ([The community server](#the-community-server)): `setting
 
 ### GitHub
 
-The environment `deploy` holds three secrets. Set Settings → Environments → `deploy` → Deployment branches and tags to `server-*` and `main` only; it has no required reviewer, so whoever can push a `server-*` tag can run a workflow that reads them.
+The environment `deploy` holds three secrets, and optionally a fourth. Set Settings → Environments → `deploy` → Deployment branches and tags to `server-*` and `main` only; it has no required reviewer, so whoever can push a `server-*` tag can run a workflow that reads them.
 
 | Secret | Value |
 |---|---|
 | `DEPLOY_HOST` | the VPS's address |
 | `DEPLOY_USER` | the deploy user |
 | `DEPLOY_KEY` | the private half of that user's SSH key, without a passphrase |
+| `DEPLOY_ALERT_WEBHOOK` | optional: the Discord webhook of the staff channel ([the roll-out's alert](#the-roll-outs-alert)) |
 
-Without them a deploy run ends with a notice and deploys nothing.
+Without the first three a deploy run ends with a notice and deploys nothing.
 
 Two optional repository secrets (Settings → Secrets and variables → Actions), which the launcher's release reads too:
 
@@ -165,7 +166,8 @@ A push of a tag `server-MAJOR.MINOR.PATCH` deploys the website and the community
 ### Before the tag
 
 - Do what the release asks of the operator first (a setting, a file, a one-time step). A backup that a clean-up of the release needs is taken before the deploy, not before its `--apply`: the new server may change data from its first start.
-- A release that changes the database: take [the copy before a deploy](#pre-deploy-copies).
+- A release that changes the database or raises the [rollback level](#the-rollback-level): take [the copy before a deploy](#pre-deploy-copies).
+- No roll-out may still be working on the VPS (a run that lost its connection turns red, the script can go on): `pgrep -af rollout.sh` shows nothing but `rollout.sh measure`. A deploy beside another roll-out changes nothing and fails.
 - Don't deploy between 06:00 and 07:00 in the VPS's time zone: it cuts off the running [missions report](#missions-audit).
 - A deploy restarts the server and can cut running hunts: pick a quiet hour.
 
@@ -215,20 +217,32 @@ It prints `announced: <time> UTC (in <n> min)`. Players in a hunt get an in-game
 
 ### Watch the run
 
-The `deploy` run checks the tag, that its commit is on `main` and that `ci` of that commit passed (it waits up to 30 minutes for a running one); then it builds the images, copies `compose.yml`, `Caddyfile` and `rollout.sh` to `~/web/` and rolls out ([`rollout.sh`](../deploy/rollout.sh)). `is not on main`: merge first. `ci of <sha> on main is ..., not a success`: nothing was deployed; run the failed `ci` again (`gh run rerun <run id> --failed`) or fix it, then run the deploy again or tag the new commit.
+The `deploy` run checks the tag, that its commit is on `main` and that `ci` of that commit passed (it waits up to 30 minutes for a running one); then it builds the images, copies `compose.yml`, `Caddyfile`, `rollout.sh` and `rollback-level` to the VPS and rolls out ([`rollout.sh`](../deploy/rollout.sh)). `is not on main`: merge first. `ci of <sha> on main is ..., not a success`: nothing was deployed; run the failed `ci` again (`gh run rerun <run id> --failed`) or fix it, then run the deploy again or tag the new commit.
 
-While the server is replaced, the game and the website are unanswered. A start **normally takes about 20 s**; a release that adds species can take about 90 s, because the personal bests are filled again. Caddy holds requests for up to 50 s, so players see a slow reply; after that they get a 502. The roll-out waits **300 s** for a healthy server. A release whose first start needs longer (a long database change: measure it on a copy of the live data) must raise `bound` in `rollout.sh` and `start_period` of `server` in `compose.yml` to the same number before the tag, and `timeout-minutes` of `Roll out` in `deploy.yml` when both starts and the download can pass 25 minutes.
+While the server is replaced, the game and the website are unanswered. A start **normally takes about 20 s**, longer after a database change. Caddy holds requests for up to 50 s, so players see a slow reply; after that they get a 502. The roll-out waits **300 s** for a healthy server, and then for two pages, `/news` and `/stats/online`: each must answer 200 within 1 s, three times in a row (`web_host` in the server's `settings.json` must be `SITE_DOMAIN`). A release whose first start needs longer (a long database change: measure it on a copy of the live data) must raise `bound` in `rollout.sh` and `start_period` of `server` in `compose.yml` to the same number before the tag, and `timeout-minutes` of `Roll out` in `deploy.yml` when both starts and the download can pass 30 minutes.
 
 ### Check after
 
 - The run is green.
 - `https://<domain>/` opens, and the in-game page works. The game's browser and Cloudflare can keep a file of that page for up to 4 hours after the change (`client.js`, `client.css` and `libs.css` get a new address when they change).
-- The run's summary has the **roll-out record** 3 to 4 minutes after the roll-out: how it ended, the gap without answers, the hunts running and cut, and when answers were fast again.
-- **Did the deploy change what a hunt pays, or how animals behave?** Add a marker, so that its effect can be seen in the statistics: `admin stats-marker add <date> <kind> "<title>"` ([Statistics over time](server.md#statistics-over-time)).
+- The run's summary has the **roll-out record** 5 to 6 minutes after the roll-out: how it ended, the gap without answers, the hunts running and cut, when answers were fast again, and the server's errors in its first 5 minutes. A bad record also [alerts the staff](#the-roll-outs-alert).
+- **Did the deploy change what a hunt pays, or how animals behave?** Add an entry to `stats_markers` of `settings.json`, with `at` the time it went live, so that its effect can be seen in the statistics ([Statistics over time](server.md#statistics-over-time)).
 
 ### The roll-out's record
 
 Without a record in the summary, read `cat ~/web/rollout-record/*/measure.log`. `No roll-out record`: another roll-out started, or the measurement died; the deploy itself is not affected. `not measured` for the hunts on a new server is normal once. The record holds counts and seconds only.
+
+### The roll-out's alert
+
+The staff's Discord channel gets one message when a roll-out did not end healthy, when it has no record, or when a number of the record is over its limit or was not measured. It names the tag, the reason and the run, and the rollback command where that is a next step. It rolls nothing back. **Read the end of the run's log first**, then see [When a deploy fails](#when-a-deploy-fails), or [go back](#rollback). A run cancelled by hand during the roll-out sends nothing: look at the server yourself.
+
+| Limit (repository variable) | Alert when over |
+|---|---|
+| `DEPLOY_ALERT_SECONDS`: seconds until `/stats/online` answers under 1 s again | 120 |
+| `DEPLOY_ALERT_ERRORS`: errors (5xx) in the new server's first 5 minutes | 20 |
+| `DEPLOY_ALERT_HUNTS_CUT`: hunts cut | 5 |
+
+It needs the secret `DEPLOY_ALERT_WEBHOOK` ([GitHub](#github)); without it the reasons are only in the run's log. Check it by hand: Actions → deploy-alert-test → Run workflow on `main` posts one message that starts with `TEST`, and fails when it could not.
 
 ### When a deploy fails
 
@@ -237,25 +251,51 @@ The end of the run's log says which case it is, and shows the last lines of the 
 | The run says | State | Do, in `~/web` |
 |---|---|---|
 | `cannot pull the images` | Nothing was restarted. The new `compose.yml`, `Caddyfile` and `.env` link lines are on the VPS already | See that the three packages are public and GitHub is up; Re-run failed jobs |
+| `do NOT re-run the deploy job` | The new server runs and is healthy, but `/news` or `/stats/online` stayed slow. Nothing is rolled back | Look at the pages. **Once they are fast**, run the command the log prints, with both shas: `sh rollout.sh <sha> <natpt sha>`. It restarts nothing and must end healthy. A re-run of the job can restart the server. Then run [discord-release-threads](#discord-threads-at-release) with the tag, or leave the replies to the next deploy |
 | `nothing rolled back: the server of <sha> runs and is healthy` | The new server runs; Caddy, `web`, `natpt` or an address fails. It may have migrated the database: **don't put the old images back** | `docker compose ps && docker compose logs --tail 100 <service>`, repair, then `docker compose up -d && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile` |
+| `fails and nothing is put back` | **The game is down.** The release has a higher [rollback level](#the-rollback-level), or the version before was not healthy | `docker compose logs --tail 100 server`, repair, start again with the commands the log prints; `sh rollout.sh <sha> <natpt sha>` must end healthy. If it cannot be repaired: [Going back over a schema change](#going-back-over-a-schema-change), also when only the level is higher |
 | `back to the previous images` | The old images run again, **with the new** `compose.yml` and `Caddyfile`. The script does not check them | `docker compose ps`, open `https://<domain>/`, read the failure, repair, tag again |
 | `in place and healthy after a second start` | The new release runs; the run stays red | Read why the first start failed or was slow. Don't push the same version again |
 | `NOT in place` | **The game is down** | `docker compose ps && docker compose logs --tail 100 server`, repair (a refused `settings.json`, a full disk, a missing file), then `docker compose up -d && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile`. If it cannot be repaired: [Going back over a schema change](#going-back-over-a-schema-change) |
 
-A run that was cancelled or cut off **during the download** leaves the new tags in `.env`: `grep _TAG ~/web/.env` against `docker compose ps`, and put the running ones back before any `docker compose up -d`. After an automatic rollback to before server-1.109.0, mute the [monitors](#monitoring).
+After a run that was cancelled or lost its connection, wait until `pgrep -af rollout.sh` shows no roll-out, then compare `grep _TAG ~/web/.env` with `docker compose ps`: before any `docker compose up -d`, `.env` must name the versions you want to run. After an automatic rollback to before server-1.109.0, mute the [monitors](#monitoring).
 
 ### Images on the VPS
 
-After a healthy roll-out the VPS keeps, for each image, the running version and the two before it (`cat ~/web/versions`, `docker image ls`), so a [rollback](#rollback) to one of those needs no download. GHCR keeps the newest 20 pushes of each package (cleaned on Mondays by the `ghcr-retention` workflow, or by hand: `gh workflow run ghcr-retention.yml -f dry_run=true` only lists; with `false` it deletes for good). Never run `docker image prune -a` or `docker system prune` on the VPS: they remove the rollback images.
+After a healthy roll-out the VPS keeps, for each image, the running version and the two before it (`cat ~/web/versions`: time, commit, punch-through commit, rollback level; and `docker image ls`), so a [rollback](#rollback) to one of those needs no download. GHCR keeps the newest 20 pushes of each package (cleaned on Mondays by the `ghcr-retention` workflow, or by hand: `gh workflow run ghcr-retention.yml -f dry_run=true` only lists; with `false` it deletes for good). Never run `docker image prune -a` or `docker system prune` on the VPS: they remove the rollback images.
 
 ## Rollback
 
-**Don't go back before server-1.90.1: fix forward.** Its images are the oldest kept. An older server shows no picture of the bucket (before server-1.86.0), enforces no address ban or hold and never deletes stored addresses (before server-1.82.0), and before server-1.76.0 refuses today's database. If the release **changed the database**, the old images alone are not enough: [Going back over a schema change](#going-back-over-a-schema-change). Before any rollback read the table below. A rollback cuts running hunts: [warn the players](#warn-the-players).
+**Don't go back before server-1.90.1: fix forward.** Its images are the oldest kept. An older server shows no picture of the bucket (before server-1.86.0), enforces no address ban or hold and never deletes stored addresses (before server-1.82.0), and before server-1.76.0 refuses today's database. If the release **changed the database**, the old images alone are not enough: [Going back over a schema change](#going-back-over-a-schema-change). A rollback cuts running hunts: [warn the players](#warn-the-players).
+
+### To the version before
+
+1. Read [the table](#going-back-below-a-version-do-this) for the version you go back to.
+2. On the VPS, inside `tmux` (it can take over 20 minutes):
+
+```
+cd ~/web && sh rollout.sh rollback <sha of the bad release>
+```
+
+It keeps the database, and checks first that the older server may run on it. It worked when it ends with `rolled back from <bad> to <older>`. After a dropped connection run the same command again.
+
+3. Before the next `server-*` tag, revert or fix the bad release on `main`, and don't re-run its job.
+
+**`no rollback, nothing changed: <reason>`:**
+
+- **A lower rollback level:** only with the database copy ([Going back over a schema change](#going-back-over-a-schema-change)).
+- **No recorded level:** the version that ran just before the first one with a level counts as level 1 (its line in `~/web/versions` has three fields). When `SERVER_LEVEL` in `~/web/.env` is 1 and the schema is the same in both commits (`git show <sha>:server/Server/Store.cs | grep "const int Version"`), go back [by hand](#by-hand) and **keep the database**: the copy would lose everything played since. In every other case only with the copy.
+- **The version before was not healthy, or is not recorded:** go to an earlier version [by a new tag](#by-a-new-tag). Compare the levels first.
+
+### The rollback level
+
+`deploy/rollback-level` is one number. A pull request raises it, to one more than on `main`, when an older server must not run on the data the new one writes, and always when the database schema changes. Then neither the roll-out nor `rollback` puts an older server on that data. The level of the running version is `SERVER_LEVEL` in `~/web/.env`; of earlier ones, the fourth field in `~/web/versions`; of a commit, `git show <sha>:deploy/rollback-level`.
 
 ### Going back below a version, do this
 
 | Going back to before | Do |
 |---|---|
+| server-1.112.0 | **Before:** list the accounts whose deletion is still ordered (command below). The older server deletes none of them; the roll-forward goes on with it. Meanwhile approve no backup of such an account, and neither `admin ban` and `admin unban` nor `admin revoke --delete` it. Broken daily streaks that could be continued are kept, but not offered |
 | server-1.109.0 | Mute the four [monitors](#monitoring) before, unmute after the roll-forward. While it runs: never `admin referral pay-qualified --apply` (held and same-device recruiters are paid too, and keep it); content packages are public, also with `content_sign_in` `true`; with anti-cheat `enforce`, everything left out is on the boards again; a mounted wolverine is served to every game. After the roll-forward: `admin hold --report <account>` for hunts of held accounts, which posted no line; pay [Hard days](https://github.com/hunter-resurgence/hunter-resurgence/blob/server-1.110.0/docs/deploy.md#hard-days-backpay) still due (after the next deploy and again 16 days later) |
 | server-1.108.0 | Nothing. An account deleted meanwhile, whose player signs in again within an hour of the roll-forward, keeps its anti-cheat hashes as long as the new account |
 | server-1.107.0 | A tag deploys nothing: go back [by hand](#by-hand) |
@@ -265,6 +305,12 @@ After a healthy roll-out the VPS keeps, for each image, the running version and 
 | server-1.94.0 | First run the old image's `admin missions-recheck` on a **copy** of the database: if it lists objectives, fix forward instead (they would be paid twice). After the roll-forward: `admin missions-audit`, then `missions-rollback --apply` with the [server stopped](#with-the-server-stopped) |
 | server-1.93.0 | **First** take `visible_from` out of `competitions` (the server does not start). A restore of an account with a flagged harvest fails with `FOREIGN KEY constraint failed` (below) |
 | server-1.92.0 | A restore of an account with a voided competition result fails the same way: delete its rows of `competition_voids` too, and void again after the roll-forward |
+
+The ordered deletions:
+
+```
+docker run --rm --user 1654 -v web_serverdata:/data python:3.12-alpine python -c "import sqlite3; print(*sqlite3.connect('file:/data/state.db?mode=ro', uri=True).execute('SELECT account_id, datetime(ts, \'unixepoch\') FROM account_deletions'), sep='\n')"
+```
 
 For the `FOREIGN KEY` failure, or before `admin mp-harvests --apply` moves a flagged harvest (the account's flags are lost):
 
@@ -276,27 +322,31 @@ docker compose up -d
 
 ### By a new tag
 
-A new, higher tag on an older commit of `main` deploys it like any other ([Deploys](#deploys): scan, warn, push): `git tag -a server-X.Y.Z <older sha> -m "Roll back to server-<old>"`, then `git push origin server-X.Y.Z`. That commit brings its own `compose.yml`, `Caddyfile` and `rollout.sh`. Check that the run really rolled out: `SERVER_TAG` in `~/web/.env` is the older sha.
+**It checks no rollback level: compare the levels first.** A new, higher tag on an older commit of `main` deploys it like any other ([Deploys](#deploys): scan, warn, push): `git tag -a server-X.Y.Z <older sha> -m "Roll back to server-<old>"`, then `git push origin server-X.Y.Z`. That commit brings its own `compose.yml`, `Caddyfile` and `rollout.sh`. Check that the run really rolled out: `SERVER_TAG` in `~/web/.env` is the older sha.
 
 A commit from before server-1.107.0 cannot be deployed this way: its workflow reads no secrets, so the run ends **green and deploys nothing** (and the next deploy takes that tag as released, so [Discord threads](#discord-threads-at-release) of earlier changes are not told). Go back by hand, or, when the images are gone, put `DEPLOY_HOST`, `DEPLOY_USER` and `DEPLOY_KEY` back as repository secrets for that one run and delete them right after.
 
 ### By hand
 
-When it cannot wait for a run. Find `<natpt sha>` with `git log -1 --format=%H <older sha> -- server/natpt`, and check that the schema is the same as now (`docker image ls` on the VPS lists the versions still there): `git show <older sha>:server/Server/Store.cs | grep "const int Version"`. Nothing else checks it here. In `~/web`:
+For a version other than the one before, when it cannot wait for a run. **It checks no rollback level:** compare the levels and the schema first, and never put an older server on data that a newer level wrote. `<older sha>` and `<natpt sha>` are the second and third field of its line in `~/web/versions`, or `git log -1 --format=%H <older sha> -- server/natpt`. In `~/web`, inside `tmux`:
 
 ```
-sed -i -e 's/^WEB_TAG=.*/WEB_TAG=<older sha>/' -e 's/^SERVER_TAG=.*/SERVER_TAG=<older sha>/' -e 's/^NATPT_TAG=.*/NATPT_TAG=<natpt sha>/' .env && docker compose up -d
-docker compose ps
+sh rollout.sh <older sha> <natpt sha>
 ```
 
-It worked when `server` is healthy and the site answers. A server that restarts with `the database is from a newer server`: put the new tags back the same way. `manifest unknown` for `natpt`: leave `NATPT_TAG` as it was. A version from before server-1.105.0 exists only under the repository's previous owner: put that owner into the three `*_IMAGE` lines, and the current one back before the next deploy. The next deploy writes the tags again.
+It worked when it ends healthy; otherwise see [When a deploy fails](#when-a-deploy-fails). `manifest unknown` for `natpt`: give the running one, the `NATPT_TAG` line of `~/web/.env`. A version from before server-1.105.0 exists only under the repository's previous owner: put that owner into the three `*_IMAGE` lines, and the current one back before the next deploy. The next deploy writes the tags again.
 
 ### Going back over a schema change
 
 **The players are cut off until step 5 is done, and everything played since the deploy is lost** (keep it in a copy, step 4). It needs [the copy before the deploy](#pre-deploy-copies); without it only an older daily copy is left. The order matters: **tags first**, or the new server starts on the restored copy and migrates it again.
 
 1. Note `SERVER_TAG` in `~/web/.env`: that is `<new sha>`.
-2. Run the `sed` command of [By hand](#by-hand), **without** `&& docker compose up -d`.
+2. Put the old tags into `~/web/.env` and take the level out. **Not with `rollout.sh`:** it would start the older server before the copy is back.
+
+```
+sed -i -e 's/^WEB_TAG=.*/WEB_TAG=<older sha>/' -e 's/^SERVER_TAG=.*/SERVER_TAG=<older sha>/' -e 's/^NATPT_TAG=.*/NATPT_TAG=<natpt sha>/' -e '/^SERVER_LEVEL=/d' .env
+```
+
 3. `docker compose stop server server-backup`
 4. Keep what was played on the new version (the folder also holds the key file). If this fails, don't go on:
 
@@ -414,6 +464,15 @@ After a `mission_areas.json` change the log has `missions: <n> shapes from missi
 
 A store price or item: make a new `catalogue.json` ([store catalogue](server.md#the-store-catalogue)) and copy it as above; a sale needs only `store_sales` in `settings.json`.
 
+### Prices and what the store sells
+
+Without a restart, in the `store_items` block of `settings.json` ([server.md](server.md#store-items)):
+
+1. Edit a copy of `settings.json` beside it (the container sees that folder as `/srv`).
+2. `docker compose exec server dotnet server.dll admin store-items --check /srv/<name of the copy>` prints each item's old and new values, or the wrong key.
+3. Install the copy as `settings.json`.
+4. It worked when the log has a `store_items:` line for each changed item. The website shows the new prices within 5 minutes.
+
 ### Monthly and other regular tasks
 
 | When | Task |
@@ -433,7 +492,7 @@ tar -C <folder> -cf - . | ssh deploy@<vps> "cd ~/web && docker compose exec -T s
 ssh deploy@<vps> "cd ~/web && docker compose restart server"
 ```
 
-For a speaker of a language to check the page texts, make a review list (key, English, our text) from `en.json` and `<lang>.mt.json`; corrections go into `<lang>.mt.json`.
+For a speaker of a language to check the page texts, make a review list (key, English, our text) from `en.json` and `<lang>.mt.json`; corrections go into `<lang>.fix.json`, which wins and which no new translation overwrites ([server.md](server.md#page-texts-files)).
 
 ### Emergency switches
 
@@ -756,7 +815,7 @@ The log must show `photo store: disk /data/photos`. `--pull` never overwrites a 
 
 ### When a deletion leaves pictures behind
 
-`pictures of account <id> not deleted, delete refused`: the account stays; repair the bucket, then ask the player to delete again. You can do it only for an account with a restored backup or claim: `docker compose exec -T server dotnet server.dll admin revoke <account> --delete` (read what it lists), then with `--apply`, and `--force` when the account has played since.
+`pictures of account <id> not deleted, delete refused`: the account stays; repair the bucket. The server tries a deletion the player ordered again by itself. You can do it only for an account with a restored backup or claim: `docker compose exec -T server dotnet server.dll admin revoke <account> --delete` (read what it lists), then with `--apply`, and `--force` when the account has played since.
 
 `account <id> deleted but its pictures remain` (also a review alert): the account is gone and its pictures are personal data. **Remove them the same day**, before that account number can be used by a restore again. Find the id and **prove it is a deleted account** (a mistyped id destroys a live player's pictures, and there is no second copy):
 
@@ -792,7 +851,7 @@ A server with the claims archive has it as `/data/archive/archive.db`, with `"ar
 
 ### The copy before a deploy
 
-Before a deploy that changes the database (the daily job would replace a copy in `/backups` with the migrated database within minutes):
+Before a deploy that changes the database or raises the [rollback level](#the-rollback-level) (the daily job would replace a copy in `/backups` with the migrated database within minutes):
 
 ```
 docker compose exec -T server-backup dotnet server.dll backup /backups/pre-$(sed -n 's/^SERVER_TAG=//p' .env | tr -d '\r') 1
@@ -804,7 +863,7 @@ It prints `backup: /backups/pre-<sha>/state-<yyyymmdd>.db`; deploy after that. T
 
 ### Old copies
 
-**Every four weeks, remove the old hand-kept copies.** The privacy page says connection data is gone within three months, and nothing removes these copies by age. Remove every `pre-*` and `post-*` folder, `state-before-*.db` (also in `~/`) and renamed or pulled copy **older than 45 days** (a pulled copy's age counts from the date in its name), then none keeps an address past about 87 days:
+**Every four weeks, remove the old hand-kept copies.** The privacy page says IP addresses and sign-in data are gone three months after their last use at most, and nothing removes these copies by age. Remove every `pre-*` and `post-*` folder, `state-before-*.db` (also in `~/`) and renamed or pulled copy **older than 45 days** (a pulled copy's age counts from the date in its name), then none keeps an address past about 87 days:
 
 ```
 docker compose run --rm --no-deps --entrypoint sh server-backup -c 'ls -lR /backups'
@@ -953,7 +1012,7 @@ A copy holds what the database held, among it the hunts' IP addresses (cleared f
 - An address a ban, a lock or a hold keeps stays in every new copy while kept, and up to seven copies after the lift.
 - `pre-*`, `post-*` and hand-made or pulled copies go only by number or by hand ([old copies](#old-copies)).
 
-**Before anything keeps copies longer** (lock or lifecycle days, `keep_local`, more hand-kept copies), read the privacy page again in all 19 languages: connection data must be gone within three months.
+**Before anything keeps copies longer** (lock or lifecycle days, `keep_local`, more hand-kept copies), read the privacy page again in all 19 languages: IP addresses and sign-in data must be gone three months after their last use.
 
 ### Cost of the backup bucket
 

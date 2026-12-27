@@ -327,6 +327,32 @@ public class ProgramCommandTests : IDisposable
         Assert.StartsWith("Server-side admin:", Fails("admin", "event", "add", "Backwards", "2030-02-01", "2030-01-01"));
     }
 
+    /// <summary>#2510: `admin store-items` lists the entries in force and refuses a wrong installed block; `--check` judges a candidate file also then, exit 1 and the key for a wrong one.</summary>
+    [Fact]
+    [Trait("Category", "Integration")]
+    public void AdminStoreItemsListsTheEntriesAndChecksACandidateFile()
+    {
+        Seed();
+        string Candidate(string block)
+        {
+            var settings = (JsonObject)host.Config.DeepClone();
+            settings["store_items"] = JsonNode.Parse(block);
+            var file = Path.Combine(host.Root, "candidate.json");
+            File.WriteAllText(file, settings.ToJsonString());
+            return file;
+        }
+        const string Wrong = """{"items": {"424242": {"em": 1}}}""";
+        host.Config["store_items"] = JsonNode.Parse(Wrong);
+        Assert.Equal("store_items.items.424242: the catalogue has no item 424242", Fails("admin", "store-items"));
+        // the server's start refuses the block alone and runs: any command that loads the state does
+        Assert.Contains("store_items: not applied, the catalogue's own prices are in force: store_items.items.424242: the catalogue has no item 424242", Ok("admin", "sales"));
+
+        Assert.Equal(["item 500 \"Test Hat\": em$ 5 -> 9, gm$ 50 -> 50, for sale -> for sale (no gm given: gm$ stays 50, the catalogue's own)"],
+            Ok("admin", "store-items", "--check", Candidate("""{"items": {"500": {"em": 9}}}""")));
+        Assert.Equal("store_items.items.424242: the catalogue has no item 424242", Fails("admin", "store-items", "--check", Candidate(Wrong)));
+        Assert.Contains("store_items.items.500.em: a whole number", Fails("admin", "store-items", "--check", Candidate("""{"items": {"500": {"em": -1}}}""")));
+    }
+
     [Fact]
     [Trait("Category", "Integration")]
     public void ABlockTheCatalogueRefusesStopsOnlyTheReferralAndBountyCommandsWithOneLine()
