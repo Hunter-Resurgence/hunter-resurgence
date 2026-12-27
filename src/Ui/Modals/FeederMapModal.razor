@@ -1,0 +1,33 @@
+@inject ModalService Modal
+
+@* one feeder on its reserve's map, zoomed in on it, among the player's other feeders there (Game Management); Escape, the × and a click beside it close it *@
+<div class="feeder-map dialog-card" role="dialog" aria-modal="true" aria-labelledby="feeder-map-title" tabindex="-1" @onkeydown="Key">
+    <h4 id="feeder-map-title">@Title</h4>
+    @* the focus starts in the window, so Escape reaches it (shell.js takes the browser's own) *@
+    <button type="button" class="close" aria-label="@L["Alert.Close"]" autofocus data-ring @onclick="Modal.Close">&times;</button>
+    <MapPlaceholder Markers="Markers" Reserve="Reserve" Selected="Selected" Dots="true" MaxZoom="MaxZoom" StartScale="start" Centre="centre" />
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public int Reserve { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<MapMarker> Markers { get; set; } = [];
+    /// <summary>The marker of the feeder that was asked for.</summary>
+    [Parameter, EditorRequired] public int Selected { get; set; }
+
+    // by hand far past the picture's own size; it opens no nearer than MaxStart, where the land around is still to be made out
+    const double MaxZoom = 32, MaxStart = 8;
+    (double X, double Y) centre;
+    double start;
+
+    protected override void OnParametersSet()
+    {
+        var at = Markers.First(m => m.Id == Selected);
+        centre = (at.X, at.Y);
+        // the nearest other feeder 20 px away on the launcher's map (660 px); one at the same place cannot be told apart
+        var nearest = Markers.Select(m => double.Hypot(m.X - at.X, m.Y - at.Y)).Where(d => d > 0).DefaultIfEmpty(double.PositiveInfinity).Min();
+        start = Math.Clamp(20 / (nearest / 100 * 660), 2, MaxStart);
+    }
+
+    void Key(KeyboardEventArgs e) { if (e.Key == "Escape") Modal.Close(); }
+}

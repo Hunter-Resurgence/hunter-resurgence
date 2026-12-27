@@ -284,13 +284,15 @@ export function panZoom(map, ref) {
         plane.style.setProperty('--s', s);
         plane.style.setProperty('--x', x + '%');
         plane.style.setProperty('--y', y + '%');
+        // at an end of the range its zoom button goes off, and the focus it had would drop out of the map (and its window, which then misses Escape)
+        if ((s <= 1 || s >= +map.dataset.m) && document.activeElement?.closest('.zoom') && map.contains(document.activeElement)) map.focus({ preventScroll: true });
     };
     // the scale after a key: a step of .5, or x1.5 with a world view, where the reserve's scale w is a stop on the way
     const stepped = (s, up) => {
         const w = +map.dataset.w;
         if (!w) return s + (up ? .5 : -.5);
         const next = up ? s * 1.5 : s / 1.5;
-        return (up ? s < w && next > w : s > w && next < w) ? w : next;
+        return Math.abs(next - w) <= w * .01 || (up ? s < w && next > w : s > w && next < w) ? w : next;
     };
     const toward = (s, next, x, y) => {
         const w = +map.dataset.w, c = (map.dataset.c ?? '').split(',').map(Number);

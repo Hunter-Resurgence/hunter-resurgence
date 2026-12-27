@@ -59,6 +59,7 @@ pub mod lost_page;
 pub mod lost_track;
 pub mod migration_spot;
 pub mod mission_call;
+pub mod overheating;
 pub mod own_texts;
 pub mod pellet_organs;
 pub mod predator_self;
@@ -232,6 +233,7 @@ pub fn apply_all(
     fix!("stand_pickup", stand_pickup::StandPickup::KNOWN.apply(game),);
     fix!("left_player", left_player::LeftPlayer::KNOWN.apply(game),);
     fix!("dead_bodies", dead_bodies::DeadBodies::KNOWN.apply(game),);
+    fix!("overheating", overheating::Overheating::KNOWN.apply(game));
     if start.frameless {
         fix!(
             "frameless_start",
@@ -428,6 +430,7 @@ mod tests {
             lost_track::LostTrack,
             migration_spot::MigrationSpot,
             mission_call::MissionCall,
+            overheating::Overheating,
             own_texts::OwnTexts,
             pellet_organs::PelletOrgans,
             predator_self::PredatorSelf,
@@ -494,7 +497,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 67);
+        assert_eq!(fixes.len(), 68);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes

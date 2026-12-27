@@ -13,6 +13,8 @@
 .slot { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: var(--fg-muted-3); font-size: 12px; }
 .marker { position: absolute; display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin: -11px 0 0 -11px; padding: 0; border: 0; border-radius: var(--r-2); background: var(--surface-1); color: #fff; font-size: 12px; cursor: default; }
 .marker:not(:disabled) { cursor: pointer; }
+.dot { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #ddd; box-shadow: 0 0 0 1px #000; }
+.dot.selected { z-index: 1; width: 12px; height: 12px; margin: -6px 0 0 -6px; background: var(--badge); box-shadow: 0 0 0 2px #fff, 0 0 0 3px #000; }
 /* the plane is laid out at the scale, so the markers are scaled by --k = scale / min(scale, reserve's scale): on a reserve's picture a marker is 24 px up to the reserve's scale and grows with the zoom beyond it, as on a map without a world view; the other reserves' starts are 24 px at every scale below the reserve's, and grow out of nothing as the view leaves it. The markers that are no start fade out when the view is well outside the reserve. The labels over the map turn about the point they are set at. None has a transition of its own: it would lag behind the plane's and be rasterized at one scale. */
 .marker, .hunter { transform: scale(var(--k, 1)); }
 .marker.world { transform: scale(clamp(0, (1 - var(--s, 1) / var(--r, 1)) * 20, 1)); }

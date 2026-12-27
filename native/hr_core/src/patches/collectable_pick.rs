@@ -82,7 +82,7 @@ impl CollectablePick {
 
     /// The loop's routine (`esi` the collectable, `ebp` the camera's place, on the stack the best number so far at 20 and the found collectable at 28) keeps in the best number one less the cosine of the angle from the
     /// middle of the picture to the middle of the collectable's box; seated, only for a box the game's picture test takes. The end's routine leaves what was found to the game's report, or goes to the function's end with nothing: with no collectable, while the host has not answered
-    /// a pickup (so the HunterMate keeps the one asked for), with a waiting call and the collectable over 15 degrees off, or with the track the HunterMate offers (its own last look: spawned, within its reach, and seated in the picture) nearer the middle. While the loop's place does not jump here, it reports all as before.
+    /// a pickup (so the HunterMate keeps the one asked for), with a waiting call and the collectable over 15 degrees off, or with the track the HunterMate offers (its own last look: spawned, within its reach, not collected yet, and seated in the picture) nearer the middle. While the loop's place does not jump here, it reports all as before.
     fn code(&self, image: u32, page: u32, seat: u32) -> Vec<u8> {
         let at = |n: u32| d(page.wrapping_add(n));
         let of = |n: u32| d(image.wrapping_add(n));
@@ -494,7 +494,7 @@ mod tests {
             let mut record = vec![0u32; 0xA4 / 4];
             let mut mark = vec![0u32; 3];
             let mut list = [address(&mark), 0];
-            // the HunterMate's two lists of collected tracks: of droppings by one number of the record, of all else by another
+            // the HunterMate's two lists of collected tracks: of heard calls by one number of the record, of all else by another
             let mut collected = [0u32; 2];
             // the loop's jump is in place
             image.put(3499522, &[0xE9]);
@@ -599,15 +599,15 @@ mod tests {
                 record[0x14 / 4] = (1.0 - (place[2] + 16384.0) / 32768.0).to_bits();
                 record[0x3C / 4] = address(&kind);
                 record[0x84 / 4] = u32::from(raised);
-                // the track's kind (4: droppings), its two numbers, and whether its list holds the number
-                let droppings = dice.below(3) == 0;
+                // the track's kind (4: a heard call), its two numbers, and whether its list holds the number
+                let heard = dice.below(3) == 0;
                 let done = dice.below(4) == 0;
-                kind[0x20 / 4] = if droppings { 4 } else { 1 };
+                kind[0x20 / 4] = if heard { 4 } else { 1 };
                 record[0x0C / 4] = 70 + view;
                 record[0x38 / 4] = 9000 + view;
-                let listed = if droppings { 9000 } else { 70 } + view;
+                let listed = if heard { 9000 } else { 70 } + view;
                 collected = [1, if done { listed } else { 0 }];
-                for (at, this) in [(0x724, droppings), (0x798, !droppings)] {
+                for (at, this) in [(0x724, heard), (0x798, !heard)] {
                     let start = collected.as_ptr() as u32;
                     mate[at / 4] = start;
                     mate[at / 4 + 1] = start + if this { 8 } else { 0 };

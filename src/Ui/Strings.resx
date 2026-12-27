@@ -1243,6 +1243,9 @@
   <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Please do not close the window</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Are you sure you want to delete this image? This action cannot be undone!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Kill by {0}</value></data>
+  <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Score sheet</value></data>
+  <data name="Prof.GalleryPosition" xml:space="preserve"><value>Map position: {0}, {1}</value></data>
+  <data name="Prof.GalleryShareDetails" xml:space="preserve"><value>Show others the time and map position of my photos</value></data>
   <data name="Prof.DogLvl" xml:space="preserve"><value>Lvl:</value></data>
   <data name="Prof.DogSkills" xml:space="preserve"><value>Skills</value></data>
   <data name="Prof.DogNoSkills" xml:space="preserve"><value>This dog has not unlocked any skills yet.</value></data>
@@ -1677,6 +1680,7 @@
   <data name="Data.Stored.Title" xml:space="preserve"><value>What is stored</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Your Steam id, your hunter name, your game data (hunts, scores, messages, friends), your pictures, the backup zips and problem reports you send, and your Discord id if you link it. Also connection data: your IP address, your country, and the browser or PC you sign in with.</value></data>
   <data name="Data.Stored.Others" xml:space="preserve"><value>Other signed-in hunters can see your name, hunts, scores and pictures. Anyone can open your avatar and the pictures you share by link. Special trophies are posted on our Discord server; you can turn this off in your harvest card settings. In a multiplayer hunt, the players' games can see each other's IP address.</value></data>
+  <data name="Data.Stored.Photos" xml:space="preserve"><value>Others see the time and map position of a gallery photo only if you switch that on in your gallery. The harvest card and score sheet show everyone the harvest's date, the score sheet also time and place.</value></data>
   <data name="Data.Stored.Report" xml:space="preserve"><value>A problem report holds logs and details of your PC. After a crash it can also hold a piece of the game's memory, which may contain private data such as your sign-in. You can turn automatic reports off in the launcher. The game also sends us its own crash reports. The switch for automatic reports doesn't stop those. Reports are deleted after 30 days; while an account is banned or on hold, they are kept longer.</value></data>
   <data name="Data.Stored.Archive" xml:space="preserve"><value>We also keep an archive of public profiles from the original game, so that players can claim their old one.</value></data>
   <data name="Data.Stored.Cookies" xml:space="preserve"><value>Cookies keep you signed in and remember your settings. We use none for tracking.</value></data>

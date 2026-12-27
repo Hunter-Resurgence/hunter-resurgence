@@ -1,6 +1,8 @@
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Resurgence.Services;
+using Resurgence.Ui;
+using Resurgence.Ui.Modals;
 using Resurgence.Ui.Pages;
 
 namespace Resurgence.Tests.WebTests;
@@ -327,6 +329,47 @@ public sealed class GameManagementPageTests : UiContext
         Assert.Equal("Active", card.QuerySelector(".status.active")!.TextContent);
         Assert.Equal("Penalty", cut.FindAll("article.feeder")[1].QuerySelector(".status.penalty")!.TextContent);
         Assert.Single(cut.FindAll("h4.bar input[type=number]"));
+    }
+
+    [Fact]
+    public void EachFeederHasItsReservesMapWithItselfMarkedAndTheMapOpensBig()
+    {
+        var fake = new Fake(new([Feeder("a", 16, 10) with { X = -14500, Y = 3932 }, Feeder("b", 16, 10) with { X = -10732, Y = 7700 },
+                                 Feeder("c", 16, 10) with { Reserve = 99 },
+                                 Feeder("d", 16, 10) with { X = 0, Y = 0 }], 0, new(1, 2)));
+        Services.AddSingleton<IGameManagementService>(fake);
+        var cut = Render<GameManagement>(p => p.Add(g => g.Tab, "bait-sites"));
+
+        // the reserve without a box and the feeder without a position (0, 0) have no map and no dot; both maps of reserve 1 show both feeders, each card marks its own
+        var maps = cut.FindAll(".spot");
+        Assert.Equal(2, maps.Count);
+        Assert.Equal(["left:25%;top:25%", "left:75%;top:75%"], maps.Select(m => m.QuerySelector(".dot.selected")!.GetAttribute("style")));
+        Assert.All(maps, m => Assert.Equal(2, m.QuerySelectorAll(".dot").Length));
+
+        cut.InvokeAsync(() => cut.FindAll(".spot button")[1].Click()).GetAwaiter().GetResult();
+        var modal = Services.GetRequiredService<ModalService>();
+        Assert.Equal(typeof(FeederMapModal), modal.Type);
+        var big = Render<FeederMapModal>(p =>
+        {
+            foreach (var (name, value) in modal.Parameters!) p.TryAdd(name, value);
+        });
+        Assert.Equal("left:75%;top:75%", big.Find(".dot.selected").GetAttribute("style"));
+        Assert.Equal(2, big.FindAll(".dot").Count);
+        Assert.Equal("2", big.Find(".map").GetAttribute("data-s"));  // the other one is half a reserve away
+    }
+
+    // on reserve 1 (7536 m wide) a neighbour 30 m away is 20 px off on a 660 px map at 7.61 times, one 100 m away at 2.28; it opens no nearer than 8 times; one at the same place does not count
+    [Theory]
+    [InlineData(30, 7.61)]
+    [InlineData(100, 2.28)]
+    [InlineData(1, 8)]
+    public void TheBigMapOpensZoomedUntilTheNearestFeederStandsApart(double metres, double scale)
+    {
+        var (x, y) = WorldMap.OnReserve(1, -14500, 3932)!.Value;
+        var (x2, _) = WorldMap.OnReserve(1, -14500 + metres, 3932)!.Value;
+        var big = Render<FeederMapModal>(p => p.Add(m => m.Title, "Made-up Reserve").Add(m => m.Reserve, 1).Add(m => m.Selected, 0)
+            .Add(m => m.Markers, [new(0, MarkerKind.Feeder, "a", x, y), new(1, MarkerKind.Feeder, "b", x, y), new(2, MarkerKind.Feeder, "c", x2, y)]));
+        Assert.Equal(scale, double.Parse(big.Find(".map").GetAttribute("data-s")!, System.Globalization.CultureInfo.InvariantCulture), 2);
     }
 
     [Fact]

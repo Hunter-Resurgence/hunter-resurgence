@@ -88,7 +88,12 @@ public sealed record PersonalBest(string Status, IReadOnlyList<BestRow> Rows);
 /// <param name="CardShare">The link of the picture with the owner's harvest card drawn on it, in the viewer's language (the owner's own photos that show a kill only); null: the Share window offers <see cref="Share"/> alone.</param>
 /// <param name="Hunter">The handle of the hunter whose kill the photo shows when it is not the profile's own (a trophy shot of another member's kill in a multiplayer hunt): the photo is his, <see cref="Kill"/> is on his profile.</param>
 /// <param name="Imported">Set on a picture an operator put in the gallery with no kill (an imported trophy shot): it has no kill sheet and no score (<see cref="Photo.Score"/> is 0: the number in its file's name is not a trophy score); <see cref="ImportedPhoto"/> is what the name said of the reserve and the date.</param>
-public sealed record Photo(long Id, string Animal, double Score, string Url, string? Thumbnail = null, long? Kill = null, string? Share = null, string? Hunter = null, ImportedPhoto? Imported = null, string? CardShare = null);
+/// <param name="Taken">When the picture was taken (UTC); null when unknown, or hidden from this reader.</param>
+/// <param name="X">The map position (<see cref="Y"/> with it): the hunter's at the harvest; null when unknown or hidden.</param>
+/// <param name="Y">See <see cref="X"/>.</param>
+/// <param name="DetailsShared">On the reader's own pictures only: whether others see <see cref="Taken"/>, <see cref="X"/> and <see cref="Y"/>.</param>
+public sealed record Photo(long Id, string Animal, double Score, string Url, string? Thumbnail = null, long? Kill = null, string? Share = null, string? Hunter = null, ImportedPhoto? Imported = null, string? CardShare = null,
+    DateTime? Taken = null, double? X = null, double? Y = null, bool? DetailsShared = null);
 /// <summary>What the file name of an imported picture says besides the animal: the reserve and the PC's local date and minute (<c>yyyy-MM-dd HH:mm</c>, no time zone), shown as text; the gallery places the picture at that date read as UTC.</summary>
 public sealed record ImportedPhoto(string Reserve, string Date);
 /// <param name="CompetitionId">Set when the trophy was won in a competition.</param>
@@ -144,6 +149,8 @@ public interface IProfileService
     Task<Totals> TotalsAsync(string handle);
     /// <param name="kind">score (a kill's sheet: the server decides its kind) or antler (the short sheet of a shed antler, its <paramref name="id"/> that of <see cref="ShedAntler.Id"/>)</param>
     Task<ScoreSheet?> SheetAsync(string handle, string kind, long id);
+    /// <summary>Whether others see the time and map position of the player's own gallery pictures (#2573); off until switched on.</summary>
+    Task<Result> SetPhotoDetailsAsync(bool shared);
     /// <summary>The gallery, 24 photos a page.</summary>
     Task<Page<Photo>> GalleryAsync(string handle, int page);
     /// <summary>Deletes a picture of the player's own gallery.</summary>
