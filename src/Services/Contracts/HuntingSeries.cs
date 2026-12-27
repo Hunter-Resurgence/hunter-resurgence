@@ -9,7 +9,7 @@ public sealed record HuntingDay(DateOnly Day, bool Hidden, bool Partial, double?
     double? BasePerHour = null, double? PaidPerHour = null, double? BasePerHarvest = null, double? PaidPerHarvest = null,
     double? MedianBasePerHour = null, double? MedianPaidPerHour = null, double? HarvestsPerHour = null, double? Base = null, double? Paid = null);
 
-/// <summary>Something that changed what a hunt pays. <paramref name="Kind"/>: `payout`, `behaviour`, `missions`, `store` or `other` (the operator's, <paramref name="Title"/> is his English text), or `bonus` and `sale`
+/// <summary>Something that changed what a hunt pays. <paramref name="Kind"/>: `payout`, `behaviour`, `missions`, `store` or `other` (the operator's, <paramref name="Title"/> is his text in the reader's language, else in English), or `bonus` and `sale`
 /// (from the server's settings), which run from <paramref name="At"/> to <paramref name="End"/>. <paramref name="Id"/> stays the same when other markers are added; null for a bonus period or a sale.</summary>
 public sealed record HuntingMarker(DateTimeOffset At, DateTimeOffset? End, string Kind, string Title, double? Multiplier = null, int? Species = null, int? Reserve = null, int? Issue = null, long? Id = null);
 
