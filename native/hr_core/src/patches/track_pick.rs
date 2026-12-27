@@ -26,7 +26,7 @@ pub(crate) const CODE: u32 = 64;
 /// Behind the routine, from its start: the jump's entry, the HunterMate's question and the look whether the hunter is seated.
 pub(crate) const GATE: u32 = 726;
 const MATE: u32 = GATE + 40;
-const SEAT: u32 = MATE + 22;
+pub(crate) const SEAT: u32 = MATE + 22;
 /// The game's view test and the loop's end, where the routine and the game's loop both go on.
 const VIEW_TEST: u32 = 2513120;
 const AFTER: u32 = 2679504;

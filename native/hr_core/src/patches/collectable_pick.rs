@@ -4,6 +4,7 @@ use crate::patches::track_pick::{self, TrackPick};
 /// The HunterMate took a collectable only when its box was in the picture, the nearest one by distance, and a click went to it before a track (#2545). This fix gives collectables the rule of `track_pick` (#2401): any
 /// collectable within its pickup reach counts, wherever the player looks, and where he looks only decides: the one nearest to the middle of the picture wins, and it gives way to a track that lies nearer the middle
 /// (both measured to where the thing is, without the track's bonuses). While a heard animal call waits in the HunterMate, a collectable counts only within 15 degrees of the middle, so a click elsewhere answers the call.
+/// A hunter who is seated, by `track_pick`'s own look (in a blind or on a stand, where the maintainer's rule for tracks is the original one), keeps the game's picture test: a collectable there counts only while its box is in the picture.
 /// Two places of the game's update of the collectables are replaced: the loop's "nearer than the best, and in the picture", and the look at the loop's end at what was found, which now decides whether it is reported.
 /// The click, the indicator and the beep all follow that report, so nothing else is written. The track read here is the one the HunterMate took at its last look, so it counts by the same rule as for a click (a seated hunter's track outside the picture holds nothing back); it names a record of
 /// the game's fixed store, and is taken only while still spawned. Applied only when `track_pick`'s own jump and page are in the game: without it the HunterMate refuses a track outside the picture, and a
@@ -35,7 +36,7 @@ fn track_pick_page(game: &mut impl Game, image: u32) -> Option<u32> {
 
 /// The page: the routines' numbers, then the routine for the loop, and at this distance from it the one for the loop's end.
 const CODE: u32 = 32;
-const REPORT: u32 = 237;
+const REPORT: u32 = 288;
 
 impl CollectablePick {
     pub const KNOWN: Self = Self {
@@ -62,25 +63,26 @@ impl CollectablePick {
     };
 
     /// The size of the page: the numbers and the routines.
-    pub const SIZE: usize = CODE as usize + 632;
+    pub const SIZE: usize = CODE as usize + 683;
 
-    /// The page at `page` for an image loaded at `image`: the numbers, then the routines.
-    pub fn page(&self, image: u32, page: u32) -> Vec<u8> {
+    /// The page at `page` for an image loaded at `image`, beside `track_pick`'s page at `track`: the numbers, then the routines.
+    pub fn page(&self, image: u32, page: u32, track: u32) -> Vec<u8> {
         let mut bytes = vec![0; CODE as usize];
         // one, a half, one less the cosine of 15 degrees, a record's place to metres (times, minus), the water's height
         let numbers: [f32; 6] = [1.0, 0.5, 0.034_074_17, 32768.0, 16384.0, 200.0];
         for (at, value) in numbers.iter().enumerate() {
             bytes[at * 4..at * 4 + 4].copy_from_slice(&value.to_le_bytes());
         }
-        bytes.extend(self.code(image, page));
+        let seat = track.wrapping_add(track_pick::CODE + track_pick::SEAT);
+        bytes.extend(self.code(image, page, seat));
         bytes
     }
 
     /// The loop's routine (`esi` the collectable, `ebp` the camera's place, on the stack the best number so far at 20 and the found collectable at 28) keeps in the best number one less the cosine of the angle from the
-    /// middle of the picture to the middle of the collectable's box. The end's routine leaves what was found to the game's report, or goes to the function's end with nothing: with no collectable, while the host has not answered
+    /// middle of the picture to the middle of the collectable's box; seated, only for a box the game's picture test takes. The end's routine leaves what was found to the game's report, or goes to the function's end with nothing: with no collectable, while the host has not answered
     /// a pickup (so the HunterMate keeps the one asked for), with a waiting call and
     /// the collectable over 15 degrees off, or with the track the HunterMate offers (its own last look: spawned, within its reach, and seated in the picture) nearer the middle. While the loop's place does not jump here, it reports all as before.
-    fn code(&self, image: u32, page: u32) -> Vec<u8> {
+    fn code(&self, image: u32, page: u32, seat: u32) -> Vec<u8> {
         let at = |n: u32| d(page.wrapping_add(n));
         let of = |n: u32| d(image.wrapping_add(n));
         // a call or jump into the game, `from` bytes into the routines
@@ -100,8 +102,14 @@ impl CollectablePick {
 &at(4),
 &h("F30F11442404F30F10410CF30F584118F30F5905"),
 &at(4),
-&h("F30F1144240889E2E81D00000083C40CF30F104C24140F2FC8760AF30F114424148974241CE9"),
-&to(116, 3499573),
+&h("F30F1144240889E2E85000000083C40CF30F104C24140F2FC8763D83EC04F30F110424E8"),
+&rel(page.wrapping_add(CODE + 114), 5, seat),
+&h("74178B4E4883C104A1"),
+&of(16311804),
+&h("8B4010E8"),
+&to(135, 5650128),
+&h("84C07414F30F10042483C404F30F114424148974241CEB0383C404E9"),
+&to(167, 3499573),
 &h("F30F100AF30F5C8858020000F30F105204F30F5C905C020000F30F105A08F30F5C98600200000F28C1F30F5980480200000F28E2F30F59A04C020000F30F58C40F28E3F30F59A050020000F30F58C4F30F59C9F30F59D2F30F59DBF30F58CAF30F58CBF30F51C9F30F5EC1F30F5805"),
 &at(0),
 &h("C38B44241C85C00F847A01000089C6803D"),
@@ -127,11 +135,11 @@ impl CollectablePick {
 &h("EB2280BB8400000000740AF30F108388000000EB0FFF35"),
 &of(16311876),
 &h("8D442404E8"),
-&to(587, 5355808),
+&to(638, 5355808),
 &h("F30F1144240489E289F8E81AFEFFFF0F2F442424720A83C41089F0E9"),
-&to(619, 3499614),
+&to(670, 3499614),
 &h("83C410E9"),
-&to(627, 3499644),
+&to(678, 3499644),
         ]
         .concat()
     }
@@ -143,14 +151,14 @@ impl CollectablePick {
             return Err("the game's memory could not be read".into());
         }
         check_all(game, image, self.checks)?;
-        if track_pick_page(game, image).is_none() {
+        let Some(track) = track_pick_page(game, image) else {
             return Err("the track pick patch is not applied".into());
-        }
+        };
         let page = game.allocate(Self::SIZE, false);
         if page == 0 {
             return Err("no memory could be allocated in the game".into());
         }
-        if !game.write(page, &self.page(image, page)) {
+        if !game.write(page, &self.page(image, page, track)) {
             return Err("the routine could not be written".into());
         }
         let jump = |from: u32, to: u32, length: usize| {
@@ -229,7 +237,7 @@ mod tests {
         assert!(!game.last_writable);
         assert_eq!(
             vec![
-                (PAGE, KNOWN.page(IMAGE, PAGE)),
+                (PAGE, KNOWN.page(IMAGE, PAGE, IMAGE + TRACK_PAGE)),
                 (
                     IMAGE + KNOWN.report,
                     jump(IMAGE + KNOWN.report, PAGE + CODE + REPORT, 8)
@@ -263,7 +271,7 @@ mod tests {
 
     #[test]
     fn every_instruction_decodes_and_jumps_stay_inside_or_reach_the_game() {
-        let page = KNOWN.page(IMAGE, PAGE);
+        let page = KNOWN.page(IMAGE, PAGE, IMAGE + TRACK_PAGE);
         let code = &page[CODE as usize..];
         let mut decoder = Decoder::with_ip(32, code, u64::from(PAGE + CODE), DecoderOptions::NONE);
         let mut outside = Vec::new();
@@ -277,8 +285,12 @@ mod tests {
                 }
             }
         }
-        // back into the loop, the ground's height, the report and the function's end
-        assert_eq!(vec![3499573, 5355808, 3499614, 3499644], outside);
+        // `track_pick`'s look for a seat, the picture test, back into the loop, the ground's height, the report and the function's end
+        let seat = TRACK_PAGE + track_pick::CODE + track_pick::SEAT;
+        assert_eq!(
+            vec![seat, 5650128, 3499573, 5355808, 3499614, 3499644],
+            outside
+        );
     }
 
     #[test]
@@ -379,7 +391,15 @@ mod tests {
         fn what_is_reported_is_what_the_rule_takes_in_3000_random_views() {
             let image = Pages::new(SPAN);
             let page = Pages::new(CollectablePick::SIZE);
-            page.put(0, &KNOWN.page(image.address(), page.address()));
+            let track = Pages::new(TrackPick::SIZE);
+            track.put(0, &TrackPick::KNOWN.page(image.address(), track.address()));
+            page.put(
+                0,
+                &KNOWN.page(image.address(), page.address(), track.address()),
+            );
+            // the game's picture test: the byte before the box; its look for an entered thing's item: none, so seated
+            image.put(5650128, &h("8A 41 FC C3"));
+            image.put(1169776, &h("31 C0 C3"));
             // the ground's height: (x + z) / 10000 of the point in eax; the other volatile registers spoiled
             image.put(0x2000, &1e-4f32.to_le_bytes());
             image.put(
@@ -453,7 +473,7 @@ mod tests {
             image.put(16311804, &d(address(&camera_manager)));
             let mut players = vec![0u32; 1];
             let mut characters = vec![0u32; 0x60 / 4];
-            let mut player = vec![0u32; 0x1600 / 4];
+            let mut player = vec![0u32; 0x1A90 / 4];
             let mut holder = vec![0u32; 0x448 / 4];
             let mut slot = vec![0u32; 0x44 / 4];
             let mut mate = vec![0u32; 0x900 / 4];
@@ -473,7 +493,8 @@ mod tests {
             image.put(3499522, &[0xE9]);
 
             let mut dice = Dice(2545);
-            let (mut none, mut call, mut track, mut taken, mut asked) = (0, 0, 0, 0, 0);
+            let (mut none, mut call, mut track_wins, mut taken, mut asked) = (0, 0, 0, 0, 0);
+            let mut unseen = 0;
             for view in 0..3000 {
                 let eye = [
                     dice.between(5991.0, 6009.0),
@@ -505,13 +526,18 @@ mod tests {
                         eye[2] + dice.between(-4.0, 4.0),
                     ]
                 };
-                // the collectables, one by one through the loop's routine
+                // nothing entered, or a blind; the collectables, one by one through the loop's routine
+                let seated = dice.below(3) == 0;
+                player[0x1A88 / 4] = if seated { 7 } else { u32::MAX };
                 let (mut best, mut found) = (f32::MAX.to_bits(), 0u32);
                 let mut want = (f32::MAX, 0u32);
                 let count = dice.below(4);
                 for n in 1..=count {
                     let middle = near(&mut dice);
                     let mut bounds = [0.0f32; 7];
+                    // the word before the box: whether the picture test takes it
+                    let visible = dice.below(2) == 0;
+                    bounds[0] = f32::from_bits(u32::from(visible));
                     for i in 0..3 {
                         let half = dice.between(0.0, 0.5);
                         bounds[1 + i] = middle[i] - half;
@@ -522,7 +548,9 @@ mod tests {
                     unsafe { image.0.add(0x2010).cast::<u64>().write_unaligned(0) };
                     keep(address(&thing), address(&camera[0x258 / 4..]), best, found);
                     let rank = measure([0, 1, 2].map(|i| (bounds[1 + i] + bounds[4 + i]) * 0.5));
-                    if rank < want.0 {
+                    let hidden = seated && !visible;
+                    unseen += u32::from(hidden && rank < want.0);
+                    if !hidden && rank < want.0 {
                         assert_eq!(
                             address(&thing),
                             word(0x2014),
@@ -599,7 +627,7 @@ mod tests {
                     call += 1;
                     0
                 } else if chosen > 1 && spawned && of_track < want.0 {
-                    track += 1;
+                    track_wins += 1;
                     0
                 } else {
                     taken += 1;
@@ -610,8 +638,13 @@ mod tests {
                 assert_eq!(expected, word(0x2008), "view {view}");
             }
             assert!(
-                none > 300 && call > 200 && track > 100 && taken > 500 && asked > 100,
-                "{none} {call} {track} {taken} {asked}"
+                none > 300
+                    && call > 200
+                    && track_wins > 100
+                    && taken > 500
+                    && asked > 100
+                    && unseen > 100,
+                "{none} {call} {track_wins} {taken} {asked} {unseen}"
             );
         }
     }
