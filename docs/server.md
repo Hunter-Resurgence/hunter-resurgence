@@ -466,7 +466,7 @@ A community server gives each player one mission a day (facts file, `daily_missi
 
 <a id="event-dailies"></a>**Event templates.** While a seasonal event runs (on whole UTC days), its templates replace the year-round ones for every player, also those who switched events off. A template with `needs_content` is offered only to an account that plays events and whose newest launch reported the event's content. Completing enough event days earns the event's daily trophy. A `Christmas Red Fox` is a red fox in any of the event's coats.
 
-**A changed template** keeps its id: an account that has it open keeps the objectives it finished, and the rest are judged by the new text. A changed text needs its [translations](#mission-texts) uploaded with the server version that judges it.
+**A changed template** keeps its id: an account that has it open keeps the objectives it finished, as long as the template's steps keep their number and order, and the rest are judged by the new text. A changed text needs its [translations](#mission-texts) uploaded with the server version that judges it.
 
 <a id="the-streak"></a>**The streak** starts by itself at the first read. A day ending without its mission done, or a date skipped, breaks a streak of at least one day, and a new one starts by itself.
 
