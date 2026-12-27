@@ -169,6 +169,38 @@ public sealed class GalleryTabTests : UiPageContext
     }
 
     [Fact]
+    public void ASaveWhoseAnswerIsLostShowsWhatTheNextReadSays()
+    {
+        Profile();
+        var stored = false;
+        spy!.Replace[nameof(IProfileService.SetPhotoDetailsAsync)] = a => { stored = (bool)a[0]!; return Task.FromResult(Result.Fail("Mis.Failed")); };
+        spy.Replace[nameof(IProfileService.GalleryAsync)] = _ => Task.FromResult(new Page<Photo>([new(8, "Test Deer", 0, "https://example.test/full8.jpg", "https://example.test/thumb8.jpg", DetailsShared: stored)], 1, 1, 1));
+        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true));
+
+        cut.Find(".share-details input").Change(true);  // the server stores it, the answer does not arrive
+
+        cut.WaitForAssertion(() => Assert.False(cut.Find(".share-details input").HasAttribute("disabled")), Wait);
+        Assert.True(cut.Find(".share-details input").HasAttribute("checked"));
+        Assert.NotNull(Modal.Type);
+    }
+
+    [Fact]
+    public void ALateReplyOfAnOlderPageReadIsDropped()
+    {
+        Profile();
+        Page<Photo> Of(string animal, int page) => new([new(8, animal, 0, "https://example.test/full8.jpg", "https://example.test/thumb8.jpg")], page, 2, 2);
+        var second = new TaskCompletionSource<Page<Photo>>();
+        spy!.Replace[nameof(IProfileService.GalleryAsync)] = a => (int)a[1]! == 2 ? second.Task : Task.FromResult(Of("Test Deer", 1));
+        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true));
+
+        cut.Render(p => p.Add(g => g.Sub, "2"));
+        cut.Render(p => p.Add(g => g.Sub, "1"));  // turned back before page 2 came
+        cut.InvokeAsync(() => second.SetResult(Of("Test Fox", 2)));
+
+        Assert.Equal("Test Deer", cut.Find("li > span").TextContent.Trim());
+    }
+
+    [Fact]
     public void ShareOpensTheShareDialogWithThePicturesLink()
     {
         Profile();

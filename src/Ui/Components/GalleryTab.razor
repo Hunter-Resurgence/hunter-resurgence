@@ -116,13 +116,13 @@ else if (photos is not null)
         if (got.Rows.Any(p => p.DetailsShared is not null)) shared = stored = got.Rows.Any(p => p.DetailsShared is true);
     }
 
-    // a save that fails puts the switch back to what the server last said, which a page read meanwhile may have told anew
+    // a save that fails may still have been stored with its answer lost: back to what the server last said, then ask it again
     async Task SaveShared()
     {
         saving = true;
         var sent = shared;
         if ((await Service.SetPhotoDetailsAsync(sent)).Ok) { shared = stored = sent; await Read(Wanted); }
-        else { shared = stored; Modal.Alert(L["Mis.Failed"]); }
+        else { shared = stored; await Read(Wanted); Modal.Alert(L["Mis.Failed"]); }
         saving = false;
     }
 
@@ -137,7 +137,7 @@ else if (photos is not null)
     {
         if (!await Modal.Confirm(L["Prof.GalleryDelete"])) return;
         if (!(await Service.DeleteGalleryImageAsync(p.Id)).Ok) { Modal.Alert(L["Mis.Failed"]); return; }
-        var page = photos!.Number;
+        var page = Wanted;
         await Read(page);
         var back = photos.Rows.Count == 0 ? page - 1 : photos.Number;
         if (back != page && back > 0) Nav.NavigateTo($"/profile/{Handle}/gallery/{back}");
