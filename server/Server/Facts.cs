@@ -85,6 +85,7 @@ public sealed class Facts
         foreach (var (name, ev) in Obj("events"))
             CheckRule(name, ev as JsonObject ?? []);
         // the coats 83 to 86 are needed here only by a trophy without a content record (a harvest made before the record); 92 and 94 have no entry because a harvest of them always has one
+        // `coat_mounts`, `content_coats` and `client_species` stay in the facts after their event: mounts need them to get their look
         foreach (var (sp, coats) in Obj("coat_mounts"))
             foreach (var (coat, model) in coats as JsonObject ?? throw new InvalidDataException($"facts: coat_mounts.{sp}: an object of {{coat id: species id}}"))
                 CoatMounts[(long.Parse(sp, CultureInfo.InvariantCulture), long.Parse(coat, CultureInfo.InvariantCulture))] = WholeId(model) ? Py.L(model)
@@ -165,7 +166,8 @@ public sealed class Facts
 
     /// <summary>A species only a patched client knows: <paramref name="Id"/> is recorded as its base species <paramref name="Base"/> (<see cref="Facts.Folded"/>), its animal_types name is <paramref name="Type"/> (the population rows of the base species
     /// swap to it) and the connect sends its per-species data (a copy of the base's) only while the event <paramref name="Event"/> runs, on the game's reserve numbers <paramref name="Reserves"/> (null: the event's own), to a game whose
-    /// content version reaches <paramref name="MinContentVersion"/> (0: every game with the event's content).</summary>
+    /// content version reaches <paramref name="MinContentVersion"/> (0: every game with the event's content). That version is the `community` package's alone: new or changed event animals and coats go into a new
+    /// version of it, also when a seasonal package changes with them.</summary>
     public sealed record Variant(long Id, long Base, string Type, string Event, int[]? Reserves = null, int MinContentVersion = 0);
 
     /// <summary>`client_species`: the species ids a patched client uses for variants of a base species. Nothing the server stores or judges carries one: <see cref="Folded"/> turns it into its base at every client request.</summary>
@@ -427,6 +429,7 @@ public sealed class Facts
     /// <summary>A table of the numbers the server scores with: absent is empty, but present it must be an object (an array or text is refused, not read as empty).</summary>
     JsonObject Section(string key) => root[key] is null ? [] : root[key] as JsonObject ?? throw new InvalidDataException($"facts: `{key}` is not an object");
     static bool WholeId(JsonNode? n) => Py.IsNum(n) && Py.D(n) is var d && d == Math.Floor(d) && d >= 0 && d < 9007199254740992;
+    // a number above the published `community` version hides the animal or coat from everyone, silently; a missing one sends it to games with an older package
     static int? MinContentVersion(JsonNode? n) => WholeId(n) && Py.L(n) is >= 1 and <= int.MaxValue ? (int)Py.L(n) : null;
     JsonArray Arr(string key) => root[key] as JsonArray ?? [];
 
@@ -523,7 +526,7 @@ public sealed class Facts
     // Which daily numbers are the game's own and which this project made up (only the latter may be changed freely): the EASY templates 49, 113, 121, 154, 174, 196, 245, 273, 291, 324, 335
     // and the MEDIUM ones 381 and 510 are the game's, with their givers, species, genders and objectives, and so is the MEDIUM difficulty row (cooldown 20, blue, reward row 131, 500 gm$).
     // Made up: MEDIUM 301 to 303, the HARD templates, HARD's cooldown (10) and its reward row id (132).
-    // A daily mission has no list of reserves: a Christmas template names its reserve in the objective texts (not always one of the event's own `reserves`).
+    // A daily mission has no list of reserves: a Christmas template names its reserve in the objective texts (not always one of the event's own `reserves`); one that names none counts on any map.
     /// <summary>A daily mission template (`daily_missions.templates`): its id (a sequence of its own), difficulty id, title, the giver's character id, alias, name (`name`, else made from the alias) and picture name (`image`, else the alias in lower case and `.jpg`), the English titles of its objectives `event` (the seasonal event it is offered in, null for a year-round template) and `needs_content` (it names a coat or species only a game with the event's content has: offered only to an account with such a game, <see cref="State.AccountHasSpeciesContent"/>).</summary>
     public sealed record DailyTemplate(long Id, long Difficulty, string Title, long Giver, string GiverAlias, string? GiverName, string GiverImage, string[] Objectives, string? Event, bool NeedsContent);
     /// <summary>The difficulty id of each day of the streak cycle (`daily_missions.cycle`); empty when the file has no daily missions.</summary>

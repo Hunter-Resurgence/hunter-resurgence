@@ -2,6 +2,8 @@
 # Own project, own volumes, own network: it never joins production's `edge` or `internal`, so a container of another project cannot reach it, and Caddy (host-only ~/web/compose.override.yml) joins `staging-edge` for it.
 # The one exception is optional: compose.staging.anticheat.yml, added when the host switches it on, puts staging-server on the anti-cheat service's network too.
 # Created once by the operator, with an explicit subnet (Docker refuses fixed addresses on a network without one): docker network create --subnet 172.30.20.0/24 staging-edge
+# Create it before ~/web/compose.override.yml names it, and remove it only after the override no longer does: Caddy, production's too, cannot start on a missing network.
+# Another subnet is one pull request over this file, sites/staging.caddy.example and ci's "Staging proxy routes" step, then the host's override and staging settings.json (trusted_proxies, website_peers).
 name: staging
 x-logging: &logging { driver: journald } # the host journal keeps the logs when a roll-out recreates a container
 x-ro: &ro { create_host_path: false } # a missing path fails `up` instead of being created as an empty folder owned by root
@@ -39,7 +41,7 @@ services:
     volumes:
       - serverdata:/data # staging_serverdata: the scrubbed copy of the live data
       # Never the whole of SERVER_DIR: it holds production's settings.json, which the image loads by default. One path each, read-only, as long syntax
-      # (the short one creates a missing path as an empty folder); `up` fails when the operator has not put one of them there.
+      # (the short one creates a missing path as an empty folder); `up` fails when the operator has not put one of them there (an empty avatar-uploads/ and geoip.mmdb are enough).
       - { type: bind, source: "${SERVER_DIR:?production's server folder}/install", target: /srv/install, read_only: true, bind: *ro }
       - { type: bind, source: "${SERVER_DIR:?production's server folder}/mirror", target: /srv/mirror, read_only: true, bind: *ro }
       - { type: bind, source: "${SERVER_DIR:?production's server folder}/images", target: /srv/images, read_only: true, bind: *ro }

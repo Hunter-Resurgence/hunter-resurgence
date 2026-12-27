@@ -103,7 +103,8 @@ jobs:
           persist-credentials: false
       # Under the host lock (staging-reset and staging-wipe take it too): the domain is read and the data's expiry checked (by a trusted image, not the candidate's) before anything is written, then
       # the compose files of main and .env are replaced by renames after the images are pulled with the validated copies, `up` runs with this build's digests, the running images are compared with them, the probes go straight to the services' fixed
-      # addresses on staging-edge (not through Cloudflare: the VPS must never be on the operator's address list). The workflow removes no image (no rm, no prune): old staging images are the operator's step (docs/deploy.md).
+      # addresses on staging-edge (not through Cloudflare: the VPS must never be on the operator's address list). The workflow removes no image (no rm, no prune; with the containerd image store a removal by digest can also drop a production tag of the same image): old staging images are the operator's step (docs/deploy.md).
+      # The staged commit migrates the data at its first start and an older one refuses a newer schema: reset before staging an older one. No roll-back: after a failed `up` or probe the new files stay.
       # The log of this job names no host, no address and no service output: a failed probe says the service, the path and the kind of failure, and the logs stay on the VPS.
       - name: Roll out
         env:

@@ -81,7 +81,7 @@ The git tag is the only version: `vMAJOR.MINOR.PATCH` or `vMAJOR.MINOR.PATCH-suf
 - `-rc.N` (for example `v0.2.0-rc.1`): test builds. A tag with a suffix is published as a prerelease.
 - The device key's first launcher: the server holds the version of the first launcher that has the [device key](docs/server/sign-in.md#device-key), and counts an older one for neither side of rule E ([`server/Server/DeviceKeys.cs`](server/Server/DeviceKeys.cs)). That release has shipped: leave the number as it is.
 
-A change to the server's stored data that an older server must not run on raises the number in `deploy/rollback-level` (always with a new `Store.Version`, which `ci` checks), so `rollout.sh rollback` refuses to go back past it and a deploy whose new server fails does not put the old images back by itself ([docs/deploy.md](docs/deploy.md#rollback)).
+A change to the server's stored data that an older server must not run on raises the number in `deploy/rollback-level` (always with a new `Store.Version`, which `ci` checks), so `rollout.sh rollback` refuses to go back past it and a deploy whose new server fails does not put the old images back by itself ([docs/deploy.md](docs/deploy.md#rollback)). Change stored data in two releases: add in one, remove or reuse only after the release that stopped reading it is live.
 
 Tag with an annotated tag whose message lists the changes; it becomes the "Changes" section of the release notes:
 

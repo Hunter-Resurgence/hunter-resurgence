@@ -125,7 +125,7 @@ public class DailyPoolTests : StateTestBase
     public void TestTheChristmasPoolHasEnoughTemplatesAndTheCoatsNeedTheContentAndTheRareOnesAreNotEasy()
     {
         var templates = Facts.Parse(FactsJson().ToJsonString()).DailyTemplates.Where(t => t.Event == "christmas").ToList();
-        string[] coats = ["Hearth", "Evergreen", "Solstice", "Rime", "Snowy Spruce", "Nordic", "Midnight", "Frost", "Royal", "Clarice"], rare = ["Solstice", "Rime", "Snowy Spruce"];
+        string[] coats = ["Christmas", "Hearth", "Evergreen", "Solstice", "Rime", "Snowy Spruce", "Nordic", "Midnight", "Frost", "Royal", "Clarice"], rare = ["Solstice", "Rime", "Snowy Spruce"];
         foreach (var (difficulty, atLeast) in new[] { (1L, 10), (2L, 6), (3L, 4) })
         {
             Assert.True(templates.Count(t => t.Difficulty == difficulty && !t.NeedsContent) >= atLeast, $"difficulty {difficulty}");

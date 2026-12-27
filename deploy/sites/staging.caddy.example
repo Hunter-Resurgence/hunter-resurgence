@@ -2,6 +2,7 @@
 # (a bad file here would break production's next Caddy reload). Caddy needs to be on staging-edge at 172.30.20.2: host-only ~/web/compose.override.yml, see compose.staging.yml.
 # Inside the main Caddyfile (imported by it), so its global trusted_proxies (Cloudflare's ranges) and client_ip_headers decide {client_ip}; this file repeats its routing and header handling for the staging services.
 
+# Not Cloudflare Access: the game's own requests cannot do its login.
 # the operator's addresses, the only visitors let in: the WAF rule is not the only gate. Anyone else gets a 403 before any proxying. Replace the documentation address; an unedited copy refuses everyone
 (staging_gate) {
 	@outside {

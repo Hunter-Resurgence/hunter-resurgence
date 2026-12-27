@@ -1109,12 +1109,12 @@
   <data name="Stat.Ammo" xml:space="preserve"><value>Munizioni</value></data>
   <data name="Stat.Shots" xml:space="preserve"><value>Colpi</value></data>
   <data name="Stat.Accuracy" xml:space="preserve"><value>Precisione colpi</value></data>
-  <data name="Stat.PerHit" xml:space="preserve"><value>Abbattimenti per colpo</value></data>
+  <data name="Stat.PerHit" xml:space="preserve"><value>Abbattimenti per colpo a segno</value></data>
   <data name="Stat.Longest" xml:space="preserve"><value>Colpo più distante</value></data>
   <data name="Stat.Species" xml:space="preserve"><value>Specie</value></data>
   <data name="Stat.Spotted" xml:space="preserve"><value>Individuati</value></data>
   <data name="Stat.Tracked" xml:space="preserve"><value>Rilevati</value></data>
-  <data name="Stat.Harvested" xml:space="preserve"><value>Catture</value></data>
+  <data name="Stat.Harvested" xml:space="preserve"><value>Abbattuti</value></data>
   <data name="Stat.Name" xml:space="preserve"><value>Nome</value></data>
   <data name="Stat.Collected" xml:space="preserve"><value>Raccolti</value></data>
   <data name="Stat.Total" xml:space="preserve"><value>Totale</value></data>
@@ -1145,7 +1145,7 @@
   <data name="Stat.BestAllNone" xml:space="preserve"><value>{0} non ha ancora fatto nessuna spedizione per calcolare il record personale di sempre.</value></data>
   <data name="Stat.Score" xml:space="preserve"><value>Punteggio</value></data>
   <data name="Stat.Range" xml:space="preserve"><value>Distanza</value></data>
-  <data name="Stat.TimeOfHarvest" xml:space="preserve"><value>Tempo di Raccolta</value></data>
+  <data name="Stat.TimeOfHarvest" xml:space="preserve"><value>Data dell’abbattimento</value></data>
   <data name="Stat.Refresh" xml:space="preserve"><value>Aggiorna</value></data>
   <data name="Stat.Ongoing" xml:space="preserve"><value>In corso</value></data>
   <data name="Stat.Taxidermy" xml:space="preserve"><value>Tassidermia</value></data>
@@ -1226,7 +1226,7 @@
   <data name="Stat.NoCollectablesExp" xml:space="preserve"><value>Nessun articolo da collezione raccolto in questa spedizione.</value></data>
   <data name="Stat.NoAchievementsExp" xml:space="preserve"><value>Nessun compito realizzato in questa spedizione.</value></data>
   <data name="Stat.NoAntlersExp" xml:space="preserve"><value>Nessun corno da collezione raccolto in questa spedizione.</value></data>
-  <data name="Stat.HarvestValue" xml:space="preserve"><value>Valore della cattura</value></data>
+  <data name="Stat.HarvestValue" xml:space="preserve"><value>Valore dell’abbattimento</value></data>
   <data name="Stat.HarvestValueTip" xml:space="preserve"><value>Il punteggio combinato del tempo di ferita e dell'integrità del trofeo. Scegliere il calibro giusto per il bersaglio e piazzare bene il colpo è fondamentale per un buon risultato. Più alto è, meglio è.</value></data>
   <data name="Stat.Weight" xml:space="preserve"><value>Peso</value></data>
   <data name="Stat.ShotsHit" xml:space="preserve"><value>Colpi a segno</value></data>
@@ -1502,7 +1502,7 @@
   <data name="DayHelp.Prog.5" xml:space="preserve"><value>A ogni ciclo successivo le ricompense aumentano di un ulteriore 10%, fino a un massimo del doppio delle ricompense base (un aumento del 100%).</value></data>
   <data name="DayHelp.Prog.6" xml:space="preserve"><value>Quindi, ad esempio, se riesci a completare 10 cicli di fila senza interrompere la serie, riceverai una ricompensa x2 per ogni missione, e questo continuerà finché non interromperai la serie.</value></data>
   <data name="DayHelp.Reg.Title" xml:space="preserve"><value>Differenze con le missioni regolari</value></data>
-  <data name="DayHelp.Reg.1" xml:space="preserve"><value>A differenza delle missioni regolari, perché una cattura sia valida nelle MG dovrai abbattere tu stesso l’animale. Gli amici possono comunque aiutarti a {0}trovare{1} l’animale richiesto in una sessione multiplayer.</value></data>
+  <data name="DayHelp.Reg.1" xml:space="preserve"><value>A differenza delle missioni regolari, perché un abbattimento sia valido nelle MG dovrai abbattere tu stesso l’animale. Gli amici possono comunque aiutarti a {0}trovare{1} l’animale richiesto in una sessione multiplayer.</value></data>
   <data name="DayHelp.Reg.2" xml:space="preserve"><value>A differenza delle missioni regolari, le Missioni giornaliere non devono essere attivate. Una Missione giornaliera è sempre attiva per tutta la sua durata (24 ore).</value></data>
   <data name="DayHelp.Ach.1" xml:space="preserve"><value>Completando le MG puoi ottenere dei risultati. Puoi controllare i risultati delle MG nella sezione Risultati del tuo profilo giocatore:</value></data>
   <data name="DayHelp.Ach.2" xml:space="preserve"><value>Completare le MG contribuisce a 3 diversi tipi di risultati, uno per ogni livello di difficoltà.</value></data>
@@ -2238,9 +2238,9 @@ Disattivo: il launcher lo avvia direttamente.</value></data>
   <data name="Sheet.statistics_trophy_integrity" xml:space="preserve"><value>Integrità del trofeo:</value></data>
   <data name="Sheet.score_locality" xml:space="preserve"><value>Posizione di tiro del giocatore:</value></data>
   <data name="Sheet.statistics_weapon_stats_column_shots" xml:space="preserve"><value>Spari:</value></data>
-  <data name="Sheet.score_harvest_time" xml:space="preserve"><value>Catturato in data:</value></data>
+  <data name="Sheet.score_harvest_time" xml:space="preserve"><value>Data dell’abbattimento:</value></data>
   <data name="Sheet.score_hunter" xml:space="preserve"><value>Cacciatore:</value></data>
-  <data name="Sheet.statistics_harvest_value" xml:space="preserve"><value>Valore della cattura:</value></data>
+  <data name="Sheet.statistics_harvest_value" xml:space="preserve"><value>Valore dell’abbattimento:</value></data>
   <data name="Sheet.trophy_shot" xml:space="preserve"><value>Foto del trofeo</value></data>
   <data name="Sheet.trophy_score" xml:space="preserve"><value>Punteggio del trofeo:</value></data>
   <data name="Sheet.hunter_at_shot" xml:space="preserve"><value>Cacciatore allo sparo {0}</value></data>

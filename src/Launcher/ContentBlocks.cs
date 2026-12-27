@@ -12,7 +12,8 @@ namespace Resurgence.Launcher;
 
 /// <summary>
 /// Downloading only what changed (docs/launcher.md#content-packages). Beside <c>&lt;name&gt;.arc</c> the server may hold <c>&lt;name&gt;.blocks</c>: the first 8 bytes of the SHA-256 of every 2,048 bytes of the archive (the last block may be shorter), and nothing else. A block that an archive on this PC already has is copied from it, the others are
-/// asked for with range requests. The block list is not signed and needs no trust: it only chooses what is fetched, and the finished file is used only with the size and SHA-256 of the signed list, else the whole file is downloaded.
+/// asked for with range requests. So a new version of an archive keeps unchanged entries byte for byte (same compression level) at whole multiples of 2,048 bytes, else they are downloaded again.
+/// The block list is not signed and needs no trust: it only chooses what is fetched, and the finished file is used only with the size and SHA-256 of the signed list, else the whole file is downloaded.
 /// </summary>
 public sealed partial class ContentPackages
 {
