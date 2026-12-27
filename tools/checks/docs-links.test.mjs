@@ -94,14 +94,14 @@ test('a missing file or anchor is reported with its file and line, whatever the 
       'README.md': '# Top\n',
       'docs/a.md': lines(
         'text', '![picture](img/none.png)', '[case](../readme.md)', '[x](../README.md#gone)', '', '[ref]: none.md', '<img src="none.svg">',
-        '| `a` | [![i](../README.md)](gone/) |', '[site](../../issues) [releases](../../releases/latest)', '## Once', '[y](#once-1)',
+        '| `a` | [![i](../README.md)](gone/) |', '[site](../../../issues) [releases](../../../releases/latest) [one ../ too many](../../README.md)', '## Once', '[y](#once-1)',
       ),
     },
     ['README.md'],
   );
   assert.equal(run.status, 1);
   assert.deepEqual(run.stderr.trim().split('\n').map((l) => l.match(/^docs-links: docs\/a\.md:(\d+): (\S+):/).slice(1).join(' ')), [
-    '2 img/none.png', '3 ../readme.md', '4 ../README.md#gone', '6 none.md', '7 none.svg', '8 gone/', '11 #once-1',
+    '2 img/none.png', '3 ../readme.md', '4 ../README.md#gone', '6 none.md', '7 none.svg', '8 gone/', '9 ../../README.md', '11 #once-1',
   ]);
 });
 

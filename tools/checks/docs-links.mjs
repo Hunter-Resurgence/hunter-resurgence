@@ -152,7 +152,8 @@ for (const f of tracked) {
     const anchor = hash < 0 ? '' : decode(to.slice(hash + 1));
     // a leading / is the repository's root, as GitHub reads it
     let target = !path ? f : posix.normalize(path.startsWith('/') ? `.${decode(path)}` : posix.join(posix.dirname(f), decode(path))).replace(/(?<=.)\/$/, '');
-    if (/^\.\.(\/|$)/.test(target)) continue; // above the root: a page of the repository's site, as ../../issues
+    // two levels above the root are the repository's own site pages, as ../../issues from a page in the root
+    if (/^\.\.\/\.\.\/(issues|pulls?|releases|discussions|actions|wiki)(\/|$)/.test(target)) continue;
     if (!tracked.has(target) && !folders.has(target)) {
       problems.push(`${f}:${line}: ${to}: no file or folder ${target}`);
       continue;
