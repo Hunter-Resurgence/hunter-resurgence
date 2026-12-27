@@ -23,10 +23,10 @@ public sealed partial class State
     /// ends as one disqualified at its harvest: its stored score and score type cleared (so it leaves the boards and the personal bests); its gm$, taxidermy, lodge mount and trophy shot stay, and one that
     /// keeps a taxidermy or a mount is flagged "kept". An ethical kill with no score is scored and paid as <see cref="Rescore"/> does. A kill that keeps the verdict it was made under because its hunt is
     /// undecided is flagged "undecided" when the rule could judge it otherwise. A flag whose cause is gone is removed. The judging reads without a lock; with <paramref name="dryRun"/> false each change is
-    /// judged again and written in its own short transaction (<paramref name="beforeWrite"/>, for the tests, runs with the kill's id just before it), so live heartbeats wait for one kill or one account's recount at most (the command is meant to run with the server stopped, docs/deploy.md). A second
+    /// judged again and written in its own short transaction (<paramref name="beforeWrite"/>, for the tests, runs with the kill's id just before it), so live heartbeats wait for one kill or one account's recount at most (for every account the command is meant to run with the server stopped; docs/deploy.md has the conditions for one account beside it). A second
     /// run changes nothing (it prints the "unscored" lines again: they write nothing).</summary>
     // A kill taxidermied or mounted before the ammunition rule reached stored kills keeps its mount because the player paid for it: it is only flagged `kept`.
-    // `admin ethics --apply` runs with the server stopped, after a backup: the recount rewrites many accounts' statistics, and a kill harvested meanwhile would be counted by neither pass. A dry run may run beside the server.
+    // `admin ethics --apply` takes a backup first. For every account it runs with the server stopped, since it rewrites many accounts' statistics; for one account it may run beside the server (docs/deploy.md): each kill and hunt is judged or counted again under the write lock. A dry run may run beside the server.
     public List<JudgedKill> JudgeKills(long? only, bool dryRun, Action<long>? beforeWrite = null)
     {
         List<long> ids;

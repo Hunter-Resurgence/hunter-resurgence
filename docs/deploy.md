@@ -585,13 +585,13 @@ The server is started again even when the command fails. A dry run afterwards li
 `admin missions-backfill --account <id> --apply` and `admin ethics --account <id> --apply` also run beside the server, and hunts go on, when all of these hold:
 
 - the command runs in the running server's container (`docker compose exec`, not `run`);
-- `settings.json`, `mission_rules.json` and `catalogue.json` have not changed since that container started;
-- the start passes are over: the log's last `start passes:` line says `missions checked` or `skipped`;
+- `settings.json`, `catalogue.json`, `mission_rules.json` and `mission_areas.json` have not changed since the container last started, and nobody has edited `named_animals.json` (the server writes it) since;
+- the start passes are over: the last `start passes:` line logged since that start says `missions checked` or `skipped` (`docker compose logs --since "$(docker inspect -f '{{.State.StartedAt}}' $(docker compose ps -q server))" server | grep 'start passes:'`);
 - one command runs at a time.
 
 Order: dry run, read it, [backup](#backups), then `--apply`. While the command holds the database's write lock, other writes wait, never longer than the command runs; a request that waits about 30 s fails. A hold over 500 ms prints `write lock held N ms`: if N is over 5000, run the remaining commands with the server stopped.
 
-After `ethics`, the site-wide hunting statistics of past days keep the old gm$ until the next restart.
+After `ethics`, the site-wide hunting statistics of past days keep the old gm$ and top-rated trophy counts until the next restart.
 
 **After an event:** `admin event-prizes` and `admin competition-prizes` (dry run, then `--apply` as above). Each refuses before its end; unlock an account locked for a dispute first, or it gets nothing.
 
