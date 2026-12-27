@@ -2,13 +2,10 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 use crate::patches::track_pick::{self, TrackPick};
 
 /// The HunterMate took a collectable only when its box was in the picture, the nearest one by distance, and a click went to it before a track (#2545). This fix gives collectables the rule of `track_pick` (#2401): any
-/// collectable within its pickup reach counts, wherever the player looks, and where he looks only decides: the one nearest to the middle of the picture wins, and it gives way to a track that lies nearer the middle
-/// (both measured to where the thing is, without the track's bonuses). While a heard animal call waits in the HunterMate, a collectable counts only within 15 degrees of the middle, so a click elsewhere answers the call.
-/// A hunter who is seated, by `track_pick`'s own look (in a blind or on a stand, where the maintainer's rule for tracks is the original one), keeps the game's picture test: a collectable there counts only while its box is in the picture.
-/// Two places of the game's update of the collectables are replaced: the loop's "nearer than the best, and in the picture", and the look at the loop's end at what was found, which now decides whether it is reported.
-/// The click, the indicator and the beep all follow that report, so nothing else is written. The track read here is the one the HunterMate took at its last look, so it counts by the same rule as for a click (a seated hunter's track outside the picture holds nothing back); it names a record of
-/// the game's fixed store, and is taken only while still spawned. Applied only when `track_pick`'s own jump and page are in the game: without it the HunterMate refuses a track outside the picture, and a
-/// collectable would give way to a track nothing can take. A track record is read as in `track_pick`: +16 and +20 its place, +88 and +92 its marks, +60 its type.
+/// collectable within its pickup reach counts, the one nearest to the middle of the picture wins, and it gives way to the track the HunterMate offers when that lies nearer the middle (measured to where the thing is, without the track's bonuses).
+/// While a heard animal call waits, a collectable counts only within 15 degrees of the middle. A seated hunter (`track_pick`'s own look) keeps the game's picture test.
+/// Two places of the game's update of the collectables are replaced: the loop's "nearer than the best, and in the picture", and the look at what was found at its end. The click, the indicator and the beep follow that report.
+/// Applied only when `track_pick`'s jump and page are in the game: the look for a seat is in that page, and both rules are in or out together. A track record is read as in `track_pick`: +16 and +20 its place, +88 and +92 its marks, +60 its type.
 #[derive(Debug, Clone, Copy)]
 pub struct CollectablePick {
     /// Offset of the 51 bytes that keep a collectable which is nearer than the best and in the picture.
@@ -80,8 +77,7 @@ impl CollectablePick {
 
     /// The loop's routine (`esi` the collectable, `ebp` the camera's place, on the stack the best number so far at 20 and the found collectable at 28) keeps in the best number one less the cosine of the angle from the
     /// middle of the picture to the middle of the collectable's box; seated, only for a box the game's picture test takes. The end's routine leaves what was found to the game's report, or goes to the function's end with nothing: with no collectable, while the host has not answered
-    /// a pickup (so the HunterMate keeps the one asked for), with a waiting call and
-    /// the collectable over 15 degrees off, or with the track the HunterMate offers (its own last look: spawned, within its reach, and seated in the picture) nearer the middle. While the loop's place does not jump here, it reports all as before.
+    /// a pickup (so the HunterMate keeps the one asked for), with a waiting call and the collectable over 15 degrees off, or with the track the HunterMate offers (its own last look: spawned, within its reach, and seated in the picture) nearer the middle. While the loop's place does not jump here, it reports all as before.
     fn code(&self, image: u32, page: u32, seat: u32) -> Vec<u8> {
         let at = |n: u32| d(page.wrapping_add(n));
         let of = |n: u32| d(image.wrapping_add(n));
@@ -411,7 +407,7 @@ mod tests {
                 ]
                 .concat(),
             );
-            // the ways back: the loop's (0x2004 = 1), the report's (the found collectable to 0x2008) and the end's (0x2008 = 0); each restores the caller's stack, kept at 0x200C
+            // the ways back: the loop's, the report's (the found collectable to 0x2008) and the end's (0x2008 = 0); each restores the caller's stack, kept at 0x200C
             let out = |store: Vec<u8>| {
                 [
                     store,
@@ -424,7 +420,6 @@ mod tests {
                 ]
                 .concat()
             };
-            image.put(3499573, &out(vec![]));
             image.put(
                 3499614,
                 &out([&h("A3")[..], &d(image.address() + 0x2008)].concat()),
@@ -495,6 +490,7 @@ mod tests {
             let mut dice = Dice(2545);
             let (mut none, mut call, mut track_wins, mut taken, mut asked) = (0, 0, 0, 0, 0);
             let mut unseen = 0;
+            let (mut call_taken, mut call_track) = (0, 0);
             for view in 0..3000 {
                 let eye = [
                     dice.between(5991.0, 6009.0),
@@ -526,17 +522,26 @@ mod tests {
                         eye[2] + dice.between(-4.0, 4.0),
                     ]
                 };
+                // every fourth view: a waiting call, one collectable and the offered track, both near the middle
+                let aimed = view % 4 == 0;
+                let middling = |dice: &mut Dice| {
+                    [0, 1, 2].map(|i| eye[i] + 2.0 * forward[i] + dice.between(-0.25, 0.25))
+                };
                 // nothing entered, or a blind; the collectables, one by one through the loop's routine
                 let seated = dice.below(3) == 0;
                 player[0x1A88 / 4] = if seated { 7 } else { u32::MAX };
                 let (mut best, mut found) = (f32::MAX.to_bits(), 0u32);
                 let mut want = (f32::MAX, 0u32);
-                let count = dice.below(4);
+                let count = if aimed { 1 } else { dice.below(4) };
                 for n in 1..=count {
-                    let middle = near(&mut dice);
+                    let middle = if aimed {
+                        middling(&mut dice)
+                    } else {
+                        near(&mut dice)
+                    };
                     let mut bounds = [0.0f32; 7];
                     // the word before the box: whether the picture test takes it
-                    let visible = dice.below(2) == 0;
+                    let visible = dice.below(2) == 0 || aimed;
                     bounds[0] = f32::from_bits(u32::from(visible));
                     for i in 0..3 {
                         let half = dice.between(0.0, 0.5);
@@ -563,18 +568,18 @@ mod tests {
                 }
                 assert_eq!(want.1, found, "view {view}");
                 // a waiting call and a track of the clue update's choice
-                let waiting = dice.below(3) == 0;
+                let waiting = dice.below(3) == 0 || aimed;
                 mate[0x71C / 4] = u32::from(waiting);
                 let place = near(&mut dice);
                 let (spawned, marked, water, raised) = (
-                    dice.below(8) != 0,
-                    dice.below(3) != 0,
+                    dice.below(8) != 0 || aimed,
+                    dice.below(3) != 0 || aimed,
                     dice.below(8) == 0,
                     dice.below(6) == 0,
                 );
                 // the HunterMate offers the track, the waiting call's record, or nothing
-                let chosen = dice.below(4);
-                let pending = dice.below(10) == 0;
+                let chosen = if aimed { 3 } else { dice.below(4) };
+                let pending = dice.below(10) == 0 && !aimed;
                 mate[0x8E0 / 4] = if pending { 5 } else { u32::MAX };
                 kind[0x14C / 4] = if water { 7 } else { 0 };
                 record[8 / 4] = if spawned { 5 } else { 1 };
@@ -583,7 +588,11 @@ mod tests {
                 record[0x3C / 4] = address(&kind);
                 record[0x84 / 4] = u32::from(raised);
                 record[0x88 / 4] = 2.5f32.to_bits();
-                let at = near(&mut dice);
+                let at = if aimed {
+                    middling(&mut dice)
+                } else {
+                    near(&mut dice)
+                };
                 for i in 0..3 {
                     mark[i] = at[i].to_bits();
                 }
@@ -628,9 +637,11 @@ mod tests {
                     0
                 } else if chosen > 1 && spawned && of_track < want.0 {
                     track_wins += 1;
+                    call_track += u32::from(waiting && want.0 < 0.034_074_17);
                     0
                 } else {
                     taken += 1;
+                    call_taken += u32::from(waiting);
                     found
                 };
                 image.put(0x2008, &d(1));
@@ -643,9 +654,16 @@ mod tests {
                     && track_wins > 100
                     && taken > 500
                     && asked > 100
-                    && unseen > 100,
-                "{none} {call} {track_wins} {taken} {asked} {unseen}"
+                    && unseen > 100
+                    && call_taken > 200
+                    && call_track > 200,
+                "{none} {call} {track_wins} {taken} {asked} {unseen} {call_taken} {call_track}"
             );
+            // without the loop's jump (a refused last write) what the game found is reported as it was
+            image.put(3499522, &[0x0F]);
+            image.put(0x2008, &d(1));
+            report(0, address(&camera[0x258 / 4..]), 0, 1234);
+            assert_eq!(1234, word(0x2008));
         }
     }
 }
