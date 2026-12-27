@@ -131,7 +131,7 @@ jobs:
       contents: read # the alert is deploy/rollout.sh of the deployed commit
     runs-on: ubuntu-latest
     environment: deploy
-    timeout-minutes: 35 # rollout.sh wait gives up after 27 min
+    timeout-minutes: 40 # rollout.sh wait gives up after 33 min
     env:
       ROLLOUT_ID: ${{ needs.deploy.outputs.record }}
     steps:
@@ -146,8 +146,8 @@ jobs:
           trap 'rm -f ~/.ssh/deploy' EXIT
           (umask 077; printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy)
           ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2> /dev/null
-          # rollout.sh waits 27 min at most; cut off before the job is, so the alert still says that there is no record
-          timeout 1700 ssh -i ~/.ssh/deploy -o ServerAliveInterval=30 "$DEPLOY_USER@$DEPLOY_HOST" "cd web && sh rollout.sh wait $ROLLOUT_ID" > "$RUNNER_TEMP/record.md" ||
+          # rollout.sh waits 33 min at most; cut off before the job is, so the alert still says that there is no record
+          timeout 2100 ssh -i ~/.ssh/deploy -o ServerAliveInterval=30 "$DEPLOY_USER@$DEPLOY_HOST" "cd web && sh rollout.sh wait $ROLLOUT_ID" > "$RUNNER_TEMP/record.md" ||
             echo "No roll-out record: the VPS did not give it." > "$RUNNER_TEMP/record.md"
           cat "$RUNNER_TEMP/record.md" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

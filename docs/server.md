@@ -396,7 +396,7 @@ An entry replaces the title's conditions. Without a `reserve` it still counts on
 
 A spot can check only the stand, reserve, place, species, coat, a named animal, `spawn` and different animals. A clue rule needs exactly one `clues`; a pickup rule exactly one `presents`. A bad entry stops the start and `coverage` with `mission_rules.json "<key>": <reason>`.
 
-<a id="missions-finish-all"></a>**One event, every objective: `finish_all`** (#2054). For a mission whose objectives overlap, add `"<mission id>": {"finish_all": true}` to `mission_rules.json`: one event then finishes every open objective it meets (an ordered one still waits for a later event). The start's re-check never does this, so for past kills run `admin missions-backfill` on a copy first (after `admin migrate` on that copy), then `--apply` with the server stopped, after `backup` ([deploy.md](deploy.md)). Keep the entry while the mission has progress: the rollback, the audit and `admin mp-harvests` judge by the current setting.
+<a id="missions-finish-all"></a>**One event, every objective: `finish_all`** (#2054). For a mission whose objectives overlap, add `"<mission id>": {"finish_all": true}` to `mission_rules.json`: one event then finishes every open objective it meets (an ordered one still waits for a later event). The start's re-check never does this, so for past kills run `admin missions-backfill` on a copy first (after `admin migrate` on that copy), then `--apply` with the server stopped, after `backup` ([deploy.md](deploy.md)); one `--account` can be applied [beside the running server](deploy.md#one-account-beside-the-running-server). Keep the entry while the mission has progress: the rollback, the audit and `admin mp-harvests` judge by the current setting.
 
 <a id="mission-areas"></a>**Mission areas** (#2122). For some places the game never sends the enter event. `mission_areas.json` in `data_dir` gives their shapes:
 
@@ -1044,7 +1044,7 @@ Commands that write or delete pictures or accounts run inside a running server, 
 
 ## The ammunition rule on stored kills
 
-`admin ethics [--account <a>] [--apply]` judges stored kills by today's ammunition rule: newly unethical ones lose score and board places, newly ethical ones are scored and paid; paid gm$, mounts and trophy shots stay. Compare the dry run's `disqualify` and `unscored` lines with a reference list, then apply with the server stopped, after a backup. `admin ethics list` shows flagged kills.
+`admin ethics [--account <a>] [--apply]` judges stored kills by today's ammunition rule: newly unethical ones lose score and board places, newly ethical ones are scored and paid; paid gm$, mounts and trophy shots stay. Compare the dry run's `disqualify` and `unscored` lines with a reference list, then apply with the server stopped, after a backup; one `--account` can be applied [beside the running server](deploy.md#one-account-beside-the-running-server). `admin ethics list` shows flagged kills.
 
 ## Tests
 
