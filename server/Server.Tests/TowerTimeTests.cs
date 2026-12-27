@@ -49,20 +49,26 @@ public class TowerTimeTests : StateTestBase
     }
 
     [Fact]
-    public void TestAReportSentAgainDoesNotMoveTheEndLater()
+    public void TestAReportWithinFourHoursSentAgainLaterStaysAsSent()
+    {
+        Add(5000, 357, 0, 0);
+        Report(5000, 1, NOW + 4 * HOUR);
+        state.Clock = () => NOW + 600;
+        Report(5000, 1, NOW + 4 * HOUR);
+        Assert.Equal(Tower(1, NOW + 4 * HOUR), Stored(5000));
+    }
+
+    [Fact]
+    public void TestATowerUndoneAndPlacedAgainGetsTheFullTime()
     {
         Add(5000, 357, 0, 0);
         Report(5000, 1, NOW + 24 * HOUR);
-        state.Clock = () => NOW + 600;
-        Report(5000, 1, NOW + 24 * HOUR);
-        Assert.Equal(Tower(1, NOW + 4 * HOUR), Stored(5000));
-        // taking it down is another action: it counts from its own report
-        Report(5000, -1, NOW + 24 * HOUR);
-        Assert.Equal(Tower(-1, NOW + 600 + 4 * HOUR), Stored(5000));
-        // so is a new building after an end that has passed
-        state.Clock = () => NOW + 10 * HOUR;
-        Report(5000, -1, NOW + 34 * HOUR);
-        Assert.Equal(Tower(-1, NOW + 14 * HOUR), Stored(5000));
+        state.Clock = () => NOW + 30;
+        state.HeartbeatReply(ME, Events(O("""{"event": 8, "item": "5000", "slot": 1}""")));  // undone: the game reports no new end
+        state.Clock = () => NOW + 3 * HOUR;
+        state.HeartbeatReply(ME, Events(O("""{"event": 8, "item": "5000", "slot": 23}""")));
+        Report(5000, 1, NOW + 27 * HOUR);
+        Assert.Equal(Tower(1, NOW + 7 * HOUR), Stored(5000));
     }
 
     [Fact]
