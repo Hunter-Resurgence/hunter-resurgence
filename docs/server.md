@@ -349,7 +349,7 @@ Missions come from the operator's `catalogue.json` (without it there are none); 
 - Harvests, spots and clues count only in the reserves the mission lists (any reserve when it lists none), unless the title names its own.
 - One event finishes the first open objective it meets in each active mission (see [`finish_all`](#missions-finish-all)).
 - `Then ...` and `After ...` wait for the objectives before them.
-- A clue objective whose title adds `or spot one` is met by a clue or by a spot (#2601). The mission replays read no spots, so `missions-rollback` leaves such an objective finished.
+- In a [daily mission](#daily-missions) template only, a clue objective whose title adds `or spot one` is met by a clue or by a spot (#2601).
 - In multiplayer a harvest objective counts for the player who picked the animal up, not the shooter, and nothing made in a multiplayer game counts for a single-player mission.
 - Some titles count several harvests or clues of one hunt, at times within a number of minutes. The time is when the server received the event, with 10 seconds of grace.
 

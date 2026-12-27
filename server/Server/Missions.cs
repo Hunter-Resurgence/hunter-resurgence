@@ -284,13 +284,13 @@ public sealed partial class State
         // the permitted ammunition of each species by its typical id: the catalogue's lists (the connect lists the game checks a kill with are read later)
         var permits = Arr(G(application, "species", null)).OfType<JsonObject>().Where(s => Py.L(s["id"]) is >= 0 and < 100)
             .ToDictionary(s => Py.L(s["id"]), s => Arr(G(s, "ethicalAmmo", null)).Select(Py.L).ToHashSet());
-        Rule RuleOf(string title, long[]? own = null, long[]? named = null, bool singleHunt = false, long[]? places = null)
+        Rule RuleOf(string title, long[]? own = null, long[]? named = null, bool singleHunt = false, long[]? places = null, bool daily = false)
         {
             var ordered = OrderedWord.Match(title);
             var rest = title[ordered.Length..];
             var lead = AtAny.Match(rest);
             rest = rest[lead.Length..];
-            var orSpot = OrSpotOne.Match(rest);
+            var orSpot = daily ? OrSpotOne.Match(rest) : Match.Empty;  // a daily template's words only: a catalogue title with them stays not understood
             if (orSpot.Success)
                 rest = rest.Remove(orSpot.Index, orSpot.Length);
             var body = lead.Groups["r"].Success ? rest.TrimEnd().TrimEnd('.') + " in " + lead.Groups["r"].Value : rest;  // the reserve is read like one at the end of the title
@@ -376,7 +376,7 @@ public sealed partial class State
         }
         foreach (var g in Arr(G(application, "mission_groups", null)).OfType<JsonObject>().Where(g => TryKey(g["id"], out _)))
             missionGroups[Py.L(g["id"])] = Ids(g["missions"]);
-        LoadDailyMissions(title => Settle(RuleOf(title), []));
+        LoadDailyMissions(title => Settle(RuleOf(title, daily: true), []));
         communityRule = title => Settle(RuleOf(title), []);
         eventInForce = EventInForceOf(Seasonal);
         LoadEventMissions();

@@ -145,6 +145,21 @@ public class ChristmasDailyTests : MissionTestBase
         Assert.Equal([true, true], Done());
     }
 
+    [Fact]
+    public void TestCatEyesDoesNotTakeALynxThatOnlyCameNear() => Assert.False(Meets(2107, Hemmeldal, [Spotted(Lynx)[0]]));
+
+    [Theory]
+    [InlineData("Harvest a Eurasian Lynx in Hemmeldal, or spot one")]
+    [InlineData("Identify 2 clues of a Eurasian Lynx, or spot one, in Hemmeldal")]
+    public void TestOrSpotOneOnAHarvestOrACountIsNotUnderstood(string title)
+    {
+        Start(FactsWith(2107, [title]));
+        Today();
+        Launch(Hemmeldal);
+        Hb([.. Track(Tracks, Lynx), .. Spotted(Lynx), .. Harvested(Lynx)]);
+        Assert.False(Done().Single());
+    }
+
     /// <summary>A mission begun under the old text keeps what was done, reads the new text and finishes by it.</summary>
     [Theory]
     [InlineData(2107, Hemmeldal, "Spot a Eurasian Lynx in Hemmeldal")]
