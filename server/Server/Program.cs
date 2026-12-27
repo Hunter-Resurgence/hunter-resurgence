@@ -72,6 +72,7 @@ const string AdminUsage = """
     admin devices <account: user id or handle | Steam id (17 digits)> lists the account's cookie sessions (id, kind, browser or launcher version, language, first and last use) and the read counts of its last 14 days (day, reads, busiest minute).
     admin ban-ip <ip | cidr> [reason] bans an address or a range (docs/server.md#network-logs): an IPv4 address bans itself, an IPv6 address its /64, a range exactly that range; the sign-in, Start game and every request of the game with a token from it are refused as a banned Steam id's are, and a signed-in website request from it is signed out. The ban is also made a Cloudflare IP Access Rule when the settings have cloudflare_api_token and cloudflare_zone_id. A range with a private, loopback, link-local or shared address or a trusted_proxies entry in it is refused.
     admin ban-ip --list <ip | cidr> changes nothing (an existing database of this schema is opened as the dry runs do: nothing is created, migrated or purged): it prints the range a ban would hold, whether it may be banned and the accounts seen in it, to read before a ban. admin ban-ip --list prints each ban with its reason, time, the accounts seen on it and whether Cloudflare has its rule (a lifted ban whose rule could not be removed is listed as lifted); admin ban-ip --sync creates the missing rules and removes those of lifted bans. admin unban-ip <ip | cidr> lifts a ban and removes its rule.
+    admin range lists the running range sessions (docs/server.md#range-session); admin range --end ends them all: every token of their games is deleted, so those games are signed out.
     admin boards-check <db file> [--local <account id>] MIGRATES AND WRITES the copy of a state.db it is given (a schema before 54 gets its `bests` table filled): never give it the live file. It makes every leaderboard twice, from the players' data as before schema 54 and from `bests`, and prints both times, the time of the best 100 of every species (score and range) of the current season and of the Hall of Fame of the season before, the time of rebuilding every account's rows (the slowest, and its place by harvests; each rolled back) and the rows on which the two differ; exit 1 when any (docs/server.md#leaderboards-and-seasons). --local is the recorded player's account, on no board; without it, the settings' recorded player (the install's connect sample), as the server takes it.
     admin campaign-check <db file> [runs] works on a scratch copy of a state.db it makes and deletes (give it a copy of the live file, never the live file): the state starts on it (migrates, and fills `event_counts` when the rule of the event changed), then the standing of the event of settings.json that has a campaign is made twice, recounted from every account's harvests as the panel did before the table, and read from `event_counts`, and the whole panel answer of the first hunter of the board is timed three ways: the old way with the standing kept, the old way right after it expired (a recount) and from the table. It prints the times (median of `runs`, 5 by default), the time of the fill alone, the whole panel answer of every account that gets one, in parts (median, p90 and slowest, alone and while a writer holds the write lock), and the lines on which the two standings differ (each account's count, the total, the board, the tiers); exit 1 when any (docs/server.md#per-player-aggregates).
     admin hold-profile <archived name | user id> [reason] makes every claim of that archived profile wait for the operator (whatever its hunterscore and account; a `claim` of yours still works); the player sees the same note as for any waiting claim. admin unhold-profile <archived name | user id> lifts it.
@@ -221,6 +222,7 @@ catch (Exception e) when (e is InvalidDataException or IOException)
 Scoring.Load(settings.Cfg);
 
 var cmd = words.Count > 0 ? words[0] : "serve";
+const string Commands = "serve | admin | import | review | claim | coverage | backup | check-hosts | check-facts | check-in | mission-texts";
 if (PictureCommand.Parse([.. words]) is { } pictureCommand)  // claim, import, most of review and the admin commands that write pictures or delete accounts
 {
     await RunPictures([.. words], pictureCommand);
@@ -250,7 +252,7 @@ switch (cmd)
     case "check-in":  // the host's audit script reports its jobs with it (docs/deploy.md#monitoring)
         if (CheckIn.Command([.. words.Skip(1)], settings.Cfg, Console.Out, Console.Error) is var checkInCode and not 0) CliHooks.Exit(checkInCode);
         break;
-    default: Die($"unknown command {cmd}: serve | admin | import | review | claim | coverage | backup | check-hosts | check-facts | check-in | mission-texts"); break;
+    default: Die($"unknown command {cmd}: {Commands}"); break;
 }
 return 0;
 
@@ -1491,6 +1493,17 @@ void Admin(string[] a)
         }
         return;
     }
+    if (a is ["range"] or ["range", "--end"])  // docs/server.md#range-session
+    {
+        var loaded = CommandState(readOnly: a.Length == 1);
+        if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
+        if (a.Length == 2) { Console.WriteLine($"ended {loaded.Store.EndRangeSessions()} range session(s)"); return; }
+        var sessions = loaded.Store.RangeSessions();
+        foreach (var (player, handle, since) in sessions)
+            Console.WriteLine($"{player} {handle}: started {DateTimeOffset.FromUnixTimeSeconds((long)since):yyyy-MM-dd HH:mm} UTC");
+        Console.WriteLine($"{sessions.Count} range session(s)");
+        return;
+    }
     // Read its accounts before an address ban: more than the player's own mean a shared address (mobile, CGNAT), which the server cannot tell from a home one. The ban cuts the running hunts of everyone on it at their next heartbeat:
     // then ban the account alone, or a narrower range.
     if (a is ["ban-ip", "--list", var preview])  // read only, like the dry runs above: an existing database of this schema, nothing created, migrated or purged, no write lock
@@ -1596,6 +1609,12 @@ void Review(string[] a)
 
 Claims OpenClaims(State state) => new(state, new Archive((string)settings.Cfg["archive_db"]!), settings.DataDir) { Pictures = PictureLinks.FromCfg(settings.Cfg) };
 
+FileStream HoldOneServer()
+{
+    try { return ServerLock.TryOneServer(settings.DataDir) ?? throw new InvalidOperationException($"{settings.DataDir}: a server is already running on this folder; commands: {Commands}"); }
+    catch (InvalidOperationException e) { Die(e.Message); throw; }
+}
+
 async Task<FileStream> HoldServerLock()
 {
     try { return await ServerLock.ServeAsync(settings.DataDir, Console.WriteLine, CliHooks.Stop); }
@@ -1631,6 +1650,7 @@ async Task Serve()
         foreach (var file in new[] { l.Cert, l.Key })
             if (file is not null && !File.Exists(file)) Die($"{file}: not found (listener {l.Address}:{l.Port})");
     Directory.CreateDirectory(settings.DataDir);
+    using var oneServer = HoldOneServer();  // a second server of the folder ends here, before it opens the database or changes a file (#2621)
     var start = new StartLog(Console.Out);
     start.Step("process and settings");
     using var serverLock = await HoldServerLock();  // before the folder is touched: a command that writes pictures on its own must see this server, also while it starts or hangs (#1863)

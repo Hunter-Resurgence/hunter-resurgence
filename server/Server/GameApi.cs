@@ -85,7 +85,7 @@ public static class GameApi
                     s.Ips.Seen(a, r.Ip);
                     log.Seen(r, a);
                     if (s.RefuseUnreportedJoin(a, r.Header("X-Hun-Session"))) return Denied(game, r);  // a joiner that declared the content and did not report it
-                    return new(200, Json(), s.ConnectReply(a, r.Header("X-Hun-Session"), r.Ip, r.DirectHost is null ? "kit" : "direct", r.Country, r.Asn, ClientVersion(r.Body)), "state");
+                    return new(200, Json(), s.ConnectReply(a, r.Header("X-Hun-Session"), r.Ip, r.DirectHost is null ? "kit" : "direct", r.Country, r.Asn, ClientVersion(r.Body), s.Store.InRange(WithJsonToken(r))), "state");
                 }))
               .WithName("Connect").WithSummary("Start a hunt session")
               .WithDescription("The connect template (the install's sample) with the saved inventory, wallet, skills and the open expedition "
@@ -769,7 +769,7 @@ public static class GameApi
         var r = await Req.ReadAsync(ctx);
         try
         {
-            return game.OwnAvatars(handle(r) ?? game.Fallback(r));
+            return game.OwnAvatars(RangeGate(game, r) ?? handle(r) ?? game.Fallback(r));
         }
         catch (Exception e) when (r.Path == Replay.CONNECT)  // the game gets Kestrel's empty 500 and ends its start with 16002 (#1052): the only line of it
         {
@@ -777,6 +777,38 @@ public static class GameApi
             throw;
         }
     };
+
+    /// <summary>What a request of a range session (State.Store.InRange) may reach: what it needs to start and to show its pages, none of which writes into the account. Everything else, a route added
+    /// later included, is answered here as if it had done nothing; a start of a hunt or a tutorial is refused.</summary>
+    static readonly HashSet<string> RangeRoutes =
+    [
+        Replay.CONNECT, Replay.JWT, Replay.OAUTH_TOKEN, Replay.ME, Replay.POLL, Replay.APPLICATION, Replay.APPLICATION_TOKEN, Replay.CLIENT_APPLICATION, Replay.AVATARS, Replay.DISCOUNTS,
+    ];
+
+    /// <summary>The reply of a start of a hunt, a hosted or joined game or a tutorial from a range game: the pages show `error_message` (else `message`) of a failed start.</summary>
+    static readonly byte[] RangeStartRefused = Encoding.ASCII.GetBytes(
+        """{"errorCode": 23, "message": "Close the game and start your hunt from the launcher.", "error_message": "Close the game and start your hunt from the launcher."}""");
+
+    /// <summary>The one place a range session is kept out of the data, before any handler: the reply of a request of one that is not in <see cref="RangeRoutes"/>; null for every other request.</summary>
+    static Reply? RangeGate(Game game, Req r)
+    {
+        // a banned address goes on to the handler, which answers it as for every other session
+        if (game.State is not { } s || RangeRoutes.Contains(r.Path) || !s.Store.InRange(WithJsonToken(r)) || s.Ips.Banned(r.Ip)) return null;
+        static Reply Json200(string body) => new(200, JsonAnyOrigin(), Encoding.ASCII.GetBytes(body), "state");
+        return r.Path switch
+        {
+            Replay.HEARTBEAT => new(200, Json(), IdleHeartbeat, "state"),
+            Replay.HEARTBEAT_SCENARIO or Replay.DISCONNECT => new(200, Json(), NoError, "state"),
+            Replay.LAUNCH_START or Replay.LAUNCH_START_MP or Replay.LAUNCH_JOIN or Replay.START_SINGLE_PLAYER or Replay.START_TUTORIAL => new(200, JsonAnyOrigin(), RangeStartRefused, "state"),
+            Replay.MOVE_MULTIPLE2 => Json200("null"),
+            Replay.BUY or Replay.ACTIVATE_ITEM or Replay.REFILL_BARREL or Replay.DAILY_ACTIVATE => Json200("{\"success\": false}"),
+            // a lodge page of the range game: its inventory is the lent one, so it shows no lodge and no trophy of the player's, and a save of one is taken and dropped
+            _ when r.Method == "GET" && (OwnLodges.IsMatch(r.Path) || TrophyList.IsMatch(r.Path) || Lodges.Match(r.Path) is { Success: true } m && !m.Groups[2].Success)
+                => new(200, [("Content-Type", "application/json"), .. Cors(r.Header)], "[]"u8.ToArray(), "state"),
+            _ when r.Method is "PUT" or "POST" && (LodgeEdit.IsMatch(r.Path) || TrophyEdit.IsMatch(r.Path)) => new(200, [("Content-Type", "text/plain"), .. Cors(r.Header)], [], "state"),
+            _ => game.Fallback(r),
+        };
+    }
 
     /// <summary>The reply of a session start: `{session_id, network_id}` and the two launch cookies, which the launcher reads from either path. The session is issued under the request's token
     /// (<see cref="Store.AddTokenUnder"/>; offline, none) and `then` runs only once it is: a Sign out everywhere that ended the token meanwhile gets the expired-token reply. It carries the launch of that token:

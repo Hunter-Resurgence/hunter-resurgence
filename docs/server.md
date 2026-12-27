@@ -50,6 +50,7 @@ The other `*_host` keys are optional; one left out is a placeholder no client as
 - **`avatar_uploads`**: where players' uploaded avatars are fetched from. The default comes from the game's avatar list and is often the dead website host. The host you set must also be in `picture_link_hosts`, else nothing is fetched.
 - **`content_sign_in`** ([content packages](#content-packages)): switch it on only when nearly all players have a launcher that sends the session with content requests. Releases before that send none and get no content.
 - **`review_webhook`**: where alerts go, a refused settings file included.
+- **`range_session`** ([range session](#range-session)): leave it off until the launcher you give your players offers it.
 - **`sentry_dsn`** ([error tracking](#error-tracking)): sentry.io or any service that takes Sentry's events, such as GlitchTip.
 - **Picture storage** (`photo_store`) and **backup storage** (`backup_store`): optional private R2 buckets, one each. Each block takes `endpoint`, `bucket`, `access_key_id` and `secret_access_key`. A bucket made in Cloudflare's EU jurisdiction needs that jurisdiction's endpoint, `https://<account>.eu.r2.cloudflarestorage.com`. The secrets belong in `settings.json` and nowhere else. Switching: [pictures](deploy.md#picture-storage-r2), [backups](deploy.md#backups-in-r2).
 
@@ -704,6 +705,19 @@ The launcher's map shows the reserves, their start places and the player's own p
 
 A player's own placed tent is a start like a lodge, and the host's tent is one for a player who joins. The hunt begins a few metres in front of it, because the game pushes a hunter standing on a tent out of its inventory area. No `Start at` objective is met at a tent.
 
+## Range session
+
+With `range_session` on (off by default), a player can start the game beside a lodge's shooting range with every weapon, scope and ammunition the store sells lent, to try them out. Leave it off until the launcher you give your players offers it. The range and the start beside it are the [facts file](#the-facts-file)'s `range`. Offline servers have none.
+
+At the range there are no animals, no event and nobody to join, and **nothing of the visit is kept**: not the lent items, not a shot, a mission, a purchase or a photo. What the server still records is about the computer, not the player: the sign-in tokens, the addresses, the game's language, crash and problem reports.
+
+- The range lasts as long as that run of the game. A hunt, a multiplayer game or a tutorial cannot be started from it; the player closes the game and starts from the launcher.
+- A range session is not started while the player's hunt or hosted game is still running.
+
+**Switching it off** takes effect at once for new starts; running range sessions go on until their game closes. `admin range` lists the sessions whose sign-in still works (a closed game's stays listed for up to 7 days), `admin range --end` ends them all and signs those games out.
+
+**Before rolling back** to a server from before this feature, which does not know a range session and would keep what it sends: switch `range_session` off, then run `admin range --end`.
+
 ## Multiplayer
 
 See [server/multiplayer.md](server/multiplayer.md#multiplayer).
@@ -1038,6 +1052,8 @@ Missions, referral rewards, achievements and wallet are unchanged. `admin brough
 ## Picture commands and the running server
 
 Commands that write or delete pictures or accounts run inside a running server, which needs a listener marked `"admin": true`; without one they change nothing. With the server stopped they run on their own. The data folder must be a local file system. If the server stops during a restore, check the account afterwards.
+
+A data folder has one server at a time. A second `serve` on it, such as `dotnet server.dll` without a command in a running server's container, ends with one line that says so and lists the commands, and changes nothing. The server holds `one-server.lock` in the folder for this (and `server.lock` for the commands above). Both holds end with the server's process, however it ends: nothing to delete before the next start.
 
 ## Admin API
 

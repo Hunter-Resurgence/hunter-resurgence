@@ -100,6 +100,13 @@ public sealed class Settings
             JsonValue flag when flag.TryGetValue<bool>(out var unlimitedFuel) => unlimitedFuel,
             _ => throw new InvalidDataException("unlimited_fuel: true or false"),
         };
+        // true: the launcher may start a range session (docs/server.md#range-session). Off by default until the launcher offers it (#2574)
+        cfg["range_session"] = root["range_session"] switch
+        {
+            null => false,
+            JsonValue flag when flag.TryGetValue<bool>(out var range) => range,
+            _ => throw new InvalidDataException("range_session: true or false"),
+        };
         // true: a hunt's reply places the animals the player's missions name (docs/server.md#missions). Off by default (#838): a `spawn` entry the game does not accept could stop a hunt from starting.
         // Before switching it on: a placed animal's objective is then met only by an animal of its population, so the start's re-check finishes nothing from older harvests, and `missions-rollback` reopens what the old guess (any animal of the species within 1000 m) finished.
         cfg["spawn_named_animals"] = root["spawn_named_animals"] switch

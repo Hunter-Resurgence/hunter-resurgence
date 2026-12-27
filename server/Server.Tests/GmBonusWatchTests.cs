@@ -255,12 +255,13 @@ public class GmBonusWatchTests : StateTestBase
         Directory.CreateDirectory(dir);
         var texts = state.Texts;
         Write($$$"""
-            {"all_licenses": false, "unlimited_ammo": false, "unlimited_fuel": false, "default_inventory_capacity": 40000, "event_community_divisor": 7, "avatar_uploads": "https://avatars.test/u",
+            {"all_licenses": false, "unlimited_ammo": false, "unlimited_fuel": false, "range_session": true, "default_inventory_capacity": 40000, "event_community_divisor": 7, "avatar_uploads": "https://avatars.test/u",
              "playtime_since": "2026-01-01T00:00:00Z", "mission_texts_dir": {{{JsonValue.Create(dir).ToJsonString()}}},
              "event": {"name": "halloween_2026", "define": "HALLOWEEN_2026", "reserves": [], "start": "2026-10-22T00:00:00Z", "end": "2026-11-12T00:00:00Z"}}
             """);
         watch.Check();
         Assert.Equal((false, false, false, 40000L, 7), (state.AllLicenses, state.UnlimitedAmmo, state.UnlimitedFuel, state.InventoryCapacity, state.CommunityDivisor));
+        Assert.True(state.RangeSession);
         Assert.Equal(("https://avatars.test/u", T("2026-01-01T00:00:00Z")), (state.AvatarUploads, state.PlaytimeSince));
         Assert.NotSame(texts, state.Texts);
         Assert.Equal("halloween_2026", state.Seasonal?.Name);
@@ -268,6 +269,7 @@ public class GmBonusWatchTests : StateTestBase
         Write("{}");
         watch.Check();
         Assert.Equal((true, true, true, State.DefaultInventoryCapacity, 20), (state.AllLicenses, state.UnlimitedAmmo, state.UnlimitedFuel, state.InventoryCapacity, state.CommunityDivisor));
+        Assert.False(state.RangeSession);
         Assert.Equal((null, State.DefaultPlaytimeSince), (state.AvatarUploads, state.PlaytimeSince));
         Assert.Null(state.Seasonal);
     }
