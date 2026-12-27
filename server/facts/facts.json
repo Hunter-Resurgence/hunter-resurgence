@@ -2187,7 +2187,7 @@
    {"id":2104,"difficulty":1,"title":"Antlers at Dusk","giver":{"id":15,"alias":"VERA_HERZSCHLAG","image":"vera_herzschlag.jpg"},"objectives":["Spot a male Reindeer in Hemmeldal"],"event":"christmas"},
    {"id":2105,"difficulty":1,"title":"Little Droppings","giver":{"id":12,"alias":"TAXIDERMIST_MAX","image":"taxidermist_max.jpg"},"objectives":["ID droppings from a Willow Ptarmigan in Hemmeldal"],"event":"christmas"},
    {"id":2106,"difficulty":1,"title":"Fox Signs","giver":{"id":12,"alias":"TAXIDERMIST_MAX","image":"taxidermist_max.jpg"},"objectives":["ID a clue from a Red Fox in Hemmeldal"],"event":"christmas"},
-   {"id":2107,"difficulty":1,"title":"Cat Eyes","giver":{"id":17,"alias":"IGSIVALITAQ","image":"igsivalitaq.jpg"},"objectives":["Spot a Eurasian Lynx in Hemmeldal"],"event":"christmas"},
+   {"id":2107,"difficulty":1,"title":"Cat Eyes","giver":{"id":17,"alias":"IGSIVALITAQ","image":"igsivalitaq.jpg"},"objectives":["Identify a clue of a Eurasian Lynx, or spot one, in Hemmeldal"],"event":"christmas"},
    {"id":2108,"difficulty":1,"title":"Quiet Cow","giver":{"id":13,"alias":"ANGELICA_RODRIGUEZ","image":"angelica_rodriguez.jpg"},"objectives":["Spot a female Moose in Hemmeldal"],"event":"christmas"},
    {"id":2109,"difficulty":2,"title":"Bull of the Season","giver":{"id":15,"alias":"VERA_HERZSCHLAG","image":"vera_herzschlag.jpg"},"objectives":["Harvest a male Reindeer in Hemmeldal"],"event":"christmas"},
    {"id":2110,"difficulty":2,"title":"Follow the Herd","giver":{"id":13,"alias":"ANGELICA_RODRIGUEZ","image":"angelica_rodriguez.jpg"},"objectives":["ID 3 tracks from a Moose in Hemmeldal"],"event":"christmas"},
