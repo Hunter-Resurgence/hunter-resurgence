@@ -15,6 +15,11 @@ else if (photos is not null)
 {
     @if (Own && photos.Rows.Count > 0) { <p class="dl"><a class="btn btn-primary" href="/profile/@Handle/gallery/download">@L["Prof.DownloadGallery"]</a></p> }
     @if (photos.Rows.Count == 0) { <p class="empty">@L["Prof.GalleryEmpty"]</p> }
+    @* the switch of the player's own pictures (#2573): what others may see, so it is offered where a row of his says how it stands *@
+    @if (Own && photos.Rows.Any(p => p.DetailsShared is not null))
+    {
+        <label class="share-details"><input type="checkbox" disabled="@saving" @bind="shared" @bind:after="SaveShared" /> @L["Prof.GalleryShareDetails"]</label>
+    }
     <ul class="grid">
         @foreach (var (ph, at) in photos.Rows.Select((x, i) => (x, i)))
         {
@@ -24,7 +29,7 @@ else if (photos is not null)
                     else { <AssetSlot Name="@($"photo-{ph.Id}")" Width="210" Height="118" /> }
                 </a>
                 @* a trophy shot of another member's kill (a multiplayer harvest) is his: it links his kill and names him, and only he shares or deletes it *@
-                <span>@if (ph.Kill is { } kill) { <a href="/profile/@(ph.Hunter ?? Handle)/score/@kill">@Caption(ph, " ")</a> } else { @Caption(ph, " ") }@if (ph.Hunter is { } hunter) { <small class="by">@L["Prof.GalleryKillBy", hunter]</small> }</span>
+                <span>@if (ph.Kill is { } kill) { <a href="/profile/@(ph.Hunter ?? Handle)/score/@kill">@Caption(ph, " ")</a> } else { @Caption(ph, " ") }@if (ph.Hunter is { } hunter) { <small class="by">@L["Prof.GalleryKillBy", hunter]</small> }@foreach (var line in Details(ph)) { <small class="by">@line</small> }</span>
                 @if (Shareable(ph)) { <button type="button" class="share" @onclick="() => Share(ph)">@L["Prof.Share"]</button> }
                 @if (Own && ph.Hunter is null) { <button type="button" class="del" title="@L["Prof.Delete"]" aria-label="@L["Prof.Delete"]" @onclick="() => Delete(ph)"><Icon Name="xmark" /></button> }
             </li>
@@ -37,6 +42,13 @@ else if (photos is not null)
     Page<Photo>? photos;
     bool done;
     int progress;
+    bool shared, saving, stored;  // the switch of the pictures' time and map position: as shown, locked while it is saved, and as the server last said
+    int reads;  // the number of the newest page read: an older one's late reply is dropped
+
+    // the zone and formats the times are shown in, cascaded by the shell (as on the score sheet)
+    [CascadingParameter(Name = "Zone")] TimeZoneInfo? Zone { get; set; }
+    [CascadingParameter(Name = "DateFormat")] string? DateFormat { get; set; }
+    [CascadingParameter(Name = "TimeFormat")] string? TimeFormat { get; set; }
 
     [Parameter, EditorRequired] public string Handle { get; set; } = "";
     [Parameter] public bool Own { get; set; }
@@ -54,8 +66,10 @@ else if (photos is not null)
             for (progress = 0; progress < 100; progress += 20) { StateHasChanged(); await Task.Delay(300); }
             done = true;
         }
-        else photos = await Service.GalleryAsync(Handle, int.TryParse(Sub, out var n) ? n : 1);
+        else await Read(Wanted);
     }
+
+    int Wanted => int.TryParse(Sub, out var n) ? n : 1;  // the page the address asks for, which may still be on its way
 
     // the card's link names the card it was made for, and the lightbox can change the card after the page was read: the picture's links are read again when Share is pressed (the page's own if the read fails)
     async Task Share(Photo ph)
@@ -74,8 +88,43 @@ else if (photos is not null)
         ["Urls"] = photos!.Rows.All(p => p.Thumbnail is not null) ? photos.Rows.Select(p => p.Url).ToList() : new List<string>(),
         // the harvest card of the kill a picture shows: the kill's own hunter (a multiplayer shot is his), none for a gallery-only picture (#1961)
         ["Kills"] = photos.Rows.Select(p => (p.Hunter ?? Handle, p.Kill ?? 0L)).ToList(),
-        ["Shares"] = photos.Rows.Select(p => Shareable(p) ? () => Share(p) : (Func<Task>?)null).ToList()
+        ["Shares"] = photos.Rows.Select(p => Shareable(p) ? () => Share(p) : (Func<Task>?)null).ToList(),
+        ["Extras"] = photos.Rows.Select(Extra).ToList()
     });
+
+    // when and where the picture was taken, a line each, of what the server sent: nothing for what it left out or does not know (an imported picture's file date is in its title, <see cref="Name"/>)
+    IEnumerable<string> Details(Photo p)
+    {
+        if (p.Taken is { } taken) yield return Fmt.Zoned(taken, Zone, DateFormat, TimeFormat);
+        if (p.X is { } x && p.Y is { } y) yield return L["Prof.GalleryPosition", x.ToString("0", System.Globalization.CultureInfo.InvariantCulture), y.ToString("0", System.Globalization.CultureInfo.InvariantCulture)];
+    }
+
+    // under the picture in the viewer: the link to the score sheet of the harvest it shows, and its time and position
+    RenderFragment? Extra(Photo p)
+    {
+        if (p.Kill is null && !Details(p).Any()) return null;
+        return @<text>@if (p.Kill is { } kill) { <a href="/profile/@(p.Hunter ?? Handle)/score/@kill" @onclick="Modal.Close">@L["Prof.GalleryScoreSheet"]</a> }@foreach (var line in Details(p)) { <span>@line</span> }</text>;
+    }
+
+    async Task Read(int page)
+    {
+        var read = ++reads;
+        var got = await Service.GalleryAsync(Handle, page);
+        if (read != reads) return;
+        photos = got;
+        // a page with no picture of the player's own, or one that could not be read, says nothing of the switch
+        if (got.Rows.Any(p => p.DetailsShared is not null)) shared = stored = got.Rows.Any(p => p.DetailsShared is true);
+    }
+
+    // a save that fails may still have been stored with its answer lost: back to what the server last said, then ask it again
+    async Task SaveShared()
+    {
+        saving = true;
+        var sent = shared;
+        if ((await Service.SetPhotoDetailsAsync(sent)).Ok) { shared = stored = sent; await Read(Wanted); }
+        else { shared = stored; await Read(Wanted); Modal.Alert(L["Mis.Failed"]); }
+        saving = false;
+    }
 
     // the tile's title and alt text: the caption, and for an imported picture what its file's name said of the reserve and the date
     string Name(Photo p) => Caption(p, ": ") is { Length: > 0 } c ? c + (p.Imported is { } i ? " (" + string.Join(", ", new[] { i.Reserve, i.Date }.Where(x => x != "")) + ")" : "") : "#" + p.Id;
@@ -88,8 +137,8 @@ else if (photos is not null)
     {
         if (!await Modal.Confirm(L["Prof.GalleryDelete"])) return;
         if (!(await Service.DeleteGalleryImageAsync(p.Id)).Ok) { Modal.Alert(L["Mis.Failed"]); return; }
-        var page = photos!.Number;
-        photos = await Service.GalleryAsync(Handle, page);
+        var page = Wanted;
+        await Read(page);
         var back = photos.Rows.Count == 0 ? page - 1 : photos.Number;
         if (back != page && back > 0) Nav.NavigateTo($"/profile/{Handle}/gallery/{back}");
     }

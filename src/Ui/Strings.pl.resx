@@ -1243,6 +1243,9 @@
   <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Nie zamykaj tego okna</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Czy na pewno chcesz usunąć to zdjęcie? Tej czynności nie można cofnąć!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Upolowane przez {0}</value></data>
+  <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Karta punktów</value></data>
+  <data name="Prof.GalleryPosition" xml:space="preserve"><value>Pozycja na mapie: {0}, {1}</value></data>
+  <data name="Prof.GalleryShareDetails" xml:space="preserve"><value>Pokazuj innym czas i pozycję na mapie moich zdjęć</value></data>
   <data name="Prof.DogLvl" xml:space="preserve"><value>Poziom:</value></data>
   <data name="Prof.DogSkills" xml:space="preserve"><value>Umiejętności</value></data>
   <data name="Prof.DogNoSkills" xml:space="preserve"><value>Ten pies nie odblokował jeszcze żadnych umiejętności.</value></data>
@@ -1677,6 +1680,7 @@
   <data name="Data.Stored.Title" xml:space="preserve"><value>Co jest przechowywane</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Twój identyfikator Steam, Twoja nazwa myśliwego, dane z gry (polowania, wyniki, wiadomości, znajomi), Twoje obrazy, wysyłane przez Ciebie zipy kopii zapasowych i zgłoszenia problemów oraz Twój identyfikator Discord, jeśli go połączysz. Także dane o połączeniu: Twój adres IP, Twój kraj oraz przeglądarka lub komputer, z którego się logujesz.</value></data>
   <data name="Data.Stored.Others" xml:space="preserve"><value>Inni zalogowani myśliwi widzą Twoją nazwę, polowania, wyniki i obrazy. Każdy może otworzyć Twój awatar i obrazy, które udostępnisz linkiem. Wyjątkowe trofea są publikowane na naszym serwerze Discord; możesz to wyłączyć w ustawieniach swojej karty trofeum. Podczas polowania wieloosobowego gry graczy mogą widzieć nawzajem swoje adresy IP.</value></data>
+  <data name="Data.Stored.Photos" xml:space="preserve"><value>Inni widzą czas i pozycję na mapie zdjęcia z galerii tylko wtedy, gdy włączysz to w swojej galerii. Karta trofeum i karta punktów pokazują wszystkim datę zdobycia, a karta punktów także czas i miejsce.</value></data>
   <data name="Data.Stored.Report" xml:space="preserve"><value>Zgłoszenie problemu zawiera logi i informacje o Twoim komputerze. Po awarii może też zawierać fragment pamięci gry, w którym mogą być prywatne dane, na przykład Twoje logowanie. Automatyczne zgłoszenia możesz wyłączyć w launcherze. Gra wysyła nam także własne zgłoszenia o awariach. Przełącznik automatycznych zgłoszeń ich nie zatrzymuje. Zgłoszenia są usuwane po 30 dniach; dopóki konto jest zablokowane lub obserwowane, są przechowywane dłużej.</value></data>
   <data name="Data.Stored.Archive" xml:space="preserve"><value>Przechowujemy też archiwum publicznych profili z oryginalnej gry, aby gracze mogli przejąć swój dawny profil.</value></data>
   <data name="Data.Stored.Cookies" xml:space="preserve"><value>Pliki cookie utrzymują Twoje zalogowanie i pamiętają ustawienia. Żadnych nie używamy do śledzenia.</value></data>

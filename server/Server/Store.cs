@@ -1078,6 +1078,9 @@ public sealed class Store
         // additive column (#1961), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: the player's harvest card as JSON (NULL is the default card)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'harvest_card'")! == 0)
             con.Script("ALTER TABLE accounts ADD COLUMN harvest_card TEXT");
+        // additive column (#2573), guarded like `card_token`: 1 when others see the time and map position of the account's gallery photos; NULL or 0 (the default): only the account itself
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'photo_details'")! == 0)
+            con.Script("ALTER TABLE accounts ADD COLUMN photo_details INTEGER");
         // schema 38, every start and guarded by its own IF NOT EXISTS (not by the version): what the pass at start removed, and the mark that it has run
         con.Script(OwnLimitRemovals);
         con.Script(HandleHistoryTable);  // #1268, every start and guarded by its own IF NOT EXISTS (not by the version): an older server ignores the table, so `Version` stays
@@ -1560,6 +1563,19 @@ public sealed class Store
     {
         using var con = Open();
         con.Exec("UPDATE accounts SET time_zone = ? WHERE id = ?", zone, id);
+    }
+
+    /// <summary>Whether others see the time and map position of the account's gallery photos (<see cref="SetPhotoDetails"/>); false until the player switches it on.</summary>
+    public bool PhotoDetailsShared(long id)
+    {
+        using var con = Open();
+        return con.Scalar("SELECT photo_details FROM accounts WHERE id = ?", id) is 1L;
+    }
+
+    public void SetPhotoDetails(long id, bool on)
+    {
+        using var con = Open();
+        con.Exec("UPDATE accounts SET photo_details = ? WHERE id = ?", on ? 1 : 0, id);
     }
 
     /// <summary>The date formats a player can choose for the pages (<c>DisplayFormats.Dates</c> of the pages; a test keeps the two lists equal): year-month-day, day/month/year, month/day/year; the first is the default.</summary>
