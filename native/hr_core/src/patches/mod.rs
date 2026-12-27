@@ -31,6 +31,7 @@ pub mod dog_in_blind;
 pub mod empty_ammo;
 pub mod empty_fetch;
 pub mod file_buffering;
+pub mod flock_air;
 pub mod flock_landing;
 pub mod frameless_start;
 pub mod goose_call;
@@ -342,6 +343,7 @@ pub fn apply_all(
         "flock_landing",
         flock_landing::FlockLanding::KNOWN.apply(game),
     );
+    fix!("flock_air", flock_air::FlockAir::KNOWN.apply(game));
     fix!("goose_flocks", goose_flocks::GooseFlocks::KNOWN.apply(game),);
     fix!("empty_ammo", empty_ammo::EmptyAmmo::KNOWN.apply(game),);
     fix!("screen_ratio", screen_ratio::ScreenRatio::KNOWN.apply(game),);
@@ -412,6 +414,7 @@ mod tests {
             dog_in_blind::DogInBlind,
             empty_ammo::EmptyAmmo,
             empty_fetch::EmptyFetch,
+            flock_air::FlockAir,
             flock_landing::FlockLanding,
             frameless_start::FramelessStart,
             goose_flocks::GooseFlocks,
@@ -487,7 +490,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 68);
+        assert_eq!(fixes.len(), 69);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
