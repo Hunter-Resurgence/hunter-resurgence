@@ -37,7 +37,11 @@ fn needed_in(game: &std::path::Path, content: &Folder) -> bool {
     {
         return true;
     }
-    refuses(sector(Name::wide(game))) || a_link_needs_it(game).unwrap_or(true)
+    refuses(sector(Name::wide(game)))
+        // a linked folder is asked about but not searched, except the archives' own
+        || [game, &game.join("archives")]
+            .iter()
+            .any(|folder| a_link_needs_it(folder).unwrap_or(true))
 }
 
 /// An error when a folder could not be listed.
@@ -181,16 +185,29 @@ mod tests {
         let none = [&root[..], b"no such folder"].concat();
         assert!(needed_in(&game, &Ok(Some(none))));
         // a linked folder and one linked archive of several: a junction (no rights needed) to a folder that is not there
-        for link in [game.join("more"), archives.join("b.arc")] {
+        let junction = |link: &std::path::Path, target: &std::path::Path| {
             let done = std::process::Command::new("cmd")
                 .args(["/C", "mklink", "/J"])
-                .args([&link, &game.join("none")])
+                .args([link, target])
                 .output()
                 .unwrap();
             assert!(done.status.success(), "{done:?}");
+        };
+        for link in [game.join("more"), archives.join("b.arc")] {
+            junction(&link, &game.join("none"));
             assert!(needed_in(&game, &Ok(None)), "{link:?}");
             std::fs::remove_dir(&link).unwrap();
         }
+        // the archives' folder is a link itself, and one archive in it is linked on
+        let moved = game.with_extension("moved");
+        std::fs::rename(&archives, &moved).unwrap();
+        junction(&archives, &moved);
+        assert_eq!(here, needed_in(&game, &Ok(None)));
+        junction(&moved.join("b.arc"), &game.join("none"));
+        assert!(needed_in(&game, &Ok(None)));
+        std::fs::remove_dir(moved.join("b.arc")).unwrap();
+        std::fs::remove_dir(&archives).unwrap();
+        std::fs::remove_dir_all(&moved).unwrap();
         std::fs::remove_dir_all(&game).unwrap();
         assert!(needed_in(&game, &Ok(None)));
     }
