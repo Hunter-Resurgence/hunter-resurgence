@@ -28,6 +28,7 @@ pub mod device_lost;
 pub mod dog_answer;
 pub mod dog_bird;
 pub mod dog_in_blind;
+pub mod dog_stay;
 pub mod empty_ammo;
 pub mod empty_fetch;
 pub mod file_buffering;
@@ -241,6 +242,7 @@ pub fn apply_all(
     fix!("left_player", left_player::LeftPlayer::KNOWN.apply(game),);
     fix!("dead_bodies", dead_bodies::DeadBodies::KNOWN.apply(game),);
     fix!("overheating", overheating::Overheating::KNOWN.apply(game));
+    fix!("dog_stay", dog_stay::DogStay::KNOWN.apply(game),);
     if start.frameless {
         fix!(
             "frameless_start",
@@ -412,6 +414,7 @@ mod tests {
             dog_answer::DogAnswer,
             dog_bird::DogBird,
             dog_in_blind::DogInBlind,
+            dog_stay::DogStay,
             empty_ammo::EmptyAmmo,
             empty_fetch::EmptyFetch,
             flock_air::FlockAir,
@@ -490,7 +493,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 69);
+        assert_eq!(fixes.len(), 70);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
