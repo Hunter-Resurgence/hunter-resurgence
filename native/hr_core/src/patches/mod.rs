@@ -16,6 +16,7 @@ pub mod built_in_sight;
 pub mod caller_sender;
 pub mod carcass_feeding;
 pub mod coat_table;
+pub mod collectable_pick;
 pub mod confirm_score;
 pub mod content_folder;
 pub mod crash_redirect;
@@ -204,6 +205,10 @@ pub fn apply_all(
     fix!("lost_track", lost_track::LostTrack::KNOWN.apply(game),);
     fix!("track_jam", track_jam::TrackJam::KNOWN.apply(game),);
     fix!("track_pick", track_pick::TrackPick::KNOWN.apply(game),);
+    fix!(
+        "collectable_pick",
+        collectable_pick::CollectablePick::KNOWN.apply(game),
+    );
     fix!("hint_places", hint_places::HintPlaces::KNOWN.apply(game),);
     fix!(
         "migration_spot",
@@ -453,6 +458,15 @@ mod tests {
                 screen_ratio::ScreenRatio::KNOWN.apply(g)
             },
         ));
+        // the collectables' rule applies only where the track pick fix already jumps to its routine
+        fixes.push(fix(
+            "collectable_pick",
+            collectable_pick::CollectablePick::KNOWN.checks,
+            |g| {
+                g.memory[track_pick::TrackPick::KNOWN.site as usize] = 0xE9;
+                collectable_pick::CollectablePick::KNOWN.apply(g)
+            },
+        ));
         // the species fixes read more than their table of checks (the name tables and the names), which `places` gives
         fixes.push(Fix {
             name: "species_slots",
@@ -469,7 +483,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 65);
+        assert_eq!(fixes.len(), 66);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
