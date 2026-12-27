@@ -1,5 +1,6 @@
 // node tools/checks/own-texts.mjs <hr_texts.csv> <client.csv>: our text file (the `texts` content package, docs/deploy.md) against the game's own table, extracted from the operator's own install.
 // A file the game would read wrong, one that changes what must not change, or one that repeats the game's text is refused: one line per problem, exit 1.
+// Run it before every publish and again when the game's table changes (a damaged row hides the game's own text for its key); a table a listed package brings is checked against instead of the install's.
 import { readFileSync } from 'node:fs';
 import { done } from './lib.mjs';
 import { drawn, plain } from './toast-letters.mjs';

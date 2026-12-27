@@ -396,7 +396,7 @@ An entry replaces the title's conditions. Without a `reserve` it still counts on
 
 A spot can check only the stand, reserve, place, species, coat, a named animal, `spawn` and different animals. A clue rule needs exactly one `clues`; a pickup rule exactly one `presents`. A bad entry stops the start and `coverage` with `mission_rules.json "<key>": <reason>`.
 
-<a id="missions-finish-all"></a>**One event, every objective: `finish_all`** (#2054). For a mission whose objectives overlap, add `"<mission id>": {"finish_all": true}` to `mission_rules.json`: one event then finishes every open objective it meets (an ordered one still waits for a later event). The start's re-check never does this, so for past kills run `admin missions-backfill` on a copy first (after `admin migrate` on that copy), then `--apply` with the server stopped, after `backup` ([deploy.md](deploy.md)). Keep the entry while the mission has progress: the rollback, the audit and `admin mp-harvests` judge by the current setting.
+<a id="missions-finish-all"></a>**One event, every objective: `finish_all`** (#2054). For a mission whose objectives overlap, add `"<mission id>": {"finish_all": true}` to `mission_rules.json`: one event then finishes every open objective it meets (an ordered one still waits for a later event). The start's re-check never does this, so for past kills run `admin missions-backfill` on a copy first (after `admin migrate` on that copy), then `--apply` with the server stopped, after `backup` ([deploy.md](deploy.md)); one `--account` can be applied [beside the running server](deploy.md#one-account-beside-the-running-server). Keep the entry while the mission has progress: the rollback, the audit and `admin mp-harvests` judge by the current setting.
 
 <a id="mission-areas"></a>**Mission areas** (#2122). For some places the game never sends the enter event. `mission_areas.json` in `data_dir` gives their shapes:
 
@@ -464,7 +464,9 @@ Words of the in-game web pages that the original left in English are filled from
 
 A community server gives each player one mission a day (facts file, `daily_missions`), shown by the website and the launcher. Players with the same day and difficulty get the same one, except during an event or where their game's content cannot show a coat. Difficulty follows the streak day; the gm$ reward rises 10 % per completed 16-day cycle, up to 10 cycles.
 
-<a id="event-dailies"></a>**Event templates.** While a seasonal event runs (on whole UTC days), its templates replace the year-round ones for every player, also those who switched events off. A template with `needs_content` is offered only to an account that plays events and whose newest launch reported the event's content. Completing enough event days earns the event's daily trophy.
+<a id="event-dailies"></a>**Event templates.** While a seasonal event runs (on whole UTC days), its templates replace the year-round ones for every player, also those who switched events off. A template with `needs_content` is offered only to an account that plays events and whose newest launch reported the event's content. Completing enough event days earns the event's daily trophy. A `Christmas Red Fox` is a red fox in any of the event's coats.
+
+**A changed template** keeps its id: an account that has it open keeps the objectives it finished, as long as the template's steps keep their number and order, and the rest are judged by the new text. A changed text needs its [translations](#mission-texts) uploaded with the server version that judges it.
 
 <a id="the-streak"></a>**The streak** starts by itself at the first read. A day ending without its mission done, or a date skipped, breaks a streak of at least one day, and a new one starts by itself.
 
@@ -1044,7 +1046,7 @@ Commands that write or delete pictures or accounts run inside a running server, 
 
 ## The ammunition rule on stored kills
 
-`admin ethics [--account <a>] [--apply]` judges stored kills by today's ammunition rule: newly unethical ones lose score and board places, newly ethical ones are scored and paid; paid gm$, mounts and trophy shots stay. Compare the dry run's `disqualify` and `unscored` lines with a reference list, then apply with the server stopped, after a backup. `admin ethics list` shows flagged kills.
+`admin ethics [--account <a>] [--apply]` judges stored kills by today's ammunition rule: newly unethical ones lose score and board places, newly ethical ones are scored and paid; paid gm$, mounts and trophy shots stay. Compare the dry run's `disqualify` and `unscored` lines with a reference list, then apply with the server stopped, after a backup; one `--account` can be applied [beside the running server](deploy.md#one-account-beside-the-running-server). `admin ethics list` shows flagged kills.
 
 ## Tests
 

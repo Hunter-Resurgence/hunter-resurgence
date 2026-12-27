@@ -11,7 +11,7 @@ public sealed partial class State
     bool missionLoaded;  // the settings' mission bonuses have been put in force once: the next time is a reload
 
     /// <summary>What a mission bonus period multiplies: a catalogue mission (not under `dailies_only`), a daily mission (always), a community mission (only under `community`, because one target pays many players at once).
-    /// Referral and daily-link rewards are never multiplied.</summary>
+    /// Referral and daily-link rewards are never multiplied. A server before 1.95.0 ignores `dailies_only` and pays every mission: no rollback past it while such a period runs.</summary>
     internal enum Pays { Mission, Daily, Community }
 
     /// <summary>The mission reward periods in force, swapped whole; each one is written to the events log (a bonus that is over too: the confirmation of a mission at a start pays by the time of its harvest).</summary>

@@ -1,4 +1,5 @@
 # Local test: builds the image and serves https://localhost with a self-signed chain (docs/deploy.md, "Local test").
+# It runs a real server with SERVER_DIR's settings.json: a copy of production's would post to Discord, change Cloudflare and use the picture bucket. With `"staging": true` in it the server refuses those keys.
 services: # Docker Desktop has no host journal: the default log driver
   web:
     logging: { driver: json-file }

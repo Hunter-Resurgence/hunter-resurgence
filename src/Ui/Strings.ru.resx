@@ -1109,7 +1109,7 @@
   <data name="Stat.Ammo" xml:space="preserve"><value>Боеприпасы</value></data>
   <data name="Stat.Shots" xml:space="preserve"><value>Выстрелов</value></data>
   <data name="Stat.Accuracy" xml:space="preserve"><value>Точность стрельбы</value></data>
-  <data name="Stat.PerHit" xml:space="preserve"><value>Убийств за попадание</value></data>
+  <data name="Stat.PerHit" xml:space="preserve"><value>Трофеев на попадание</value></data>
   <data name="Stat.Longest" xml:space="preserve"><value>Дальний выстрел</value></data>
   <data name="Stat.Species" xml:space="preserve"><value>Вид</value></data>
   <data name="Stat.Spotted" xml:space="preserve"><value>Обнаружено</value></data>
@@ -1133,7 +1133,7 @@
   <data name="Stat.Reserve" xml:space="preserve"><value>Охотугодье</value></data>
   <data name="Stat.Lodge" xml:space="preserve"><value>Охотничий домик</value></data>
   <data name="Stat.CollectablesCol" xml:space="preserve"><value>Предметы для сбора</value></data>
-  <data name="Stat.KillsCol" xml:space="preserve"><value>Убийств</value></data>
+  <data name="Stat.KillsCol" xml:space="preserve"><value>Трофеи</value></data>
   <data name="Stat.AllTime" xml:space="preserve"><value>За всё время</value></data>
   <data name="Stat.Season" xml:space="preserve"><value>Сезон {0}</value></data>
   <data name="Stat.BestDisabled" xml:space="preserve"><value>Функция личных рекордов сейчас отключена.</value></data>
@@ -1690,7 +1690,7 @@
   <data name="Terms.Title" xml:space="preserve"><value>Условия использования</value></data>
   <data name="Terms.Intro" xml:space="preserve"><value>Hunter Resurgence — бесплатный неофициальный проект фанатов. Он не связан с издателем игры.</value></data>
   <data name="Terms.AsIs" xml:space="preserve"><value>Сервис предоставляется «как есть», без гарантии, что он работает, остаётся доступным или сохранит ваши данные.</value></data>
-  <data name="Terms.Change" xml:space="preserve"><value>Сервис, его аккаунты и эти условия могут измениться или прекратить действие в любой момент. Об изменениях этих условий мы сообщаем в новостях.</value></data>
+  <data name="Terms.Change" xml:space="preserve"><value>Сервис, его аккаунты и эти условия могут измениться или прекратить действие в любой момент. Дата на этой странице показывает, когда они менялись в последний раз.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Правила поведения</value></data>
   <data name="Terms.Conduct.Text" xml:space="preserve"><value>Не преследуйте и не оскорбляйте других охотников, не используйте чужой аккаунт и не позволяйте другим использовать ваш (в том числе передавать свои данные для входа, cookie или токены), не подавайте заявку на архивный профиль и не загружайте резервную копию, которые вам не принадлежат, не атакуйте и не перегружайте сервис.</value></data>
   <data name="Terms.Cheats" xml:space="preserve"><value>Не используйте читы, редактирование памяти или изменённые файлы игры. Изменения, которые вносит наш собственный лаунчер, разрешены.</value></data>

@@ -1109,7 +1109,7 @@
   <data name="Stat.Ammo" xml:space="preserve"><value>Cephane</value></data>
   <data name="Stat.Shots" xml:space="preserve"><value>Atışlar</value></data>
   <data name="Stat.Accuracy" xml:space="preserve"><value>İsabet yüzdesi</value></data>
-  <data name="Stat.PerHit" xml:space="preserve"><value>İsabet başına öldürme</value></data>
+  <data name="Stat.PerHit" xml:space="preserve"><value>Vuruş başına av</value></data>
   <data name="Stat.Longest" xml:space="preserve"><value>En uzak atış</value></data>
   <data name="Stat.Species" xml:space="preserve"><value>Türler</value></data>
   <data name="Stat.Spotted" xml:space="preserve"><value>Tespit Edildi</value></data>
@@ -1690,7 +1690,7 @@
   <data name="Terms.Title" xml:space="preserve"><value>Kullanım Koşulları</value></data>
   <data name="Terms.Intro" xml:space="preserve"><value>Hunter Resurgence ücretsiz, resmî olmayan bir hayran projesidir. Oyunun yayıncısıyla bağlantısı yoktur.</value></data>
   <data name="Terms.AsIs" xml:space="preserve"><value>Hizmet olduğu gibi sunulur; çalışacağı, erişilebilir kalacağı veya verilerinizi saklayacağı garanti edilmez.</value></data>
-  <data name="Terms.Change" xml:space="preserve"><value>Hizmet, hesapları ve bu koşullar her an değişebilir veya sona erebilir. Bu koşullardaki değişiklikleri haberlerde duyururuz.</value></data>
+  <data name="Terms.Change" xml:space="preserve"><value>Hizmet, hesapları ve bu koşullar her an değişebilir veya sona erebilir. Bu sayfadaki tarih, en son ne zaman değiştiklerini gösterir.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Davranış kuralları</value></data>
   <data name="Terms.Conduct.Text" xml:space="preserve"><value>Diğer avcılara taciz veya hakaret etmeyin, başkasının hesabını kullanmayın ve kendi hesabınızı başkasının kullanmasına izin vermeyin (buna oturum açma bilgilerinizi, çerezlerinizi veya belirteçlerinizi paylaşmak da dahildir), size ait olmayan arşivlenmiş bir profili talep etmeyin veya size ait olmayan bir yedek yüklemeyin, hizmete saldırmayın veya onu aşırı yüklemeyin.</value></data>
   <data name="Terms.Cheats" xml:space="preserve"><value>Hile, bellek düzenleme veya değiştirilmiş oyun dosyaları kullanmayın. Kendi başlatıcımızın yaptığı değişikliklere izin verilir.</value></data>

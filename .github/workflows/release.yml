@@ -10,6 +10,7 @@ permissions:
 jobs:
   release:
     runs-on: windows-latest
+    # whoever holds CERTUM_USERNAME and CERTUM_OTP_URI signs as the maintainer: never repository secrets, which pull request branches could read
     environment: signing # the signing secrets: readable by v* tag runs only (docs/deploy.md, "Code signing")
     env:
       RestoreLockedMode: "true" # every restore of this job (build, test, publish.cmd) fails with NU1004 when a packages.lock.json does not match its project
@@ -63,7 +64,7 @@ jobs:
           OPTIONS_FILE: ${{ secrets.OPTIONS_FILE }}
           LINK_DISCORD: ${{ secrets.LINK_DISCORD }}
           LINK_SOURCE: ${{ secrets.LINK_SOURCE }}
-          # the public key of the signed content list (docs/deploy.md#the-content-key): a variable, not a secret
+          # the public key of the signed content list (docs/deploy.md#the-content-packages): a variable, not a secret
           CONTENT_KEY: ${{ vars.CONTENT_KEY }}
         run: |
           # the launcher's settings.json: the example (placeholders mean "not configured") with the community server's address, the game's identity and file names, and the two host names the launcher points at that server.
@@ -116,6 +117,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { Write-Host "no earlier release to download: full package only"; $global:LASTEXITCODE = 0 }
       # Code signing (docs/deploy.md, "Code signing"), only when the repository variable CERTUM_CERTIFICATE_SHA1 is set: without it the release is unsigned and its notes say so.
       # The certificate's key stays in the certificate authority's cloud: this installs its desktop client and logs in, which puts the certificate in this runner's store for vpk's signtool.
+      # The authority documents only a login by hand; the action uses its client's undocumented /autologin, which a new client version can break (take a newer action then).
       - name: Open the signing session
         if: vars.CERTUM_CERTIFICATE_SHA1 != ''
         uses: learn-more/certum-signing@598201647c9fb78c2336071955e3beda6a0b98c5 # v1.0.1

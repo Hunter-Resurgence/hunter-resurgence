@@ -1690,7 +1690,7 @@
   <data name="Terms.Title" xml:space="preserve"><value>Bruksvilkår</value></data>
   <data name="Terms.Intro" xml:space="preserve"><value>Hunter Resurgence er et gratis, uoffisielt fanprosjekt. Det er ikke tilknyttet utgiveren av spillet.</value></data>
   <data name="Terms.AsIs" xml:space="preserve"><value>Tjenesten leveres som den er, uten garanti for at den fungerer, forblir tilgjengelig eller beholder dataene dine.</value></data>
-  <data name="Terms.Change" xml:space="preserve"><value>Tjenesten, kontoene og disse vilkårene kan når som helst endres eller opphøre. Vi kunngjør endringer i disse vilkårene i nyhetene.</value></data>
+  <data name="Terms.Change" xml:space="preserve"><value>Tjenesten, kontoene og disse vilkårene kan når som helst endres eller opphøre. Datoen på denne siden viser når de sist ble endret.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Oppførselsregler</value></data>
   <data name="Terms.Conduct.Text" xml:space="preserve"><value>Ikke trakasser eller fornærm andre jegere, ikke bruk en annen persons konto og ikke la andre bruke din (dette gjelder også deling av innloggingen, informasjonskapslene eller tokenene dine), ikke krev en arkivert profil eller last opp en sikkerhetskopi som ikke er din, og ikke angrip eller overbelast tjenesten.</value></data>
   <data name="Terms.Cheats" xml:space="preserve"><value>Ikke bruk juks, minneredigering eller endrede spillfiler. Det vår egen launcher endrer, er tillatt.</value></data>

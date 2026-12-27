@@ -18,7 +18,7 @@ public sealed class Store
          "profile", "statistics", "achievements", "trophies", "lodges", "extras", "loadouts", "restore_audit", "uploads", "upload_results", "wallet_log",
          "missions", "mission_prefs", "mission_rollbacks", "challenges", "daily_missions", "own_limit_removals", "unethical_kills", "harvest_links", "purchases"];
 
-    /// <summary>PRAGMA user_version of the schema below. A change adds a step to Migrate and raises this.</summary>
+    /// <summary>PRAGMA user_version of the schema below. A change adds a step to Migrate and raises this. A new table or column with personal data also goes into the scrub lists of deploy/staging-reset.sh, which checks only the names listed there.</summary>
     public const int Version = 55;
 
     const string A = "account_id INTEGER NOT NULL REFERENCES accounts (id) ON DELETE CASCADE";
@@ -520,6 +520,7 @@ public sealed class Store
 
     // the harvest checks' flags (#1975, HarvestChecks.cs): one row per flagged harvest (kill_id) or pickup (kill_id NULL), by its event row; `checks` the reasons, `state` flagged, refused, cleared or voided, or carcass (no check's finding, #2175)
     // (`decided` when the operator set the last two); shared, not in PlayerTables
+    // Its foreign key binds older servers too: one that does not know the table cannot give an account another user id while it has a row here.
     const string HarvestFlagTables = $"""
         CREATE TABLE IF NOT EXISTS harvest_flags (
             {A}, event_id INTEGER NOT NULL, kill_id INTEGER, checks TEXT NOT NULL, state TEXT NOT NULL, ts INTEGER NOT NULL, decided INTEGER,
@@ -2279,7 +2280,7 @@ public sealed class Store
     /// <summary>The HMAC key of the JWTs (HS256): 32 random bytes in a file beside the database, made on first use. The
     /// client never checks a signature; the server does when a refresh token comes back.
     /// Keep `&lt;db&gt;.jwtkey` with the database: it also keys every stored photo's file name, the stored Discord tokens (sealed) and the paid-reward ledgers. A missing file is made again silently; then photo
-    /// addresses are lost, Discord tokens unreadable (players link again) and rewards of deleted accounts could be paid twice. `backup` does not copy it, so that a copy of the database holds no readable token.</summary>
+    /// addresses are lost, Discord tokens unreadable (players link again) and rewards of deleted accounts could be paid twice. `backup` does not copy it, so that a copy of the database holds no readable token: copy it off the host by hand.</summary>
     public byte[] JwtKey
     {
         get

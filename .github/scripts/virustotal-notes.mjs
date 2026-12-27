@@ -1,6 +1,6 @@
 // After a release is published: scan its downloads on VirusTotal and append the result to the release notes (docs/deploy.md, "VirusTotal scan").
 // Usage: node virustotal-notes.mjs FILE... (the downloaded assets). Env: VIRUSTOTAL_API_KEY (missing: a notice and exit 0), GH_TOKEN, GITHUB_REPOSITORY, TAG.
-// The free API allows 4 requests a minute: every request waits for the previous one by 15 s. A file that cannot be uploaded, or whose scan takes longer than 15 minutes, is left out with a notice and the others are kept; with no result at all the notes stay as they are.
+// The free API allows 4 requests a minute and 500 a day (a release needs a few dozen): every request waits for the previous one by 15 s. A file that cannot be uploaded, or whose scan takes longer than 15 minutes, is left out with a notice and the others are kept; with no result at all the notes stay as they are.
 // Needs Node 20+ (fetch, openAsBlob), gh on the PATH, no packages.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

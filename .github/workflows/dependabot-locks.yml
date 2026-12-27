@@ -2,6 +2,7 @@ name: dependabot-locks
 # A Dependabot update needs every packages.lock.json it affects, or the locked restore fails (NU1004): an SDK update (global.json, src/Web/Dockerfile, server/Server/Dockerfile) changes all of them,
 # a NuGet update (a .csproj) those of the projects that reference the bumped one too, which Dependabot leaves alone (server/Server.Tests references server/Server).
 # This regenerates them on the pull request's branch and commits them; workflow_dispatch does the same for a branch by hand (docs/deploy.md).
+# After that commit Dependabot leaves the pull request alone (no rebase, no newer version): `@dependabot recreate` starts again from main.
 # The pull_request run of ci on that commit waits for a maintainer's approval (a commit by github-actions[bot]); once approved, its checks count for the pull request.
 on:
   pull_request:

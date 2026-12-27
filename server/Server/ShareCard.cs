@@ -182,7 +182,8 @@ public sealed partial class State
 
     /// <summary>Drop the card copies of an account's pictures (its card settings changed, an admin command changed its kills, its pictures were restored or moved): the account's card token is replaced, so from this moment no copy of before is asked for,
     /// by this process or another (the token is in the database), and a draw that began before is refused at its end; then the account's card folder is swept. The sweep fails with the store: what it left is asked for by nobody, and `admin card-copies`
-    /// removes it. Returns how many copies the sweep removed. An account of id 0 has no card.</summary>
+    /// removes it. Returns how many copies the sweep removed. An account of id 0 has no card.
+    /// The bucket is not rolled back with a restored database, which hands out picture ids again, so a card there can belong to another picture: `admin card-copies` runs after every database restore, before any traffic.</summary>
     public int DropCardCopies(long account)
     {
         if (!HasCards(account)) return 0;
