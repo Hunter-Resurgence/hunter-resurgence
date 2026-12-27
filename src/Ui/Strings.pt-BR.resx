@@ -245,6 +245,13 @@
   <data name="Launch.Patching" xml:space="preserve"><value>Atualizando</value></data>
   <data name="Launch.Lodges" xml:space="preserve"><value>Pousadas:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Tendas:</value></data>
+  <data name="Launch.Group.TripodRest" xml:space="preserve"><value>Apoios de rifle ({0})</value></data>
+  <data name="Launch.Group.Target" xml:space="preserve"><value>Alvos ({0})</value></data>
+  <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Tapetes de tiro ({0})</value></data>
+  <data name="Launch.Group.Flag" xml:space="preserve"><value>Bandeiras de marcação ({0})</value></data>
+  <data name="Launch.Group.PowerLine" xml:space="preserve"><value>Linhas de energia ({0})</value></data>
+  <data name="Launch.Group.WindTurbine" xml:space="preserve"><value>Turbinas eólicas ({0})</value></data>
+  <data name="Launch.Group.Archaeology" xml:space="preserve"><value>Sítios arqueológicos ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Você não tem nenhuma tenda nesta reserva. As tendas que você coloca em uma reserva funcionam como pontos de partida portáteis e de acesso ao inventário. Compre suas tendas na {0}loja{1}.</value></data>
   <data name="Launch.Animals" xml:space="preserve"><value>Animais:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Aproximar</value></data>
@@ -1552,6 +1559,7 @@
   <data name="Download.Restore.Text" xml:space="preserve"><value>Entre neste site e abra {0}Restaurar seu backup{1}. Tem um zip de backup? Envie lá: o operador confere à mão e depois restaura. Sem zip de backup? Use “Reivindique seu perfil antigo” lá com seu antigo nome de caçador.</value></data>
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Guia do jogador: cada passo e soluções para problemas comuns</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Baixar o launcher</value></data>
+  <data name="Download.Newest" xml:space="preserve"><value>O launcher não consegue se atualizar sozinho? Feche-o e {0}instale a versão mais recente por cima{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Passo {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Não há nada para configurar: o launcher conecta o jogo ao servidor da comunidade sozinho. Ele oferece assumir o botão Jogar da Steam, no máximo uma vez por dia, até você aceitar ou marcar “Não perguntar de novo”: escolha “Fechar o Steam e configurar” (a Steam abre de novo sozinha). Os arquivos do jogo nunca são alterados.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Aperte “Entrar com a Steam” no launcher e entre no navegador que abrir, com a conta Steam com que você joga. Escolha uma reserva e um ponto de partida e aperte Iniciar Jogo. Na primeira vez, o Firewall do Windows pergunta sobre o jogo: escolha Permitir. Deixe o launcher aberto enquanto joga.</value></data>
@@ -2511,8 +2519,8 @@ Desligado: o launcher inicia o jogo diretamente.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>Caçar agora</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Campanha</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>melhor posição: {0}º</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Comece a caçada das {0} às {1} (hora do jogo)</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Comece a caçada às {0} (hora do jogo)</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: comece entre as {1} e as {2}</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: comece às {1}</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Configurações do evento</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Desative para caçar os animais normais a partir da próxima caçada. No multiplayer, vale a configuração do anfitrião.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>O evento está desativado para você.</value></data>

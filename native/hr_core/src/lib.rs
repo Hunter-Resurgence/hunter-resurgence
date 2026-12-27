@@ -62,6 +62,14 @@ mod exports {
                 .to_string_lossy()
                 .into_owned(),
         };
+        let content = if snap.flags & flags::NO_CONTENT != 0 {
+            Ok(None)
+        } else {
+            patches::content_folder::resolve(
+                patches::content_folder::local_app_data(),
+                snap.flags & flags::STAGING != 0,
+            )
+        };
         let start = Start {
             direct: (snap.flags & flags::DIRECT != 0).then_some(Direct {
                 canonical: &canonical,
@@ -71,14 +79,8 @@ mod exports {
             compression: snap.flags & flags::COMPRESSION != 0,
             reporter_off: snap.flags & flags::REPORTER_OFF != 0,
             dlls_clean: snap.flags & flags::DLLS_CLEAN != 0,
-            content: if snap.flags & flags::NO_CONTENT != 0 {
-                Ok(None)
-            } else {
-                patches::content_folder::resolve(
-                    patches::content_folder::local_app_data(),
-                    snap.flags & flags::STAGING != 0,
-                )
-            },
+            buffered: patches::file_buffering::needed(&content),
+            content,
             antler_colour: snap.flags & flags::NO_ANTLER_COLOUR == 0,
             no_day_end: snap.flags & flags::NO_DAY_END != 0,
             skip: &skip,

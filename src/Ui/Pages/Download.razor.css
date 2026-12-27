@@ -8,3 +8,5 @@
 .box ::deep span { color: var(--primary); }
 .box ::deep .get { display: inline-block; margin: 12px 0 14px; padding: 8px 14px; font-size: 18px; line-height: 24px; color: #fff; }
 .box ::deep .get .icon { width: 14px; height: 14px; }
+.box .newest { margin: 10px 0 0; font-size: 12px; line-height: 18px; }
+.box .newest ::deep a { text-decoration: underline; }

@@ -121,7 +121,7 @@ public class ReplayTests : IAsyncLifetime
         Same(("a({timer:e[4]});b({timer:e[4]});b({timer:e[2]});"u8.ToArray(), "mirror"), await R("GET", "game_web.test", "/static/app/9.9.7/client.js"));
         Same(("unrelated script"u8.ToArray(), "mirror"), await R("GET", "game_web.test", "/static/app/9.9.8/client.js"));
         var page = await R("GET", "game_web.test", "/client");
-        Assert.Contains("client.js?t=page13", Encoding.UTF8.GetString(page.Body));
+        Assert.Contains("client.js?t=page14", Encoding.UTF8.GetString(page.Body));
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public class ReplayTests : IAsyncLifetime
         var page = Encoding.UTF8.GetString((await R("GET", "game_web.test", "/client")).Body);
         Assert.Contains("\"google_tag_manager_id\": \"\"", page);
         Assert.Contains("\"google_analytics_id\": \"\"", page);
-        Assert.Contains("client.js?t=page13", page);
+        Assert.Contains("client.js?t=page14", page);
     }
 
     // #1320: the in-game page's texts follow its local storage's `locale` (its configuration is replaced by the page's own script), never the game's language: the served head writes the game's language there, and the loader holds the start page's scripts for it
@@ -162,12 +162,12 @@ public class ReplayTests : IAsyncLifetime
 
     // #2286: the page's script is asked for with the stored language unless it is English or unknown, so English is served as before
     [Theory]
-    [InlineData("""{"locale":"fr_FR"}""", null, "/static/app/9.9.9/client.js?t=page13&lang=fr_FR")]
-    [InlineData("""{"locale":"en_US"}""", null, "/static/app/9.9.9/client.js?t=page13")]
-    [InlineData(null, null, "/static/app/9.9.9/client.js?t=page13")]
+    [InlineData("""{"locale":"fr_FR"}""", null, "/static/app/9.9.9/client.js?t=page14&lang=fr_FR")]
+    [InlineData("""{"locale":"en_US"}""", null, "/static/app/9.9.9/client.js?t=page14")]
+    [InlineData(null, null, "/static/app/9.9.9/client.js?t=page14")]
     // the Missions page stored the reply's "en_us" over the game's language: the next page opened asks for the game's all the same
-    [InlineData("""{"locale":"en_us"}""", "fr_FR", "/static/app/9.9.9/client.js?t=page13&lang=fr_FR")]
-    [InlineData("""{"locale":"fr_FR"}""", "en_US", "/static/app/9.9.9/client.js?t=page13")]
+    [InlineData("""{"locale":"en_us"}""", "fr_FR", "/static/app/9.9.9/client.js?t=page14&lang=fr_FR")]
+    [InlineData("""{"locale":"fr_FR"}""", "en_US", "/static/app/9.9.9/client.js?t=page14")]
     public async Task TestTheInGamePageAsksForItsScriptInTheGamesLanguage(string? stored, string? game, string asked)
     {
         if (!HasNode()) return;
@@ -696,14 +696,14 @@ public class ReplayTests : IAsyncLifetime
         Assert.DoesNotMatch(new System.Text.RegularExpressions.Regex(@"<link\b[^>]*rel=[""']?stylesheet|<script\b[^>]*\ssrc=", System.Text.RegularExpressions.RegexOptions.IgnoreCase), page);  // nothing the page's own load waits for
         Assert.Contains("<link rel=\"icon\" href=\"/favicon.ico\">", page);
         // every file is still named, in its place and order, so the window-fitting style after the sheets still wins and the scripts run as before
-        string[] order = ["href='https://fonts.example.test/css' rel='hr-defer'", "<link rel=\"hr-defer\" href=\"/static/app/9.9.9/libs.css?t=page13\">", "<link rel=\"hr-defer\" href=\"/static/app/9.9.9/client.css?t=page13\">",
-            "<style>html body#lodge_edit", Inline, "<script data-hr-src=\"/static/app/9.9.9/libs.js?t=v1\"></script>", "<script data-hr-src=\"/static/app/9.9.9/client.js?t=page13\"></script>"];
+        string[] order = ["href='https://fonts.example.test/css' rel='hr-defer'", "<link rel=\"hr-defer\" href=\"/static/app/9.9.9/libs.css?t=page14\">", "<link rel=\"hr-defer\" href=\"/static/app/9.9.9/client.css?t=page14\">",
+            "<style>html body#lodge_edit", Inline, "<script data-hr-src=\"/static/app/9.9.9/libs.js?t=v1\"></script>", "<script data-hr-src=\"/static/app/9.9.9/client.js?t=page14\"></script>"];
         var at = order.Select(s => page.IndexOf(s, StringComparison.Ordinal)).ToArray();
         Assert.DoesNotContain(-1, at);
         Assert.Equal(at.Order().ToArray(), at);
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(page, "addEventListener\\(\"load\""));  // the loader that puts them back after the load event, once (run in a browser: PR #1233)
         File.WriteAllText(f, "<html><body><script src=\"/static/app/9.9.9/client.js\"></script></body></html>");  // a page without a head has no place for the loader: served as it is
-        Assert.Contains("<script src=\"/static/app/9.9.9/client.js?t=page13\">", Encoding.UTF8.GetString((await R("GET", "game_web.test", "/client")).Body));
+        Assert.Contains("<script src=\"/static/app/9.9.9/client.js?t=page14\">", Encoding.UTF8.GetString((await R("GET", "game_web.test", "/client")).Body));
     }
 
     [Fact]
@@ -712,7 +712,7 @@ public class ReplayTests : IAsyncLifetime
         var f = Path.Combine(mirror, "game_web.test", "static/app/9.9.9/client.js");
         Directory.CreateDirectory(Path.GetDirectoryName(f)!);
         File.WriteAllText(f, "a({timer:e[4]});b({timer:e[2]});");
-        const string Script = "/static/app/9.9.9/client.js?t=page13";
+        const string Script = "/static/app/9.9.9/client.js?t=page14";
         var full = await R("GET", "game_web.test", Script);
         Assert.Contains(("Cache-Control", "no-cache"), full.Headers);
         var tag = full.Headers.Single(h => h.Name == "ETag").Value;
@@ -753,7 +753,7 @@ public class ReplayTests : IAsyncLifetime
         Assert.DoesNotContain("googleapis", page);
         Assert.DoesNotContain("gstatic", page);
         Assert.DoesNotContain("dns-prefetch", page);
-        Assert.DoesNotContain("<style>@font-face", page[..page.IndexOf("<link rel=\"hr-defer\" href=\"/static/app/9.9.9/client.css?t=page13\">", StringComparison.Ordinal)]);  // the link is dropped, not replaced: client.css declares the Roboto that wins
+        Assert.DoesNotContain("<style>@font-face", page[..page.IndexOf("<link rel=\"hr-defer\" href=\"/static/app/9.9.9/client.css?t=page14\">", StringComparison.Ordinal)]);  // the link is dropped, not replaced: client.css declares the Roboto that wins
         Assert.Contains(("Cache-Control", "no-cache"), reply.Headers);
         Put("client/index.html", "<html><head>" + Sheet + "</head><body></body></html>");  // a page without the two prefetch links keeps its Google link (and is still fitted to the window)
         Assert.Contains("googleapis", Encoding.UTF8.GetString((await R("GET", "game_web.test", "/client")).Body));
@@ -825,9 +825,9 @@ public class ReplayTests : IAsyncLifetime
         // #465: the game's browser kept the sheet it fetched before the pictures moved (Cloudflare gives every .css file max-age=14400), so the page names the sheet under the token that changed with it
         PutMirror("game_web.test", "client/index.html", "<head><link rel=\"stylesheet\" href=\"/static/app/9.9.9/libs.css?t=old\"><link rel=\"stylesheet\" href=\"/static/app/9.9.9/client.css?t=old\"><script src=\"/static/app/9.9.9/client.js\"></script></head>");
         var page = Encoding.UTF8.GetString((await R("GET", "game_web.test", "/client")).Body);
-        Assert.Contains("href=\"/static/app/9.9.9/client.css?t=page13\"", page);
-        Assert.Contains("src=\"/static/app/9.9.9/client.js?t=page13\"", page);
-        Assert.Contains("href=\"/static/app/9.9.9/libs.css?t=page13\"", page);  // libs.css is rewritten the same way
+        Assert.Contains("href=\"/static/app/9.9.9/client.css?t=page14\"", page);
+        Assert.Contains("src=\"/static/app/9.9.9/client.js?t=page14\"", page);
+        Assert.Contains("href=\"/static/app/9.9.9/libs.css?t=page14\"", page);  // libs.css is rewritten the same way
     }
 
     [Fact]
@@ -860,6 +860,7 @@ public class ReplayTests : IAsyncLifetime
     [Fact]
     public async Task TestTheStyleSheetsPicturesUnderStaticImgAreAskedForUnderContentImgAndAnswered()
     {
+        const string ClothingBarRule = "\n.client .equipment-view-container[data-current-view=\"clothing\"] .inventory-bottom{display:none}\n";
         const string Sheet = "a{background:url('/static/img/slots/rifle_sil.png')}\nb{background:url(\"//static.example.test/static/img/dog_sil.png?v=3\")}\nc{background:url(https://static.example.test/static/img/character/male.png)}\n"
             + "d{background:url(../../img/ui/gun.gif)}\ne{background:url( /static/img/cube.jpg )}\n"
             + "f{background:url(/static/svg/trash.svg)}\ng{background:url('/static/img/clip.webm')}\nh{background:url(../img/missions/x.png)}\ni{background:url(images/ui.png)}\n"
@@ -872,13 +873,17 @@ public class ReplayTests : IAsyncLifetime
         {
             PutMirror("game_web.test", "static/app/9.9.9/" + name, Sheet);
             var sheet = await R("GET", "game_web.test", "/static/app/9.9.9/" + name);
-            Assert.Equal(Moved, Encoding.UTF8.GetString(sheet.Body));
+            Assert.Equal(name == "client.css" ? Moved + ClothingBarRule : Moved, Encoding.UTF8.GetString(sheet.Body));
             Assert.Contains(("Cache-Control", "no-cache"), sheet.Headers);
         }
         PutMirror("game_web.test", "static/app/9.9.9/web.css", Sheet);  // a style sheet the game does not load: as it is
         Same((Encoding.UTF8.GetBytes(Sheet), "mirror"), await R("GET", "game_web.test", "/static/app/9.9.9/web.css"));
-        PutMirror("game_web.test", "static/app/9.9.9/client.css", "a{background:url(images/ui.png)}");  // nothing to move: as it is
-        Same(("a{background:url(images/ui.png)}"u8.ToArray(), "mirror"), await R("GET", "game_web.test", "/static/app/9.9.9/client.css"));
+        PutMirror("game_web.test", "static/app/9.9.9/client.css", "a{background:url(images/ui.png)}");  // nothing to move: the rule is added all the same
+        var unmoved = await R("GET", "game_web.test", "/static/app/9.9.9/client.css");
+        Assert.Equal("a{background:url(images/ui.png)}" + ClothingBarRule, Encoding.UTF8.GetString(unmoved.Body));
+        Assert.Contains(("Cache-Control", "no-cache"), unmoved.Headers);
+        PutMirror("game_web.test", "static/app/9.9.9/libs.css", "a{background:url(images/ui.png)}");  // nothing to move and nothing to add: as it is
+        Same(("a{background:url(images/ui.png)}"u8.ToArray(), "mirror"), await R("GET", "game_web.test", "/static/app/9.9.9/libs.css"));
 
         var cfg = (JsonObject)Cfg.DeepClone();
         cfg["install_dir"] = tmp;  // the archives are asked for these addresses too (none here), so the settings name the install

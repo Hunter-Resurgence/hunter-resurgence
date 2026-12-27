@@ -346,6 +346,7 @@ public static class HrCore
             case ("crash_redirect", 'a'): log?.LogInformation("The game's crash reporter is redirected to {Host}", host); return;
             case ("crash_redirect", 'n'): log?.LogWarning("The game's crash reporter stays off, the game starts as it is: {Why}", why); return;
             case ("decompression", 'o'): log?.LogInformation("The game's decompression patch is off (server)"); return;
+            case ("file_buffering", 'o'): log?.LogInformation("The game's file buffering patch is off (the drives do not need it)"); return;
             case ("content_folder", 'o'): log?.LogInformation("The game's content folder patch is off (no content folder)"); return;
             // off with the content folder: said by its own line
             case ("species_slots" or "species_kin" or "antler_location" or "own_texts", 'o'): return;
@@ -397,6 +398,7 @@ public static class HrCore
         ["hint_places"] = ("The game's hint places patch is applied", "The game's hint places patch is not fully applied: {Why}"),
         ["migration_spot"] = ("The game's migration spot patch is applied", "The game's migration spot patch is not applied, the game starts without it: {Why}"),
         ["shot_scale"] = ("The game's screenshot size patch is applied", "The game's screenshot size patch is not applied, the game starts without it: {Why}"),
+        ["file_buffering"] = ("The game's file buffering patch is applied", "The game's file buffering patch is not applied, the game starts without it: {Why}"),
         ["animation_list"] = ("The game's animation list patch is applied", "The game's animation list patch is not fully applied: {Why}"),
         ["track_fade"] = ("The game's track fade patch is applied", "The game's track fade patch is not applied, the game starts without it: {Why}"),
         ["keep_tracks"] = ("The game's kept tracks patch is applied", "The game's kept tracks patch is not applied, the game starts without it: {Why}"),
@@ -427,6 +429,7 @@ public static class HrCore
         ["wide_view"] = ("The game's wide view patch is applied", "The game's wide view patch is not applied, the game starts without it: {Why}"),
         ["host_answer"] = ("The game's host answer patch is applied", "The game's host answer patch is not applied, the game starts without it: {Why}"),
         ["flock_landing"] = ("The game's flock landing patch is applied", "The game's flock landing patch is not applied, the game starts without it: {Why}"),
+        ["flock_air"] = ("The game's flock air patch is applied", "The game's flock air patch is not applied, the game starts without it: {Why}"),
         ["goose_flocks"] = ("The game's goose flocks patch is applied", "The game's goose flocks patch is not applied, the game starts without it: {Why}"),
         ["empty_ammo"] = ("The game's empty ammo patch is applied", "The game's empty ammo patch is not applied, the game starts without it: {Why}"),
         ["screen_ratio"] = ("The game's screen ratio patch is applied", "The game's screen ratio patch is not applied, the game starts without it: {Why}"),

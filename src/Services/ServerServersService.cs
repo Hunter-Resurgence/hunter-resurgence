@@ -14,6 +14,9 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
 {
     const string Failed = "Launch.Failed";
 
+    /// <summary>What a placed item's <see cref="MapMarker.Until"/> is counted from.</summary>
+    public TimeProvider Clock { get; init; } = TimeProvider.System;
+
     /// <summary>The server answered 401: the sign-in ended (expired, signed out elsewhere). Nothing here signs the player out; he is told to sign in again.</summary>
     const string SignedOut = "Launch.SignedOut";
     /// <summary>A start or a map of a game that got no answer: the network error, not the generic failure.</summary>
@@ -133,22 +136,34 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         return [];
     }
 
-    /// <summary>A placed item's marker id is its negated guid, which no location number is.</summary>
-    static MapMarker? Placed(ServerPlacedItem i) => i.Kind switch
+    /// <summary>A placed item's marker id is its negated guid, which no location number is. A variant this launcher has no picture for is a plain item of its kind.</summary>
+    MapMarker? Placed(ServerPlacedItem i)
     {
-        "tent" => new MapMarker(-(int)i.Id, MarkerKind.Tent, i.Name, i.X, i.Y),
-        "caller" => new MapMarker(-(int)i.Id, MarkerKind.Caller, i.Name, i.X, i.Y),
-        "groundblind" => new MapMarker(-(int)i.Id, MarkerKind.GroundBlind, i.Name, i.X, i.Y),
-        "waterfowlblind" => new MapMarker(-(int)i.Id, MarkerKind.WaterfowlBlind, i.Name, i.X, i.Y),
-        "treestand" => new MapMarker(-(int)i.Id, MarkerKind.TreeStand, i.Name, i.X, i.Y),
-        "tripod" => new MapMarker(-(int)i.Id, MarkerKind.Tripod, i.Name, i.X, i.Y),
-        "deployabletower" => new MapMarker(-(int)i.Id, MarkerKind.DeployableTower, i.Name, i.X, i.Y),
-        "climbing" => new MapMarker(-(int)i.Id, MarkerKind.Climbing, i.Name, i.X, i.Y),
-        "decoy" => new MapMarker(-(int)i.Id, MarkerKind.Decoy, i.Name, i.X, i.Y),
-        "bait" => new MapMarker(-(int)i.Id, MarkerKind.Bait, i.Name, i.X, i.Y),
-        "feeder" => new MapMarker(-(int)i.Id, MarkerKind.Feeder, i.Name, i.X, i.Y),
-        _ => null,
-    };
+        MarkerKind? kind = i.Kind switch
+        {
+            "tent" => MarkerKind.Tent,
+            "caller" => MarkerKind.Caller,
+            "groundblind" => MarkerKind.GroundBlind,
+            "waterfowlblind" => MarkerKind.WaterfowlBlind,
+            "treestand" => MarkerKind.TreeStand,
+            "tripod" => MarkerKind.Tripod,
+            "deployabletower" => MarkerKind.DeployableTower,
+            "climbing" => MarkerKind.Climbing,
+            "decoy" => MarkerKind.Decoy,
+            "bait" => MarkerKind.Bait,
+            "feeder" => MarkerKind.Feeder,
+            "tripodrest" => MarkerKind.TripodRest,
+            "target" => MarkerKind.Target,
+            "shootingmat" => MarkerKind.ShootingMat,
+            "flag" => MarkerKind.Flag,
+            _ => null,
+        };
+        if (kind is not { } k)
+            return null;
+        var variant = Known(k, i.Variant);
+        DateTimeOffset? until = variant is not null && i.Left is { } left ? Clock.GetUtcNow().AddSeconds(left) : null;  // seconds left, not the end time: the player's clock may be wrong
+        return new(-(int)i.Id, k, i.Name, i.X, i.Y, Variant: variant, Until: until);
+    }
 
     public Task<Result> StartSingleAsync(int reserve, int marker, int minutes, int loadout) =>
         LaunchAsync([("reserve", $"{reserve}"), Start(marker), ("time", $"{minutes}"), ("loadout", $"{loadout}")]);
@@ -261,9 +276,14 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         "lodge" => new MapMarker(s.Id, MarkerKind.Lodge, s.Name, s.X, s.Y, Description: s.Description),
         "campsite" => new MapMarker(s.Id, MarkerKind.Campsite, s.Name, s.X, s.Y),
         "tower" => new MapMarker(s.Id, MarkerKind.Tower, s.Name, s.X, s.Y),
-        "interest" => new MapMarker(s.Id, MarkerKind.Interest, s.Name, s.X, s.Y),
+        "interest" => new MapMarker(s.Id, MarkerKind.Interest, s.Name, s.X, s.Y, Variant: Known(MarkerKind.Interest, s.Variant)),
+        "powerline" => new MapMarker(s.Id, MarkerKind.PowerLine, s.Name, s.X, s.Y),
+        "windturbine" => new MapMarker(s.Id, MarkerKind.WindTurbine, s.Name, s.X, s.Y),
         _ => null,
     };
+
+    /// <summary>The variant if the launcher knows it for the kind, else null: the marker is a plain one.</summary>
+    static string? Known(MarkerKind kind, string? variant) => MapMarker.Variants.TryGetValue(kind, out var known) && known.Contains(variant) ? variant : null;
 
     /// <param name="late">Fields that depend on the PC and are read as late as possible (a walk of the content folder, off the UI thread): after the refusal check, right before the request, so whatever a start prepares first (a download of the content) counts. It gets the fields that say what the content step mounted.</param>
     async Task<Result> LaunchAsync((string, string)[] form, Action<string>? urlKnown = null, Func<(string, string)[], (string, string)[]>? late = null)

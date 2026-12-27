@@ -245,6 +245,13 @@
   <data name="Launch.Patching" xml:space="preserve"><value>Parcheando</value></data>
   <data name="Launch.Lodges" xml:space="preserve"><value>Refugios:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Tiendas:</value></data>
+  <data name="Launch.Group.TripodRest" xml:space="preserve"><value>Apoyos de rifle ({0})</value></data>
+  <data name="Launch.Group.Target" xml:space="preserve"><value>Dianas ({0})</value></data>
+  <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Esterillas de tiro ({0})</value></data>
+  <data name="Launch.Group.Flag" xml:space="preserve"><value>Banderas de señalización ({0})</value></data>
+  <data name="Launch.Group.PowerLine" xml:space="preserve"><value>Líneas eléctricas ({0})</value></data>
+  <data name="Launch.Group.WindTurbine" xml:space="preserve"><value>Aerogeneradores ({0})</value></data>
+  <data name="Launch.Group.Archaeology" xml:space="preserve"><value>Yacimientos arqueológicos ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>No tienes ninguna tienda de campaña en esta reserva. Las tiendas de campaña que colocas en una reserva funcionan como puntos de aparición portátiles y como puntos de acceso al inventario. Consigue tus tiendas de campaña en la {0}tienda{1}.</value></data>
   <data name="Launch.Animals" xml:space="preserve"><value>Animales:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Acercar</value></data>
@@ -1552,6 +1559,7 @@
   <data name="Download.Restore.Text" xml:space="preserve"><value>Inicia sesión en esta web y abre {0}Restaurar tu copia de seguridad{1}. ¿Tienes un zip de copia? Súbelo allí: el operador lo revisa a mano y luego lo restaura. ¿No tienes zip de copia? Usa allí «Reclama tu perfil antiguo» con tu antiguo nombre de cazador.</value></data>
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Guía del jugador: cada paso y soluciones a los problemas habituales</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Descargar el lanzador</value></data>
+  <data name="Download.Newest" xml:space="preserve"><value>¿El lanzador no puede actualizarse solo? Ciérralo e {0}instala encima la versión más reciente{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Paso {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>No hay nada que configurar: el lanzador conecta el juego al servidor de la comunidad por sí solo. Ofrece encargarse del botón Jugar de Steam, como mucho una vez al día, hasta que aceptes o marques «No volver a preguntar»: elige «Cerrar Steam y aplicarlo» (Steam se vuelve a iniciar solo). Los archivos del juego nunca se modifican.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Pulsa «Iniciar sesión con Steam» en el lanzador e inicia sesión en el navegador que se abre, con la cuenta de Steam con la que juegas. Elige una reserva y un punto de inicio, y pulsa Iniciar partida. La primera vez, el Firewall de Windows pregunta por el juego: elige Permitir. Deja el lanzador abierto mientras juegas.</value></data>
@@ -2511,8 +2519,8 @@ Desactivado: el launcher lo inicia directamente.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>Cazar ya</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Campaña</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>mejor puesto: {0}</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Empieza a cazar entre las {0} y las {1}, hora del juego</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Empieza a cazar a las {0}, hora del juego</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: empieza entre las {1} y las {2}</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: empieza a las {1}</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Ajustes del evento</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Desactívalo para cazar los animales normales a partir de tu próxima cacería. En multijugador cuenta el ajuste del anfitrión.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>El evento está desactivado para ti.</value></data>

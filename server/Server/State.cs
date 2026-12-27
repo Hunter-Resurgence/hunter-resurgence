@@ -765,6 +765,7 @@ public sealed partial class State
     /// <summary>Close and credit the stale hunts of every account (the timer's work: the game often leaves without a disconnect).</summary>
     public void CloseStaleHunts()
     {
+        Store.ForgetRangeLaunches();
         List<long> ids;
         using (var all = Store.Open())
             ids = all.Rows("SELECT id FROM accounts").Select(r => (long)r[0]).ToList();
@@ -2263,8 +2264,10 @@ public sealed partial class State
     /// the token of a multiplayer session (<see cref="Games"/>) gets that session's `network`, any other a single-player one. `connection` is how the game reached the server, `direct` or `kit` (null: not recorded): it is logged and
     /// kept on the open hunt (`expeditions.connection`, #1489). `country` and `asn` are the request's (<see cref="Req.Country"/>, <see cref="Req.Asn"/>); they and `ip` are kept on the open hunt too (`expeditions.country`, `ip`, `asn`, #1613): the game's own connection, over what the launch
     /// recorded, a null one leaves the launch's.</summary>
-    public byte[] ConnectReply(long account, string? session = null, string? ip = null, string? connection = null, string? country = null, string? asn = null, string? clientVersion = null)
+    public byte[] ConnectReply(long account, string? session = null, string? ip = null, string? connection = null, string? country = null, string? asn = null, string? clientVersion = null, bool range = false)
     {
+        if (range)  // the launch of the request's token is a range session (Store.InRange): it opens no hunt and writes nothing (RangeSession.cs)
+            return RangeConnectReply(account);
         if (connection is not null) Console.WriteLine($"connect account {account} via {connection}");
         var shop = GameShop(account, session);
         var tutorial = session is not null && latestTutorial.TryGetValue(account, out var latest) && latest.Session == session ? Tutorial(latest.Id) : null;
@@ -2384,59 +2387,12 @@ public sealed partial class State
         if (TryKey(reserve, out var r) && reserveData.TryGetValue((int)r, out var data))
             foreach (var (k, v) in data)
                 reply[k] = C(v);
-        reply["inventory"] = inventory;
-        reply["expedition"] = expedition;
-        if (reply["localization"]?["languages"] is JsonArray languages)  // the game finds its language in this list by the launch URL's spelling (#2173)
-            foreach (var language in languages)
-                if (language?["name"] is { } name) language["name"] = GameTokens.Spelled(Py.Str(name));
-        var gameLanguage = LaunchLanguageOf(account);  // the item texts the game shows in its inventory and when it places an item, in the language it started in
-        ItemTexts.ApplyInfos(reply["items_locale"], gameLanguage);
-        ItemTexts.ApplyInfos(inventory["infos"], gameLanguage);
-        ItemTexts.ApplyPlaces(reply["locations_descr"], gameLanguage);
-        var own = Store.AccountJson(account);
-        // The game reads its own gender, face and avatar_url from this block only: a website change shows at its next start (another player's game once the owner restarted); the website at the next page load.
-        own["use_imperial"] = Store.UsesImperial(account) ? 1 : 0;  // the game converts yards and pounds when it is non-zero
-        if (AvatarSite is { } site && AvatarUrl(account, site) is { } shared) own["avatar_url"] = shared;  // the other players' Teams page draws this link: one every PC reaches
-        reply["account"] = own;
-        reply["wallet"] = Wallet(account);
-        // a boost is on when the account owns its item (any slot) or its hunterscore reaches the item's level
-        var owned = inventory["items"]!.AsArray().Select(r => Py.L(r!["item_id"])).ToHashSet();
-        var score = Py.IsNum(reply["account"]!["hunterscore"]) ? Py.L(reply["account"]!["hunterscore"]) : 0;
-        foreach (var o in (reply["boost"]?["boost"] as JsonArray ?? []).OfType<JsonObject>())
-            o["own"] = o["item"] is JsonObject boosted && (owned.Contains(Py.L(boosted["id"])) || Py.IsNum(boosted["hunterscoreGiveLevel"]) && score >= Py.L(boosted["hunterscoreGiveLevel"]));
-        if (reply["boost"] is JsonObject boostBlock)
-            boostBlock["default_inventory_capacity"] = InventoryCapacity;
-        reply["skills"] = SkillNumbers(account, xp => Py.L(Skills.Value(xp)));
-        using (var con = Con(account))
-        {
-            // a restored account has its own stats and login data, not the sample player's; on a community server so has every
-            // other account (a new one has empty statistics), and none shows the sample player's address
-            var me = Online ? MeOf(con, account) : RestoredReads.Me(con);
-            if (me is not null)
-            {
-                RestoredReads.Connect(con, reply, me, Store.SteamId64(account));
-                if (PageLanguageOf(account) is { } started && reply["account_info"] is JsonObject info)
-                    info["locale"] = started;  // the game's language, not the profile's: the in-game pages take the profile's over it (#1320)
-                if (Online && reply["network"] is JsonObject network)
-                    network["ip"] = null;  // single player sends none
-            }
-        }
+        PlayerReply(reply, account, inventory, expedition);
         // a player of a multiplayer session: who the host is and how to reach it
         var mpSession = Online && session is not null ? games.Connect(Clock(), session, ip) : null;
         if (mpSession is { } mp)
             reply["network"] = Network(mp.Game, mp.Me, Store.HandleOf(mp.Me.Account), Store.HandleOf(mp.Game.Host));
-        // no seasonal event unless one runs for this player, whatever the sample carries: the reserve's ammo is the ethical list's, an event's only below
-        reply["ingame_event"] = null;
-        if (reply["species_ammo"] is JsonArray ammo)
-            foreach (var row in ammo.OfType<JsonObject>())
-                if (long.TryParse(Py.Str(row["species_id"]), out var sid) && sid >= 0 && sid < ethicalAmmo.Count)
-                    row["ammo"] = C(ethicalAmmo[(int)sid]);
         var clientReserve = (int)(Py.L(expedition["lodge"]) / 100);  // the game's own reserve number, as it reads it
-        if (reply["populations"] is JsonArray present)  // a sample may carry an event's creatures
-            foreach (var (index, animal) in facts.EventRows(clientReserve))
-                for (var i = present.Count - 1; i >= 0; i--)
-                    if (present[i] is JsonObject row && Py.L(row["index"]) == index && Py.Str(row["animal"]) == animal)
-                        present.RemoveAt(i);
         // the hunt's event decision (EventDecision), made once by its first connect and kept to the hunt's end: every later connect of the hunt (the game started again inside it, a guest's after the session ended or
         // the server restarted, the host's after the window closed or he changed his setting) sends what it says, the event itself and its content, and never the setting, the window or the session. A first
         // connect of a joiner takes his host's decision (HostDecision), whatever the joiner's own setting is; any other first connect decides by the player's own.
@@ -2512,6 +2468,61 @@ public sealed partial class State
         if (reply["ingame_store"] is JsonArray)
             reply["ingame_store"] = shop;
         return Py.DumpBytes(reply, utf8: true);  // the game draws item, lodge and location names from it, and reads a \uXXXX escape as nothing (#1395); the original sent UTF-8
+    }
+
+    /// <summary>What every connect reply says of its player, hunt or not: the inventory and expedition given, the game's language, the account, wallet, boosts, skills and statistics; no seasonal event
+    /// (the reserve's permitted ammunition is the ethical list's) and no event's creature from the sample. Reads only.</summary>
+    void PlayerReply(JsonObject reply, long account, JsonObject inventory, JsonObject expedition)
+    {
+        reply["inventory"] = inventory;
+        reply["expedition"] = expedition;
+        if (reply["localization"]?["languages"] is JsonArray languages)  // the game finds its language in this list by the launch URL's spelling (#2173)
+            foreach (var language in languages)
+                if (language?["name"] is { } name) language["name"] = GameTokens.Spelled(Py.Str(name));
+        var gameLanguage = LaunchLanguageOf(account);  // the item texts the game shows in its inventory and when it places an item, in the language it started in
+        ItemTexts.ApplyInfos(reply["items_locale"], gameLanguage);
+        ItemTexts.ApplyInfos(inventory["infos"], gameLanguage);
+        ItemTexts.ApplyPlaces(reply["locations_descr"], gameLanguage);
+        var own = Store.AccountJson(account);
+        // The game reads its own gender, face and avatar_url from this block only: a website change shows at its next start (another player's game once the owner restarted); the website at the next page load.
+        own["use_imperial"] = Store.UsesImperial(account) ? 1 : 0;  // the game converts yards and pounds when it is non-zero
+        if (AvatarSite is { } site && AvatarUrl(account, site) is { } shared) own["avatar_url"] = shared;  // the other players' Teams page draws this link: one every PC reaches
+        reply["account"] = own;
+        reply["wallet"] = Wallet(account);
+        // a boost is on when the account owns its item (any slot) or its hunterscore reaches the item's level
+        var owned = inventory["items"]!.AsArray().Select(r => Py.L(r!["item_id"])).ToHashSet();
+        var score = Py.IsNum(reply["account"]!["hunterscore"]) ? Py.L(reply["account"]!["hunterscore"]) : 0;
+        foreach (var o in (reply["boost"]?["boost"] as JsonArray ?? []).OfType<JsonObject>())
+            o["own"] = o["item"] is JsonObject boosted && (owned.Contains(Py.L(boosted["id"])) || Py.IsNum(boosted["hunterscoreGiveLevel"]) && score >= Py.L(boosted["hunterscoreGiveLevel"]));
+        if (reply["boost"] is JsonObject boostBlock)
+            boostBlock["default_inventory_capacity"] = InventoryCapacity;
+        reply["skills"] = SkillNumbers(account, xp => Py.L(Skills.Value(xp)));
+        using (var con = Con(account))
+        {
+            // a restored account has its own stats and login data, not the sample player's; on a community server so has every
+            // other account (a new one has empty statistics), and none shows the sample player's address
+            var me = Online ? MeOf(con, account) : RestoredReads.Me(con);
+            if (me is not null)
+            {
+                RestoredReads.Connect(con, reply, me, Store.SteamId64(account));
+                if (PageLanguageOf(account) is { } started && reply["account_info"] is JsonObject info)
+                    info["locale"] = started;  // the game's language, not the profile's: the in-game pages take the profile's over it (#1320)
+                if (Online && reply["network"] is JsonObject network)
+                    network["ip"] = null;  // single player sends none
+            }
+        }
+        // no seasonal event unless one runs for this player, whatever the sample carries: the reserve's ammo is the ethical list's, an event's only below
+        reply["ingame_event"] = null;
+        if (reply["species_ammo"] is JsonArray ammo)
+            foreach (var row in ammo.OfType<JsonObject>())
+                if (long.TryParse(Py.Str(row["species_id"]), out var sid) && sid >= 0 && sid < ethicalAmmo.Count)
+                    row["ammo"] = C(ethicalAmmo[(int)sid]);
+        var clientReserve = (int)(Py.L(expedition["lodge"]) / 100);  // the game's own reserve number, as it reads it
+        if (reply["populations"] is JsonArray present)  // a sample may carry an event's creatures
+            foreach (var (index, animal) in facts.EventRows(clientReserve))
+                for (var i = present.Count - 1; i >= 0; i--)
+                    if (present[i] is JsonObject row && Py.L(row["index"]) == index && Py.Str(row["animal"]) == animal)
+                        present.RemoveAt(i);
     }
 
     /// <summary>The event's `ingame_event` and, on the reserves it covers, what the facts file has for it there: its populations (their window the event's) and, as the ammo
@@ -3204,7 +3215,8 @@ public sealed partial class State
     {
         using var con = Con(account);
         con.Begin();  // the launch check and the close in one transaction. A solo or join start writes its hunt just before its launch token exists, so a call in that gap can still close it; the first connect reopens it
-        var closed = Store.IsLatestLaunch(con, account, session) && CloseStale(con, double.PositiveInfinity);  // every open hunt counts as stale: the timer's own rule closes it
+        // every open hunt counts as stale: the timer's own rule closes it. The exit of a range game closes none: it played no hunt
+        var closed = Store.IsLatestLaunch(con, account, session) && !Store.IsRangeLaunch(con, session) && CloseStale(con, double.PositiveInfinity);
         con.Commit();
         if (closed)
             UpdateHunterscore(con, account);
@@ -3244,6 +3256,7 @@ public sealed partial class State
     static readonly Dictionary<string, (string Kind, string Word)> StartKinds = new()
     {
         ["LODGE"] = ("lodge", "Lodge"), ["CAMPSITE"] = ("campsite", "Campsite"), ["HUNTING_TOWER"] = ("tower", "Tower"), ["INTEREST"] = ("interest", "Point of interest"),
+        ["POWERLINE"] = ("powerline", "Power line"), ["WIND_TURBINE"] = ("windturbine", "Wind turbine"),
     };
 
     Dictionary<long, string>? placeTexts;
@@ -3285,17 +3298,20 @@ public sealed partial class State
 
     static double Percent(double world, double from, double to) => Math.Round((world - from) / (to - from) * 100, 2);
 
-    /// <summary>`GET /catalog/reserves`: the catalogue's reserves, each with its starts of <see cref="StartKinds"/> by id, and its tutorials. A start's `x` and `y` are percent
-    /// (two decimals) of the reserve's map picture, world x to the right and z down (<see cref="MapBox"/>). A lodge's start also has its `description`, the catalogue's text with its `&lt;br/&gt;` and `&lt;b&gt;` markup (none when the catalogue has none).</summary>
+    /// <summary>`GET /catalog/reserves`: the catalogue's reserves, each with its starts of <see cref="StartKinds"/> by id, then the places only the maps draw (<see cref="Facts.MapOnlyLocations"/>), and its tutorials. A start's `x` and `y` are percent
+    /// (two decimals) of the reserve's map picture, world x to the right and z down (<see cref="MapBox"/>). A lodge's start also has its `description`, the catalogue's text with its `&lt;br/&gt;` and `&lt;b&gt;` markup (none when the catalogue has none).
+    /// A place with its own symbol (<see cref="Facts.LocationSymbols"/>) keeps its kind, so an older launcher shows it as before, and names the symbol as `variant`.</summary>
     public JsonObject LaunchCatalogue()
     {
         var starts = StartLocations();
+        var mapOnly = facts.MapOnlyLocations().OfType<JsonObject>().ToLookup(l => Py.L(l["reserve"]));
+        var symbols = facts.LocationSymbols();
         JsonArray Starts(long reserve)
         {
             var list = starts.GetValueOrDefault(reserve) ?? [];
             var (left, top, right, bottom) = MapBox(reserve, list);
             var seen = new Dictionary<string, int>();
-            return new(list.Select(l =>
+            return new(list.Concat(mapOnly[reserve]).Select(l =>
             {
                 var (kind, word) = StartKinds[(string)l["type"]!];
                 seen[kind] = seen.GetValueOrDefault(kind) + 1;
@@ -3306,16 +3322,21 @@ public sealed partial class State
                 };
                 if (kind == "lodge" && Py.IsStr(l["description"]) && ((string)l["description"]!).Length > 0)
                     start["description"] = ItemTexts.Shown("l", Py.L(l["id"]), "desc", (string)l["description"]!);
+                if (symbols.TryGetValue(Py.L(l["id"]), out var symbol))
+                    start["variant"] = symbol;
                 return (JsonNode?)start;
             }).ToArray());
         }
-        return new JsonObject
+        var catalogue = new JsonObject
         {
             ["reserves"] = new JsonArray([.. Arr(G(application, "reserves", null)).OfType<JsonObject>().Where(r => TryKey(r["id"], out _))
                 .Select(r => (JsonNode?)new JsonObject { ["id"] = Py.L(r["id"]), ["name"] = Py.IsStr(r["name"]) ? (string)r["name"]! : "", ["starts"] = Starts(Py.L(r["id"])) })]),
             ["tutorials"] = new JsonArray([.. Arr(G(application, "tutorials", null)).OfType<JsonObject>().Where(t => TryKey(t["id"], out _) && TryKey(t["reserve_id"], out _))
                 .Select(t => (JsonNode?)new JsonObject { ["id"] = Py.L(t["id"]), ["name"] = Py.IsStr(t["name"]) ? (string)t["name"]! : "", ["reserve"] = Py.L(t["reserve_id"]) })]),
         };
+        if (RangeOffered)  // a key of its own, not a row of `tutorials`: a launcher that does not know it shows nothing (#2574)
+            catalogue["range"] = new JsonObject { ["reserve"] = Py.L(facts.Range!["location"]) / 100 + 1 };
+        return catalogue;
     }
 
     /// <summary>A tent's catalogue `define`: `TENT` and digits (`TENT06`). It is also the `loctype` a hunt at a placed tent is started with.</summary>
@@ -3327,24 +3348,37 @@ public sealed partial class State
         ("tent", "Tent", TentDefine), ("caller", "Caller", new("ELECTRONIC_CALLER")), ("waterfowlblind", "Blind", new("WATERFOWL_BLIND")), ("groundblind", "Blind", new("GROUND_BLIND")),
         ("treestand", "Stand", new("TREE_STAND")), ("tripod", "Tripod", new("TRIPOD_STAND")), ("deployabletower", "Tower", new("DEPLOYABLE_HUNTING_TOWER")),
         ("climbing", "Rope", new("CLIMBING_GEAR")), ("decoy", "Decoy", new("_DECOY")),
+        ("tripodrest", "Rifle rest", new("^TRIPOD_REST")), ("target", "Target", new("DEPLOYABLE_TARGET")), ("shootingmat", "Shooting mat", new("SHOOTING_MAT")),
+        ("flag", "Flag", new(@"^MARKER_FLAG")),  // not a distance marker, which the original's map had no symbol for, nor a goose flag, which is a caller
+    ];
+
+    /// <summary>The placed items with a map picture of their own within their kind, by catalogue define (the first pattern of the kind that matches): the item's `variant`. A spinning decoy is its bird, and the wood grouse has
+    /// the turkey's picture, the nearest shape. The heated tents are the nine the catalogue names so. An item of no pattern has no variant; a tower's is told by its state (<see cref="PlacedItems"/>).</summary>
+    static readonly (string Kind, string Variant, System.Text.RegularExpressions.Regex Rx)[] Variants =
+    [
+        ("tent", "heated", new(@"^TENT(09|10|11|16|17|21|22|25|27)$")), ("treestand", "dual", new("^DUAL_")), ("tripod", "dual", new("^DUAL_")), ("feeder", "mineral", new("MINERAL_FEEDER")),
+        ("decoy", "duck", new("MALLARD|PINTAIL|BLACK_DUCK|GADWALL")), ("decoy", "goose", new("GOOSE")), ("decoy", "turkey", new("TURKEY|WOOD_GROUSE")),
+        ("decoy", "motion-1", new("MOTION_PREDATOR_DECOY_1")), ("decoy", "motion-2", new("MOTION_PREDATOR_DECOY_2")),
+        ("flag", "red", new("_01$")), ("flag", "blue", new("_02$")), ("flag", "black", new("_03$")), ("flag", "orange", new("_04$")), ("flag", "yellow", new("_05$")), ("flag", "white", new("_06$")),
     ];
 
     /// <summary>The map kind of a catalogue item (or an install definition), or null for an item the map does not show.</summary>
-    (string Kind, string Word)? PlacedKind(long itemId)
+    (string Kind, string Word, string Define)? PlacedKind(long itemId)
     {
         if ((items.GetValueOrDefault(itemId) ?? installItems.GetValueOrDefault(itemId)) is not { } item || item["define"] is not { } define || !Py.IsStr(define))
             return null;
         if (Py.IsStr(item["bait_item"]))  // a bait site, as Feeders tells one: the barrel has a picture of its own, the other feeders share one
-            return ((string)define!).Contains("BAIT_BARREL") ? ("bait", "Bait barrel") : ("feeder", "Feeder");
+            return ((string)define!).Contains("BAIT_BARREL") ? ("bait", "Bait barrel", (string)define!) : ("feeder", "Feeder", (string)define!);
         foreach (var (kind, word, rx) in PlacedKinds)
             if (rx.IsMatch((string)define!))
-                return (kind, word);
+                return (kind, word, (string)define!);
         return null;
     }
 
-    /// <summary>`GET /account/placed`: the player's own placed tents, callers, blinds, stands, tripods, towers, climbing ropes, bait sites (barrels and feeders) and decoys that have a position and a reserve, `{items: [{id, reserve, kind, name, x, y}]}`: `id` the
+    /// <summary>`GET /account/placed`: the player's own placed tents, callers, blinds, stands, tripods, towers, climbing ropes, bait sites (barrels and feeders), decoys, rifle rests, targets, shooting mats and marker flags that have a position and a reserve, `{items: [{id, reserve, kind, name, x, y, variant?, left?}]}`: `id` the
     /// item's guid, `reserve` the web's number, `kind` one of <see cref="PlacedKinds"/>, `bait` (a bait barrel) or `feeder` (another bait site), `name` the catalogue's (else the kind's word), `x` and `y` percent of the reserve's
-    /// map picture as in <see cref="LaunchCatalogue"/>. With `onlyReserve` (the web's number) the items of that reserve only.</summary>
+    /// map picture as in <see cref="LaunchCatalogue"/>, `variant` which one of its kind it is (<see cref="Variants"/>; a tower `building` or `removing`, with `left` the seconds until its stored end, 0 for one already taken down,
+    /// and no variant for one already built). With `onlyReserve` (the web's number) the items of that reserve only.</summary>
     public JsonObject PlacedItems(long account, long? onlyReserve = null)
     {
         List<object[]> rows;
@@ -3361,11 +3395,21 @@ public sealed partial class State
             if (!boxes.TryGetValue(reserve, out var box))
                 boxes[reserve] = box = MapBox(reserve, starts.GetValueOrDefault(reserve) ?? []);
             var name = ItemTexts.ShownName(items.GetValueOrDefault((long)r[1]) ?? installItems.GetValueOrDefault((long)r[1]));
-            placed.Add(new JsonObject
+            var row = new JsonObject
             {
                 ["id"] = (long)r[0], ["reserve"] = reserve, ["kind"] = shown.Kind, ["name"] = name is { Length: > 0 } ? name : shown.Word,
                 ["x"] = Percent(Py.D(at["x"]) / 1000, box.Left, box.Right), ["y"] = Percent(Py.D(at["z"]) / 1000, box.Top, box.Bottom),  // millimetres stored
-            });
+            };
+            if (Variants.FirstOrDefault(v => v.Kind == shown.Kind && v.Rx.IsMatch(shown.Define)).Variant is { } variant)
+                row["variant"] = variant;  // a field of its own: an older launcher reads the kind
+            else if (shown.Kind == "deployabletower" && metadata["is_constructing"] is { } state && Py.IsNum(state) && Py.L(state) is 1 or -1
+                     && metadata["deployable_timestamp"] is { } end && Py.IsNum(end))
+            {
+                var left = Math.Max(0, (long)(Py.D(end) - Clock()));
+                if (left > 0 || Py.L(state) == -1)  // a tower whose building time is over is a plain tower
+                    (row["variant"], row["left"]) = (Py.L(state) == 1 ? "building" : "removing", left);
+            }
+            placed.Add(row);
         }
         return new JsonObject { ["items"] = placed };
     }

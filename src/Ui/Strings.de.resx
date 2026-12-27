@@ -245,6 +245,13 @@
   <data name="Launch.Patching" xml:space="preserve"><value>Patch läuft</value></data>
   <data name="Launch.Lodges" xml:space="preserve"><value>Lodges:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Zelte:</value></data>
+  <data name="Launch.Group.TripodRest" xml:space="preserve"><value>Gewehrauflagen ({0})</value></data>
+  <data name="Launch.Group.Target" xml:space="preserve"><value>Zielscheiben ({0})</value></data>
+  <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Schießmatten ({0})</value></data>
+  <data name="Launch.Group.Flag" xml:space="preserve"><value>Markierungsfahnen ({0})</value></data>
+  <data name="Launch.Group.PowerLine" xml:space="preserve"><value>Stromleitungen ({0})</value></data>
+  <data name="Launch.Group.WindTurbine" xml:space="preserve"><value>Windräder ({0})</value></data>
+  <data name="Launch.Group.Archaeology" xml:space="preserve"><value>Ausgrabungsstätten ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Sie haben keine Zelte in diesem Revier. Zelte, die Sie in einem Revier aufstellen, dienen als mobile Startpunkte und Zugriffspunkte auf Ihr Inventar. Zelte erhalten Sie im {0}Shop{1}.</value></data>
   <data name="Launch.Animals" xml:space="preserve"><value>Tiere:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Vergrößern</value></data>
@@ -1552,6 +1559,7 @@
   <data name="Download.Restore.Text" xml:space="preserve"><value>Melden Sie sich auf dieser Website an und öffnen Sie {0}Ihr Backup wiederherstellen{1}. Sie haben ein Backup-ZIP? Laden Sie es dort hoch: Der Betreiber prüft es von Hand und stellt es dann wieder her. Kein Backup-ZIP? Nutzen Sie dort „Altes Profil übernehmen“ mit Ihrem alten Jägernamen.</value></data>
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Spielerhandbuch: jeder Schritt und Lösungen für häufige Probleme</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Launcher herunterladen</value></data>
+  <data name="Download.Newest" xml:space="preserve"><value>Der Launcher kann sich nicht selbst aktualisieren? Schließen Sie ihn und {0}installieren Sie die neueste Version darüber{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Schritt {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Es muss nichts eingerichtet werden: Der Launcher verbindet das Spiel von selbst mit dem Community-Server. Er bietet an, den Spielen-Knopf in Steam zu übernehmen, höchstens einmal am Tag, bis Sie zustimmen oder „Nicht mehr fragen“ ankreuzen: Wählen Sie „Steam schließen und einstellen“ (Steam startet von selbst neu). Die Dateien des Spiels werden nie verändert.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Drücken Sie im Launcher auf „Mit Steam anmelden“ und melden Sie sich im sich öffnenden Browser mit dem Steam-Konto an, mit dem Sie spielen. Wählen Sie ein Revier und einen Startpunkt und drücken Sie auf Spiel starten. Beim ersten Mal fragt die Windows-Firewall nach dem Spiel: Wählen Sie Zulassen. Lassen Sie den Launcher offen, während Sie spielen.</value></data>
@@ -2511,8 +2519,8 @@ Aus: der Launcher startet es direkt.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>Jetzt jagen</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Kampagne</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>bester Platz: {0}</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Jagdstart: {0} bis {1} Spielzeit</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Jagdstart: {0} Spielzeit</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: Start zwischen {1} und {2}</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: Start um {1}</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Event-Einstellungen</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Schalten Sie es aus, um ab der nächsten Jagd die normalen Tiere zu jagen. Im Mehrspielermodus zählt die Einstellung des Gastgebers.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>Das Event ist für Sie ausgeschaltet.</value></data>

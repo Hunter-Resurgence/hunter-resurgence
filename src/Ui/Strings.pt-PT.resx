@@ -245,6 +245,13 @@
   <data name="Launch.Patching" xml:space="preserve"><value>A atualizar</value></data>
   <data name="Launch.Lodges" xml:space="preserve"><value>Cabanas:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Tendas:</value></data>
+  <data name="Launch.Group.TripodRest" xml:space="preserve"><value>Apoios de espingarda ({0})</value></data>
+  <data name="Launch.Group.Target" xml:space="preserve"><value>Alvos ({0})</value></data>
+  <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Tapetes de tiro ({0})</value></data>
+  <data name="Launch.Group.Flag" xml:space="preserve"><value>Bandeiras de marcação ({0})</value></data>
+  <data name="Launch.Group.PowerLine" xml:space="preserve"><value>Linhas elétricas ({0})</value></data>
+  <data name="Launch.Group.WindTurbine" xml:space="preserve"><value>Turbinas eólicas ({0})</value></data>
+  <data name="Launch.Group.Archaeology" xml:space="preserve"><value>Sítios arqueológicos ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Não tem nenhuma tenda nesta reserva. As tendas que coloca numa reserva funcionam como pontos de partida portáteis e pontos de acesso ao inventário. Obtenha as suas tendas na {0}loja{1}.</value></data>
   <data name="Launch.Animals" xml:space="preserve"><value>Animais:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Aumentar zoom</value></data>
@@ -1552,6 +1559,7 @@
   <data name="Download.Restore.Text" xml:space="preserve"><value>Inicie sessão neste site e abra {0}Restaurar a cópia de segurança{1}. Tem um zip de cópia de segurança? Envie-o aí: o operador verifica-o à mão e depois restaura-o. Sem zip de cópia de segurança? Use aí «Reclame o seu perfil antigo» com o seu antigo nome de caçador.</value></data>
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Guia do jogador: cada passo e soluções para problemas comuns</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Transferir o launcher</value></data>
+  <data name="Download.Newest" xml:space="preserve"><value>O launcher não consegue atualizar-se sozinho? Feche-o e {0}instale a versão mais recente por cima{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Passo {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Não há nada para configurar: o launcher liga o jogo ao servidor da comunidade sozinho. Oferece-se para assumir o botão Jogar do Steam, no máximo uma vez por dia, até aceitar ou marcar «Não perguntar novamente»: escolha «Fechar o Steam e definir» (o Steam volta a abrir sozinho). Os ficheiros do jogo nunca são alterados.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Carregue em «Iniciar sessão com o Steam» no launcher e inicie sessão no navegador que abrir, com a conta Steam com que joga. Escolha uma reserva e um ponto de partida e carregue em Iniciar jogo. Da primeira vez, a Firewall do Windows pergunta sobre o jogo: escolha Permitir. Mantenha o launcher aberto enquanto joga.</value></data>
@@ -2511,8 +2519,8 @@ Desligado: o launcher inicia-o diretamente.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>Caçar agora</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Campanha</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>melhor posição: {0}.º</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Comece a caçada entre as {0} e as {1} (hora do jogo)</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Comece a caçada às {0} (hora do jogo)</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: comece entre as {1} e as {2}</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: comece às {1}</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Definições do evento</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Desative para caçar os animais normais a partir da próxima caçada. Em multijogador, conta a definição do anfitrião.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>O evento está desativado para si.</value></data>

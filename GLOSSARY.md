@@ -211,6 +211,9 @@ One of the game's hunting areas, with its own map, species and lodges.
 **Hunt**:
 One outing on a reserve, from its start to its end; the game calls it an expedition.
 
+**Range session**:
+A visit to a lodge's shooting range with every store weapon, scope and ammunition lent, to try them out. It is not a hunt: nothing of it is kept.
+
 **Lodge**:
 A house on a reserve's map where a hunt can start and the player reaches their lodge inventory. The docs and the code also say lodge for a trophy lodge.
 

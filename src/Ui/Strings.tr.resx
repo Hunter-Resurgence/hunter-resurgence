@@ -245,6 +245,13 @@
   <data name="Launch.Patching" xml:space="preserve"><value>Yamalanıyor</value></data>
   <data name="Launch.Lodges" xml:space="preserve"><value>Kulübeler:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Çadırlar:</value></data>
+  <data name="Launch.Group.TripodRest" xml:space="preserve"><value>Tüfek destekleri ({0})</value></data>
+  <data name="Launch.Group.Target" xml:space="preserve"><value>Hedefler ({0})</value></data>
+  <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Atış matları ({0})</value></data>
+  <data name="Launch.Group.Flag" xml:space="preserve"><value>İşaret bayrakları ({0})</value></data>
+  <data name="Launch.Group.PowerLine" xml:space="preserve"><value>Elektrik hatları ({0})</value></data>
+  <data name="Launch.Group.WindTurbine" xml:space="preserve"><value>Rüzgar türbinleri ({0})</value></data>
+  <data name="Launch.Group.Archaeology" xml:space="preserve"><value>Arkeolojik alanlar ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Bu rezervde hiç çadırınız yok. Bir rezerve kurduğunuz çadırlar taşınabilir doğuş noktası ve envanter erişim noktası görevi görür. Çadırlarınızı {0}mağazadan{1} edinin.</value></data>
   <data name="Launch.Animals" xml:space="preserve"><value>Hayvanlar:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Yakınlaştır</value></data>
@@ -1552,6 +1559,7 @@
   <data name="Download.Restore.Text" xml:space="preserve"><value>Bu sitede giriş yapın ve {0}Yedeği geri yükle{1} sayfasını açın. Yedek zip dosyanız var mı? Onu oraya yükleyin: operatör elle kontrol eder, sonra geri yükler. Yedek zip dosyanız yok mu? Orada eski avcı adınızla “Eski profilinizi geri alın” seçeneğini kullanın.</value></data>
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Oyuncu rehberi: her adım ve sık görülen sorunların çözümleri</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Başlatıcıyı indir</value></data>
+  <data name="Download.Newest" xml:space="preserve"><value>Başlatıcı kendini güncelleyemiyor mu? Kapatın ve {0}en yeni sürümü üzerine kurun{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Adım {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Ayarlanacak bir şey yok: başlatıcı oyunu topluluk sunucusuna kendisi bağlar. Steam'in Oyna düğmesini devralmayı önerir, en fazla günde bir kez, siz kabul edene ya da “Bir daha sorma” kutusunu işaretleyene kadar: “Steam'i kapat ve ayarla” seçeneğini seçin (Steam kendiliğinden yeniden başlar). Oyunun dosyaları asla değiştirilmez.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Başlatıcıda “Steam ile oturum aç” düğmesine basın ve açılan tarayıcıda oynadığınız Steam hesabıyla giriş yapın. Bir av alanı ve başlangıç noktası seçin, sonra Oyunu Başlat'a basın. İlk seferde Windows Güvenlik Duvarı oyunu sorar: İzin ver'i seçin. Oynarken başlatıcıyı açık tutun.</value></data>
@@ -2511,8 +2519,8 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>Hemen avlan</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Sefer</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>en iyi sıra: {0}.</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Avınıza oyun saatiyle {0} - {1} arasında başlayın</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Avınıza oyun saatiyle {0} vaktinde başlayın</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: {1} - {2} arasında başlayın</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: {1} vaktinde başlayın</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Etkinlik ayarları</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Bir sonraki avınızdan itibaren normal hayvanları avlamak için kapatın. Çok oyunculu oyunda ev sahibinin ayarı geçerlidir.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>Etkinlik sizin için kapalı.</value></data>

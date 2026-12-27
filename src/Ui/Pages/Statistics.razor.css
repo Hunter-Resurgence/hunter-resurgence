@@ -46,7 +46,7 @@ button:hover { background: var(--surface-6); }
     .scroller { display: flex; flex-direction: column; flex: 1 1 auto; }
     .list.long .scroller { display: block; flex: 1 1 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; padding-inline-end: 4px; }
     .scroller .rows { flex: 1; display: flex; flex-direction: column; }
-    .list:not(.long) .rows li { flex: 1 1 auto; display: flex; }
+    .list:not(.long) .rows li { flex: 1 1 auto; display: flex; max-height: 96px; }  /* fills the height beside it, but not beside a long list of changes */
     .morebtn { display: none; }
 }
 

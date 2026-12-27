@@ -52,6 +52,10 @@ jobs:
       - name: Big files
         if: ${{ !cancelled() }}
         run: xargs -r -d '\n' node tools/checks/big-files.mjs < "$RUNNER_TEMP/files"
+      # reads every .md file, not the changed ones: a deleted or renamed file breaks links in pages the pull request leaves alone
+      - name: Docs links
+        if: ${{ !cancelled() }}
+        run: node tools/checks/docs-links.mjs
       - name: Translations
         if: ${{ !cancelled() }}
         run: xargs -r -d '\n' node tools/checks/translations.mjs < "$RUNNER_TEMP/files"

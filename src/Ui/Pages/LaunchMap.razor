@@ -85,9 +85,18 @@ else
         }
         <h3>@reserves.FirstOrDefault(r => r.Id == reserve)?.Name</h3>
         <div class="strip">
-            @foreach (var m in markers.Where(m => strips.Contains(m.Kind)).OrderBy(m => m.Kind))
+            @{ var now = Clock.GetUtcNow(); }
+            @foreach (var m in markers.Where(m => strips.Contains(m.Kind) && Group(m) is null).Select(m => m.At(now)).OfType<MapMarker>().OrderBy(m => m.Kind))
             {
-                <button type="button" class="hover-tint" data-tip="@m.Name" aria-label="@m.Name" @onmouseenter="() => hover = m.Id" @onmouseleave="() => hover = null" @onclick="() => mapView?.CentreOn(m.Id)"><Icon Name="@MapPlaceholder.IconFor(m.Kind)" /></button>
+                var slot = MapPlaceholder.SlotOf(Images, Nav, m, hover == m.Id);
+                <button type="button" class="hover-tint @(slot is null ? "" : "pic")" data-tip="@m.Name" aria-label="@m.Name" @onmouseenter="() => hover = m.Id" @onmouseleave="() => hover = null" @onclick="() => mapView?.CentreOn(m.Id)">@Picture(slot, m.Kind)</button>
+            }
+            @foreach (var group in markers.Where(m => Group(m) is not null).GroupBy(m => Group(m)!).OrderBy(g => g.First().Kind))
+            {
+                var name = L[$"Launch.Group.{group.Key}", group.Count()].Value;
+                @* the group shows its kind's picture, not that of one of its variants; archaeology sites are a variant themselves *@
+                var slot = MapPlaceholder.SlotOf(Images, Nav, group.First() with { Variant = group.Key == "Archaeology" ? "archaeology" : null }, group.Any(m => m.Id == hover));
+                <button type="button" class="hover-tint @(slot is null ? "" : "pic")" data-tip="@name" aria-label="@name" @onmouseleave="() => hover = null" @onclick="() => Next(group)">@Picture(slot, group.First().Kind)</button>
             }
         </div>
         <p class="legend"><Icon Name="house" /> @L["Launch.Lodges"]</p>
@@ -103,7 +112,8 @@ else
             </ul>
         }
     </div>
-    <MapPlaceholder @ref="mapView" Markers="markers" Reserve="reserve" Height="750" Selected="marker" Hover="hover" OnPick="m => marker = m.Id" World="world" OnWorldPick="ChooseStart">
+    @* Changed draws the page again, so a tower that is gone leaves the strip too *@
+    <MapPlaceholder @ref="mapView" Markers="markers" Reserve="reserve" Height="750" Selected="marker" Hover="hover" OnPick="m => marker = m.Id" World="world" OnWorldPick="ChooseStart" Clock="Clock" Changed="() => { }">
         @if (markers.FirstOrDefault(m => m.Id == marker) is { } at)
         {
             <span class="start-label" style="left:@MapPlaceholder.Pc(at.X)%;top:@MapPlaceholder.Pc(at.Y)%">@L["Launch.StartingAt", at.Name]</span>
@@ -136,6 +146,28 @@ else
     // "patching" ends when the launcher reports its ready state, which PatchWatcher keeps current
     bool ready => Status.State is PatchState.Ready or PatchState.Done;
     static readonly MarkerKind[] strips = [MarkerKind.Tower, MarkerKind.Campsite, MarkerKind.Interest, MarkerKind.Bait, MarkerKind.Feeder, MarkerKind.TreeStand, MarkerKind.GroundBlind, MarkerKind.WaterfowlBlind, MarkerKind.Caller, MarkerKind.Tripod, MarkerKind.DeployableTower, MarkerKind.Climbing, MarkerKind.Decoy];
+    static readonly MarkerKind[] groups = [MarkerKind.TripodRest, MarkerKind.Target, MarkerKind.ShootingMat, MarkerKind.Flag, MarkerKind.PowerLine, MarkerKind.WindTurbine];  // one entry a kind: there are dozens of them
+
+    /// <summary>The group whose one strip entry stands for the marker, or null for a marker with an entry of its own. Archaeology sites are points of interest with their own picture, grouped apart.</summary>
+    static string? Group(MapMarker m) => m is { Kind: MarkerKind.Interest, Variant: "archaeology" } ? "Archaeology" : groups.Contains(m.Kind) ? m.Kind.ToString() : null;
+
+    /// <summary>What a strip entry shows: the picture of its marker on the map, the kind's icon without one.</summary>
+    RenderFragment Picture(string? slot, MarkerKind kind) => slot is null
+        ? @<Icon Name="@MapPlaceholder.IconFor(kind)" />
+        : @<AssetSlot Name="@slot" Width="20" Height="20" Alt="" />;
+
+    readonly Dictionary<MarkerKind, int> steps = [];  // each group's next marker, on the reserve shown
+
+    /// <summary>A click on a group's entry: the next of its markers, from the first on, comes to the middle of the map, with its name.</summary>
+    void Next(IEnumerable<MapMarker> group)
+    {
+        var kind = group.First().Kind;
+        var step = steps.GetValueOrDefault(kind);
+        steps[kind] = step + 1;
+        var m = group.ElementAt(step % group.Count());
+        hover = m.Id;
+        mapView?.CentreOn(m.Id);
+    }
 
     /// <summary>Lodges or tents of the reserve as a list; hovering shows the marker's label on the map.</summary>
     RenderFragment Starts(MarkerKind kind) => @<ul>
@@ -163,6 +195,8 @@ else
     int SentHour => EventHours is { } list ? (list.Contains(eventHour) ? eventHour : list[0]) : hour;
 
     [Parameter] public int Kind { get; set; }
+    /// <summary>The clock a tower's time runs out by, on the map and in its list of items.</summary>
+    [Parameter] public TimeProvider Clock { get; set; } = TimeProvider.System;
 
     /// <summary>The reserve a link opens the page on (the event window's Hunt now); null, or one the server does not list: the last start's.</summary>
     [SupplyParameterFromQuery(Name = "map")] public string? Map { get; set; }  // text: a link typed wrong must not fail the page
@@ -228,6 +262,7 @@ else
         var last = await GameSettings.LastStartAsync();
         (reserve, hour) = (reserves.Any(r => r.Id == Number(Map)) ? Number(Map) : last is not null && reserves.Any(r => r.Id == last.Reserve) ? last.Reserve : 2, last is not null && hours.Contains($"{last.Hour:00}:00") ? last.Hour : 9);
         hover = null;
+        steps.Clear();
         markers = MapPlaceholder.Spreads(reserve, await Service.MarkersAsync(reserve));
         // the start ids are the server's: begin at the first lodge of the reserve, not at a number of the mock
         if (markers.FirstOrDefault(m => m.Kind == MarkerKind.Lodge) is { } lodge) marker = lodge.Id;
@@ -246,6 +281,7 @@ else
     async Task Choose(int id)
     {
         (reserve, hover) = (id, null);
+        steps.Clear();
         markers = MapPlaceholder.Spreads(id, await Service.MarkersAsync(id));
         if (markers.FirstOrDefault(m => m.Kind == MarkerKind.Lodge) is { } lodge) marker = lodge.Id;
     }

@@ -50,6 +50,7 @@ The other `*_host` keys are optional; one left out is a placeholder no client as
 - **`avatar_uploads`**: where players' uploaded avatars are fetched from. The default comes from the game's avatar list and is often the dead website host. The host you set must also be in `picture_link_hosts`, else nothing is fetched.
 - **`content_sign_in`** ([content packages](#content-packages)): switch it on only when nearly all players have a launcher that sends the session with content requests. Releases before that send none and get no content.
 - **`review_webhook`**: where alerts go, a refused settings file included.
+- **`range_session`** ([range session](#range-session)): leave it off until the launcher you give your players offers it.
 - **`sentry_dsn`** ([error tracking](#error-tracking)): sentry.io or any service that takes Sentry's events, such as GlitchTip.
 - **Picture storage** (`photo_store`) and **backup storage** (`backup_store`): optional private R2 buckets, one each. Each block takes `endpoint`, `bucket`, `access_key_id` and `secret_access_key`. A bucket made in Cloudflare's EU jurisdiction needs that jurisdiction's endpoint, `https://<account>.eu.r2.cloudflarestorage.com`. The secrets belong in `settings.json` and nowhere else. Switching: [pictures](deploy.md#picture-storage-r2), [backups](deploy.md#backups-in-r2).
 
@@ -349,6 +350,7 @@ Missions come from the operator's `catalogue.json` (without it there are none); 
 - Harvests, spots and clues count only in the reserves the mission lists (any reserve when it lists none), unless the title names its own.
 - One event finishes the first open objective it meets in each active mission (see [`finish_all`](#missions-finish-all)).
 - `Then ...` and `After ...` wait for the objectives before them.
+- In a [daily mission](#daily-missions) template only, a clue objective whose title adds `or spot one` is met by a clue or by a spot (#2601).
 - In multiplayer a harvest objective counts for the player who picked the animal up, not the shooter, and nothing made in a multiplayer game counts for a single-player mission.
 - Some titles count several harvests or clues of one hunt, at times within a number of minutes. The time is when the server received the event, with 10 seconds of grace.
 
@@ -396,7 +398,7 @@ An entry replaces the title's conditions. Without a `reserve` it still counts on
 
 A spot can check only the stand, reserve, place, species, coat, a named animal, `spawn` and different animals. A clue rule needs exactly one `clues`; a pickup rule exactly one `presents`. A bad entry stops the start and `coverage` with `mission_rules.json "<key>": <reason>`.
 
-<a id="missions-finish-all"></a>**One event, every objective: `finish_all`** (#2054). For a mission whose objectives overlap, add `"<mission id>": {"finish_all": true}` to `mission_rules.json`: one event then finishes every open objective it meets (an ordered one still waits for a later event). The start's re-check never does this, so for past kills run `admin missions-backfill` on a copy first (after `admin migrate` on that copy), then `--apply` with the server stopped, after `backup` ([deploy.md](deploy.md)); one `--account` can be applied [beside the running server](deploy.md#one-account-beside-the-running-server). Keep the entry while the mission has progress: the rollback, the audit and `admin mp-harvests` judge by the current setting.
+<a id="missions-finish-all"></a>**One event, every objective: `finish_all`** (#2054). For a mission whose objectives overlap, add `"<mission id>": {"finish_all": true}` to `mission_rules.json`: one event then finishes every open objective it meets (an ordered one still waits for a later event). The start's re-check never does this, so for past kills and sightings run `admin missions-backfill` on a copy first (after `admin migrate` on that copy), then `--apply` with the server stopped, after `backup` ([deploy.md](deploy.md)); one `--account` can be applied [beside the running server](deploy.md#one-account-beside-the-running-server). Keep the entry while the mission has progress: the rollback, the audit and `admin mp-harvests` judge by the current setting.
 
 <a id="mission-areas"></a>**Mission areas** (#2122). For some places the game never sends the enter event. `mission_areas.json` in `data_dir` gives their shapes:
 
@@ -411,7 +413,7 @@ The player's position decides only when the hunt has no enter event of the place
 
 **Installing or changing this file finishes and pays open objectives at the next start.** List them first on a copy of the database with the file in place: `admin migrate`, then `admin missions-recheck`. Removing the file takes nothing away.
 
-**Confirmed later.** When [the start passes](#the-start-passes) run, the server checks the open harvest, clue, arrive and start objectives of active missions against what was stored since each was activated, and finishes and pays those met (`admin missions-recheck` is its dry run). So a player loses nothing by waiting for a version that understands a title. The exception: a newly understood spot objective counts only from the version that reads it.
+**Confirmed later.** When [the start passes](#the-start-passes) run, the server checks the open harvest, clue, arrive and start objectives of active missions against what was stored since each was activated, and finishes and pays those met (`admin missions-recheck` is its dry run). So a player loses nothing by waiting for a version that understands a title. The exception: the start reads no stored sightings, so a spot objective that a new version or rule understands counts from then on. For a [`finish_all`](#missions-finish-all) mission, `admin missions-backfill` counts the earlier sightings too: an animal really spotted since the mission was activated, not one that only came near.
 
 <a id="the-start-passes"></a>**The start passes** (#1308). The hunterscore recount and the mission check above read every account and can take minutes, so `serve` runs them after it listens, and only when something they read has changed. It keeps a stamp of the last complete run in `passes.stamp` of the data folder: the schema, the operator's mission files, the facts and catalogue, how every objective is read, `spawn_named_animals`, `offline_mode` and the server's build. One small pass runs before listening at every start: it adds missing skill rows of the add-on species.
 
@@ -702,6 +704,19 @@ The launcher's map shows the reserves, their start places and the player's own p
 ### A hunt at a tent
 
 A player's own placed tent is a start like a lodge, and the host's tent is one for a player who joins. The hunt begins a few metres in front of it, because the game pushes a hunter standing on a tent out of its inventory area. No `Start at` objective is met at a tent.
+
+## Range session
+
+With `range_session` on (off by default), a player can start the game beside a lodge's shooting range with every weapon, scope and ammunition the store sells lent, to try them out. Leave it off until the launcher you give your players offers it. The range and the start beside it are the [facts file](#the-facts-file)'s `range`. Offline servers have none.
+
+At the range there are no animals, no event and nobody to join, and **nothing of the visit is kept**: not the lent items, not a shot, a mission, a purchase or a photo. What the server still records is about the computer, not the player: the sign-in tokens, the addresses, the game's language, crash and problem reports.
+
+- The range lasts as long as that run of the game. A hunt, a multiplayer game or a tutorial cannot be started from it; the player closes the game and starts from the launcher.
+- A range session is not started while the player's hunt or hosted game is still running.
+
+**Switching it off** takes effect at once for new starts; running range sessions go on until their game closes. `admin range` lists the sessions whose sign-in still works (a closed game's stays listed for up to 7 days), `admin range --end` ends them all and signs those games out.
+
+**Before rolling back** to a server from before this feature, which does not know a range session and would keep what it sends: switch `range_session` off, then run `admin range --end`.
 
 ## Multiplayer
 
@@ -1037,6 +1052,8 @@ Missions, referral rewards, achievements and wallet are unchanged. `admin brough
 ## Picture commands and the running server
 
 Commands that write or delete pictures or accounts run inside a running server, which needs a listener marked `"admin": true`; without one they change nothing. With the server stopped they run on their own. The data folder must be a local file system. If the server stops during a restore, check the account afterwards.
+
+A data folder has one server at a time. A second `serve` on it, such as `dotnet server.dll` without a command in a running server's container, ends with one line that says so and lists the commands, and changes nothing. The server holds `one-server.lock` in the folder for this (and `server.lock` for the commands above). Both holds end with the server's process, however it ends: nothing to delete before the next start.
 
 ## Admin API
 

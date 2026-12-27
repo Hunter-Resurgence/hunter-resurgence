@@ -598,7 +598,17 @@ public sealed class Facts
             ? [.. m.Select(Py.D)] : null;
 
     /// <summary>`locations` of the application catalogue: the start places with their position.</summary>
-    public JsonArray ApplicationLocations() => new(Arr("locations").Select(l => (JsonNode?)new JsonObject
+    public JsonArray ApplicationLocations() => Places(l => !IsMapOnly(l));
+
+    /// <summary>The `locations` only the launcher's maps draw (power lines, wind turbines), in the shape of <see cref="ApplicationLocations"/>: the game's catalogue has no such type, so that list leaves them out.</summary>
+    public JsonArray MapOnlyLocations() => Places(IsMapOnly);
+
+    /// <summary>The map symbol of each location that has one in place of its type's (`locations[].symbol`), by id.</summary>
+    public Dictionary<long, string> LocationSymbols() => Arr("locations").Where(l => l!["symbol"] is not null).ToDictionary(l => Py.L(l!["id"]), l => (string)l!["symbol"]!);
+
+    static bool IsMapOnly(JsonNode? l) => (string?)l!["type"] is "POWERLINE" or "WIND_TURBINE";
+
+    JsonArray Places(Func<JsonNode?, bool> of) => new(Arr("locations").Where(of).Select(l => (JsonNode?)new JsonObject
     {
         ["id"] = l!["id"]!.DeepClone(), ["type"] = l["type"]?.DeepClone(), ["reserve"] = l["reserve"]?.DeepClone(),
         ["pos"] = new JsonObject { ["x"] = l["x"]!.DeepClone(), ["y"] = l["y"]!.DeepClone(), ["z"] = l["z"]!.DeepClone() },
@@ -867,6 +877,9 @@ public sealed class Facts
         var start = Obj("start");
         return ([.. (start["items"] as JsonArray ?? []).Select(Py.L)], (JsonObject)(start["wallet"] as JsonObject ?? []).DeepClone());
     }
+
+    /// <summary><c>range</c>: where a range session starts (RangeSession.cs): the catalogue's location of the lodge it is beside and the position in metres; null without one.</summary>
+    public JsonObject? Range => root["range"] as JsonObject;
 
     /// <summary><c>start.version</c> (1 when absent): raised when items are added to the kit, so accounts with an older kit get the new ones once.</summary>
     // What the versions hold: 1 the original's free start; 2 added the original's free Steam extra equipment and further items; 3 the sawed-off shotgun and silver slugs

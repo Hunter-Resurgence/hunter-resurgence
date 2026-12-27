@@ -1,4 +1,5 @@
 // The one database of a server: schema and migrations (run once, at startup), accounts and tokens.
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -1186,8 +1187,9 @@ public sealed class Store
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'max_gap'")! == 0)
             con.Script("ALTER TABLE expeditions ADD COLUMN max_gap REAL");
         // additive columns (#1764), guarded by the column and not by the version (every start); an older server ignores them, so `Version` stays: `launch` is the launch a token was made for (NULL: a token from before the column,
-        // the uploader's and the local server's), `idle_s` marks a refresh token and is the seconds it may go unused (NULL: every other token)
-        foreach (var column in (string[])["launch TEXT", "idle_s INTEGER"])
+        // the uploader's and the local server's), `idle_s` marks a refresh token and is the seconds it may go unused (NULL: every other token), `range_session` (#2574) is 1 on the session token of a range session
+        // (RangeSession.cs; NULL: every other token)
+        foreach (var column in (string[])["launch TEXT", "idle_s INTEGER", "range_session INTEGER"])
             if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('tokens') WHERE name = ?", column.Split(' ')[0])! == 0)
                 con.Script($"ALTER TABLE tokens ADD COLUMN {column}");
         con.Script("CREATE INDEX IF NOT EXISTS tokens_launch ON tokens (account_id, launch)");  // #1764, every start: the launch's deadline is read at every refresh
@@ -2189,6 +2191,72 @@ public sealed class Store
         if (con.Scalar("SELECT account_id FROM tokens WHERE hash = ? AND launch IS NULL", Hash(token)) is long account)  // its end is the launch's at the latest, as AddTokenUnder's
             con.Exec("UPDATE tokens SET launch = ?2, expires_ts = CASE WHEN ?3 IS NULL THEN expires_ts ELSE MIN(COALESCE(expires_ts, ?3), ?3) END WHERE hash = ?1", Hash(token), launch, LaunchDeadline(con, account, launch));
         con.Commit();
+    }
+
+    // ---- range sessions (RangeSession.cs, #2574): the mark is on the launch's session token, so it outlives a restart and goes with the token; the launch is at the range as long as it lives
+
+    // the marked launches, so a server with no range session reads nothing per request
+    ConcurrentDictionary<string, byte>? rangeLaunches;
+
+    ConcurrentDictionary<string, byte> RangeLaunches => LazyInitializer.EnsureInitialized(ref rangeLaunches, () =>
+    {
+        using var con = Open();
+        return new(con.Rows("SELECT launch FROM tokens WHERE range_session IS NOT NULL AND launch IS NOT NULL").Select(r => KeyValuePair.Create((string)r[0], (byte)0)));
+    });
+
+    /// <summary>Make the launch of <paramref name="session"/> a range session.</summary>
+    public void SetRangeSession(string session)
+    {
+        using var con = Open();
+        con.Exec("UPDATE tokens SET range_session = 1 WHERE hash = ?", Hash(session));
+        if (con.Scalar("SELECT launch FROM tokens WHERE hash = ?", Hash(session)) is string launch)
+            RangeLaunches[launch] = 0;
+    }
+
+    /// <summary>Whether nothing a request with these tokens sends may be kept: the launch of the first token that resolves (the one the handlers take) is a range session.</summary>
+    public bool InRange(IEnumerable<string> tokens)
+    {
+        if (RangeLaunches.IsEmpty || !tokens.Any()) return false;
+        using var con = Open();
+        foreach (var token in tokens)
+            if (con.Rows("SELECT t.launch FROM tokens t JOIN accounts a ON a.id = t.account_id WHERE t.hash = ? AND (t.expires_ts IS NULL OR t.expires_ts > ?) AND a.banned = 0", Hash(token), Now()) is [var row])
+                return row[0] is string launch && RangeLaunches.ContainsKey(launch);
+        return false;
+    }
+
+    /// <summary>Whether the launch of <paramref name="token"/> is a range session, read on <paramref name="con"/>.</summary>
+    public bool IsRangeLaunch(Db con, string token) =>
+        !RangeLaunches.IsEmpty && con.Scalar("SELECT launch FROM tokens WHERE hash = ?", Hash(token)) is string launch && RangeLaunches.ContainsKey(launch);
+
+    /// <summary>Forget the range launches that have no token left to use (the server's timer): with none left, no request reads for them again.</summary>
+    public void ForgetRangeLaunches()
+    {
+        if (RangeLaunches.IsEmpty) return;
+        var known = RangeLaunches.Keys.ToArray();  // taken before the read: a session started meanwhile is not forgotten
+        using var con = Open();
+        var live = con.Rows("SELECT DISTINCT s.launch FROM tokens s JOIN tokens t ON t.account_id = s.account_id AND t.launch = s.launch WHERE s.range_session IS NOT NULL AND (t.expires_ts IS NULL OR t.expires_ts > ?)", Now())
+            .Select(r => (string)r[0]).ToHashSet();
+        foreach (var launch in known)
+            if (!live.Contains(launch))
+                RangeLaunches.TryRemove(launch, out _);
+    }
+
+    /// <summary>The range sessions whose tokens still work, oldest first: the account, its handle and when the game was started.</summary>
+    public List<(long Account, string Handle, double Since)> RangeSessions()
+    {
+        using var con = Open();
+        return con.Rows("SELECT s.account_id, a.handle, MIN(t.created_ts) FROM tokens s JOIN accounts a ON a.id = s.account_id JOIN tokens t ON t.account_id = s.account_id AND t.launch = s.launch"
+                        + " WHERE s.range_session IS NOT NULL AND (t.expires_ts IS NULL OR t.expires_ts > ?) GROUP BY s.account_id, s.launch ORDER BY 3", Now())
+            .Select(r => ((long)r[0], (string)r[1], Convert.ToDouble(r[2]))).ToList();
+    }
+
+    /// <summary>End every range session: every token of its launch is deleted, so its game is signed out. The number of sessions ended.</summary>
+    public int EndRangeSessions()
+    {
+        var ended = RangeSessions().Count;
+        using var con = Open();
+        con.Exec("DELETE FROM tokens WHERE (account_id, launch) IN (SELECT account_id, launch FROM tokens WHERE range_session IS NOT NULL)");
+        return ended;
     }
 
     /// <summary>The launch of a token (null: it has none).</summary>
