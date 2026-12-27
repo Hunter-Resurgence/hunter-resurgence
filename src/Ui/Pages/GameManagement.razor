@@ -32,13 +32,13 @@
                             var (units, name) = (stacks * f.BaitUnits, f.BaitName);
                             <article class="feeder">
                                 <AssetSlot Name="@Mode.ItemSlot(f.ItemId)" Width="75" Height="110" Class="pic" />
-                                @if (maps.GetValueOrDefault(f.Reserve) is { } spots)
+                                @{ var at = Array.IndexOf(feeders.Feeders, f); }
+                                @if (maps.GetValueOrDefault(f.Reserve) is { } spots && spots.Any(m => m.Id == at))
                                 {
-                                    var at = Array.IndexOf(feeders.Feeders, f);
                                     @* the small map takes no input: the button over it opens the big one *@
                                     <div class="spot">
                                         <MapPlaceholder Markers="spots" Reserve="f.Reserve" Selected="at" Dots="true" Zoom="false" Height="120" />
-                                        <button type="button" aria-haspopup="dialog" aria-label="@f.Name, @f.ReserveName" @onclick="() => ShowMap(f, spots, at)"></button>
+                                        <button type="button" aria-haspopup="dialog" aria-label="@f.Name, @f.ReserveName, x: @f.X.ToString("0.###", Inv), y: @f.Y.ToString("0.###", Inv)" @onclick="() => ShowMap(f, spots, at)"></button>
                                     </div>
                                 }
                                 <div class="where"><b>@f.ReserveName</b><span>x: @f.X.ToString("0.###", Inv)</span><span>y: @f.Y.ToString("0.###", Inv)</span></div>
@@ -180,9 +180,9 @@
         catch (JSException) { }  // storage blocked: the default stays
     }
 
-    // each reserve's feeders as the markers of its map, a marker's id the feeder's place in the list; a reserve without a box on the world has no map
+    // each reserve's feeders as the markers of its map, a marker's id the feeder's place in the list; a place outside its reserve's picture (a feeder without a position is sent as 0, 0) is left out, as on the launch map
     Dictionary<int, IReadOnlyList<MapMarker>> Maps() => feeders.Feeders.Select((f, i) => (f.Reserve, f.Name, Id: i, At: WorldMap.OnReserve(f.Reserve, f.X, f.Y)))
-        .Where(t => t.At is not null)
+        .Where(t => t.At is { X: >= 0 and <= 100, Y: >= 0 and <= 100 })
         .GroupBy(t => t.Reserve)
         .ToDictionary(g => g.Key, g => (IReadOnlyList<MapMarker>)[.. g.Select(t => new MapMarker(t.Id, MarkerKind.Feeder, t.Name, t.At!.Value.X, t.At!.Value.Y))]);
 

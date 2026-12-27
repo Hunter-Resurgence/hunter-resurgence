@@ -2,7 +2,7 @@
 @inject IJSRuntime JS
 @inject AssetImages Images
 @inject NavigationManager Nav
-<div @ref="map" class="@Classes" tabindex="@(Zoom ? 0 : null)" role="@(Zoom ? "group" : null)" aria-label="@(Zoom ? L["Map.Label"].Value : null)" data-s="@Fmt.Num(scale, "0.####")" data-x="@Pc(panX)" data-y="@Pc(panY)" data-r="@(Wide ? Fmt.Num(WideRatio, "0.####") : "1")" data-w="@(Fit is null ? null : Fmt.Num(Rest, "0.####"))" data-c="@(Fit is null ? null : $"{Pc(Home.X)},{Pc(Home.Y)}")" data-m="@Fmt.Num(Max, "0.####")" style="@BoxStyle">
+<div @ref="map" class="@Classes" tabindex="@(Zoom ? 0 : null)" role="@(Zoom ? "group" : null)" aria-label="@(Zoom ? L["Map.Label"].Value : null)" data-s="@Fmt.Num(scale, "0.####")" data-x="@Pc(panX)" data-y="@Pc(panY)" data-r="@(Wide ? Fmt.Num(WideRatio, "0.####") : "1")" data-w="@(Fit is null && MaxZoom <= MaxScale ? null : Fmt.Num(Rest, "0.####"))" data-c="@(Fit is null ? null : $"{Pc(Home.X)},{Pc(Home.Y)}")" data-m="@Fmt.Num(Max, "0.####")" style="@BoxStyle">
     @* the plane is the world picture when the map has a world view, else the reserve's own: it zooms and pans with the markers and the layer over the map (the start label). The frame is the reserve's picture, in its box on the world picture; the markers are percents of it *@
     <div class="plane" style="@(PlaneView + PlaneStyle)">
         <div class="frame @(Fit is null ? "" : "boxed")" style="@FrameStyle">
@@ -103,6 +103,8 @@
     [Parameter] public IReadOnlyList<GamePlayer> Players { get; set; } = [];
     /// <summary>Hunter whose name label is shown.</summary>
     [Parameter] public string? HoverPlayer { get; set; }
+    /// <summary>The most zoomed in, in times the reserve's scale; above the default the picture is enlarged past its own size and each step is x1.5.</summary>
+    [Parameter] public double MaxZoom { get; set; } = MaxScale;
     /// <summary>The zoom buttons; the join map of the old interface has none.</summary>
     [Parameter] public bool Zoom { get; set; } = true;
     /// <summary>Each marker is a plain dot, the <see cref="Selected"/> one bigger: a map too small for the markers' pictures, nothing on it to click.</summary>
@@ -128,9 +130,9 @@
     bool CanWorld => World is { Count: > 0 } && Images.Url(WorldKey) is not null;
     /// <summary>The reserve's picture on the world picture, in percent (<see cref="WorldMap.Box"/>), while the map has a world view; null: the plane is the reserve's own picture.</summary>
     (double X, double Y, double Width, double Height)? Fit => CanWorld && Reserve is { } r ? WorldMap.Box(r) : null;
-    /// <summary>The scale at which the reserve's picture fills the map, the reserve's "scale 1" (1 without a world view); <see cref="MaxScale"/> times it is the most zoomed in.</summary>
+    /// <summary>The scale at which the reserve's picture fills the map, the reserve's "scale 1" (1 without a world view); <see cref="MaxZoom"/> times it is the most zoomed in.</summary>
     double Rest => Fit is { } b ? 100 / b.Width : 1;
-    double Max => Rest * MaxScale;
+    double Max => Rest * MaxZoom;
     /// <summary>The pan that puts the middle of the reserve's picture in the middle of the map.</summary>
     (double X, double Y) Home => Fit is { } b ? (50 - (b.X + b.Width / 2), 50 - (b.Y + b.Height / 2)) : (0, 0);
     /// <summary>Half a marker's height on the screen in px, what a label keeps from the marker's place: a marker grows with the zoom beyond the reserve's scale (--k in the css).</summary>
@@ -205,10 +207,10 @@
     // the button that was clicked is off at the end of the range: the map takes the focus, so the keys go on working
     bool refocus;
 
-    /// <summary>The scale after a "+" or "−": a step of .5 on a reserve's own picture; ×1.5 with a world view, where the reserve's own scale is a stop on the way.</summary>
+    /// <summary>The scale after a "+" or "−": a step of .5 on a reserve's own picture; ×1.5 past <see cref="MaxScale"/> and with a world view (data-w tells shell.js which), where the reserve's own scale is a stop on the way.</summary>
     double Stepped(bool up)
     {
-        if (Fit is null) return scale + (up ? Step : -Step);
+        if (Fit is null && MaxZoom <= MaxScale) return scale + (up ? Step : -Step);
         var next = up ? scale * 1.5 : scale / 1.5;
         return (up ? scale < Rest && next > Rest : scale > Rest && next < Rest) ? Rest : next;
     }
