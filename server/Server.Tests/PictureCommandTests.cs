@@ -1,12 +1,14 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Resurgence.Server;
 
 namespace Resurgence.Server.Tests;
 
-/// <summary>`server.lock` and the picture commands beside a running server (#1863).</summary>
+/// <summary>`one-server.lock` (#2621), `server.lock` and the picture commands beside a running server (#1863).</summary>
 [Collection("ProcessState")]
 public sealed class PictureCommandTests : IDisposable
 {
@@ -15,7 +17,7 @@ public sealed class PictureCommandTests : IDisposable
     public void Dispose() => host.Dispose();
 
     [Fact]
-    public async Task TheLockIsSharedByServersAndTakenAloneOnlyWhenNoneHoldsIt()
+    public async Task OneServerHoldsTheFolderAndACommandWorksAloneOnlyWhenNoneDoes()
     {
         Directory.CreateDirectory(host.Data);
         using (var alone = ServerLock.TryAlone(host.Data))
@@ -23,12 +25,14 @@ public sealed class PictureCommandTests : IDisposable
             Assert.NotNull(alone);
             Assert.Null(ServerLock.TryAlone(host.Data));
         }
-        var first = await ServerLock.ServeAsync(host.Data, _ => { }, default);
-        var second = await ServerLock.ServeAsync(host.Data, _ => { }, default);  // a second server of the folder starts as before
+        using (var one = ServerLock.TryOneServer(host.Data))
+        {
+            Assert.NotNull(one);
+            Assert.Null(ServerLock.TryOneServer(host.Data));  // a second server of the folder is refused
+        }
+        var serving = await ServerLock.ServeAsync(host.Data, _ => { }, default);
         Assert.Null(ServerLock.TryAlone(host.Data));
-        first.Dispose();
-        Assert.Null(ServerLock.TryAlone(host.Data));
-        second.Dispose();
+        serving.Dispose();
         var command = ServerLock.TryAlone(host.Data)!;
         var said = new List<string>();
         var starting = ServerLock.ServeAsync(host.Data, said.Add, default);
@@ -39,33 +43,98 @@ public sealed class PictureCommandTests : IDisposable
     }
 
     [Fact]
-    public async Task AKilledServerNoLongerHoldsTheLock()
+    public async Task ASecondServerEndsWithoutChangingAFileOfTheFolder()
     {
-        host.Open();  // writes the settings and the database
-        var start = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var word in new[] { typeof(Settings).Assembly.Location, "--settings", host.SettingsFile, "serve" })
-            start.ArgumentList.Add(word);
-        using var server = Process.Start(start)!;
-        server.OutputDataReceived += (_, _) => { };
-        server.ErrorDataReceived += (_, _) => { };
-        server.BeginOutputReadLine();
-        server.BeginErrorReadLine();
-        try
+        host.Open();  // writes the settings and the database, not yet what a server's start writes
+        SqliteConnection.ClearAllPools();
+        using var one = ServerLock.TryOneServer(host.Data);
+        using var serving = await ServerLock.ServeAsync(host.Data, _ => { }, default);
+        var before = Files();
+        using var second = new ServerProcess(host);  // without a command
+        await RefusedAsync(second);
+        Assert.Equal(before, Files());
+
+        // the held one-server.lock cannot be opened to be read
+        Dictionary<string, string> Files() => Directory.EnumerateFiles(host.Data, "*", SearchOption.AllDirectories)
+            .ToDictionary(f => Path.GetRelativePath(host.Data, f), f => Path.GetFileName(f) == ServerLock.OneServerName ? "" : Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(f))));
+    }
+
+    [Fact]
+    public async Task AKilledServerNoLongerHoldsTheFolderAndTheNextStartsAtOnce()
+    {
+        host.Open();
+        using (var server = new ServerProcess(host, "serve"))
         {
-            var deadline = Stopwatch.StartNew();
-            while (!File.Exists(Path.Combine(host.Data, ServerLock.Name)) && !server.HasExited && deadline.Elapsed < TimeSpan.FromSeconds(60))
-                await Task.Delay(100);
-            await Task.Delay(100);
-            Assert.False(server.HasExited);
+            await server.ListeningAsync();
             Assert.Null(ServerLock.TryAlone(host.Data));
-        }
-        finally
+            using var second = new ServerProcess(host, "serve");
+            await RefusedAsync(second);
+        }  // killed
+        using (var free = ServerLock.TryAlone(host.Data))
+            Assert.NotNull(free);
+        using var next = new ServerProcess(host, "serve");
+        await next.ListeningAsync();
+    }
+
+    [Fact]
+    public async Task OfTwoServersStartedAtTheSameMomentOneServes()
+    {
+        host.Open();
+        using var one = new ServerProcess(host, "serve");
+        using var other = new ServerProcess(host);
+        var first = await Task.WhenAny(one.Exited, other.Exited).WaitAsync(TimeSpan.FromSeconds(60));
+        var (refused, winner) = first == one.Exited ? (one, other) : (other, one);
+        await RefusedAsync(refused);
+        await winner.ListeningAsync();
+    }
+
+    static async Task RefusedAsync(ServerProcess server)
+    {
+        await server.Exited.WaitAsync(TimeSpan.FromSeconds(60));
+        Assert.Equal(1, server.ExitCode);
+        var line = Assert.Single(server.Err.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        Assert.Contains("a server is already running on this folder; commands: serve | admin | ", line);
+        Assert.Equal("", server.Out);
+    }
+
+    /// <summary>A server in a process of its own, started with the host's settings; disposing it kills it.</summary>
+    sealed class ServerProcess : IDisposable
+    {
+        readonly Process process;
+        readonly ProgramHost.Lines output = new(), errors = new();
+        readonly int port;
+
+        public ServerProcess(ProgramHost host, params string[] command)
         {
-            server.Kill(entireProcessTree: true);
-            await server.WaitForExitAsync();
+            port = host.Port;
+            var start = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true };
+            foreach (var word in (string[])[typeof(Settings).Assembly.Location, "--settings", host.SettingsFile, .. command])
+                start.ArgumentList.Add(word);
+            process = Process.Start(start)!;
+            process.OutputDataReceived += (_, e) => { if (e.Data != null) output.WriteLine(e.Data); };
+            process.ErrorDataReceived += (_, e) => { if (e.Data != null) errors.WriteLine(e.Data); };
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+            Exited = process.WaitForExitAsync();  // done when both outputs are read to their end too
         }
-        using var free = ServerLock.TryAlone(host.Data);
-        Assert.NotNull(free);
+
+        public Task Exited { get; }
+        public int ExitCode => process.ExitCode;
+        public string Out => output.ToString();
+        public string Err => errors.ToString();
+
+        public async Task ListeningAsync()
+        {
+            for (var waited = Stopwatch.StartNew(); !Out.Contains($"listening on http://127.0.0.1:{port}", StringComparison.Ordinal); await Task.Delay(50))
+                if (process.HasExited || waited.Elapsed > TimeSpan.FromSeconds(60)) Assert.Fail($"the server does not listen: {Out}{Err}");
+        }
+
+        public void Dispose()
+        {
+            process.Kill(entireProcessTree: true);
+            process.WaitForExit();
+            process.Dispose();
+        }
     }
 
     [Fact]

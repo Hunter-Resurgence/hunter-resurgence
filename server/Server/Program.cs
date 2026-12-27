@@ -222,6 +222,7 @@ catch (Exception e) when (e is InvalidDataException or IOException)
 Scoring.Load(settings.Cfg);
 
 var cmd = words.Count > 0 ? words[0] : "serve";
+const string Commands = "serve | admin | import | review | claim | coverage | backup | check-hosts | check-facts | check-in | mission-texts";
 if (PictureCommand.Parse([.. words]) is { } pictureCommand)  // claim, import, most of review and the admin commands that write pictures or delete accounts
 {
     await RunPictures([.. words], pictureCommand);
@@ -251,7 +252,7 @@ switch (cmd)
     case "check-in":  // the host's audit script reports its jobs with it (docs/deploy.md#monitoring)
         if (CheckIn.Command([.. words.Skip(1)], settings.Cfg, Console.Out, Console.Error) is var checkInCode and not 0) CliHooks.Exit(checkInCode);
         break;
-    default: Die($"unknown command {cmd}: serve | admin | import | review | claim | coverage | backup | check-hosts | check-facts | check-in | mission-texts"); break;
+    default: Die($"unknown command {cmd}: {Commands}"); break;
 }
 return 0;
 
@@ -1608,6 +1609,12 @@ void Review(string[] a)
 
 Claims OpenClaims(State state) => new(state, new Archive((string)settings.Cfg["archive_db"]!), settings.DataDir) { Pictures = PictureLinks.FromCfg(settings.Cfg) };
 
+FileStream HoldOneServer()
+{
+    try { return ServerLock.TryOneServer(settings.DataDir) ?? throw new InvalidOperationException($"{settings.DataDir}: a server is already running on this folder; commands: {Commands}"); }
+    catch (InvalidOperationException e) { Die(e.Message); throw; }
+}
+
 async Task<FileStream> HoldServerLock()
 {
     try { return await ServerLock.ServeAsync(settings.DataDir, Console.WriteLine, CliHooks.Stop); }
@@ -1643,6 +1650,7 @@ async Task Serve()
         foreach (var file in new[] { l.Cert, l.Key })
             if (file is not null && !File.Exists(file)) Die($"{file}: not found (listener {l.Address}:{l.Port})");
     Directory.CreateDirectory(settings.DataDir);
+    using var oneServer = HoldOneServer();  // a second server of the folder ends here, before it opens the database or changes a file (#2621)
     var start = new StartLog(Console.Out);
     start.Step("process and settings");
     using var serverLock = await HoldServerLock();  // before the folder is touched: a command that writes pictures on its own must see this server, also while it starts or hangs (#1863)
