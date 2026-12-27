@@ -290,7 +290,7 @@ public sealed partial class State
             var rest = title[ordered.Length..];
             var lead = AtAny.Match(rest);
             rest = rest[lead.Length..];
-            var orSpot = daily ? OrSpotOne.Match(rest) : Match.Empty;  // a daily template's words only: a catalogue title with them stays not understood
+            var orSpot = daily ? OrSpotOne.Match(rest) : Match.Empty;  // a daily template's words only: in a catalogue title they are stop words, and it asks for a clue alone
             if (orSpot.Success)
                 rest = rest.Remove(orSpot.Index, orSpot.Length);
             var body = lead.Groups["r"].Success ? rest.TrimEnd().TrimEnd('.') + " in " + lead.Groups["r"].Value : rest;  // the reserve is read like one at the end of the title
