@@ -912,6 +912,7 @@ public sealed class EventPanelTests : UiContext
     [InlineData("6,18", "Hemmeldal: start at 06:00, 18:00")]
     [InlineData("18", "Hemmeldal: start at 18:00")]
     [InlineData("18", "Hemmeldal, Whiterime Ridge: start at 18:00", "5,9")]
+    [InlineData("18", "All maps: start at 18:00", "")]
     [InlineData("18", "Hemmeldal : commencez à 18:00", "5", "fr")]
     [InlineData(null, null)]
     public async Task HuntNowIsUnderTheHoursTheEventStartsAt(string? hours, string? line, string reserves = "5", string language = "en")
@@ -919,10 +920,22 @@ public sealed class EventPanelTests : UiContext
         using var _ = new Culture("en-US").Set();
         System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo(language);  // flows back with the test's own context
 
-        var cut = Window(new Fake(await Data("events:christmas"), seasonal: new(true, "christmas_2026", [.. reserves.Split(',').Select(int.Parse)], hours?.Split(',').Select(int.Parse).ToArray())));
+        var cut = Window(new Fake(await Data("events:christmas"), seasonal: new(true, "christmas_2026", [.. reserves.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse)], hours?.Split(',').Select(int.Parse).ToArray())));
 
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".settings")));  // the setting is read
         Assert.Equal(line, cut.FindAll(".hunt p").Select(Read).SingleOrDefault());
+    }
+
+    [Fact]
+    public async Task WithoutACatalogueThereIsNoStartHoursLine()
+    {
+        Services.AddSingleton<IServersService>(new NoCatalogue());
+
+        var cut = Window(new Fake(await Data("events:christmas"), seasonal: new(true, "christmas_2026", [5], [18])));
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".settings")));
+        Assert.Empty(cut.FindAll(".hunt p"));
+        Assert.Single(cut.FindAll(".hunt a"));
     }
 
     [Theory]

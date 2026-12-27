@@ -85,7 +85,7 @@
             <div class="foot">
                 <div class="hunt">
                     @* the line names the maps the hours are for, so it waits for the catalogue *@
-                    @if (status?.Hours is { Count: > 0 } hours && Places(status.Reserves) is { Length: > 0 } maps) { <p>@StartHours(maps, hours)</p> }
+                    @if (status?.Hours is { Count: > 0 } hours && (status.Reserves.Count == 0 ? L["Events.AllMaps"].Value : Places(status.Reserves)) is { Length: > 0 } maps) { <p>@StartHours(maps, hours)</p> }
                     @* the menu's own "Hunt now" (MenuBar): in the launcher the hunt page on the event's main map, on the website the launcher's link *@
                     @if (Mode.Launcher) { <a class="act" href="@(status?.MainMap is { } main ? $"/launch-map/1?map={main}" : "/dashboard")" @onclick="Modal.Close">@L["Events.HuntNow"]</a> }
                     else { <a class="act" href="/download" data-launch="hunter-resurgence://open" @onclick="Modal.Close">@L["Events.HuntNow"]</a> }
