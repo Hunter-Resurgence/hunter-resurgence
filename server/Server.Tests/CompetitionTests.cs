@@ -125,7 +125,7 @@ public class CompetitionTests : StateTestBase
             PlayerRows.AddTrophy(con, "/v1/Trophy/list", "1", O("""{"id": 1, "name": "Test Cup: 1st place", "competition_id": 1000001, "competition_name": "Test Cup", "ts": 1}"""));
             PlayerRows.AddTrophy(con, "/v1/Trophy/list", "2", O("""{"id": 2, "name": "Test Medal", "ts": 2}"""));
             PlayerRows.AddTrophy(con, "/v1/Trophy/list", "3", O("""{"id": 3, "name": "Other Cup: 3rd place", "competition_id": 1000002, "competition_name": "Other Cup", "ts": 3}"""));
-            con.Exec("INSERT INTO competition_prizes (competition, place, account_id, kill, value, em, gm, ts) VALUES (1000001, 1, $a, 1, 1, 0, 0, 1)");
+            con.Exec("INSERT INTO competition_prizes (competition, place, account_id, kill, value, em, gm, ts) VALUES (1000001, 4294967297, $a, 1, 1, 0, 0, 1)");  // a shared first place's second hunter
         }
         string Trophies(string? lang) => string.Join("|", state.PublicTrophies(A, 1, lang)["rows"]!.AsArray().OrderBy(r => (string)r!["date"]!).Select(r => $"{r!["name"]}/{r["competition"]}"));
         // the medal (t.), place 1 (template) and a trophy whose competition has no row in competition_prizes (English name)
@@ -611,6 +611,133 @@ public class CompetitionTests : StateTestBase
         Assert.Equal("Harvest counted for competition Top Reindeer", (string?)Assert.Single(Notices(A))["text"]);
         Kill(A, 40, species: Moose);
         Assert.Empty(Notices(A));
+        Kill(C, 100);
+        Assert.Equal("Harvest counted for competition Top Reindeer: you are now in place 1", (string?)Assert.Single(Notices(C))["text"]);  // as good as bravo: the place is shared
+    }
+
+    /// <summary>The first page's rows as `place:handle`.</summary>
+    string Places(long id, int page = 1) => string.Join(" ", state.CompetitionDetails(id, A, page, "")!["rows"]!.AsArray().Select(r => $"{r!["rank"]}:{r["handle"]}"));
+
+    [Fact]
+    public void TestEqualResultsShareAPlaceAndATieUsesOnePlaceForEveryRead()
+    {
+        state = New(new("season", "SEASON", [], DateTimeOffset.FromUnixTimeSeconds(W0), DateTimeOffset.FromUnixTimeSeconds(W1)));
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""));
+        Kill(A, 100, at: W0 + 10);
+        Kill(B, 100, at: W0 + 20);
+        Kill(C, 90, at: W0 + 10);
+        Kill(D, 90, at: W0 + 20);
+        Kill(E, 80);
+        Assert.Equal("1:alpha 1:bravo 2:charlie 2:delta 3:echo", Places(1_000_001));
+        var details = state.CompetitionDetails(1_000_001, B, 1, "")!;
+        Eq("""{"rank": 1, "value": 100, "row": 2}""", details["own"]!);
+        Assert.Equal(80, details["podium"]!.GetValue<double>());
+        Eq("""{"rank": 2, "value": 90, "row": 4}""", state.CompetitionsList(D)["competitions"]![0]!["own"]!);
+        var panel = state.EventPanel(D, null, "https://web.test")!["competitions"]![0]!;
+        Assert.Equal("1,1,2", string.Join(",", panel["top"]!.AsArray().Select(r => (int)r!["rank"]!)));
+        Assert.Equal((2, 80), ((int)panel["own"]!["rank"]!, panel["podium"]!.GetValue<double>()));
+    }
+
+    [Fact]
+    public void TestLowestSumsAndValuesAlikeOnlyOnThePageAreRankedByTheStoredResult()
+    {
+        state = New();
+        Load(Def(1_000_001, """{"species": 49, "metric": "score", "order": "lowest"}""", "Smallest"), Def(1_000_002, """{"species": 18, "metric": "weight", "pick": {"sum": 2}}""", "Heaviest two"));
+        Kill(A, 10, species: 49, at: W0 + 1);
+        Kill(B, 10, species: 49, at: W0 + 2);
+        Kill(C, 10.000001, species: 49);  // shown as 10 too
+        Assert.Equal("1:alpha 1:bravo 2:charlie", Places(1_000_001));
+        // 100.1 + 200.2 and 100.2 + 200.1 differ in the last bit of a double
+        Kill(A, grams: 100100, at: W0 + 1);
+        Kill(A, grams: 200200, at: W0 + 1);
+        Kill(B, grams: 100200, at: W0 + 2);
+        Kill(B, grams: 200100, at: W0 + 2);
+        Kill(C, grams: 100000);
+        Kill(C, grams: 200000);
+        Assert.Equal("1:alpha 1:bravo 2:charlie", Places(1_000_002));
+    }
+
+    [Fact]
+    public void TestABannedOrVoidedHunterLeavesATieAndTheOthersKeepTheirPlace()
+    {
+        state = New();
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""));
+        foreach (var account in (long[])[A, B, C])
+            Kill(account, 100);
+        Kill(D, 90);
+        using (var con = state.Store.Open(B))
+        {
+            con.Exec("UPDATE accounts SET banned = 1 WHERE id = $a");
+            Aggregates.Rebuild(con, B);
+        }
+        Assert.True(state.CompetitionVoid(1_000_001, "charlie", null, "").Ok);
+        Assert.Equal("1:alpha 2:delta", Places(1_000_001));
+    }
+
+    [Fact]
+    public void TestATieOverTheBorderOfTwoPagesKeepsItsPlaceAndTheRowNamesThePage()
+    {
+        state = New();
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""));
+        for (var i = 1; i <= 22; i++)
+        {
+            state.CreateAccount(100 + i, $"hunter{i}");
+            Kill(100 + i, i <= 19 ? 200 - i : 100, at: W0 + 60 + i);  // 19 places of one, then three share the 20th
+        }
+        Assert.EndsWith("19:hunter19 20:hunter20", Places(1_000_001));
+        Assert.Equal("20:hunter21 20:hunter22", Places(1_000_001, 2));
+        var second = state.CompetitionDetails(1_000_001, 122, 2, "")!;
+        Eq("""{"rank": 20, "value": 100, "row": 22}""", second["own"]!);
+        Assert.Equal(197, second["podium"]!.GetValue<double>());
+    }
+
+    [Fact]
+    public void TestEveryHunterOfASharedPlaceIsPaidOnceInFullAndACompetitionWithARowIsPaid()
+    {
+        state = New();
+        const string Prizes = """[{"place": 1, "em": 400, "trophy": "test_comp_gold"}, {"place": 2, "em": 200, "gm": 50}, {"place": 3, "em": 100}]""";
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}""", "Top Reindeer", prizes: Prizes), Def(1_000_002, """{"species": 49, "metric": "score"}""", "Old Cup", prizes: Prizes));
+        const long F = 21, G = 22;
+        state.CreateAccount(F, "foxtrot");
+        state.CreateAccount(G, "golf");
+        long[] all = [A, B, C, D, E, F, G];
+        foreach (var (i, score) in new[] { 100, 100, 100, 90, 80, 80, 70 }.Index())
+            Kill(all[i], score, at: W0 + 60 + i);  // within a shared place the earlier first
+        Kill(A, 5, species: 49);
+        using (var con = state.Store.Open())  // paid before by hand: the place went to nobody
+            con.Exec("INSERT INTO competition_prizes (competition, place, account_id, kill, value, em, gm, ts) VALUES (1000002, 3, 0, 0, 0, 0, 0, 1)");
+        double Em(long account) => Py.D(state.Wallet(account)["em"]);
+        var before = all.Select(Em).ToArray();
+        state.Clock = () => W1;
+        string[] Winners(List<string> lines) => [.. lines.Where(l => l.StartsWith("1000001")).Select(l => l["1000001 Top Reindeer: ".Length..])];
+
+        Assert.Equal(
+            ["place 1: 12 alpha, 100 (score): would give 400 em$, the trophy test_comp_gold", "place 1 (shared): 8 bravo, 100 (score): would give 400 em$, the trophy test_comp_gold",
+             "place 1 (shared): 9 charlie, 100 (score): would give 400 em$, the trophy test_comp_gold", "place 2: 10 delta, 90 (score): would give 200 em$, 50 gm$",
+             "place 3: 11 echo, 80 (score): would give 100 em$", "place 3 (shared): 21 foxtrot, 80 (score): would give 100 em$"],
+            Winners(state.CompetitionPrizes(false)));
+        state.CompetitionPrizes(true);
+
+        Assert.Equal([400, 400, 400, 200, 100, 100, 0], all.Select((a, i) => Em(a) - before[i]));
+        using (var con = state.Store.Open())
+            Assert.Equal([$"1:{A}", $"2:{D}", $"3:{E}", $"4294967297:{B}", $"4294967299:{F}", $"8589934593:{C}"],
+                         con.Rows("SELECT place, account_id FROM competition_prizes WHERE competition = 1000001 ORDER BY place").Select(r => $"{r[0]}:{r[1]}"));
+        foreach (var account in all)
+        {
+            using var con = state.Store.Open(account);
+            Assert.Equal(account == G ? 0L : 1L, con.Scalar("SELECT COUNT(*) FROM messages WHERE account_id = $a AND sender = ?", State.SYSTEM_SENDER));
+            Assert.Equal(account is A or B or C ? 1L : 0L, con.Scalar("SELECT COUNT(*) FROM trophies WHERE account_id = $a AND json_extract(node, '$.name') = 'Top Reindeer: 1st place'"));
+        }
+
+        Kill(G, 500);  // the board changes after the payment
+        var after = all.Select(Em).ToArray();
+        var again = state.CompetitionPrizes(true);
+        Assert.Equal(
+            ["place 1: paid already (account 12)", "place 1 (shared): paid already (account 8)", "place 1 (shared): paid already (account 9)", "place 2: paid already (account 10)",
+             "place 3: paid already (account 11)", "place 3 (shared): paid already (account 21)"],
+            Winners(again));
+        Assert.Contains("1000002 Old Cup: place 3: paid already (nobody)", again);
+        Assert.Equal(after, all.Select(Em));
     }
 
     [Fact]
@@ -658,6 +785,12 @@ public class CompetitionTests : StateTestBase
         state.Store.ReadOnly(false);
         Assert.Equal(emA, Em(A));
 
+        var refused = state.CompetitionPrizes(true);  // all or nothing: a row would mark the whole competition paid
+        Assert.Contains("1000001 Top Reindeer: place 3: 9 charlie, 80 (score): NOT given, the account has no wallet", refused);
+        Assert.DoesNotContain(refused, l => l.Contains(": gave "));
+        Assert.Equal((emA, emB), (Em(A), Em(B)));
+        Assert.True(state.CompetitionVoid(1_000_001, "charlie", null, "no wallet").Ok);
+
         var applied = state.CompetitionPrizes(true);
         Assert.Contains("1000001 Top Reindeer: place 1: 12 alpha, 100 (score): gave 400 em$, the trophy test_comp_gold", applied);
         Assert.Contains("1000001 Top Reindeer: place 2: 8 bravo, 90 (score): gave 200 em$, 50 gm$", applied);
@@ -669,9 +802,8 @@ public class CompetitionTests : StateTestBase
             Assert.Contains(con.Rows("SELECT body FROM pending WHERE account_id = $a").Select(r => JsonNode.Parse((string)r[0])!), u => Py.Eq(u["update"], 15) && Py.Eq(u["type"], "em"));
             Assert.Equal(1L, con.Scalar("SELECT COUNT(*) FROM wallet_log WHERE account_id = $a AND summary = 'Top Reindeer prize'"));
         }
-        Assert.Contains("1000001 Top Reindeer: place 3: 9 charlie, 80 (score): NOT given, the account has no wallet", applied);
-        Assert.Equal(["1000001 Top Reindeer: place 1: paid already (account 12)", "1000001 Top Reindeer: place 2: paid already (account 8)", "1000001 Top Reindeer: place 3: 9 charlie, 80 (score): NOT given, the account has no wallet", "applied"],
-                     state.CompetitionPrizes(true));
+        Assert.Contains("1000001 Top Reindeer: place 3: nobody", applied);
+        Assert.Equal(["1000001 Top Reindeer: place 1: paid already (account 12)", "1000001 Top Reindeer: place 2: paid already (account 8)", "applied"], state.CompetitionPrizes(true));
         Assert.Equal((emA + 400, emB + 200), (Em(A), Em(B)));
     }
 
@@ -772,7 +904,7 @@ public class CompetitionTests : StateTestBase
             {"id": 1000001, "name": "Closest", "from": {{{W0}}}, "until": {{{W1}}}, "state": "running",
              "rule": {"species": 18, "species_name": "Test Reindeer", "client_species": 62, "coats": [{"id": 90, "name": "Clarice"}], "gender": "male", "reserves": [],
                       "weapons": {"include": [{"category": "bow"}], "exclude": [{"category": "crossbow"}, {"id": 64, "name": "Test Crossbow"}]}, "metric": "distance", "order": "lowest", "pick": {"best": 1}},
-             "prizes": [{"place": 1, "em": 400, "gm": 0, "trophy": "trophy-test-comp-gold"}], "own": {"rank": 2, "value": 30}}
+             "prizes": [{"place": 1, "em": 400, "gm": 0, "trophy": "trophy-test-comp-gold"}], "own": {"rank": 2, "value": 30, "row": 2}}
             """, closest);
         Assert.Equal("upcoming", (string?)list[0]!["state"]);
 
@@ -782,7 +914,7 @@ public class CompetitionTests : StateTestBase
         Assert.Equal(404, (await Get("/account/competitions/1000009", cookie)).Status);
 
         var block = state.EventPanel(B, null, "https://web.test")!["competitions"]!.AsArray();
-        Eq("""[[1000001, "running", {"rank": 2, "value": 30}, ["alpha", "bravo"]], [1000002, "upcoming", null, []]]""",
+        Eq("""[[1000001, "running", {"rank": 2, "value": 30, "row": 2}, ["alpha", "bravo"]], [1000002, "upcoming", null, []]]""",
            new JsonArray([.. block.Select(c => (JsonNode?)T(c!["id"], c["state"], c["own"], new JsonArray([.. c["top"]!.AsArray().Select(t => t!["handle"]!.DeepClone())])))]));
     }
 }
