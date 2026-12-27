@@ -520,10 +520,11 @@ start() {
 	until healthy; do [ "$(date +%s)" -lt "$end" ] || return 1; sleep 5; done
 	ready
 }
-# What a container printed can name players: to the caller only, through its own descriptor, never into rollout.log, which nothing ages out (the journal keeps those lines, 30 days at most).
-# A caller that is gone, or that stopped reading, costs these lines and nothing else.
-to_caller() { timeout -k 5 30 "$@" >&8 2>&1; }
-journal_hint() { echo "  these lines can name players, so rollout.log does not keep them: journalctl --since '$began'$1"; } # $1: the containers' CONTAINER_NAME= matches
+# What a container printed can name players. With ROLLOUT_ID the caller is the workflow, whose run log is public: none of it is printed, only the command that shows it on the VPS (the
+# journal keeps those lines, 30 days at most). By hand it goes to the caller only, through its own descriptor, never into rollout.log, which nothing ages out; a caller that is gone, or that
+# stopped reading, costs these lines and nothing else. In a subshell: dash points the script's own stderr where the command's goes until it ends, and writes "Killed" there.
+to_caller() { (exec timeout -k 5 30 "$@" >&8 2>&1); }
+journal_hint() { echo "  container lines can name players, so the public run log doesn't show them and rollout.log doesn't keep them: journalctl --since '$began'$1"; } # $1: the containers' CONTAINER_NAME= matches
 logs() { # what failed and the logs of the failed containers, before an up -d recreates them
 	what=$(failing | tr '\n' ' ')
 	what=${what% }
@@ -533,7 +534,7 @@ logs() { # what failed and the logs of the failed containers, before an up -d re
 	names=
 	for service in ${failed:-web server caddy}; do names="$names CONTAINER_NAME=web-$service-1"; done
 	# shellcheck disable=SC2086 # a list of service names
-	to_caller docker compose logs --no-color --tail 30 ${failed:-web server caddy}
+	[ -n "${ROLLOUT_ID:-}" ] || to_caller docker compose logs --no-color --tail 30 ${failed:-web server caddy}
 	journal_hint "$names"
 }
 manual() {
@@ -725,8 +726,10 @@ if printf '%s\n' "$probe" | grep -q 'the database is from a newer server'; then
 	echo "::error::no rollback: $newer migrated the database and $older refuses it; starting $sha again"
 else
 	echo "::error::no rollback: $older could not be checked on the database (exit $status), so $newer may have migrated it; starting $sha again. The check printed:"
-	printf '%s\n' "$probe" | to_caller tail -20
+	[ -n "${ROLLOUT_ID:-}" ] || printf '%s\n' "$probe" | to_caller tail -20
 	journal_hint ' CONTAINER_NAME=rollout-probe'
+	# compose's own words cannot be told from the container's, which can name players
+	echo "  no lines there? Then the check's container never started; compose's reason is printed only when the script runs by hand"
 fi
 if start; then
 	echo "::error::the release $sha is in place and healthy after a second start; the first start's logs above say why it failed"

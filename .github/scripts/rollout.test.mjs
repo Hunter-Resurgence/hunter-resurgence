@@ -28,7 +28,8 @@ case "$*" in
   "compose pull") [ -z "\${CUT:-}" ] || { read -r pid _ < rollout.pid; kill -TERM "$pid"; exec /bin/sleep 20; }
     [ -z "\${PULLWAIT:-}" ] || { : > pulling; while [ ! -f pulled ]; do /bin/sleep 0.05; done; }
     [ -z "\${PULLFAIL:-}" ] || exit 1;;
-  "compose logs "*) echo 'server-1 | 203.0.113.7 joined';;
+  "compose logs "*) [ -z "\${LOGSTUCK:-}" ] || { trap '' TERM; exec /bin/sleep 20; }
+    echo 'server-1 | 203.0.113.7 joined';;
   "image inspect "*) [ -z "\${GONE:-}" ] || exit 1;;
   "compose up -d --no-deps server") [ -z "\${FIRSTFAIL:-}" ] || exit 1
     # as compose: a progress line between the stop and the start, and dead when it cannot be written
@@ -384,15 +385,27 @@ test('a run refused by the lock, or a refused rollback, leaves the log of the ro
   assert.equal(read(dir, 'rollout.log'), 'the one before\n');
 });
 
-test('what a container or the database check printed reaches the caller, rollout.log only names the command that shows it', () => {
+test('what a container or the database check printed: by hand to the caller only, with ROLLOUT_ID nowhere; rollout.log names the command that shows it', () => {
+  for (const job of [{}, { ROLLOUT_ID: '12-1' }]) {
+    const dir = host();
+    const r = rollout(dir, ['e'], { PS: restarting, PROBE: 'player 203.0.113.7', ...job });
+    assert.match(r.out, /not healthy: server/); // what failed stays visible
+    // with ROLLOUT_ID the caller is the workflow, whose run log is public
+    for (const line of [/203\.0\.113\.7 joined/, /player 203\.0\.113\.7/]) (job.ROLLOUT_ID ? assert.doesNotMatch : assert.match)(r.out, line);
+    const log = read(dir, 'rollout.log');
+    assert.doesNotMatch(log, /203\.0\.113\.7/);
+    assert.match(log, /journalctl --since '\d+' CONTAINER_NAME=web-server-1/);
+    assert.match(log, /journalctl --since '\d+' CONTAINER_NAME=rollout-probe/);
+  }
+});
+
+// dash writes "Killed" to the script's own stderr when a command it redirects itself dies of KILL: with that on a caller that is gone, the write would end the roll-out before the way back
+test('a container-log command that has to be killed, with the caller gone, does not end the roll-out', async () => {
   const dir = host();
-  const r = rollout(dir, ['e'], { PS: restarting, PROBE: 'player 203.0.113.7' });
-  assert.match(r.out, /203\.0\.113\.7 joined/);
-  assert.match(r.out, /player 203\.0\.113\.7/);
-  const log = read(dir, 'rollout.log');
-  assert.doesNotMatch(log, /203\.0\.113\.7/);
-  assert.match(log, /journalctl --since '\d+' CONTAINER_NAME=web-server-1/);
-  assert.match(log, /journalctl --since '\d+' CONTAINER_NAME=rollout-probe/);
+  // the script's own limit of 30 + 5 s, shortened for this one call
+  writeFileSync(join(dir, 'bin', 'timeout'), '#!/bin/sh\ncase "$*" in *"compose logs"*) shift 3; exec /usr/bin/timeout -k 1 1 "$@";; esac\nexec /usr/bin/timeout "$@"\n', { mode: 0o755 });
+  assert.equal(await rolloutUnheard(dir, ['e'], { PS: restarting, LOGSTUCK: '1' }), 1);
+  assert.match(read(dir, 'log'), /compose stop server/);
 });
 
 // ---- the rollback level and `rollout.sh rollback` ----
