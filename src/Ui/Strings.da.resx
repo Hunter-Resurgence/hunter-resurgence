@@ -2516,8 +2516,8 @@ Fra: launcheren starter det direkte.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>Gå på jagt nu</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Kampagne</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>bedste plads {0}</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Start jagten mellem {0} og {1} spilletid</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Start jagten {0} spilletid</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: start mellem {1} og {2}</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: start kl. {1}</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Indstillinger for begivenheden</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Slå den fra for at jage de almindelige dyr fra din næste jagt. I multiplayer gælder værtens indstilling.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>Begivenheden er slået fra for dig.</value></data>

@@ -2516,8 +2516,8 @@ Disattivo: il launcher lo avvia direttamente.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>Vai a caccia</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Campagna</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>miglior posto: {0}</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Inizia la caccia tra le {0} e le {1}, ora di gioco</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Inizia la caccia alle {0}, ora di gioco</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: inizia tra le {1} e le {2}</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: inizia alle {1}</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Impostazioni evento</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Disattivalo per cacciare gli animali normali dalla prossima caccia. In multiplayer conta l'impostazione dell'host.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>L'evento è disattivato per te.</value></data>

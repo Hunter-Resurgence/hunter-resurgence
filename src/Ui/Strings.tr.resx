@@ -2516,8 +2516,8 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>Hemen avlan</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Sefer</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>en iyi sıra: {0}.</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Avınıza oyun saatiyle {0} - {1} arasında başlayın</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Avınıza oyun saatiyle {0} vaktinde başlayın</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: {1} - {2} arasında başlayın</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: {1} vaktinde başlayın</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Etkinlik ayarları</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Bir sonraki avınızdan itibaren normal hayvanları avlamak için kapatın. Çok oyunculu oyunda ev sahibinin ayarı geçerlidir.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>Etkinlik sizin için kapalı.</value></data>

@@ -84,7 +84,8 @@
 
             <div class="foot">
                 <div class="hunt">
-                    @if (status?.Hours is { Count: > 0 } hours) { <p>@StartHours(hours)</p> }
+                    @* the line names the maps the hours are for, so it waits for the catalogue *@
+                    @if (status?.Hours is { Count: > 0 } hours && (status.Reserves.Count == 0 ? L["Events.AllMaps"].Value : Places(status.Reserves)) is { Length: > 0 } maps) { <p>@StartHours(maps, hours)</p> }
                     @* the menu's own "Hunt now" (MenuBar): in the launcher the hunt page on the event's main map, on the website the launcher's link *@
                     @if (Mode.Launcher) { <a class="act" href="@(status?.MainMap is { } main ? $"/launch-map/1?map={main}" : "/dashboard")" @onclick="Modal.Close">@L["Events.HuntNow"]</a> }
                     else { <a class="act" href="/download" data-launch="hunter-resurgence://open" @onclick="Modal.Close">@L["Events.HuntNow"]</a> }
@@ -224,14 +225,14 @@
     string Colour(string name) => L[$"Events.Colour.{name}"] is { ResourceNotFound: false } text ? text.Value : name;
 
     /// <summary>The names of the reserves <paramref name="on"/> (the game's numbers), "every reserve" for none listed; "" while the catalogue has not answered.</summary>
-    string Places(int[]? on) => on is not { Length: > 0 } ? L["Event.AllReserves"].Value : string.Join(", ", new SeasonalEvents(true, null, on).ReserveNames(reserves));
+    string Places(IReadOnlyList<int>? on) => on is not { Count: > 0 } ? L["Event.AllReserves"].Value : string.Join(", ", new SeasonalEvents(true, null, on).ReserveNames(reserves));
 
-    /// <summary>"Start your hunt at 18:00 to 00:00 game time": the hours of a hunt on the event's reserves. One run of hours (18 to 0 wraps midnight) reads as a span; a single hour or hours with gaps are listed.</summary>
-    string StartHours(IReadOnlyList<int> hours)
+    /// <summary>"Hemmeldal: start between 18:00 and 00:00": the hours of a hunt on the event's reserves, <paramref name="maps"/>. One run of hours (18 to 0 wraps midnight) reads as a span; a single hour or hours with gaps are listed.</summary>
+    string StartHours(string maps, IReadOnlyList<int> hours)
     {
         string Hour(int h) => Fmt.Time(new DateTime(1, 1, 1, h, 0, 0), TimeFormat);
         var run = hours.Count > 1 && hours.Zip(hours.Skip(1), (a, b) => (b - a + 24) % 24 == 1).All(x => x);
-        return run ? L["Events.StartHours", Hour(hours[0]), Hour(hours[^1])] : L["Events.StartAt", string.Join(", ", hours.Select(Hour))];
+        return run ? L["Events.StartHours", maps, Hour(hours[0]), Hour(hours[^1])] : L["Events.StartAt", maps, string.Join(", ", hours.Select(Hour))];
     }
 
     // ---- the menu

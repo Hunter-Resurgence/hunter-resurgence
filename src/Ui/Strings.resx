@@ -2517,8 +2517,8 @@ Off: the launcher starts it directly.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>Hunt now</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Campaign</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>best place {0}</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Start your hunt at {0} to {1} game time</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Start your hunt at {0} game time</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: start between {1} and {2}</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: start at {1}</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Event settings</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Turn it off to hunt the normal animals from your next hunt. In multiplayer, the host's setting counts.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>The event is off for you.</value></data>

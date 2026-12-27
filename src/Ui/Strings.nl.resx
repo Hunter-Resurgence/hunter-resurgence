@@ -2516,8 +2516,8 @@ Uit: de launcher start het rechtstreeks.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>Nu jagen</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Campagne</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>beste plaats: {0}</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Begin je jacht van {0} tot {1} speltijd</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Begin je jacht om {0} speltijd</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: begin tussen {1} en {2}</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: begin om {1}</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Evenementinstellingen</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Zet het uit om vanaf je volgende jacht op de gewone dieren te jagen. In multiplayer telt de instelling van de host.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>Het evenement staat bij jou uit.</value></data>
