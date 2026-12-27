@@ -1,7 +1,8 @@
 namespace Resurgence.Server;
 
 /// <summary>The store while the pictures move from the local folder to the bucket: a read asks the primary (the bucket), then the legacy store (the folder), so no picture answers 404 while the copy runs.
-/// A write goes to the primary only; a delete goes to both, so a picture removed from the bucket does not come back from the folder.</summary>
+/// A write goes to the primary only; a delete goes to both, so a picture removed from the bucket does not come back from the folder.
+/// Empty the bucket before switching to it again after a time on the disk alone: it is read first, so old objects would bring deleted pictures back.</summary>
 public sealed class FallbackPhotoStore(IPhotoStore primary, IPhotoStore legacy) : IPhotoStore
 {
     public PhotoInfo? Stat(long account, string name) => primary.Stat(account, name) ?? legacy.Stat(account, name);

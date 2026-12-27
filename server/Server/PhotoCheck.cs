@@ -31,6 +31,7 @@ public static class PhotoCheck
                 && Step("accounts", () => (store.Accounts().Contains(Account), ""))
                 && Step("write-once", () => store.Write(Account, name, bytes, overwrite: false) ? (false, "overwrote an existing object") : (true, "the second write was refused, as it must"))
                 && Step("delete", () => (store.Delete(Account, name), ""))
+                // every account deletion sends this request: while it fails, deletions fail or leave pictures behind, though every other step passes
                 && Step("delete-many", () =>
                 {
                     store.Write(Account, second, bytes);
