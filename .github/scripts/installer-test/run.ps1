@@ -1,7 +1,7 @@
 # The small installer (native/installer) tested as a player would use it, with a table of what was measured (docs/deploy.md, "The small installer"; workflow installer-test).
 # ONLY on a test PC that is thrown away afterwards: it changes trusted certificates, the hosts file, proxy, screen, Windows users and the network, and installs and removes the launcher.
-#   pwsh run.ps1 prepare            builds the program twice, makes certificates and test files, starts the fake GitHub
-#   pwsh run.ps1 <part>             network, files, people, window, real, offline: each writes its rows to C:\installer-test\out
+#   pwsh run.ps1 prepare            builds the program twice, makes certificates and test files
+#   pwsh run.ps1 <part>             network, files, people, window, real, offline: each starts the fake GitHub and writes its rows to C:\installer-test\out
 # Two builds of the same sources: "real" accepts the published Setup (its publisher's names are read from it), "test" the ones signed here. Both have the shipped address of the Setup; the hosts file decides who answers it.
 param([Parameter(Mandatory)][ValidateSet('prepare', 'network', 'files', 'people', 'window', 'real', 'offline')][string]$Part)
 $ErrorActionPreference = 'Stop'
@@ -79,8 +79,6 @@ if ($Part -eq 'prepare') {
     [IO.File]::WriteAllBytes("$Work\medium.exe", [byte[]]::new(60MB))
     '<html><body>Sign in to this Wi-Fi</body></html>' | Set-Content "$Work\page.exe"
 
-    Start-Process node -ArgumentList "`"$PSScriptRoot\server.mjs`"", "$Work\web" -RedirectStandardOutput "$Work\server.log" -RedirectStandardError "$Work\server-errors.log" -WindowStyle Hidden
-    for ($i = 0; -not (Select-String ready "$Work\server.log" -Quiet -ErrorAction Ignore); $i++) { if ($i -gt 50) { Get-Content "$Work\server-errors.log"; throw 'the fake GitHub did not start' }; Start-Sleep -Milliseconds 200 }
     Write-Host "prepared: latest $($releases[0]), previous $($releases[1])"
     exit 0
 }
@@ -88,8 +86,12 @@ if ($Part -eq 'prepare') {
 $State = Get-Content "$Work\state.json" -Raw | ConvertFrom-Json
 $Private = @($State.private)
 . "$PSScriptRoot\common.ps1"
+# the fake GitHub, for this part only
+$Server = Start-Process node -ArgumentList "`"$PSScriptRoot\server.mjs`"", "$Work\web" -RedirectStandardOutput "$Work\server.log" -RedirectStandardError "$Out\server-errors-$Part.log" -WindowStyle Hidden -PassThru
+for ($i = 0; -not (Select-String ready "$Work\server.log" -Quiet -ErrorAction Ignore); $i++) { if ($i -gt 100) { Get-Content "$Out\server-errors-$Part.log"; throw 'the fake GitHub did not start' }; Start-Sleep -Milliseconds 200 }
 try { . "$PSScriptRoot\$Part.ps1" } finally {
     Use-Real
+    Stop-Process $Server -ErrorAction Ignore
     ConvertTo-Json @($Rows) | Set-Content "$Out\rows-$Part.json"
 }
 $failed = @($Rows | Where-Object result -EQ FAILED)
