@@ -1552,6 +1552,7 @@
   <data name="Download.Restore.Text" xml:space="preserve"><value>Log ind på denne hjemmeside, og åbn {0}Gendan din backup{1}. Har du en backup-zip? Upload den der: operatøren tjekker den i hånden og gendanner den så. Ingen backup-zip? Brug »Gør krav på din gamle profil« der med dit gamle jægernavn.</value></data>
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Spillerguide: hvert trin og løsninger på almindelige problemer</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Download launcheren</value></data>
+  <data name="Download.Newest" xml:space="preserve"><value>Kan launcheren ikke opdatere sig selv? Luk den, og {0}installer den nyeste version oven på den{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Trin {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Der skal ikke indstilles noget: launcheren forbinder selv spillet til fællesskabsserveren. Den tilbyder at overtage Spil-knappen i Steam, højst én gang om dagen, til du accepterer eller sætter kryds ved »Spørg ikke igen«: vælg »Luk Steam og indstil« (Steam starter selv igen). Spillets filer ændres aldrig.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Tryk på »Log ind med Steam« i launcheren, og log ind i den browser, der åbner, med den Steam-konto du spiller med. Vælg et reservat og et startpunkt, og tryk på Start spillet. Første gang spørger Windows Firewall om spillet: vælg Tillad. Hold launcheren åben, mens du spiller.</value></data>

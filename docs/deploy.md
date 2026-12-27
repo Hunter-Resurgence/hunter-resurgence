@@ -1475,7 +1475,7 @@ No output, or only `own-texts: warning:` lines, accepts it; any other line is a 
 
 ## The pinned Setup
 
-The download page's button links the Setup of one **pinned** release, so that players share one file and SmartScreen can learn it. The repository variable `SETUP_RELEASE` holds its tag (unset or empty: the latest release); every deploy writes it, a value that is no tag stops the deploy. Launchers update themselves anyway, so a player never runs a second Setup.
+The download page's button links the Setup of one **pinned** release, so that players share one file and SmartScreen can learn it. The repository variable `SETUP_RELEASE` holds its tag (unset or empty: the latest release); every deploy writes it, a value that is no tag stops the deploy. Launchers update themselves anyway, so a player normally never runs a second Setup. For a launcher that can't, the page has, only while a release is pinned, a second, smaller line under the button that links the latest release's Setup, to install over it.
 
 To go back to the latest release, delete the variable and deploy. **Set or move it** (after a signed release: `Get-AuthenticodeSignature` says `Valid`, its notes say signed): set the variable, then deploy (to move only the pin, tag the commit that already runs; it may restart the server, so treat it as a normal deploy). Move it when the certificate is renewed, or the pinned launcher can no longer update. Every other Setup link points at the Download page; `grep -rn "releases/latest" README.md docs server src` should show only README's release badge and this line. Never delete the pinned release or its Setup (404, and the deploy does not check). A rollback to a commit from before the pin drops it until the next deploy.
 
