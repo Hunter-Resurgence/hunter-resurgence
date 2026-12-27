@@ -313,21 +313,22 @@ After a dropped connection, `tmux attach` first: the command has gone on. Only w
 
 ```
 git fetch
-git show <sha>:deploy/rollback-level                              # "does not exist in": level 1
-git show <sha>:server/Server/Store.cs | grep "const int Version"  # the database schema
+git show <sha>:deploy/rollback-level                              # "exists on disk, but not in" or "does not exist in": level 1
+git show <sha>:server/Server/Store.cs | grep "const int Version"  # the schema; must print a number
 ```
 
-Another error means a mistyped or unknown sha, not level 1.
+When the second command prints no number, the sha is wrong or not fetched: decide nothing from it.
 
-- **The schema is the same, and the older level is not lower than that of any version that has run on this database** (also one that failed, or that you already went back from): keep the database, and do what the table below says.
+- **The older version is server-1.90.1 or later, the schema is the same, and its level is not lower than that of any version that has run on this database since it was last restored from a copy** (also one that failed, or that you went back from with the database kept): keep the database, and do what the table below says.
 - **Otherwise:** only with the copy, [Going back over a schema change](#going-back-over-a-schema-change).
 
 ### Going back below a version, do this
 
 **Do every row that is newer than the version you go back to, not only the nearest.** And always, while the older server runs:
 
-- **Approve no backup, and keep profile claims off** (`archive_db` in `settings.json` names a file that does not exist): an older restore or claim loses things players got here, and the newer server then pays some rewards again.
-- **The older server refuses rules it does not know, and then does not start.** Take the entries the rows name out of `mission_rules.json` or `settings.json` first, and put the current file back **before** the roll-forward. The automatic way back does not see this.
+- **Approve no backup, and keep profile claims off** (`archive_db` in `settings.json` names a file that does not exist; set it before the older server starts): an older restore or claim loses things players got here, and the newer server then pays some rewards again.
+- **The older server refuses rules it does not know, and then does not start.** Take the entries the rows name out of `mission_rules.json` or `settings.json` first, The automatic way back does not see this. Put `mission_rules.json` back **before** the roll-forward, with only the copy command of [Data files](#data-files-of-the-community-server) and **no restart**; put the entries of `settings.json` back **after** it.
+- **Before the roll-forward,** look whether the older server's log says `start passes: missions checked`. If not, delete the file `passes.stamp` in `/data`, or the newer server skips work it needs to do.
 
 | Going back to before | Do |
 |---|---|
@@ -335,7 +336,7 @@ Another error means a mistyped or unknown sha, not level 1.
 | server-1.111.0 | **First** take every `named animal` rule with a weight range (`<min> to <max> kg`) out of `mission_rules.json` |
 | server-1.110.0 | **First** the same for every `spawn` rule with a weight range |
 | server-1.109.0 | Mute the four [monitors](#monitoring) before, unmute after the roll-forward. **First** take the rewards out of the `referral` block of `settings.json`, but keep the block; after the roll-forward put them back and read the dry runs of `admin referral pay-welcome` and `pay-qualified` before any `--apply`. While it runs: never `admin referral pay-qualified --apply` (held and same-device recruiters are paid too, and keep it); content packages are public, also with `content_sign_in` `true`; with anti-cheat `enforce`, everything left out is on the boards again; a mounted wolverine is served to every game. After the roll-forward: `admin hold --report <account>` for hunts of held accounts, which posted no line; pay [Hard days](https://github.com/hunter-resurgence/hunter-resurgence/blob/server-1.110.0/docs/deploy.md#hard-days-backpay) still due (after the next deploy and again 16 days later) |
-| server-1.108.0 | Nothing. An account deleted meanwhile, whose player signs in again within an hour of the roll-forward, keeps its anti-cheat hashes as long as the new account |
+| server-1.108.0 | Nothing more. An account deleted meanwhile, whose player signs in again within an hour of the roll-forward, keeps its anti-cheat hashes as long as the new account |
 | server-1.107.0 | A tag deploys nothing: go back [by hand](#by-hand) |
 | server-1.106.0 | Never `admin harvest-flags --clear` or `--void` on rows of state `carcass`. Running games get the plain looks until restarted. After **every** roll-forward: `admin carcasses`, then `admin carcasses --apply` |
 | server-1.105.0 | Never `admin missions-rollback --apply` on the old server (it reopens objectives that are then paid again). The trophy feed can post an animal a second time |
