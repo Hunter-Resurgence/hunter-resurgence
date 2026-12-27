@@ -4,14 +4,17 @@ using System.Text.Json.Nodes;
 
 namespace Resurgence.Server;
 
-/// <summary>One entry of `stats_markers`: <paramref name="At"/> in Unix seconds.</summary>
-public sealed record StatsMarkerSetting(int Id, long At, string Kind, string Title, long? Species, long? Reserve, int? Issue)
+/// <summary>One entry of `stats_markers`: <paramref name="At"/> in Unix seconds, <paramref name="Titles"/> the title by language code (<see cref="MissionTexts.Languages"/>).</summary>
+public sealed record StatsMarkerSetting(int Id, long At, string Kind, string Title, long? Species, long? Reserve, int? Issue, IReadOnlyDictionary<string, string> Titles)
 {
     public static readonly string[] Kinds = ["payout", "behaviour", "missions", "store", "other"];
 
     public const int MaxTitle = 200;
 
-    static readonly string[] Keys = ["id", "at", "kind", "title", "species", "reserve", "issue"];
+    static readonly string[] Keys = ["id", "at", "kind", "title", "titles", "species", "reserve", "issue"];
+
+    /// <summary>The title in the language of the code (<see cref="MissionTexts.Code"/>), else the English one.</summary>
+    public string TitleIn(string? code) => code is not null && Titles.TryGetValue(code, out var title) ? title : Title;
 
     /// <summary>The entries of the setting, oldest first; none when it is absent. InvalidDataException names the entry and says what is wrong; species and reserve ids are checked against the catalogue by <see cref="State.LoadStatsMarkers"/>.</summary>
     public static StatsMarkerSetting[] Parse(JsonNode? node)
@@ -31,12 +34,18 @@ public sealed record StatsMarkerSetting(int Id, long At, string Kind, string Tit
             var at = RewardEvents.ParseTime(Text(o, "at")) ?? throw new InvalidDataException($"{where}.at: an ISO time such as \"2026-11-27T15:00:00Z\", or a date");
             var kind = Text(o, "kind");
             if (kind is null || !Kinds.Contains(kind)) throw new InvalidDataException($"{where}.kind: one of {string.Join(", ", Kinds)}");
-            var title = Text(o, "title")?.Trim();
-            if (title is not { Length: > 0 and <= MaxTitle }) throw new InvalidDataException($"{where}.title: 1 to {MaxTitle} characters of text");
-            markers[n] = new(id, at, kind, title, Whole(o, "species", where), Whole(o, "reserve", where), Positive(o, "issue", where));
+            var titles = new Dictionary<string, string>();
+            if (o["titles"] is { } byLanguage)
+                foreach (var (code, _) in byLanguage as JsonObject ?? throw new InvalidDataException($"{where}.titles: an object of titles by language code"))
+                    titles[code] = MissionTexts.Languages.Contains(code) ? TitleOf((JsonObject)byLanguage, code, $"{where}.titles")
+                        : throw new InvalidDataException($"{where}.titles.{code}: not a language code ({string.Join(", ", MissionTexts.Languages)})");
+            markers[n] = new(id, at, kind, TitleOf(o, "title", where), Whole(o, "species", where), Whole(o, "reserve", where), Positive(o, "issue", where), titles);
         }
         return [.. markers.OrderBy(m => m.At).ThenBy(m => m.Id)];
     }
+
+    static string TitleOf(JsonObject o, string key, string where) =>
+        Text(o, key)?.Trim() is { Length: > 0 and <= MaxTitle } title ? title : throw new InvalidDataException($"{where}.{key}: 1 to {MaxTitle} characters of text");
 
     static string? Text(JsonObject o, string key) => o[key] is JsonValue v && v.TryGetValue<string>(out var text) ? text : null;
 

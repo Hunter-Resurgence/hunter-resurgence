@@ -536,7 +536,8 @@ Signed-in players also see the figures per UTC day, the last week against the we
 - **`id`**: a whole number you pick, 1 or more, unique in the list; links to a change use it, so keep it when you edit an entry.
 - **`at`**: an ISO time, no zone means UTC; a date alone is 00:00. With a time other than 00:00 the 7 days after the change start on the next day, and the day itself counts on neither side. A marker shows once its time has come.
 - **`kind`**: `payout` (a species' reward, the base rewards, a new reward source), `behaviour`, `missions`, `store` or `other`.
-- **`title`**: 1 to 200 characters, shown to players as written (English).
+- **`title`**: 1 to 200 characters, in English.
+- **`titles`** (optional): the title in other languages, by language code: `"titles": {"de": "Hirsche zahlen mehr"}`. A player whose language is missing sees `title`.
 - **`species`, `reserve`** (optional): ids of the server's catalogue. A marker for one species or reserve is left out when a player looks at another one.
 - **`issue`** (optional): the number of the issue about the change.
 
