@@ -346,6 +346,7 @@ public static class HrCore
             case ("crash_redirect", 'a'): log?.LogInformation("The game's crash reporter is redirected to {Host}", host); return;
             case ("crash_redirect", 'n'): log?.LogWarning("The game's crash reporter stays off, the game starts as it is: {Why}", why); return;
             case ("decompression", 'o'): log?.LogInformation("The game's decompression patch is off (server)"); return;
+            case ("file_buffering", 'o'): log?.LogInformation("The game's file buffering patch is off (the drives do not need it)"); return;
             case ("content_folder", 'o'): log?.LogInformation("The game's content folder patch is off (no content folder)"); return;
             // off with the content folder: said by its own line
             case ("species_slots" or "species_kin" or "antler_location" or "own_texts", 'o'): return;

@@ -37,7 +37,7 @@ namespace Resurgence.Launcher;
 /// <param name="dxvkLogs">DXVK's log folder (<see cref="Dxvk.Logs"/>): its <c>*.log</c> files go into the zip as <c>dxvk/</c> (a game that dies in DXVK leaves its reason there, #1663); the shader cache next to them never does. Null: none.</param>
 /// <param name="launcherSettings">The launcher's own settings (<see cref="Prefs"/>, #1683): an allowlist of fields goes into system.txt as the "Launcher settings:" block. Null from it: no launcher.json, one line `none saved`; it throws: one line `unknown`, listed as missing. Null function: no block.</param>
 /// <param name="contentFolder">The content folder, whose archives the game opens like its own: the sector size of its drive is one line in system.txt, after the one of the game's drive (#2616). Null: no line.</param>
-/// <param name="sectorSize">The sector size of the drive a path is on (<see cref="DriveSectors.Size"/>, the default); null from it: unknown.</param>
+/// <param name="sectorSize">The sector size of the drive a path lies on (<see cref="DriveSectors.Size"/>, the default); null from it: unknown.</param>
 public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string> settingsFiles, string version, Func<IReadOnlyList<GameRun>> runs, string? outFolder = null,
     Func<IEnumerable<string>>? processes = null, Func<IEnumerable<string>>? antivirus = null, Func<IEnumerable<string>>? gpu = null, Func<IReadOnlyList<string>, IEnumerable<string>>? events = null, Func<IReadOnlyList<InstallCheck>>? installChecks = null,
     Func<string, IEnumerable<string>>? dumps = null, Func<string, IEnumerable<string>>? popups = null, IReadOnlyDictionary<string, (long Size, string Sha256)>? cleanDlls = null, string? launcherLog = null, Func<Connection?>? connection = null,
@@ -398,6 +398,8 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
     }
 
     string? RendererText(List<string> missing) => renderer is null ? null : Try(() => renderer()!, missing, "renderer");
+    static string[] Archives(string exe) => Path.Combine(Path.GetDirectoryName(exe)!, "archives") is var folder && Directory.Exists(folder) ? Directory.GetFiles(folder) : [];
+
     string SystemText(List<string> missing, string? exe, IReadOnlyList<InstallCheck>? checks, Connection? link)
     {
         var sb = new StringBuilder();
@@ -411,9 +413,11 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
         var running = Try(() => (processes ?? Processes)().ToHashSet(StringComparer.OrdinalIgnoreCase), missing, "running programs");
         var names = running is null ? [] : Troublemakers.Where(t => running.Contains(t.Process)).Select(t => $"{t.Name} ({t.Process})").Distinct().ToList();
         sb.AppendLine(running is null ? "Boosters and overlays: unknown" : names.Count == 0 ? "Boosters and overlays: none running" : "Boosters and overlays running: " + string.Join(", ", names));
-        foreach (var (what, path) in new[] { ("game", install()?.ClientExe), ("content folder", contentFolder) })
-            if (path is not null)
-                sb.AppendLine($"Sector size of the {what}'s drive: " + (Try(() => (sectorSize ?? DriveSectors.Size)(path) is { } bytes ? $"{bytes} bytes" : "unknown", missing, "sector size") ?? "unknown"));
+        // a player may have linked the archives to another drive than the exe's: then both are named
+        if (install()?.ClientExe is { } client)
+            sb.AppendLine("Sector size of the game's drive: " + (Try(() => DriveSectors.Text([client, .. Archives(client)], sectorSize), missing, "sector size") ?? "unknown"));
+        if (contentFolder is not null)
+            sb.AppendLine("Sector size of the content folder's drive: " + (Try(() => DriveSectors.Text([contentFolder], sectorSize), missing, "sector size") ?? "unknown"));
         if (exe is not null && clientCopies is not null && Try(() => clientCopies(exe), missing, "game copies") is { } copies)
         {
             sb.AppendLine(copies.Count == 0 ? "Copies of the game running: none" : $"Copies of the game running: {copies.Count}");

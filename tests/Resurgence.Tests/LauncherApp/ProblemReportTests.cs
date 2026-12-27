@@ -1160,5 +1160,8 @@ public class ProblemReportTests
         Assert.Equal(["Sector size of the game's drive: unknown", "Sector size of the content folder's drive: unknown"], Lines(_ => null));
         Assert.Matches("^Sector size of the game's drive: (512|4096) bytes$", Lines(null)[0]);
         Assert.True(DriveSectors.Size(Path.Combine(temp.Path, "not", "there")) is 512 or 4096);
+        // the archives linked to another drive
+        Files.Touch(Path.Combine(g.Folder, "archives", "a.arc"));
+        Assert.Equal("Sector size of the game's drive: 512 bytes, 4096 bytes", Lines(p => p.EndsWith("a.arc", StringComparison.Ordinal) ? 4096 : 512)[0]);
     }
 }

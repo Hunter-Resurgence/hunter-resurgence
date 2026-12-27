@@ -1,9 +1,11 @@
+use super::content_folder::Folder;
 use crate::game::{Game, Outcome, check_all};
 
 /// The game opens every archive, its own and those of the content folder, and every loose file it streams in one place, unbuffered, and reads them in steps of 2048 bytes. Windows refuses an
 /// unbuffered read that does not start and end on a sector of the drive, so on a drive with 4096-byte sectors most reads fail at once. The game then waits for itself: it freezes at every start.
 /// This opens the files buffered, where a read may start and end anywhere; the reads stay asynchronous and return the same bytes, also at the end of a file. What the game opens elsewhere
 /// (settings, saves, sounds that play from a file, the in-game pages) is buffered already.
+/// Only for a drive that needs it (`needed`): elsewhere the game reads faster past Windows' file cache (a hunt loaded in 23.5 s, and in 25.4 s buffered with nothing in the cache yet).
 #[derive(Debug, Clone, Copy)]
 pub struct FileBuffering {
     /// The offset of the highest byte of the flags the file is opened with.
@@ -13,6 +15,89 @@ pub struct FileBuffering {
 
 /// The highest byte of the flags: asynchronous (0x40) and, before the fix, unbuffered (0x20).
 const BUFFERED: u8 = 0x40;
+
+/// The game reads in steps of this many bytes.
+const STEP: u32 = 2048;
+
+/// Whether Windows refuses the game's own way to read on a drive it reads from. Asked of the game's folder, of each archive itself (a player may have linked the folder or a file to another
+/// drive) and of the content folder. Without a usable answer the fix is applied: it works on every drive, and slower loading is better than a freeze.
+#[cfg(windows)]
+pub fn needed(content: &Folder) -> bool {
+    let exe = std::env::current_exe().ok();
+    exe.as_deref()
+        .and_then(std::path::Path::parent)
+        .is_none_or(|game| needed_in(game, content))
+}
+
+#[cfg(windows)]
+fn needed_in(game: &std::path::Path, content: &Folder) -> bool {
+    let mut sectors = vec![sector(Name::wide(game))];
+    match std::fs::read_dir(game.join("archives")) {
+        Ok(files) => sectors.extend(files.map(|f| sector(Name::wide(&f.ok()?.path())))),
+        Err(_) => sectors.push(None),
+    }
+    if let Ok(Some(folder)) = content {
+        // in the code page the game opens it with; it holds no links (`content_folder::resolve`)
+        sectors.push(sector(Name::Ansi([folder.as_slice(), &[0]].concat())));
+    }
+    refuses(&sectors)
+}
+
+/// A step fits only a sector size it is a multiple of; none, or 0, is no answer.
+fn refuses(sectors: &[Option<u32>]) -> bool {
+    sectors
+        .iter()
+        .any(|s| s.is_none_or(|bytes| bytes == 0 || !STEP.is_multiple_of(bytes)))
+}
+
+/// A path with its ending NUL.
+#[cfg(windows)]
+enum Name {
+    Wide(Vec<u16>),
+    Ansi(Vec<u8>),
+}
+
+#[cfg(windows)]
+impl Name {
+    fn wide(path: &std::path::Path) -> Self {
+        use std::os::windows::ffi::OsStrExt;
+        Self::Wide(path.as_os_str().encode_wide().chain([0]).collect())
+    }
+}
+
+/// The logical sector size of the drive a file or folder lies on, links followed.
+#[cfg(windows)]
+fn sector(path: Name) -> Option<u32> {
+    use core::ptr::{null, null_mut};
+    use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::Storage::FileSystem::{
+        CreateFileA, CreateFileW, FILE_FLAG_BACKUP_SEMANTICS, FILE_SHARE_DELETE, FILE_SHARE_READ,
+        FILE_SHARE_WRITE, FILE_STORAGE_INFO, FileStorageInfo, GetFileInformationByHandleEx,
+        OPEN_EXISTING,
+    };
+
+    let share = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
+    let (how, flags) = (OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS);
+    let mut info = FILE_STORAGE_INFO::default();
+    // SAFETY: both names end with a NUL, the structure is as long as the call is told, and the handle is closed once.
+    unsafe {
+        let handle = match &path {
+            Name::Wide(n) => CreateFileW(n.as_ptr(), 0, share, null(), how, flags, null_mut()),
+            Name::Ansi(n) => CreateFileA(n.as_ptr(), 0, share, null(), how, flags, null_mut()),
+        };
+        if handle == INVALID_HANDLE_VALUE {
+            return None;
+        }
+        let ok = GetFileInformationByHandleEx(
+            handle,
+            FileStorageInfo,
+            (&raw mut info).cast(),
+            size_of::<FILE_STORAGE_INFO>() as u32,
+        );
+        CloseHandle(handle);
+        (ok != 0).then_some(info.LogicalBytesPerSector)
+    }
+}
 
 impl FileBuffering {
     pub const KNOWN: Self = Self {
@@ -54,6 +139,39 @@ mod tests {
         let mut memory = vec![0; at as usize + call.len()];
         memory[at as usize..].copy_from_slice(&call);
         FakeGame::new(IMAGE, memory)
+    }
+
+    #[test]
+    fn a_drive_whose_sectors_the_steps_do_not_fit_and_an_answer_that_is_none_need_it() {
+        assert!(!refuses(&[Some(512), Some(2048), Some(512)]));
+        for other in [Some(4096), Some(8192), Some(0), Some(520), None] {
+            assert!(refuses(&[other, Some(512)]), "{other:?}");
+            assert!(refuses(&[Some(512), other]), "{other:?}");
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_is_asked_about_each_folder_and_archive_and_one_it_cannot_open_needs_it() {
+        let game = std::env::temp_dir().join(format!("hr_buffering_{}", std::process::id()));
+        let archives = game.join("archives");
+        std::fs::create_dir_all(&archives).unwrap();
+        std::fs::write(archives.join("a.arc"), b"a").unwrap();
+        let ansi = |path: &std::path::Path| path.to_str().unwrap().as_bytes().to_vec();
+
+        // the test's own drive, whichever sectors it has
+        let size = sector(Name::wide(&game));
+        assert!(matches!(size, Some(512 | 4096)), "{size:?}");
+        assert_eq!(size, sector(Name::wide(&archives.join("a.arc"))));
+        let here = refuses(&[size]);
+        assert_eq!(here, needed_in(&game, &Ok(None)));
+        assert_eq!(here, needed_in(&game, &Err("not mounted".into())));
+        assert_eq!(here, needed_in(&game, &Ok(Some(ansi(&game)))));
+
+        assert!(needed_in(&game, &Ok(Some(ansi(&game.join("none"))))));
+        std::fs::remove_dir_all(&archives).unwrap();
+        assert!(needed_in(&game, &Ok(None)));
+        std::fs::remove_dir_all(&game).unwrap();
     }
 
     /// The operand of the `push` that hands over the flags.

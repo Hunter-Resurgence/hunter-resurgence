@@ -639,8 +639,8 @@ public class HrCoreTests
         Assert.Equal(new HrCore.Outcome(true, null, false, false), refusedOutcome);
 
         // the decompression switch off; no payload; no crash reporter's redirect tried; one lodge patch missing
-        var (off, _, offOutcome) = Logged("decompression\to\t\nspecies_slots\to\t\nspecies_kin\to\t\nantler_location\to\t\ncontent_folder\to\t\nown_texts\to\t\nlodge_join\ta\t\nlodge_flag\ta\t\nlodge_far\tn\tcheck 6 holds other values\n");
-        Assert.Equal(["The game's decompression patch is off (server)", "The game's content folder patch is off (no content folder)", "The game's lodge join patch is applied", "The game's lodge mark patch is applied", "The game's far lodge patch is not applied: check 6 holds other values"], off);
+        var (off, _, offOutcome) = Logged("file_buffering\to\t\ndecompression\to\t\nspecies_slots\to\t\nspecies_kin\to\t\nantler_location\to\t\ncontent_folder\to\t\nown_texts\to\t\nlodge_join\ta\t\nlodge_flag\ta\t\nlodge_far\tn\tcheck 6 holds other values\n");
+        Assert.Equal(["The game's file buffering patch is off (the drives do not need it)", "The game's decompression patch is off (server)", "The game's content folder patch is off (no content folder)", "The game's lodge join patch is applied", "The game's lodge mark patch is applied", "The game's far lodge patch is not applied: check 6 holds other values"], off);
         Assert.Equal(new HrCore.Outcome(true), offOutcome);
     }
 
