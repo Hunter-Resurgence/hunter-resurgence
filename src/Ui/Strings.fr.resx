@@ -2511,8 +2511,8 @@ Désactivé : le launcher le démarre directement.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>Chasser</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Campagne</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>meilleure place : {0}</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Commencez à chasser entre {0} et {1}, heure du jeu</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Commencez à chasser à {0}, heure du jeu</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0} : commencez entre {1} et {2}</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0} : commencez à {1}</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Réglages de l'événement</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Désactivez-le pour chasser les animaux normaux dès votre prochaine chasse. En multijoueur, c'est le réglage de l'hôte qui compte.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>L'événement est désactivé pour vous.</value></data>

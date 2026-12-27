@@ -2511,8 +2511,8 @@ Dezactivat: launcherul îl pornește direct.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>La vânătoare</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Campanie</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>cel mai bun: locul {0}</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Începeți vânătoarea între {0} și {1}, ora din joc</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Începeți vânătoarea la {0}, ora din joc</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: începeți între {1} și {2}</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: începeți la {1}</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Setările evenimentului</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Dezactivați-l pentru a vâna animalele normale de la următoarea vânătoare. În multiplayer contează setarea gazdei.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>Evenimentul este dezactivat pentru dvs.</value></data>

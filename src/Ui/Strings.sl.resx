@@ -2511,8 +2511,8 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>Lovi zdaj</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Kampanja</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>najboljše mesto: {0}</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Začni lov med {0} in {1} po času v igri</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Začni lov ob {0} po času v igri</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: začni med {1} in {2}</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: začni ob {1}</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Nastavitve dogodka</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Izklopi, če želiš od naslednjega lova loviti običajne živali. V večigralskem načinu šteje nastavitev gostitelja.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>Dogodek imaš izklopljen.</value></data>

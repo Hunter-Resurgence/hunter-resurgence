@@ -2511,8 +2511,8 @@ Vypnuto: launcher ji spustí přímo.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>Lovit teď</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Kampaň</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>nejlepší místo: {0}</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Začněte lov mezi {0} a {1} herního času</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Začněte lov v {0} herního času</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: začněte mezi {1} a {2}</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: začněte v {1}</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Nastavení události</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Vypněte, chcete-li od příštího lovu lovit běžná zvířata. Ve hře více hráčů platí nastavení hostitele.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>Událost máte vypnutou.</value></data>

@@ -2511,8 +2511,8 @@ Av: starteren starter det direkte.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>Jakt nå</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Kampanje</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>beste plass {0}</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Start jakten mellom {0} og {1} spilltid</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Start jakten {0} spilltid</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: start mellom {1} og {2}</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: start kl. {1}</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Innstillinger for begivenheten</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Slå den av for å jakte de vanlige dyrene fra neste jakt. I flerspiller er det vertens innstilling som gjelder.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>Begivenheten er slått av for deg.</value></data>

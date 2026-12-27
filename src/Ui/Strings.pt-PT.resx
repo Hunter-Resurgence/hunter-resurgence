@@ -2511,8 +2511,8 @@ Desligado: o launcher inicia-o diretamente.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>Caçar agora</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Campanha</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>melhor posição: {0}.º</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Comece a caçada entre as {0} e as {1} (hora do jogo)</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Comece a caçada às {0} (hora do jogo)</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: comece entre as {1} e as {2}</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: comece às {1}</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Definições do evento</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Desative para caçar os animais normais a partir da próxima caçada. Em multijogador, conta a definição do anfitrião.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>O evento está desativado para si.</value></data>

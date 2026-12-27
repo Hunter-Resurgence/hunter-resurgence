@@ -2511,8 +2511,8 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>Jaga nu</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Kampanj</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>bästa plats {0}</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Börja jakten mellan {0} och {1}, speltid</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Börja jakten {0} speltid</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: börja mellan {1} och {2}</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: börja kl. {1}</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Händelseinställningar</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Stäng av för att jaga de vanliga djuren från nästa jakt. I flerspelarläge gäller värdens inställning.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>Händelsen är avstängd för dig.</value></data>

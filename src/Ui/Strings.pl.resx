@@ -2511,8 +2511,8 @@ Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>Poluj teraz</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Kampania</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>najlepsze miejsce: {0}</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Zacznij polowanie między {0} a {1} czasu gry</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Zacznij polowanie o {0} czasu gry</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: zacznij między {1} a {2}</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: zacznij o {1}</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Ustawienia wydarzenia</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Wyłącz, aby od następnego polowania polować na zwykłe zwierzęta. W grze wieloosobowej liczy się ustawienie gospodarza.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>Wydarzenie jest u ciebie wyłączone.</value></data>

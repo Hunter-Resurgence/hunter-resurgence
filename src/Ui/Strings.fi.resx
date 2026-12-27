@@ -2511,8 +2511,8 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>Metsästä nyt</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Kampanja</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>paras sija {0}</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Aloita jahti klo {0}–{1} peliaikaa</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Aloita jahti klo {0} peliaikaa</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: aloita klo {1}–{2}</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: aloita klo {1}</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Tapahtuman asetukset</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Poista se käytöstä, niin metsästät tavallisia eläimiä seuraavasta jahdista alkaen. Moninpelissä isännän asetus ratkaisee.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>Tapahtuma on sinulta pois päältä.</value></data>
