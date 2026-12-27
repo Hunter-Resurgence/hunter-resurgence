@@ -127,7 +127,7 @@ public sealed partial class State
     /// as if the event had finished it: a title the server did not understand when the harvest or the clue was made, or a place it did not match by name or by coordinates when it was
     /// entered, is met once a version understands it. The counts of the open objectives are then made from the same events (<see cref="Recount"/>). Returns how many objectives were finished.</summary>
     // Promise to players: nobody loses anything by waiting for a version that understands a title; the harvests, clues and places entered since the mission was activated count at the next
-    // start that runs this check. The exception: a newly understood spot objective counts only from the version that reads it, since this check reads no spots.
+    // start that runs this check. The exception: a newly understood spot objective counts only from the version that reads it, since this check reads no spots (a `finish_all` mission's earlier sightings: `admin missions-backfill`).
     public int ConfirmMissions()
     {
         if (missions.Count == 0)

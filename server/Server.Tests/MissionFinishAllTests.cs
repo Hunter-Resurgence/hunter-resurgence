@@ -108,17 +108,18 @@ public class MissionFinishAllTests : MissionTestBase
     const string Spotting = "{\"missions\": [{\"id\": 1, \"title\": \"Spotting\", \"dependencies\": [], \"rewards\": [{\"text\": \"10 gm$\"}], \"species\": [1], \"reserves\": [2], \"objectives\": ["
         + "{\"id\": 0, \"title\": \"Harvest a Test Deer\"}, {\"id\": 1, \"title\": \"Spot a Test Deer (male)\"}]}]}";
 
-    static JsonObject SpotCoats(string coats) => new() { ["1"] = new JsonObject { ["finish_all"] = true }, ["1/1"] = $"spot; species: Test Deer; male; coat: {coats}" };
+    static JsonObject SpotCoats(string coats, bool finishAll) => new() { ["1"] = new JsonObject { ["finish_all"] = finishAll }, ["1/1"] = $"spot; species: Test Deer; male; coat: {coats}" };
 
     [Theory]  // #2600: the operator adds a coat to a spot rule, and only the spot is left open; texture 86 is the Royal coat
-    [InlineData(0, true, false, true)]
-    [InlineData(0, false, false, false)]  // the animal only came near
-    [InlineData(1, true, false, false)]  // a female
-    [InlineData(0, true, true, false)]  // spotted before the mission was activated
-    public void TestTheBackfillCountsAStoredSightingAndTheStartNone(int gender, bool spotted, bool early, bool counts)
+    [InlineData(0, true, false, true, true)]
+    [InlineData(0, false, false, true, false)]  // the animal only came near
+    [InlineData(1, true, false, true, false)]  // a female
+    [InlineData(0, true, true, true, false)]  // spotted before the mission was activated
+    [InlineData(0, true, false, false, false)]  // a mission without finish_all
+    public void TestTheBackfillCountsAStoredSightingAndTheStartNone(int gender, bool spotted, bool early, bool finishAll, bool counts)
     {
-        var file = $"fa-spot-{gender}-{spotted}-{early}.db";
-        state = New(file, Spotting, rules: SpotCoats("frost"));
+        var file = $"fa-spot-{gender}-{spotted}-{early}-{finishAll}.db";
+        state = New(file, Spotting, rules: SpotCoats("frost", finishAll));
         Launch();
         var seen = Spot(1, gender: gender, texture: 86);
         if (!spotted)
@@ -131,7 +132,7 @@ public class MissionFinishAllTests : MissionTestBase
         Hb(Shot(2));
         Assert.Equal("0", Done());
 
-        var later = New(file, Spotting, rules: SpotCoats("frost, royal"));
+        var later = New(file, Spotting, rules: SpotCoats("frost, royal", finishAll));
         Assert.Equal(0, later.ConfirmMissions());  // the start reads no sightings
         var gm = Gm(later);
         var dry = later.RecheckMissions(backfill: true).ToList();
