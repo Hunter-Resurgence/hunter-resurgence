@@ -245,6 +245,13 @@
   <data name="Launch.Patching" xml:space="preserve"><value>Záplatování</value></data>
   <data name="Launch.Lodges" xml:space="preserve"><value>Myslivny:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Stany:</value></data>
+  <data name="Launch.Group.TripodRest" xml:space="preserve"><value>Opěrky pro pušku ({0})</value></data>
+  <data name="Launch.Group.Target" xml:space="preserve"><value>Terče ({0})</value></data>
+  <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Střelecké podložky ({0})</value></data>
+  <data name="Launch.Group.Flag" xml:space="preserve"><value>Značkovací praporky ({0})</value></data>
+  <data name="Launch.Group.PowerLine" xml:space="preserve"><value>Elektrická vedení ({0})</value></data>
+  <data name="Launch.Group.WindTurbine" xml:space="preserve"><value>Větrné turbíny ({0})</value></data>
+  <data name="Launch.Group.Archaeology" xml:space="preserve"><value>Archeologická naleziště ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>V této oboře nemáte žádné stany. Stany, které v oboře postavíte, slouží jako přenosná startovní místa (spawn pointy) s přístupem k inventáři. Stany pořídíte v {0}obchodě{1}.</value></data>
   <data name="Launch.Animals" xml:space="preserve"><value>Zvířata:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Přiblížit</value></data>
@@ -1552,6 +1559,7 @@
   <data name="Download.Restore.Text" xml:space="preserve"><value>Přihlaste se na tomto webu a otevřete {0}Obnovit zálohu{1}. Máte zip se zálohou? Nahrajte ho tam: operátor ho ručně zkontroluje a pak obnoví. Nemáte zip se zálohou? Použijte tam „Získejte zpět starý profil“ se svým starým loveckým jménem.</value></data>
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Průvodce hráče: každý krok a řešení běžných problémů</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Stáhnout launcher</value></data>
+  <data name="Download.Newest" xml:space="preserve"><value>Launcher se neumí sám aktualizovat? Zavřete ho a {0}nainstalujte přes něj nejnovější verzi{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Krok {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Není třeba nic nastavovat: launcher připojí hru ke komunitnímu serveru sám. Nabídne, že převezme tlačítko Hrát ve Steamu, nejvýš jednou denně, dokud nepřijmete nebo nezaškrtnete „Už se neptat“: zvolte „Zavřít Steam a nastavit“ (Steam se sám znovu spustí). Soubory hry se nikdy nemění.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>V launcheru stiskněte „Přihlásit se přes Steam“ a přihlaste se v prohlížeči, který se otevře, účtem Steam, se kterým hrajete. Vyberte revír a start a stiskněte Spustit hru. Poprvé se brána Windows Firewall zeptá na hru: zvolte Povolit. Nechte launcher během hraní otevřený.</value></data>
@@ -2511,8 +2519,8 @@ Vypnuto: launcher ji spustí přímo.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>Lovit teď</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Kampaň</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>nejlepší místo: {0}</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Začněte lov mezi {0} a {1} herního času</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Začněte lov v {0} herního času</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: začněte mezi {1} a {2}</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: začněte v {1}</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Nastavení události</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Vypněte, chcete-li od příštího lovu lovit běžná zvířata. Ve hře více hráčů platí nastavení hostitele.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>Událost máte vypnutou.</value></data>

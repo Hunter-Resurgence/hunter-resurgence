@@ -116,7 +116,8 @@ public static class AssetSlots
         new("reserve-", "reserves and maps", "70x70", "LaunchMap, MissionAmmo", async s => (await s.Servers.ReservesAsync()).Select(r => $"reserve-{r.Id:00}")),
         new("map-", "reserves and maps", "", "LaunchMap, JoinMapModal", async s => (await s.Servers.ReservesAsync()).Select(r => $"map-{r.Id:00}")),
         new("marker-", "reserves and maps", "24x24", "LaunchMap, JoinMapModal", _ => Task.FromResult<IEnumerable<string>>(
-            [.. Enum.GetNames<MarkerKind>().Select(k => "marker-" + k.ToLowerInvariant()).SelectMany(k => new[] { k, k + "-active" })])),  // -active is optional: without it the selected marker keeps its picture
+            [.. Enum.GetValues<MarkerKind>().SelectMany(k => new string?[] { null }.Concat(MapMarker.Variants.GetValueOrDefault(k) ?? []).Select(v => MapMarker.Slot(k, v)))
+                .SelectMany(k => new[] { k, k + "-active" })])),  // -active is optional: without it the selected marker keeps its picture
         new("avatar-", "avatars", "60x60", "Settings, everywhere a player is drawn", async s => (await s.Account.AvatarsAsync()).Where(a => a.Id.StartsWith("avatar-", StringComparison.Ordinal)).Select(a => a.Id)),
         new("video-", "help", "185x138", "Help, VideoModal", async s => (await s.Help.TutorialsAsync()).SelectMany(t => t.Videos).Select(v => "video-" + v.Id)),
         new("competition-hero-", "competitions", "980x340", "CompetitionView", MockOnly(CompetitionHeroes)),  // the server's competitions have no hero picture; the original had none for species 54, 55 and 57

@@ -245,6 +245,13 @@
   <data name="Launch.Patching" xml:space="preserve"><value>Обновление</value></data>
   <data name="Launch.Lodges" xml:space="preserve"><value>Охотничьи домики:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Палатки:</value></data>
+  <data name="Launch.Group.TripodRest" xml:space="preserve"><value>Упоры для ружья ({0})</value></data>
+  <data name="Launch.Group.Target" xml:space="preserve"><value>Мишени ({0})</value></data>
+  <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Стрелковые коврики ({0})</value></data>
+  <data name="Launch.Group.Flag" xml:space="preserve"><value>Маркерные флажки ({0})</value></data>
+  <data name="Launch.Group.PowerLine" xml:space="preserve"><value>Линии электропередачи ({0})</value></data>
+  <data name="Launch.Group.WindTurbine" xml:space="preserve"><value>Ветрогенераторы ({0})</value></data>
+  <data name="Launch.Group.Archaeology" xml:space="preserve"><value>Места раскопок ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>У вас нет палаток на этом охотугодье. Палатки, которые вы ставите на охотугодье, служат переносными точками возрождения и доступа к инвентарю. Палатки можно приобрести в {0}магазине{1}.</value></data>
   <data name="Launch.Animals" xml:space="preserve"><value>Животные:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Приблизить</value></data>
@@ -1552,6 +1559,7 @@
   <data name="Download.Restore.Text" xml:space="preserve"><value>Войдите на этом сайте и откройте {0}Восстановить резервную копию{1}. Есть zip резервной копии? Загрузите его там: оператор проверит его вручную, а затем восстановит. Нет zip резервной копии? Воспользуйтесь там «Верните старый профиль», указав своё старое имя охотника.</value></data>
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Руководство игрока: все шаги и решения частых проблем</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Скачать лаунчер</value></data>
+  <data name="Download.Newest" xml:space="preserve"><value>Лаунчер не может обновиться сам? Закройте его и {0}установите поверх него новейшую версию{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Шаг {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Ничего настраивать не нужно: лаунчер сам подключает игру к серверу сообщества. Он предлагает взять на себя кнопку «Играть» в Steam не чаще раза в день, пока вы не согласитесь или не отметите «Больше не спрашивать»: выберите «Закрыть Steam и задать» (Steam сам запустится снова). Файлы игры никогда не изменяются.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Нажмите «Войти через Steam» в лаунчере и войдите в открывшемся браузере с тем аккаунтом Steam, на котором играете. Выберите заповедник и точку старта и нажмите «Начать игру». В первый раз брандмауэр Windows спросит об игре: выберите «Разрешить». Не закрывайте лаунчер во время игры.</value></data>
@@ -2511,8 +2519,8 @@
   <data name="Events.HuntNow" xml:space="preserve"><value>На охоту</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Кампания</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>лучшее место: {0}</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Старт: {0}–{1} игрового времени</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Старт: {0} игрового времени</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: старт с {1} до {2}</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: старт в {1}</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Настройки события</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Выключите, чтобы со следующей охоты охотиться на обычных животных. В сетевой игре действует настройка хозяина.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>Событие у вас выключено.</value></data>

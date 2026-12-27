@@ -245,6 +245,13 @@
   <data name="Launch.Patching" xml:space="preserve"><value>Patcher</value></data>
   <data name="Launch.Lodges" xml:space="preserve"><value>Jagthytter:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Telte:</value></data>
+  <data name="Launch.Group.TripodRest" xml:space="preserve"><value>Riffelstøtter ({0})</value></data>
+  <data name="Launch.Group.Target" xml:space="preserve"><value>Skydeskiver ({0})</value></data>
+  <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Skydemåtter ({0})</value></data>
+  <data name="Launch.Group.Flag" xml:space="preserve"><value>Markeringsflag ({0})</value></data>
+  <data name="Launch.Group.PowerLine" xml:space="preserve"><value>Elledninger ({0})</value></data>
+  <data name="Launch.Group.WindTurbine" xml:space="preserve"><value>Vindmøller ({0})</value></data>
+  <data name="Launch.Group.Archaeology" xml:space="preserve"><value>Arkæologiske fundsteder ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Du har ingen telte i dette jagtområde. Telte, som du sætter op i et jagtområde, fungerer som flytbare spawn-punkter og adgangspunkter til dit inventar. Køb dine telte i {0}butikken{1}.</value></data>
   <data name="Launch.Animals" xml:space="preserve"><value>Dyr:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Zoom ind</value></data>
@@ -1552,6 +1559,7 @@
   <data name="Download.Restore.Text" xml:space="preserve"><value>Log ind på denne hjemmeside, og åbn {0}Gendan din backup{1}. Har du en backup-zip? Upload den der: operatøren tjekker den i hånden og gendanner den så. Ingen backup-zip? Brug »Gør krav på din gamle profil« der med dit gamle jægernavn.</value></data>
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Spillerguide: hvert trin og løsninger på almindelige problemer</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Download launcheren</value></data>
+  <data name="Download.Newest" xml:space="preserve"><value>Kan launcheren ikke opdatere sig selv? Luk den, og {0}installer den nyeste version oven på den{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Trin {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Der skal ikke indstilles noget: launcheren forbinder selv spillet til fællesskabsserveren. Den tilbyder at overtage Spil-knappen i Steam, højst én gang om dagen, til du accepterer eller sætter kryds ved »Spørg ikke igen«: vælg »Luk Steam og indstil« (Steam starter selv igen). Spillets filer ændres aldrig.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Tryk på »Log ind med Steam« i launcheren, og log ind i den browser, der åbner, med den Steam-konto du spiller med. Vælg et reservat og et startpunkt, og tryk på Start spillet. Første gang spørger Windows Firewall om spillet: vælg Tillad. Hold launcheren åben, mens du spiller.</value></data>
@@ -2511,8 +2519,8 @@ Fra: launcheren starter det direkte.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>Gå på jagt nu</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Kampagne</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>bedste plads {0}</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Start jagten mellem {0} og {1} spilletid</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Start jagten {0} spilletid</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: start mellem {1} og {2}</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: start kl. {1}</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Indstillinger for begivenheden</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Slå den fra for at jage de almindelige dyr fra din næste jagt. I multiplayer gælder værtens indstilling.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>Begivenheden er slået fra for dig.</value></data>

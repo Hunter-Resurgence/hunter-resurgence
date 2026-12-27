@@ -245,6 +245,13 @@
   <data name="Launch.Patching" xml:space="preserve"><value>Aktualizacja</value></data>
   <data name="Launch.Lodges" xml:space="preserve"><value>Leśniczówki:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Namioty:</value></data>
+  <data name="Launch.Group.TripodRest" xml:space="preserve"><value>Podpórki pod karabin ({0})</value></data>
+  <data name="Launch.Group.Target" xml:space="preserve"><value>Tarcze ({0})</value></data>
+  <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Maty strzeleckie ({0})</value></data>
+  <data name="Launch.Group.Flag" xml:space="preserve"><value>Chorągiewki znacznikowe ({0})</value></data>
+  <data name="Launch.Group.PowerLine" xml:space="preserve"><value>Linie energetyczne ({0})</value></data>
+  <data name="Launch.Group.WindTurbine" xml:space="preserve"><value>Turbiny wiatrowe ({0})</value></data>
+  <data name="Launch.Group.Archaeology" xml:space="preserve"><value>Stanowiska archeologiczne ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Nie masz żadnych namiotów w tym rezerwacie. Namioty rozstawione w rezerwacie działają jak przenośne punkty startowe i punkty dostępu do ekwipunku. Namioty kupisz w {0}sklepie{1}.</value></data>
   <data name="Launch.Animals" xml:space="preserve"><value>Zwierzęta:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Przybliż</value></data>
@@ -1552,6 +1559,7 @@
   <data name="Download.Restore.Text" xml:space="preserve"><value>Zaloguj się na tej stronie i otwórz {0}Przywróć kopię zapasową{1}. Masz plik zip z kopią? Prześlij go tam: operator sprawdzi go ręcznie, a potem przywróci. Nie masz pliku zip z kopią? Użyj tam opcji „Odzyskaj stary profil”, podając swoją starą nazwę myśliwego.</value></data>
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Poradnik gracza: każdy krok i rozwiązania częstych problemów</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Pobierz launcher</value></data>
+  <data name="Download.Newest" xml:space="preserve"><value>Launcher nie może sam się zaktualizować? Zamknij go i {0}zainstaluj najnowszą wersję, nadpisując go{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Krok {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Nic nie trzeba konfigurować: launcher sam łączy grę z serwerem społeczności. Proponuje przejęcie przycisku Graj w Steamie, najwyżej raz dziennie, dopóki nie zaakceptujesz lub nie zaznaczysz „Nie pytaj ponownie”: wybierz „Zamknij Steam i ustaw” (Steam sam uruchomi się ponownie). Pliki gry nigdy nie są zmieniane.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Naciśnij „Zaloguj się przez Steam” w launcherze i zaloguj się w otwartej przeglądarce na konto Steam, na którym grasz. Wybierz rezerwat i punkt startowy, a potem naciśnij Start gry. Za pierwszym razem Zapora systemu Windows zapyta o grę: wybierz Zezwalaj. Nie zamykaj launchera podczas gry.</value></data>
@@ -2511,8 +2519,8 @@ Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>Poluj teraz</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Kampania</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>najlepsze miejsce: {0}</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Zacznij polowanie między {0} a {1} czasu gry</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Zacznij polowanie o {0} czasu gry</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: zacznij między {1} a {2}</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: zacznij o {1}</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Ustawienia wydarzenia</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Wyłącz, aby od następnego polowania polować na zwykłe zwierzęta. W grze wieloosobowej liczy się ustawienie gospodarza.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>Wydarzenie jest u ciebie wyłączone.</value></data>

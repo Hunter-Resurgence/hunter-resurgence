@@ -245,6 +245,13 @@
   <data name="Launch.Patching" xml:space="preserve"><value>Oppdaterer</value></data>
   <data name="Launch.Lodges" xml:space="preserve"><value>Jakthytter:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Telt:</value></data>
+  <data name="Launch.Group.TripodRest" xml:space="preserve"><value>Riflestøtter ({0})</value></data>
+  <data name="Launch.Group.Target" xml:space="preserve"><value>Blinker ({0})</value></data>
+  <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Skytematter ({0})</value></data>
+  <data name="Launch.Group.Flag" xml:space="preserve"><value>Markeringsflagg ({0})</value></data>
+  <data name="Launch.Group.PowerLine" xml:space="preserve"><value>Kraftlinjer ({0})</value></data>
+  <data name="Launch.Group.WindTurbine" xml:space="preserve"><value>Vindturbiner ({0})</value></data>
+  <data name="Launch.Group.Archaeology" xml:space="preserve"><value>Arkeologiske funnsteder ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Du har ingen telt i dette reservatet. Telt du setter opp i et reservat, fungerer som flyttbare startpunkter og tilgangspunkter til inventaret. Skaff deg telt i {0}butikken{1}.</value></data>
   <data name="Launch.Animals" xml:space="preserve"><value>Dyr:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Zoom inn</value></data>
@@ -1552,6 +1559,7 @@
   <data name="Download.Restore.Text" xml:space="preserve"><value>Logg inn på dette nettstedet og åpne {0}Gjenopprett sikkerhetskopien din{1}. Har du en sikkerhetskopi-zip? Last den opp der: operatøren sjekker den for hånd og gjenoppretter den så. Ingen sikkerhetskopi-zip? Bruk «Krev din gamle profil» der med det gamle jegernavnet ditt.</value></data>
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Spillerguide: hvert steg og løsninger på vanlige problemer</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Last ned launcheren</value></data>
+  <data name="Download.Newest" xml:space="preserve"><value>Klarer ikke launcheren å oppdatere seg selv? Lukk den og {0}installer den nyeste versjonen over den{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Trinn {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Ingenting trenger å settes opp: launcheren kobler selv spillet til fellesskapsserveren. Den tilbyr å overta Spill-knappen i Steam, høyst én gang om dagen, til du godtar eller krysser av for «Ikke spør igjen»: velg «Lukk Steam og sett det» (Steam starter igjen av seg selv). Spillets filer endres aldri.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Trykk «Logg inn med Steam» i launcheren, og logg inn i nettleseren som åpnes, med Steam-kontoen du spiller med. Velg et reservat og et startpunkt, og trykk Start spillet. Første gang spør Windows-brannmuren om spillet: velg Tillat. Hold launcheren åpen mens du spiller.</value></data>
@@ -2511,8 +2519,8 @@ Av: starteren starter det direkte.</value></data>
   <data name="Events.HuntNow" xml:space="preserve"><value>Jakt nå</value></data>
   <data name="Events.NavCampaign" xml:space="preserve"><value>Kampanje</value></data>
   <data name="Events.BestPlace" xml:space="preserve"><value>beste plass {0}</value></data>
-  <data name="Events.StartHours" xml:space="preserve"><value>Start jakten mellom {0} og {1} spilltid</value></data>
-  <data name="Events.StartAt" xml:space="preserve"><value>Start jakten {0} spilltid</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: start mellom {1} og {2}</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: start kl. {1}</value></data>
   <data name="Events.Settings" xml:space="preserve"><value>Innstillinger for begivenheten</value></data>
   <data name="Events.OffHint" xml:space="preserve"><value>Slå den av for å jakte de vanlige dyrene fra neste jakt. I flerspiller er det vertens innstilling som gjelder.</value></data>
   <data name="Events.OffShort" xml:space="preserve"><value>Begivenheten er slått av for deg.</value></data>
