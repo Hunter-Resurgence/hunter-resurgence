@@ -1109,7 +1109,7 @@
   <data name="Stat.Ammo" xml:space="preserve"><value>Боеприпасы</value></data>
   <data name="Stat.Shots" xml:space="preserve"><value>Выстрелов</value></data>
   <data name="Stat.Accuracy" xml:space="preserve"><value>Точность стрельбы</value></data>
-  <data name="Stat.PerHit" xml:space="preserve"><value>Убийств за попадание</value></data>
+  <data name="Stat.PerHit" xml:space="preserve"><value>Трофеев на попадание</value></data>
   <data name="Stat.Longest" xml:space="preserve"><value>Дальний выстрел</value></data>
   <data name="Stat.Species" xml:space="preserve"><value>Вид</value></data>
   <data name="Stat.Spotted" xml:space="preserve"><value>Обнаружено</value></data>
@@ -1133,7 +1133,7 @@
   <data name="Stat.Reserve" xml:space="preserve"><value>Охотугодье</value></data>
   <data name="Stat.Lodge" xml:space="preserve"><value>Охотничий домик</value></data>
   <data name="Stat.CollectablesCol" xml:space="preserve"><value>Предметы для сбора</value></data>
-  <data name="Stat.KillsCol" xml:space="preserve"><value>Убийств</value></data>
+  <data name="Stat.KillsCol" xml:space="preserve"><value>Трофеи</value></data>
   <data name="Stat.AllTime" xml:space="preserve"><value>За всё время</value></data>
   <data name="Stat.Season" xml:space="preserve"><value>Сезон {0}</value></data>
   <data name="Stat.BestDisabled" xml:space="preserve"><value>Функция личных рекордов сейчас отключена.</value></data>
