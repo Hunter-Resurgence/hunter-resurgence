@@ -19,13 +19,13 @@ The launcher starts the supported game exe paused, sets it up to load `hr_core.d
 `hr_core.dll`:
 
 - changes only the memory of the running game; it writes nothing to disk;
-- reads the game's exe (to check a payload) and the content folder;
+- reads the game's exe (to check a payload) and the content folder, and asks Windows for the sector size of the drives that the game's files and the content folder are on;
 - is used only with the game exe the launcher knows; another exe is never patched;
 - applies a fix only after every byte the fix relies on is as expected; a fix that does not match is skipped and logged, and the game starts without it;
 - never lets a failure travel into the game's own code (a panic ends the process);
 - never lets a game run that the launcher did not approve: the launcher ends the game when the start fails (the DLL is missing or does not answer, the server's name cannot be written, a payload refuses the start, or content needs species fixes that did not apply), and a game whose launcher disappears ends itself. A game ended this way can already hold earlier changes in memory; nothing of it stays on the PC.
 
-`hr_dump.exe` reads the one game process it is given and writes only the threads' stacks and the list of loaded files, with anything that is not a return address zeroed: no heap, command line, environment or thread names. It never ends the game.
+`hr_dump.exe` reads the one game process it is given and writes only the threads' stacks and the list of loaded files, with anything that is not a return address zeroed: no heap, command line, environment or thread names. When Windows refused the game a file, it also prints the game's own note about it: the error number, the file's name without its folder, and the place in it. It never ends the game.
 
 ## The fixes
 

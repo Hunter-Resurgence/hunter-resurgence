@@ -116,7 +116,7 @@ public sealed class HangWatchTests
         using var dir = new TempDir("hang");
         var log = new LogLines();
         var writer = Path.Combine(dir.Path, "writer.cmd");
-        File.WriteAllText(writer, "@echo x>%2\r\n@echo 7\r\n@if %1==2 echo ReadFileEx Failed: Error=0x57 (87), File=pc3.arc, Offset=1, Size=2\r\n");
+        File.WriteAllText(writer, "@echo x>\"%~2\"\r\n@echo 7\r\n@if %1==2 echo ReadFileEx Failed: Error=0x57 (87), File=pc3.arc, Offset=1, Size=2\r\n");
         await HangWatch.DumpAsync(1, dir.Path, writer, log);
         await HangWatch.DumpAsync(2, dir.Path, writer, log);
         Assert.Equal(

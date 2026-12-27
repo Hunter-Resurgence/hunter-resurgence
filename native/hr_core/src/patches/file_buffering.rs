@@ -4,7 +4,7 @@ use crate::game::{Game, Outcome, check_all};
 /// The game opens every archive, its own and those of the content folder, and every loose file it streams in one place, unbuffered, and reads them in steps of 2048 bytes. Windows refuses an
 /// unbuffered read that does not start and end on a sector of the drive, so on a drive with 4096-byte sectors most reads fail at once. The game then waits for itself: it freezes at every start.
 /// This opens the files buffered, where a read may start and end anywhere; the reads stay asynchronous and return the same bytes, also at the end of a file. What the game opens elsewhere
-/// (settings, saves, sounds that play from a file, the in-game pages) is buffered already.
+/// (settings, saves, sounds that play from a file) is buffered already.
 /// Only for a drive that needs it (`needed`): elsewhere the game reads faster past Windows' file cache (a hunt loaded in 23.5 s, and in 25.4 s buffered with nothing in the cache yet).
 #[derive(Debug, Clone, Copy)]
 pub struct FileBuffering {
@@ -19,8 +19,8 @@ const BUFFERED: u8 = 0x40;
 /// The game reads in steps of this many bytes.
 const STEP: u32 = 2048;
 
-/// Whether Windows refuses the game's own way to read on a drive it reads from. Asked of the game's folder, of each archive itself (a player may have linked the folder or a file to another
-/// drive) and of the content folder. Without a usable answer the fix is applied: it works on every drive, and slower loading is better than a freeze.
+/// Whether Windows refuses the game's own way to read on a drive it reads from. Asked of the game's folder, of every link in it (a player may have linked a folder or a single archive to another
+/// drive; everything else lies on its folder's drive) and of the content folder. Without a usable answer the fix is applied: it works on every drive, and slower loading is better than a freeze.
 #[cfg(windows)]
 pub fn needed(content: &Folder) -> bool {
     let exe = std::env::current_exe().ok();
@@ -31,23 +31,34 @@ pub fn needed(content: &Folder) -> bool {
 
 #[cfg(windows)]
 fn needed_in(game: &std::path::Path, content: &Folder) -> bool {
-    let mut sectors = vec![sector(Name::wide(game))];
-    match std::fs::read_dir(game.join("archives")) {
-        Ok(files) => sectors.extend(files.map(|f| sector(Name::wide(&f.ok()?.path())))),
-        Err(_) => sectors.push(None),
-    }
-    if let Ok(Some(folder)) = content {
+    if let Ok(Some(folder)) = content
         // in the code page the game opens it with; it holds no links (`content_folder::resolve`)
-        sectors.push(sector(Name::Ansi([folder.as_slice(), &[0]].concat())));
+        && refuses(sector(Name::Ansi([folder.as_slice(), &[0]].concat())))
+    {
+        return true;
     }
-    refuses(&sectors)
+    refuses(sector(Name::wide(game))) || a_link_needs_it(game).unwrap_or(true)
+}
+
+/// An error when a folder could not be listed.
+#[cfg(windows)]
+fn a_link_needs_it(folder: &std::path::Path) -> std::io::Result<bool> {
+    for entry in std::fs::read_dir(folder)? {
+        let entry = entry?;
+        // said by the listing itself, nothing is opened; a junction counts as a link
+        let kind = entry.file_type()?;
+        if kind.is_symlink() && refuses(sector(Name::wide(&entry.path())))
+            || kind.is_dir() && a_link_needs_it(&entry.path())?
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// A step fits only a sector size it is a multiple of; none, or 0, is no answer.
-fn refuses(sectors: &[Option<u32>]) -> bool {
-    sectors
-        .iter()
-        .any(|s| s.is_none_or(|bytes| bytes == 0 || !STEP.is_multiple_of(bytes)))
+fn refuses(sector: Option<u32>) -> bool {
+    sector.is_none_or(|bytes| bytes == 0 || !STEP.is_multiple_of(bytes))
 }
 
 /// A path with its ending NUL.
@@ -143,35 +154,45 @@ mod tests {
 
     #[test]
     fn a_drive_whose_sectors_the_steps_do_not_fit_and_an_answer_that_is_none_need_it() {
-        assert!(!refuses(&[Some(512), Some(2048), Some(512)]));
-        for other in [Some(4096), Some(8192), Some(0), Some(520), None] {
-            assert!(refuses(&[other, Some(512)]), "{other:?}");
-            assert!(refuses(&[Some(512), other]), "{other:?}");
-        }
+        assert!([512, 1024, 2048].iter().all(|&s| !refuses(Some(s))));
+        assert!([4096, 8192, 0, 520].iter().all(|&s| refuses(Some(s))));
+        assert!(refuses(None));
     }
 
     #[cfg(windows)]
     #[test]
-    fn windows_is_asked_about_each_folder_and_archive_and_one_it_cannot_open_needs_it() {
+    fn windows_is_asked_about_every_place_the_game_reads_and_one_it_cannot_open_needs_it() {
         let game = std::env::temp_dir().join(format!("hr_buffering_{}", std::process::id()));
         let archives = game.join("archives");
         std::fs::create_dir_all(&archives).unwrap();
         std::fs::write(archives.join("a.arc"), b"a").unwrap();
-        let ansi = |path: &std::path::Path| path.to_str().unwrap().as_bytes().to_vec();
+        // the root of the same drive: ASCII whatever the user is called
+        let root = game.components().next().unwrap().as_os_str();
+        let root = [root.to_str().unwrap().as_bytes(), b"\\"].concat();
 
         // the test's own drive, whichever sectors it has
         let size = sector(Name::wide(&game));
         assert!(matches!(size, Some(512 | 4096)), "{size:?}");
-        assert_eq!(size, sector(Name::wide(&archives.join("a.arc"))));
-        let here = refuses(&[size]);
+        let here = refuses(size);
         assert_eq!(here, needed_in(&game, &Ok(None)));
         assert_eq!(here, needed_in(&game, &Err("not mounted".into())));
-        assert_eq!(here, needed_in(&game, &Ok(Some(ansi(&game)))));
+        assert_eq!(here, needed_in(&game, &Ok(Some(root.clone()))));
 
-        assert!(needed_in(&game, &Ok(Some(ansi(&game.join("none"))))));
-        std::fs::remove_dir_all(&archives).unwrap();
-        assert!(needed_in(&game, &Ok(None)));
+        let none = [&root[..], b"no such folder"].concat();
+        assert!(needed_in(&game, &Ok(Some(none))));
+        // a linked folder and one linked archive of several: a junction (no rights needed) to a folder that is not there
+        for link in [game.join("more"), archives.join("b.arc")] {
+            let done = std::process::Command::new("cmd")
+                .args(["/C", "mklink", "/J"])
+                .args([&link, &game.join("none")])
+                .output()
+                .unwrap();
+            assert!(done.status.success(), "{done:?}");
+            assert!(needed_in(&game, &Ok(None)), "{link:?}");
+            std::fs::remove_dir(&link).unwrap();
+        }
         std::fs::remove_dir_all(&game).unwrap();
+        assert!(needed_in(&game, &Ok(None)));
     }
 
     /// The operand of the `push` that hands over the flags.
