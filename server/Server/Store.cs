@@ -1187,8 +1187,8 @@ public sealed class Store
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'max_gap'")! == 0)
             con.Script("ALTER TABLE expeditions ADD COLUMN max_gap REAL");
         // additive columns (#1764), guarded by the column and not by the version (every start); an older server ignores them, so `Version` stays: `launch` is the launch a token was made for (NULL: a token from before the column,
-        // the uploader's and the local server's), `idle_s` marks a refresh token and is the seconds it may go unused (NULL: every other token), `range_session` (#2574) marks the session token of a range session
-        // (RangeSession.cs): 1 while its launch is in the session, 0 after a hunt was started from that game (NULL: every other token)
+        // the uploader's and the local server's), `idle_s` marks a refresh token and is the seconds it may go unused (NULL: every other token), `range_session` (#2574) is 1 on the session token of a range session
+        // (RangeSession.cs; NULL: every other token)
         foreach (var column in (string[])["launch TEXT", "idle_s INTEGER", "range_session INTEGER"])
             if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('tokens') WHERE name = ?", column.Split(' ')[0])! == 0)
                 con.Script($"ALTER TABLE tokens ADD COLUMN {column}");
