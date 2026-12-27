@@ -276,7 +276,7 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>start upplägg</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>senast använd utrustning</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Något gick fel när din spelsession skulle skapas. Ladda om serverlistan och försök gå med i ett annat spel.</value></data>
-  <data name="Launch.HuntRunning" xml:space="preserve"><value>En jakt som du har, eller ett spel som du är värd för, pågår fortfarande. Stäng det spelet och försök igen. Om det redan är stängt, vänta några minuter.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>En av dina jakter, eller ett spel som du är värd för, pågår fortfarande. Stäng det spelet och försök igen. Om det redan är stängt, vänta upp till 10 minuter.</value></data>
   <data name="Launch.NoRange" xml:space="preserve"><value>Servern erbjuder inte skjutbanan just nu.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Spelet körs redan.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>En kopia av spelet körs fortfarande i bakgrunden utan fönster, troligen efter en krasch. Stäng den och starta igen.</value></data>

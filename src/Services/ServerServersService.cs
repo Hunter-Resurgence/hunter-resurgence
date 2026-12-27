@@ -332,7 +332,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
             if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized) return Result.Fail(SignedOut);  // the server answers 401 only to a session it does not take any more
             if (response.StatusCode == System.Net.HttpStatusCode.Forbidden && await response.Content.ReadFromJsonAsync<ServerRefusal>() is { Error: "locked" })
                 return Result.Fail("Account.Locked");  // the operator locked the account (docs/server.md#account-locks)
-            // a refused join says why; any other refusal is the generic failure
+            // a refused join or range start says why; any other refusal is the generic failure
             if (response.StatusCode == System.Net.HttpStatusCode.BadRequest && await response.Content.ReadFromJsonAsync<ServerRefusal>() is { Error: { } why } && Refusals.TryGetValue(why, out var key))
                 return Result.Fail(key, why == "launcher_too_old" && http.BaseAddress is { } site ? new Uri(site, "/download").AbsoluteUri : null);  // the website's Download page, the one place the Setup is linked
             if ((int)response.StatusCode >= 500) return Result.Fail(Unreached);  // a restart, a deploy: the server's host answers, the server does not

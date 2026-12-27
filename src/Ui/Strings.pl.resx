@@ -276,7 +276,7 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Zestaw wyposażenia startowego</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Ostatnio używany zestaw wyposażenia</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Coś poszło nie tak podczas tworzenia sesji gry. Odśwież listę serwerów i spróbuj dołączyć do innej gry.</value></data>
-  <data name="Launch.HuntRunning" xml:space="preserve"><value>Wciąż trwa Twoje polowanie albo gra, której jesteś gospodarzem. Zamknij tę grę i spróbuj ponownie. Jeśli jest już zamknięta, poczekaj kilka minut.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>Wciąż trwa Twoje polowanie albo gra, której jesteś gospodarzem. Zamknij tę grę i spróbuj ponownie. Jeśli jest już zamknięta, poczekaj do 10 minut.</value></data>
   <data name="Launch.NoRange" xml:space="preserve"><value>Serwer nie udostępnia teraz strzelnicy.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Gra jest już uruchomiona.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Kopia gry nadal działa w tle bez okna, prawdopodobnie po awarii. Zamknij ją i uruchom grę ponownie.</value></data>
@@ -373,7 +373,7 @@
   <data name="Tut.Start" xml:space="preserve"><value>Rozpocznij samouczek</value></data>
   <data name="Tut.Location" xml:space="preserve"><value>Lokalizacja: {0}</value></data>
   <data name="Range.Title" xml:space="preserve"><value>Strzelnica</value></data>
-  <data name="Range.Text" xml:space="preserve"><value>Wypróbuj broń, celowniki i amunicję ze sklepu, zanim je kupisz. Na tę wizytę są Ci wypożyczone: stań na macie strzeleckiej i otwórz ekwipunek, aby je wziąć. Nic się nie liczy i nic się nie zużywa. Aby wyjść, zamknij grę.</value></data>
+  <data name="Range.Text" xml:space="preserve"><value>Wypróbuj broń, celowniki i amunicję ze sklepu, zanim je kupisz. Na tę wizytę są Ci wypożyczone: stań na macie strzeleckiej i otwórz ekwipunek, aby je wziąć. Nic nie jest zaliczane i nic się nie zużywa. Aby wyjść, zamknij grę.</value></data>
   <data name="Range.Start" xml:space="preserve"><value>Idź na strzelnicę</value></data>
   <data name="GameSettings.Title" xml:space="preserve"><value>Ustawienia gry</value></data>
   <data name="GameSettings.Initial" xml:space="preserve"><value>Ustawienia początkowe</value></data>

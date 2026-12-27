@@ -276,7 +276,7 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Aloitustavarat</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Edelliset tarvikkeet</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Pelisession luomisessa tapahtui virhe. Lataa palvelinluettelo uudelleen ja yritä liittyä toiseen peliin.</value></data>
-  <data name="Launch.HuntRunning" xml:space="preserve"><value>Metsästyksesi tai isännöimäsi peli on vielä käynnissä. Sulje se peli ja yritä uudelleen. Jos se on jo suljettu, odota muutama minuutti.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>Metsästyksesi tai isännöimäsi peli on vielä käynnissä. Sulje se peli ja yritä uudelleen. Jos se on jo suljettu, odota enintään 10 minuuttia.</value></data>
   <data name="Launch.NoRange" xml:space="preserve"><value>Palvelin ei tarjoa ampumarataa juuri nyt.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Peli on jo käynnissä.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Kopio pelistä on yhä käynnissä taustalla ilman ikkunaa, todennäköisesti kaatumisen jälkeen. Sulje se ja aloita uudelleen.</value></data>

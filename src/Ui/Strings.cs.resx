@@ -276,7 +276,7 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Starting Loadout</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Last used equipment</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Při vytváření herní relace se něco pokazilo. Obnovte prosím seznam serverů a zkuste se připojit k jiné hře.</value></data>
-  <data name="Launch.HuntRunning" xml:space="preserve"><value>Stále běží váš lov nebo hra, kterou hostujete. Zavřete tu hru a zkuste to znovu. Pokud už je zavřená, počkejte pár minut.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>Stále běží váš lov nebo hra, kterou hostujete. Zavřete tu hru a zkuste to znovu. Pokud už je zavřená, počkejte až 10 minut.</value></data>
   <data name="Launch.NoRange" xml:space="preserve"><value>Server teď střelnici nenabízí.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Hra už běží.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Kopie hry stále běží na pozadí bez okna, pravděpodobně po pádu. Zavřete ji a spusťte hru znovu.</value></data>

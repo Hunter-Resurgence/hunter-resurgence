@@ -276,7 +276,7 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Équipement de départ</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Le dernier équipement utilisé</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Une erreur est survenue lors de la création de votre session de jeu. Veuillez actualiser la liste des parties et essayer d’en rejoindre une autre.</value></data>
-  <data name="Launch.HuntRunning" xml:space="preserve"><value>Une de vos chasses, ou une partie que vous hébergez, est encore en cours. Fermez ce jeu et réessayez. S’il est déjà fermé, attendez quelques minutes.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>Une de vos chasses, ou une partie que vous hébergez, est encore en cours. Fermez ce jeu et réessayez. S’il est déjà fermé, attendez jusqu’à 10 minutes.</value></data>
   <data name="Launch.NoRange" xml:space="preserve"><value>Le serveur ne propose pas le stand de tir pour le moment.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Le jeu est déjà en cours d’exécution.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Une copie du jeu tourne encore en arrière-plan sans fenêtre, probablement après un plantage. Fermez-la et recommencez.</value></data>

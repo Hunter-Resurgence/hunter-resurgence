@@ -276,7 +276,7 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Набор снаряжения</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Последнее использованное снаряжение</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>При создании игровой сессии что-то пошло не так. Обновите список серверов и попробуйте присоединиться к другой игре.</value></data>
-  <data name="Launch.HuntRunning" xml:space="preserve"><value>Ваша охота или созданная вами игра всё ещё идёт. Закройте эту игру и попробуйте снова. Если она уже закрыта, подождите несколько минут.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>Ваша охота или созданная вами игра всё ещё идёт. Закройте эту игру и попробуйте снова. Если она уже закрыта, подождите до 10 минут.</value></data>
   <data name="Launch.NoRange" xml:space="preserve"><value>Сервер сейчас не предлагает стрельбище.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Игра уже запущена.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Копия игры всё ещё работает в фоне без окна, вероятно, после сбоя. Закройте её и запустите игру снова.</value></data>

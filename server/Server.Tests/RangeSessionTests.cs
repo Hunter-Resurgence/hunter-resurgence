@@ -413,6 +413,8 @@ public class RangeSessionTests : StateTestBase, IAsyncLifetime
         Assert.Equal(1, (long)state.LaunchCatalogue()["range"]!["reserve"]!);
         state.RangeSession = false;
         Assert.Null(state.LaunchCatalogue()["range"]);
-        Assert.Equal(400, (await Page("range=1")).Status);
+        var refused = await Page("range=1");
+        // the launcher picks its message by this sentence (ServerServersService.Refusals)
+        Assert.Equal((400, "the shooting range is not offered"), (refused.Status, (string)JsonNode.Parse(refused.Body)!["error"]!));
     }
 }

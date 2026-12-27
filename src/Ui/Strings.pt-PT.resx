@@ -276,7 +276,7 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Equipamento Inicial</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Último equipamento utilizado</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Algo correu mal ao criar a sessão do seu jogo. Recarregue a lista de servidores e tente juntar-se a outro jogo.</value></data>
-  <data name="Launch.HuntRunning" xml:space="preserve"><value>Uma caçada sua, ou um jogo que está a alojar, ainda está a decorrer. Feche esse jogo e tente novamente. Se já estiver fechado, aguarde alguns minutos.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>Uma caçada sua, ou um jogo que está a alojar, ainda está a decorrer. Feche esse jogo e tente novamente. Se já estiver fechado, aguarde até 10 minutos.</value></data>
   <data name="Launch.NoRange" xml:space="preserve"><value>O servidor não disponibiliza a carreira de tiro de momento.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>O jogo já está em execução.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Uma cópia do jogo ainda está em execução em segundo plano, sem janela, provavelmente após uma falha. Feche-a e inicie de novo.</value></data>

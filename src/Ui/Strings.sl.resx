@@ -276,7 +276,7 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Starting Loadout</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Last used equipment</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Pri ustvarjanju seje igre je prišlo do napake. Osveži seznam strežnikov in se poskusi pridružiti drugi igri.</value></data>
-  <data name="Launch.HuntRunning" xml:space="preserve"><value>Tvoj lov ali igra, ki jo gostiš, še teče. Zapri to igro in poskusi znova. Če je že zaprta, počakaj nekaj minut.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>Tvoj lov ali igra, ki jo gostiš, še teče. Zapri to igro in poskusi znova. Če je že zaprta, počakaj do 10 minut.</value></data>
   <data name="Launch.NoRange" xml:space="preserve"><value>Strežnik trenutno ne ponuja strelišča.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Igra že teče.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Kopija igre še vedno teče v ozadju brez okna, verjetno po sesutju. Zapri jo in zaženi znova.</value></data>

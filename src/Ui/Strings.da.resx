@@ -276,7 +276,7 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Starting Loadout</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Last used equipment</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Noget gik galt under oprettelsen af din spilsession. Genindlæs serverlisten, og prøv at deltage i et andet spil.</value></data>
-  <data name="Launch.HuntRunning" xml:space="preserve"><value>En af dine jagter, eller et spil, du er vært for, kører stadig. Luk det spil, og prøv igen. Hvis det allerede er lukket, så vent et par minutter.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>En af dine jagter, eller et spil, du er vært for, kører stadig. Luk det spil, og prøv igen. Hvis det allerede er lukket, så vent op til 10 minutter.</value></data>
   <data name="Launch.NoRange" xml:space="preserve"><value>Serveren tilbyder ikke skydebanen lige nu.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Spillet kører allerede.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>En kopi af spillet kører stadig i baggrunden uden vindue, sandsynligvis efter et nedbrud. Luk den, og start igen.</value></data>

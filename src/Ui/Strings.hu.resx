@@ -276,7 +276,7 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Kezdő Szett</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Legutóbbi felszerelés</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Hiba történt a játékmenet létrehozásakor. Kérjük, töltsd újra a szerverlistát, és próbálj meg egy másik játékhoz csatlakozni.</value></data>
-  <data name="Launch.HuntRunning" xml:space="preserve"><value>Még fut egy vadászatod vagy egy általad hosztolt játék. Zárd be azt a játékot, és próbáld újra. Ha már bezártad, várj néhány percet.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>Még fut egy vadászatod vagy egy általad hosztolt játék. Zárd be azt a játékot, és próbáld újra. Ha már bezártad, várj legfeljebb 10 percet.</value></data>
   <data name="Launch.NoRange" xml:space="preserve"><value>A szerver most nem kínál lőteret.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>A játék már fut.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>A játék egy példánya még fut a háttérben ablak nélkül, valószínűleg összeomlás után. Zárd be, és indítsd újra.</value></data>

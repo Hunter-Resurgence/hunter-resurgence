@@ -276,7 +276,7 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Starting Loadout</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Last used equipment</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Er is iets misgegaan bij het maken van je spelsessie. Laad de serverlijst opnieuw en probeer deel te nemen aan een ander spel.</value></data>
-  <data name="Launch.HuntRunning" xml:space="preserve"><value>Een jacht van jou, of een spel dat je host, draait nog. Sluit dat spel en probeer het opnieuw. Is het al gesloten, wacht dan een paar minuten.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>Een jacht van jou, of een spel dat je host, draait nog. Sluit dat spel en probeer het opnieuw. Is het al gesloten, wacht dan maximaal 10 minuten.</value></data>
   <data name="Launch.NoRange" xml:space="preserve"><value>De server biedt de schietbaan nu niet aan.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Het spel draait al.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Een kopie van het spel draait nog op de achtergrond zonder venster, waarschijnlijk na een crash. Sluit het af en start opnieuw.</value></data>

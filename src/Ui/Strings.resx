@@ -276,7 +276,7 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Starting Loadout</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Last used equipment</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Something went wrong when creating your game session. Please reload the server list and try joining another game.</value></data>
-  <data name="Launch.HuntRunning" xml:space="preserve"><value>A hunt of yours, or a game you host, is still running. Close that game and try again. If it is already closed, wait a few minutes.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>A hunt of yours, or a game you host, is still running. Close that game and try again. If it is already closed, wait up to 10 minutes.</value></data>
   <data name="Launch.NoRange" xml:space="preserve"><value>The server does not offer the shooting range right now.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>The game is already running.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>A copy of the game is still running in the background without a window, probably after a crash. Close it and start again.</value></data>

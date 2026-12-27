@@ -276,7 +276,7 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Starting Loadout</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Last used equipment</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Qualcosa è andato storto durante la creazione della sessione di gioco. Ricarica la lista dei server e prova a entrare in un’altra partita.</value></data>
-  <data name="Launch.HuntRunning" xml:space="preserve"><value>Una tua caccia, o una partita che ospiti, è ancora in corso. Chiudi quel gioco e riprova. Se è già chiuso, aspetta qualche minuto.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>Una tua caccia, o una partita che ospiti, è ancora in corso. Chiudi quel gioco e riprova. Se è già chiuso, aspetta fino a 10 minuti.</value></data>
   <data name="Launch.NoRange" xml:space="preserve"><value>Al momento il server non offre il poligono di tiro.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Il gioco è già in esecuzione.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Una copia del gioco è ancora in esecuzione in background senza finestra, probabilmente dopo un arresto anomalo. Chiudila e riavvia.</value></data>

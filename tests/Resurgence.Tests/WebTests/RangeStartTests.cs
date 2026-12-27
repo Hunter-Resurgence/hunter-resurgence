@@ -1,5 +1,6 @@
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Resurgence.Services;
 using Resurgence.Services.Mocks;
 using Resurgence.Ui;
@@ -31,6 +32,27 @@ public sealed class RangeStartTests : UiContext
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".quick-join")));  // the games list comes after the range's answer
         Assert.Equal(shown, cut.FindAll("#start-range").Count == 1);
+    }
+
+    [Fact]
+    public async Task ARangeGameThatEndsOpensNoDoneHuntingWindow()
+    {
+        var servers = Servers(offered: true);
+        servers.Replace[nameof(IServersService.StartRangeAsync)] = _ => Task.FromResult(Result.Success);
+        var bridge = ServiceSpy<ILauncherBridge>.Wrap(new MockLauncherBridge(NullLogger<MockLauncherBridge>.Instance), out var launcher);
+        var exit = new TaskCompletionSource<GameExit?>();
+        launcher.Replace[nameof(ILauncherBridge.WhenGameExitsAsync)] = _ => exit.Task;
+        Services.AddSingleton(bridge);
+        Services.GetRequiredService<HostMode>().Launcher = true;
+        var game = Services.GetRequiredService<RunningGame>();
+        var cut = Render<Dashboard>();
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#start-range")));
+
+        Click(cut, "#start-range");
+        cut.WaitForAssertion(() => Assert.True(game.Running));
+        await Until(() => { exit.SetResult(new GameExit(0, 1800, "steam", false, null)); return null; }, () => !game.Running, h => game.Changed += h, h => game.Changed -= h);
+
+        Assert.Null(Services.GetRequiredService<ModalService>().Type);
     }
 
     [Fact]
