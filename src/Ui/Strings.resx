@@ -276,6 +276,8 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Starting Loadout</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Last used equipment</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Something went wrong when creating your game session. Please reload the server list and try joining another game.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>A hunt of yours, or a game you host, is still running. Close that game and try again. If it is already closed, wait up to 10 minutes.</value></data>
+  <data name="Launch.NoRange" xml:space="preserve"><value>The server does not offer the shooting range right now.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>The game is already running.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>A copy of the game is still running in the background without a window, probably after a crash. Close it and start again.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>A copy of the game is running that this launcher did not start (another launcher, Steam, a shortcut, or this launcher before it was restarted), or another launcher is starting the game right now. Close that game yourself or wait a moment, then start again.</value></data>
@@ -370,6 +372,9 @@
   <data name="Tut.Intro" xml:space="preserve"><value>It's recommended that you play through the basic tutorials before you start your first real hunt in the first reserve. In these tutorials you will meet the resident warden of that reserve. He will take you through the basics and teach you what you need to know to be a successful hunter.</value></data>
   <data name="Tut.Start" xml:space="preserve"><value>Start tutorial</value></data>
   <data name="Tut.Location" xml:space="preserve"><value>Location: {0}</value></data>
+  <data name="Range.Title" xml:space="preserve"><value>Shooting range</value></data>
+  <data name="Range.Text" xml:space="preserve"><value>Try the store’s weapons, sights and ammunition before you buy. They are lent to you for this visit: step onto a shooting mat and open the inventory to take them. Nothing counts and nothing is used up. To leave, close the game.</value></data>
+  <data name="Range.Start" xml:space="preserve"><value>Go to the shooting range</value></data>
   <data name="GameSettings.Title" xml:space="preserve"><value>Game settings</value></data>
   <data name="GameSettings.Initial" xml:space="preserve"><value>Initial setup</value></data>
   <data name="GameSettings.Save" xml:space="preserve"><value>Save</value></data>

@@ -6,7 +6,7 @@ namespace Resurgence.Services;
 /// <summary>The launch map of the community server: the reserves, their starts and the tutorials are its catalogue (<see cref="ServerCatalogApi.Reserves"/>), the loadouts are the player's
 /// (<see cref="ServerAccountApi.Loadouts"/>), and a start asks the server to open the hunt (<see cref="ServerLaunchApi.Launch"/>) and hands the launch URL it answers to
 /// <see cref="ILauncherBridge.StartGame"/>. The open multiplayer games are the server's list (<see cref="ServerCatalogApi.Games"/>); hosting and joining one are starts with <c>mp=host</c> and <c>mp=join</c>, and a
-/// refused join fails with the message of its reason. A server that does not answer is an empty map and no games, never the mock's.</summary>
+/// refused join fails with the message of its reason; the shooting range is a start with <c>range</c>, refused the same way. A server that does not answer is an empty map and no games, never the mock's.</summary>
 /// <param name="http">Base address is the server, <c>UseCookies</c> off.</param>
 /// <param name="cookie">The catalogue is the same for everyone and is asked without the session cookie; the loadouts and a start carry it.</param>
 /// <param name="settings">The game's language (<see cref="IGameSettingsService.LanguageAsync"/>) goes with every start, as the form's <c>lang</c>.</param>
@@ -170,6 +170,11 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
 
     public Task<Result> StartTutorialAsync(int id) => LaunchAsync([("tutorial", $"{id}")]);
 
+    /// <summary>From the catalogue, so it shows or goes within <see cref="ServerCache{T}.Lifetime"/> of the server's switch.</summary>
+    public async Task<int?> RangeAsync() => (await LoadAsync()).Range?.Reserve;
+
+    public Task<Result> StartRangeAsync() => LaunchAsync([("range", "1")]);
+
     public Task<Result> CreateAsync(NewGame game, int reserve, int marker, int minutes, int loadout)
     {
         List<(string, string)> form = [("mp", "host"), ("reserve", $"{reserve}"), Start(marker), ("time", $"{minutes}"), ("loadout", $"{loadout}"),
@@ -266,7 +271,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         }
     }
 
-    static readonly Dictionary<string, string> Refusals = new() { ["launcher_too_old"] = "Launch.TooOld", ["content_missing"] = "Join.ContentMissing", ["password"] = "Join.WrongPassword", ["full"] = "Join.Full", ["not_allowed"] = "Join.NotAllowed", ["host_not_ready"] = "Join.HostNotReady", ["host_network"] = "Join.HostNetwork", ["banned"] = "Join.Banned" };
+    static readonly Dictionary<string, string> Refusals = new() { ["launcher_too_old"] = "Launch.TooOld", ["hunt_running"] = "Launch.HuntRunning", ["the shooting range is not offered"] = "Launch.NoRange", ["content_missing"] = "Join.ContentMissing", ["password"] = "Join.WrongPassword", ["full"] = "Join.Full", ["not_allowed"] = "Join.NotAllowed", ["host_not_ready"] = "Join.HostNotReady", ["host_network"] = "Join.HostNetwork", ["banned"] = "Join.Banned" };
 
     /// <summary>A placed tent's marker id is its negated guid (<see cref="Placed"/>).</summary>
     static (string, string) Start(int marker) => marker < 0 ? ("tent", $"{-marker}") : ("lodge", $"{marker}");
@@ -327,7 +332,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
             if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized) return Result.Fail(SignedOut);  // the server answers 401 only to a session it does not take any more
             if (response.StatusCode == System.Net.HttpStatusCode.Forbidden && await response.Content.ReadFromJsonAsync<ServerRefusal>() is { Error: "locked" })
                 return Result.Fail("Account.Locked");  // the operator locked the account (docs/server.md#account-locks)
-            // a refused join says why; any other refusal is the generic failure
+            // a refused join or range start says why; any other refusal is the generic failure
             if (response.StatusCode == System.Net.HttpStatusCode.BadRequest && await response.Content.ReadFromJsonAsync<ServerRefusal>() is { Error: { } why } && Refusals.TryGetValue(why, out var key))
                 return Result.Fail(key, why == "launcher_too_old" && http.BaseAddress is { } site ? new Uri(site, "/download").AbsoluteUri : null);  // the website's Download page, the one place the Setup is linked
             if ((int)response.StatusCode >= 500) return Result.Fail(Unreached);  // a restart, a deploy: the server's host answers, the server does not

@@ -63,12 +63,14 @@ With `server_url` set, what the screens show comes from the community server: yo
 
 ## Starting the game
 
-Press **Start Game** on the launch map or a tutorial, or host or join a multiplayer game. Before the start the launcher checks the [install](#the-install-check), the [content](#content-packages), mod files in the game folder, free memory and disk space, and the PC's clock.
+Press **Start Game** on the launch map or a tutorial, host or join a multiplayer game, or go to the [shooting range](#shooting-range). Before the start the launcher checks the [install](#the-install-check), the [content](#content-packages), mod files in the game folder, free memory and disk space, and the PC's clock.
 
 - The game starts through Steam. When Steam does not answer, or with **Start without Steam**, it starts without it: that session has no Steam achievements, no Steam overlay and no play time counted in Steam.
 - A running game cannot change its reserve. Quit it, then pick another one on the launch map.
 - While the game runs the launcher minimizes itself (Game settings can turn this off). Closing the launcher asks first and closes the game.
 - One launcher runs at a time: a second start brings the open window forward.
+
+<a id="shooting-range"></a>**Shooting range.** While the server offers it ([server.md](server.md#range-session)), the dashboard has a **Go to the shooting range** button. It starts the game beside a shooting range with the store's weapons, sights and ammunition lent, to try them before you buy: step onto a shooting mat and take them in the inventory. Nothing of the visit counts or is used up. Close the game to leave. It does not start while a hunt or a hosted game of yours is still running.
 
 **Display mode.** Borderless (the default) is a window over the whole monitor. Windowed and Borderless starts mark the game's exe as DPI-aware in Windows, so that Windows does not stretch the window.
 

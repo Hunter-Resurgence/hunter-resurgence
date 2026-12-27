@@ -276,6 +276,8 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Equipamiento inicial</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Último equipamiento usado</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Algo salió mal al crear tu sesión de juego. Vuelve a cargar la lista de servidores e intenta unirte a otra partida.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>Todavía hay en marcha una cacería tuya o una partida en la que eres anfitrión. Cierra ese juego e inténtalo de nuevo. Si ya está cerrado, espera hasta 10 minutos.</value></data>
+  <data name="Launch.NoRange" xml:space="preserve"><value>El servidor no ofrece ahora el campo de tiro.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>El juego ya se está ejecutando.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Una copia del juego sigue ejecutándose en segundo plano sin ventana, probablemente tras un fallo. Ciérrala y vuelve a empezar.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>Se está ejecutando una copia del juego que este launcher no inició (otro launcher, Steam, un acceso directo o este mismo launcher antes de reiniciarse), o bien otro launcher está iniciando el juego ahora mismo. Cierra ese juego tú mismo o espera un momento y vuelve a empezar.</value></data>
@@ -370,6 +372,9 @@
   <data name="Tut.Intro" xml:space="preserve"><value>Se recomienda completar los tutoriales básicos antes de empezar tu primera cacería de verdad en la primera reserva. En ellos conocerás al guarda residente de esa reserva, que te explicará lo básico y te enseñará lo que necesitas saber para tener éxito como cazador.</value></data>
   <data name="Tut.Start" xml:space="preserve"><value>Iniciar tutorial</value></data>
   <data name="Tut.Location" xml:space="preserve"><value>Ubicación: {0}</value></data>
+  <data name="Range.Title" xml:space="preserve"><value>Campo de tiro</value></data>
+  <data name="Range.Text" xml:space="preserve"><value>Prueba las armas, los visores y la munición de la tienda antes de comprar. Se te prestan para esta visita: ponte sobre una esterilla de tiro y abre el inventario para sacarlos. Nada cuenta y nada se gasta. Para salir, cierra el juego.</value></data>
+  <data name="Range.Start" xml:space="preserve"><value>Ir al campo de tiro</value></data>
   <data name="GameSettings.Title" xml:space="preserve"><value>Configuración del juego</value></data>
   <data name="GameSettings.Initial" xml:space="preserve"><value>Configuración inicial</value></data>
   <data name="GameSettings.Save" xml:space="preserve"><value>Guardar</value></data>
