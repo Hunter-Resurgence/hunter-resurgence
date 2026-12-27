@@ -122,7 +122,10 @@ mod tests {
             let place = i.memory_displacement32();
             match i.code() {
                 Code::Mov_r32_rm32 => assert_eq!((Register::ECX, 860), (i.op0_register(), place)),
-                Code::Mov_rm16_r16 => assert_eq!((Register::ECX, 524), (i.memory_base(), place)),
+                Code::Mov_rm16_r16 => {
+                    assert_eq!((Register::ECX, 524), (i.memory_base(), place));
+                    assert_eq!(Register::BX, i.op1_register());
+                }
                 Code::Test_rm8_imm8 => {
                     assert_eq!((Register::EAX, 1458), (i.memory_base(), place));
                     zero = stay & i.immediate8() == 0;
