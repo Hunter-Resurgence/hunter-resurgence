@@ -210,7 +210,7 @@ public sealed record ServerInventory(ServerInventoryItem[] Items, bool Hunting =
 
 /// <summary>An item of <see cref="ServerAccountApi.Placed"/>: <c>Id</c> is its guid (what <see cref="ServerLaunchApi.Launch"/> takes as <c>tent</c>), <c>Reserve</c> the web's reserve number,
 /// <c>Kind</c> tent, caller, groundblind, waterfowlblind, treestand, tripod, deployabletower or climbing, <c>X</c> and <c>Y</c> percent of the reserve's map picture like a <see cref="ServerStart"/>.</summary>
-public sealed record ServerPlacedItem(long Id, int Reserve, string Kind, string Name, double X, double Y);
+public sealed record ServerPlacedItem(long Id, int Reserve, string Kind, string Name, double X, double Y, string? Decoy = null);
 
 public sealed record ServerPlaced(ServerPlacedItem[] Items);
 

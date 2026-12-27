@@ -146,6 +146,21 @@ public class ServerServersServiceTests
 
     static HttpResponseMessage AnswerWithPlaced(HttpRequestMessage r) => r.RequestUri!.AbsolutePath == ServerAccountApi.Placed ? Json(HttpStatusCode.OK, PlacedItems) : Answer(r);
 
+    // #2548: the marker keeps which decoy the server names; none from an older server, and one this launcher has no picture for, are a decoy of no kind
+    [Fact]
+    public async Task ADecoyKeepsWhichDecoyItIsAndIsOfNoKindWithoutAKnownOne()
+    {
+        var fake = new Fake(r => r.RequestUri!.AbsolutePath != ServerAccountApi.Placed ? Answer(r) : Json(HttpStatusCode.OK, """
+            {"items": [{"id": 601, "reserve": 2, "kind": "decoy", "name": "Test Motion", "x": 1, "y": 1, "decoy": "motion-2"},
+                       {"id": 602, "reserve": 2, "kind": "decoy", "name": "Test Decoy", "x": 2, "y": 2},
+                       {"id": 603, "reserve": 2, "kind": "decoy", "name": "Test Owl", "x": 3, "y": 3, "decoy": "owl"}]}
+            """));
+
+        var decoys = (await Make(fake, new Bridge()).MarkersAsync(2)).Where(m => m.Kind == MarkerKind.Decoy);
+
+        Assert.Equal(["-601 motion-2", "-602 ", "-603 "], decoys.Select(m => $"{m.Id} {m.Decoy}"));
+    }
+
     [Fact]
     public async Task ThePlayersPlacedItemsOfTheReserveAreMarkersAndTheirIdIsTheNegatedGuid()
     {

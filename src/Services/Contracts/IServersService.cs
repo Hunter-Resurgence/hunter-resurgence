@@ -4,8 +4,13 @@ public sealed record Reserve(int Id, string Name);
 public enum MarkerKind { Lodge, Tent, Campsite, Tower, Interest, Bait, Feeder, TreeStand, GroundBlind, Caller, Tripod, DeployableTower, Climbing, WaterfowlBlind, Decoy }
 /// <summary>A place on a reserve map; X and Y are percent of the map pane (the reserve's map picture). A start's Id is the catalogue's location number; a placed item (tent, caller, blind, stand, tripod, tower, climbing rope, decoy)
 /// has the negated guid of the item, so no two markers of a map share an Id. <c>Only</c>: the marker is shown, never picked as a start (a host's stand or caller on a join map). <c>Description</c>: a lodge's text, with
-/// <c>&lt;br/&gt;</c>, <c>&lt;b&gt;</c> and <c>&lt;/b&gt;</c> as its only markup; null for the rest, and for a server that sends none.</summary>
-public sealed record MapMarker(int Id, MarkerKind Kind, string Name, double X, double Y, bool Only = false, string? Description = null);
+/// <c>&lt;br/&gt;</c>, <c>&lt;b&gt;</c> and <c>&lt;/b&gt;</c> as its only markup; null for the rest, and for a server that sends none.
+/// <c>Decoy</c>: which of <see cref="DecoyKinds"/> a decoy is, for its picture; null for the rest, and for a server that sends none.</summary>
+public sealed record MapMarker(int Id, MarkerKind Kind, string Name, double X, double Y, bool Only = false, string? Description = null, string? Decoy = null)
+{
+    /// <summary>The decoys that have a picture of their own, <c>marker-decoy-&lt;kind&gt;</c>; a spread with as many of two takes the first.</summary>
+    public static readonly string[] DecoyKinds = ["duck", "goose", "turkey", "motion-1", "motion-2"];
+}
 /// <summary>The answer of <see cref="IServersService.JoinMarkersAsync"/>: the markers, or none with the message key of the reason (<c>Join.WrongPassword</c> for a password the game has and none or a wrong one was given, <c>Join.Full</c>, <c>Join.NotAllowed</c>, <c>Join.HostNotReady</c>, <c>Join.HostNetwork</c>, <c>Join.Banned</c>; <c>Launch.SignedOut</c> for an ended sign-in; <c>Signin.LinkFailed</c> for no answer; <c>Launch.Failed</c> for a broken reply, a game that is gone or any other).</summary>
 public sealed record JoinMap(IReadOnlyList<MapMarker>? Markers, string? Error = null);
 /// <summary>A hunter in a game; X and Y are percent of the reserve map from the left and the top, where the join map and the server list's preview draw the hunter (not drawn without them).</summary>

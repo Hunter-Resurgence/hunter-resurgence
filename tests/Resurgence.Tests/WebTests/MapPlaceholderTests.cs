@@ -51,6 +51,48 @@ public sealed class MapPlaceholderTests : UiContext
         Assert.Contains("marker-decoy", images.Missing.Keys);
     }
 
+    // #2548: each kind of decoy has its own picture, the selected one its red row
+    [Theory]
+    [InlineData("duck")]
+    [InlineData("goose")]
+    [InlineData("turkey")]
+    [InlineData("motion-1")]
+    [InlineData("motion-2")]
+    public void ADecoyOfAKnownKindDrawsItsOwnSlotNormalAndActive(string kind)
+    {
+        Services.AddSingleton(new AssetImages(new[] { "marker-decoy", $"marker-decoy-{kind}", $"marker-decoy-{kind}-active" }.ToDictionary(k => k + ".png", _ => "1")));
+        var cut = Render<MapPlaceholder>(p => p.Add(m => m.Markers, [new MapMarker(-1, MarkerKind.Decoy, "Test Decoy", 10, 10, Decoy: kind), new MapMarker(-2, MarkerKind.Decoy, "Test Decoy", 20, 10, Decoy: kind)])
+            .Add(m => m.Selected, -2).Add(m => m.Reserve, 5));
+
+        Assert.Equal([$"marker-decoy-{kind}", $"marker-decoy-{kind}-active"], cut.FindAll("button.marker img").Select(i => i.GetAttribute("alt")));
+    }
+
+    // a decoy of no known kind, or whose kind has no picture, is the picture of all decoys (and with none, the icon: below)
+    [Theory]
+    [InlineData(null)]
+    [InlineData("turkey")]
+    public void ADecoyWithoutAPictureOfItsKindDrawsTheDecoySlot(string? kind)
+    {
+        var images = new AssetImages(new Dictionary<string, string> { ["marker-decoy.png"] = "1" });
+        Services.AddSingleton(images);
+        var cut = Render<MapPlaceholder>(p => p.Add(m => m.Markers, [new MapMarker(-1, MarkerKind.Decoy, "Test Decoy", 10, 10, Decoy: kind)]).Add(m => m.Selected, -1).Add(m => m.Reserve, 5));
+
+        Assert.Equal("marker-decoy", cut.Find("button.k-decoy img").GetAttribute("alt"));
+        Assert.Equal(kind is null ? [] : ["marker-decoy-turkey"], images.Missing.Keys.Where(k => k.StartsWith("marker-", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void ASpreadHasThePictureOfItsMostFrequentKindAndOfTheFirstKindAmongEquals()
+    {
+        static string? Of(params string?[] kinds) =>
+            Assert.Single(MapPlaceholder.Spreads(2, [.. kinds.Select((k, i) => Decoy(-1 - i, i) with { Decoy = k })])).Decoy;
+
+        Assert.Equal("motion-1", Of("duck", "motion-1", "motion-1"));
+        Assert.Equal("goose", Of("motion-2", "turkey", "goose", "goose", "turkey"));  // two geese, two turkeys
+        Assert.Equal("turkey", Of(null, null, "turkey"));
+        Assert.Null(Of(null, null));
+    }
+
     // #1925: a spread of decoys is one marker. Reserve 2's picture is 5076 m a side, so a metre is 100/5076 percent of it
     static MapMarker Decoy(int id, double metresEast, string name = "Test Decoy") => new(id, MarkerKind.Decoy, name, 50 + metresEast / 5076 * 100, 50);
 
