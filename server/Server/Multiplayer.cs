@@ -297,6 +297,16 @@ public sealed class Games
         }
     }
 
+    /// <summary>Whether the account hosts a session at `now`: the silent members and sessions are dropped first (<see cref="Prune"/>).</summary>
+    public bool Hosts(double now, long account)
+    {
+        lock (gate)
+        {
+            Prune(now);
+            return Of(account) is { } g && g.Members[0].Account == account;
+        }
+    }
+
     /// <summary>Whether both accounts are members of one session at `now`: the silent members and sessions are dropped first (<see cref="Prune"/>), so a session that expired without a disconnect gives nobody a right before another request prunes it.</summary>
     public bool Together(double now, long a, long b)
     {

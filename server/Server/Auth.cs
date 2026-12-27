@@ -793,7 +793,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     /// player's placed tents in that reserve), and `time` in minutes and `loadout`, a number each, first opens the hunt there as start_single_player does; with `mp=host` it also
     /// opens a multiplayer session (<see cref="State.HostGame"/>: `name`, `description`, `language`, `public_game`, `free_players`, `hs_min`, `hs_max`, `password`, `max_players`); with `mp=join`
     /// and `network_id` (no `reserve`, no `time`) it joins one (<see cref="State.JoinGame"/>, `password`), refused with 400 `{"error": "password" | "full" | "not_allowed" | "own_game" | "banned" | "host_not_ready" | "host_network" | "bad_start" | "gone" | "content_missing"}` (`bad_start`: `host_tent` 1 with a `tent` that is not a tent of the game's host on its reserve; `content_missing`: `species_content` is not 1 and the host's game got the content of an event, or `content_version` is below what the host's add-ons need, see <see cref="State.JoinGame"/>; the join form's `content_version` and `addons` are read like the launcher's report of <see cref="SpeciesContent"/>, and a bad one is a 400), and answers `{url, host_content}` (`host_content`: the host's game got that content); with `host_tent` 1 the `tent` is one of the host's;
-    /// a form with `tutorial` opens that tutorial's session instead; 400 for anything else, and for a tent that is not the player's or not in that reserve. Any of them may carry `lang`, one of
+    /// a form with `tutorial` opens that tutorial's session instead, one with `range` a range session (docs/server.md#range-session; 400 while it is not offered, 400 `{"error": "hunt_running"}` while a hunt or a hosted game of the player runs); 400 for anything else, and for a tent that is not the player's or not in that reserve. Any of them may carry `lang`, one of
     /// <see cref="GameTokens.GameLanguages"/>, the language the game starts in (the launch URL's `lang` segment; en_US when missing or unknown).</summary>
     public async Task<Reply> LaunchAsync(Req r, GameTokens tokens)
     {
@@ -804,6 +804,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         claims?.Watch(account, "start game", r.Ip);  // a start that passed its checks, not a refused one (docs/server.md#operator-holds)
         // the anti-cheat service hears of the launch once its reply is built, outside the join's lock, and may add fields to it
         if (state.Seam is { } seam && launched.Body is { } body
+            && launched.Kind != "range"  // nothing of a range session counts: the service is not told (#2574)
             && await seam.StartAsync(account, launched.Id, launched.Kind, StatsApi.LauncherOf(r.Header("User-Agent"))) is { } extra)
         {
             foreach (var (name, value) in extra)
@@ -856,6 +857,13 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
             var id = Py.IsDigit(tutorial) && long.TryParse(tutorial, out var n) ? (n == 0 ? 1 : n) : 0;  // 0 is the first tutorial, as at start_tutorial
             if (state.Tutorial(id) is null) return Json(400, new JsonObject { ["error"] = "unknown tutorial" });
             return Store.CreateTokenUnder(under, account, Lifetimes.Session) is { } session ? Url(session, s => state.NoteTutorial(account, s, id)) : signedOut;
+        }
+        if (F("range") is { Length: > 0 })  // every store weapon, scope and ammunition lent at a shooting range (RangeSession.cs); the other fields are not read
+        {
+            launched.Kind = "range";
+            if (!state.RangeOffered) return Json(400, new JsonObject { ["error"] = "the shooting range is not offered" });
+            if (state.HuntRunning(account)) return Json(400, new JsonObject { ["error"] = "hunt_running" });  // a hunt or a hosted game of the player: the launcher says to close it first
+            return Store.CreateTokenUnder(under, account, Lifetimes.Session) is { } session ? Url(session, s => state.NoteRange(account, s)) : signedOut;
         }
         var (mp, reserve, lodge, tent, time, loadout) = (F("mp"), F("reserve"), F("lodge"), F("tent"), F("time"), F("loadout"));
         if (mp + reserve + lodge + tent + time + loadout == "")  // the start page sends none: the launch URL alone

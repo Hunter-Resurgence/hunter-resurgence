@@ -12,6 +12,7 @@
   "all_licenses": true,
   "unlimited_ammo": true,
   "unlimited_fuel": true,
+  "range_session": false,
   "spawn_named_animals": false,
   "client_pages": {},
   "default_inventory_capacity": 20000,
