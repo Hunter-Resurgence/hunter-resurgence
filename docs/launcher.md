@@ -79,6 +79,7 @@ Press **Start Game** on the launch map or a tutorial, or host or join a multipla
 At every start of the supported game exe the launcher fixes these faults in the game's memory ([hr-core.md](hr-core.md)). Another exe gets none of them, and a start on the community server refuses it.
 
 - **Crashes** in hunts (most often with the inventory or the mission list open), with a dog carrying a bird, when another player faints or dies, with the last bird of a flock landing, with a shot from an empty ammunition slot, with tracks fading, many animals nearby, an arrow hit, a mission's animal gone, the trophy camera, a lodge entered from a far door, and when the screen or graphics driver changes in multiplayer.
+- **A freeze at every start** on the loading page, when the game or the content folder is on a drive with 4096-byte sectors.
 - **Multiplayer:** animals the host kills die for guests too; a guest's dog retrieves; players see and hear each other's animal calls; lodges can be joined and their players see each other; a short connection stall no longer leaves a player lost or removed; other hunters and ammunition from the lodge no longer break the others' games.
 - **Animals and tracks:** the Snow Goose call counts as a clue; rabbits and flocks no longer honk without end; hares get the right coats; the Halloween polar bear charges; wolves feed on carcasses; a resting animal can die; tracks and blood trails stay, also on very wide screens, and those of the animals you hunt are the last to go in a long hunt (in a shared hunt the host's launcher decides; guests should update too); the HunterMate takes the track you look at, and more tracks show a red hint; on Hirschfelden, Canada goose flocks come more often and start larger (late in a long hunt where many are shot there can be fewer).
 - **Trophies and hits:** each trophy keeps one rack; the Confirm kill page shows the score, all organs hit and the body part.
@@ -171,7 +172,7 @@ Settings, **Report a problem** builds one zip and sends it to the community serv
 **What the zip holds** (at most 5 MB):
 
 - the launcher's log and records of recent starts;
-- facts about the PC: Windows, graphics card and driver, antivirus and overlay programs, copies of the game that run, the install check's results, the renderer, the clock's difference, the DLLs in the game folder that are not the game's, moved mod files and the launcher's settings;
+- facts about the PC: Windows, graphics card and driver, antivirus and overlay programs, copies of the game that run, the install check's results, the renderer, the sector size of the game's and the content folder's drive, the clock's difference, the DLLs in the game folder that are not the game's, moved mod files and the launcher's settings;
 - Windows' crash and hang events of the game, the launcher and WebView2 from the last 7 days;
 - the game's debug, console and browser logs, its last crash note, up to five newest network logs (the last 2 MB of each), DXVK's logs, and the game's graphics and options files;
 - **the newest crash dump Windows kept of your last run of the game**, when there is one. It is a copy of the game's memory, is **not cleaned**, and may hold your sign-in;
@@ -185,7 +186,7 @@ The sign-in token file, the Steam sign-in, the hosts file and the launcher's ses
 
 ### The hang record
 
-When the game's window has not responded for 30 seconds, the launcher (on Windows, not under Wine) writes once per start a few lines in `launcher.log` and a small memory dump of the game. It only watches; it never ends the game. The dump holds the threads' stacks and the list of loaded program files, with words that are not return addresses zeroed: no other memory of the game, command line, environment, thread names or time zone. A rare four-byte piece that looks like a return address could remain, such as two Chinese characters.
+When the game's window has not responded for 30 seconds, the launcher (on Windows, not under Wine) writes once per start a few lines in `launcher.log` and a small memory dump of the game. It only watches; it never ends the game. The dump holds the threads' stacks and the list of loaded program files, with words that are not return addresses zeroed: no other memory of the game, command line, environment, thread names or time zone. A rare four-byte piece that looks like a return address could remain, such as two Chinese characters. When Windows refused the game a file, the lines also hold the game's own note about it: the error number, the file's name without its folder, and the place in it.
 
 The dump stays in `%APPDATA%\hunter-resurgence` until the launcher next starts the game, so a player who stops playing keeps it. A report you send by hand includes it (from the window menu it asks first); an automatic one only when you agreed to automatic reports and did not choose to send them without it; a report of a refused start never.
 

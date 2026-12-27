@@ -109,4 +109,18 @@ public sealed class HangWatchTests
         HangWatch.Clear(dir.Path, null);
         Assert.Equal(["hang.txt", "launcher.log"], Directory.GetFiles(dir.Path).Select(Path.GetFileName).Order(StringComparer.Ordinal));
     }
+
+    [Fact]
+    public async Task WhatTheGameNotedAboutARefusedReadIsInTheLogAfterTheDump()
+    {
+        using var dir = new TempDir("hang");
+        var log = new LogLines();
+        var writer = Path.Combine(dir.Path, "writer.cmd");
+        File.WriteAllText(writer, "@echo x>%2\r\n@echo 7\r\n@if %1==2 echo ReadFileEx Failed: Error=0x57 (87), File=pc3.arc, Offset=1, Size=2\r\n");
+        await HangWatch.DumpAsync(1, dir.Path, writer, log);
+        await HangWatch.DumpAsync(2, dir.Path, writer, log);
+        Assert.Equal(
+            ["Dump of the hung game written: 3 bytes in 7 ms", "Dump of the hung game written: 3 bytes in 7 ms", "Windows refused the hung game a file: ReadFileEx Failed: Error=0x57 (87), File=pc3.arc, Offset=1, Size=2"],
+            log.Seen);
+    }
 }

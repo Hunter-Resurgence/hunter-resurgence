@@ -177,8 +177,8 @@ static class HangWatch
         }
     }
 
-    /// <summary>Has <paramref name="writer"/> write the dump of <paramref name="pid"/> into <paramref name="folder"/>; the log says how long it took and how big it is, or why there is none. The game stands still while Windows writes it (under 2 seconds).</summary>
-    static async Task DumpAsync(int pid, string folder, string writer, ILogger? log)
+    /// <summary>Has <paramref name="writer"/> write the dump of <paramref name="pid"/> into <paramref name="folder"/>; the log says how long it took and how big it is, or why there is none, and what the game noted about a file read that Windows refused, when its stacks hold that (#2616). The game stands still while Windows writes it (under 2 seconds).</summary>
+    internal static async Task DumpAsync(int pid, string folder, string writer, ILogger? log)
     {
         var path = DumpPath(folder, pid);
         try
@@ -192,7 +192,12 @@ static class HangWatch
             using var wait = new CancellationTokenSource(DumpWithin);
             try { await p.WaitForExitAsync(wait.Token); }
             catch (OperationCanceledException) { log?.LogWarning("The dump of the hung game is not written after {Seconds} s; its writer is left to finish", (int)DumpWithin.TotalSeconds); return; }
-            if (p.ExitCode == 0 && File.Exists(path)) log?.LogInformation("Dump of the hung game written: {Bytes} bytes in {Ms} ms", new FileInfo(path).Length, (await output).Trim());
+            if (p.ExitCode == 0 && File.Exists(path))
+            {
+                var lines = (await output).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+                log?.LogInformation("Dump of the hung game written: {Bytes} bytes in {Ms} ms", new FileInfo(path).Length, lines.FirstOrDefault());
+                if (lines.ElementAtOrDefault(1) is { } refused) log?.LogWarning("Windows refused the hung game a file: {Text}", refused);
+            }
             else log?.LogWarning("No dump of the hung game: its writer ended with exit code {Code}: {Why}", p.ExitCode, (await error).Trim());
         }
         catch (Exception e) when (e is Win32Exception or IOException or UnauthorizedAccessException or InvalidOperationException) { log?.LogWarning("No dump of the hung game: {Why}", e.Message); }
