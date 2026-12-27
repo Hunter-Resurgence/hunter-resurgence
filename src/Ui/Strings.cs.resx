@@ -276,6 +276,8 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Starting Loadout</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Last used equipment</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Při vytváření herní relace se něco pokazilo. Obnovte prosím seznam serverů a zkuste se připojit k jiné hře.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>Stále běží váš lov nebo hra, kterou hostujete. Zavřete tu hru a zkuste to znovu. Pokud už je zavřená, počkejte až 10 minut.</value></data>
+  <data name="Launch.NoRange" xml:space="preserve"><value>Server teď střelnici nenabízí.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Hra už běží.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Kopie hry stále běží na pozadí bez okna, pravděpodobně po pádu. Zavřete ji a spusťte hru znovu.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>Běží kopie hry, kterou tento launcher nespustil (jiný launcher, Steam, zástupce nebo tento launcher před restartem), nebo jiný launcher právě hru spouští. Zavřete tu hru sami nebo chvíli počkejte a pak spusťte znovu.</value></data>
@@ -370,6 +372,9 @@
   <data name="Tut.Intro" xml:space="preserve"><value>Než vyrazíte na svůj první skutečný lov v první oboře, doporučujeme projít základními tutoriály. V nich se setkáte s tamním hajným, který vás provede základy a naučí vás vše, co potřebujete k tomu, abyste byli úspěšným lovcem.</value></data>
   <data name="Tut.Start" xml:space="preserve"><value>Spustit výuku</value></data>
   <data name="Tut.Location" xml:space="preserve"><value>Lokalita: {0}</value></data>
+  <data name="Range.Title" xml:space="preserve"><value>Střelnice</value></data>
+  <data name="Range.Text" xml:space="preserve"><value>Vyzkoušejte si zbraně, mířidla a střelivo z obchodu dřív, než si je koupíte. Na tuto návštěvu vám je zapůjčíme: postavte se na střeleckou podložku a vezměte si je v inventáři. Nic se nezapočítává a nic se nespotřebuje. Odejdete tím, že hru zavřete.</value></data>
+  <data name="Range.Start" xml:space="preserve"><value>Jít na střelnici</value></data>
   <data name="GameSettings.Title" xml:space="preserve"><value>Nastavení hry</value></data>
   <data name="GameSettings.Initial" xml:space="preserve"><value>Počáteční nastavení</value></data>
   <data name="GameSettings.Save" xml:space="preserve"><value>Uložit</value></data>

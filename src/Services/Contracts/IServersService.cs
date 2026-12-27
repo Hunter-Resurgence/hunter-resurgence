@@ -80,4 +80,8 @@ public interface IServersService
     /// <summary>Joins at a start of the game's reserve, or at a tent of the host (a join map's tent marker). A refusal (wrong password, full, not allowed, host not ready) fails with its message key.</summary>
     Task<Result> JoinAsync(long server, int marker, string? password, int loadout);
     Task<Result> StartTutorialAsync(int id);
+    /// <summary>The reserve of the shooting range while the server offers a range session (docs/server.md#range-session); null otherwise.</summary>
+    Task<int?> RangeAsync() => Task.FromResult<int?>(null);
+    /// <summary>Starts the range session: the store's weapons, sights and ammunition lent at a shooting range, nothing kept. Fails with <c>Launch.HuntRunning</c> while a hunt or a hosted game of the player runs and with <c>Launch.NoRange</c> when the server does not offer it.</summary>
+    Task<Result> StartRangeAsync() => Task.FromResult(Result.Fail("Launch.NoRange"));
 }
