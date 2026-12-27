@@ -2,6 +2,7 @@
 
 use super::clean::{Call, call_before, rebuild};
 use super::dump::{FLAGS, Target, write};
+use super::refused;
 use std::arch::asm;
 use std::fs::OpenOptions;
 use std::hint::black_box;
@@ -470,4 +471,41 @@ fn what_is_not_an_x86_dump_is_not_read() {
     x64[100] = 9; // PROCESSOR_ARCHITECTURE_AMD64
     assert!(rebuild(&x64, &mut |_| true).is_none());
     assert!(rebuild(b"PK\x03\x04 not a dump", &mut |_| true).is_none());
+}
+
+#[test]
+fn the_games_note_about_a_refused_read_keeps_its_numbers_and_the_files_name_only() {
+    let note = |text: &[u8]| {
+        let mut stack = b"Zqxvj\0\xAA\xAAReadFileEx Failed: Error=".to_vec();
+        stack.extend_from_slice(text);
+        stack.extend_from_slice(b"\0eyJhbGciOiJIUzI1NiJ9.Qzkvw");
+        refused::read(&stack)
+    };
+    assert_eq!(
+        note(b"0x57 (87), File=C:\\Users\\Zqxvj, Offset=\xC4\\archives/pc3.arc, Offset=4294967295, Size=2048"),
+        Some("ReadFileEx Failed: Error=0x57 (87), File=pc3.arc, Offset=4294967295, Size=2048".into())
+    );
+    assert_eq!(
+        note(b"0x57 (87), File=pack\xE9.arc, Offset=1, Size=2"),
+        Some("ReadFileEx Failed: Error=0x57 (87), File=pack?.arc, Offset=1, Size=2".into())
+    );
+    // the start of a note that something else was written over, and numbers that do not agree
+    for broken in [
+        &b"0x57 (87), File=pc3.arc, Offset=1"[..],
+        b"0x57 (87), File=pc3.arc, Offset=1, Size=2 Zqxvj",
+        b"0x57 (88), File=pc3.arc, Offset=1, Size=2",
+        b"0x57 (87), Zqxvj=pc3.arc, Offset=1, Size=2",
+    ] {
+        assert_eq!(note(broken), None);
+    }
+    assert_eq!(refused::read(b"ReadFileEx Failed: Error=0x57 (87)"), None);
+    assert_eq!(refused::read(b"Zqxvj"), None);
+}
+
+#[test]
+fn a_read_that_failed_later_gives_its_error_number() {
+    let note = |text: &str| refused::read(format!("\0{text}\0").as_bytes());
+    let text = "AsyncFile Read Failed: Error Code=0x26 (38). File=Valid Handle";
+    assert_eq!(note(text), Some(text.into()));
+    assert_eq!(note(&text.replace("Valid Handle", "Zqxvj")), None);
 }

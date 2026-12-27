@@ -1146,4 +1146,22 @@ public class ProblemReportTests
         Assert.False(File.Exists(recent[3]));  // past the newest three
         Assert.All(recent[..3], f => Assert.True(File.Exists(f)));
     }
+
+    [Fact]
+    public void TheReportNamesTheSectorSizeOfTheGamesDriveAndOfTheContentFoldersDrive()
+    {
+        using var temp = new TempDir("report");
+        var g = NewGame(temp);
+        string[] Lines(Func<string, int?>? size) =>
+            Read(new Diagnostics(() => g.Install, [], "1.2.3", () => [], Path.Combine(temp.Path, "out"), () => [], () => [], () => [], _ => [], contentFolder: @"Q:\none\content", sectorSize: size).Build("manual").Path)["system.txt"]
+                .Replace("\r", "").Split('\n').Where(l => l.StartsWith("Sector size", StringComparison.Ordinal)).ToArray();
+
+        Assert.Equal(["Sector size of the game's drive: 4096 bytes", "Sector size of the content folder's drive: 512 bytes"], Lines(p => p == g.Install.ClientExe ? 4096 : 512));
+        Assert.Equal(["Sector size of the game's drive: unknown", "Sector size of the content folder's drive: unknown"], Lines(_ => null));
+        Assert.Matches("^Sector size of the game's drive: (512|4096) bytes$", Lines(null)[0]);
+        Assert.True(DriveSectors.Size(Path.Combine(temp.Path, "not", "there")) is 512 or 4096);
+        // the archives linked to another drive
+        Files.Touch(Path.Combine(g.Folder, "archives", "a.arc"));
+        Assert.Equal("Sector size of the game's drive: 512 bytes, 4096 bytes", Lines(p => p.EndsWith("a.arc", StringComparison.Ordinal) ? 4096 : 512)[0]);
+    }
 }

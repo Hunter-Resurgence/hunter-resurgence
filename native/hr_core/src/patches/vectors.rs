@@ -235,6 +235,7 @@ fn every_fix_is_part_of_a_start() {
         content: Ok(None),
         antler_colour: true,
         no_day_end: true,
+        buffered: true,
         skip: "",
     };
     let mut reported = Vec::new();
@@ -277,6 +278,7 @@ fn a_start_writes_nothing_for_a_skipped_fix() {
         content: Ok(Some(b"C:\\content".to_vec())),
         antler_colour: true,
         no_day_end: true,
+        buffered: true,
         skip: &every_fix,
     };
     let mut skipped = game(&case);
@@ -316,6 +318,7 @@ fn full() {
             content: Ok(None),
             antler_colour: true,
             no_day_end: false,
+            buffered: true,
             skip: "",
         };
         let mut game = game(case);

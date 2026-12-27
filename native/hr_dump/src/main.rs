@@ -1,5 +1,6 @@
 //! Writes the dump of a game whose window does not respond (the launcher's hang record, docs/launcher.md#the-hang-record): `hr_dump <pid> <file>`,
-//! and prints the milliseconds the write took (the game's threads are stopped for part of that time).
+//! and prints the milliseconds the write took (the game's threads are stopped for part of that time), then, on a line of its own, what the
+//! game itself noted about a file read that Windows refused, when its stacks hold that (`refused`).
 //! The file is not Windows' dump: it is built anew from it (`rebuild`), with only what a stack trace needs, so that nothing else can come along.
 //! 32-bit only, like the game: a dump a 64-bit process writes of it holds the stacks of the layer that runs it, not the game's own.
 
@@ -236,6 +237,69 @@ mod clean {
     }
 }
 
+/// The game freezes when Windows refuses one of its file reads (#2616). Its own sentence about the refusal is then still on the waiting thread's
+/// stack, where `clean` drops it like every text. It is read from Windows' dump and built anew from its numbers and the file's name without folders,
+/// so nothing else of the stack can come along.
+#[cfg(all(windows, target_arch = "x86"))]
+mod refused {
+    /// The longest sentence the game has room for.
+    const LONGEST: usize = 512;
+
+    /// The sentence about a read that was refused at once, else the one about a read that failed later (it names no file).
+    pub fn read(raw: &[u8]) -> Option<String> {
+        sentence(raw, b"ReadFileEx Failed: Error=", at_once)
+            .or_else(|| sentence(raw, b"AsyncFile Read Failed: Error Code=", later))
+    }
+
+    /// The first text after `start` that `parse` knows whole.
+    fn sentence(raw: &[u8], start: &[u8], parse: fn(&str) -> Option<String>) -> Option<String> {
+        raw.windows(start.len())
+            .enumerate()
+            .filter(|(_, w)| *w == start)
+            .find_map(|(at, _)| {
+                let rest = &raw[at + start.len()..];
+                let end = rest.iter().take(LONGEST).position(|&b| b == 0)?;
+                // the folders may be in any code page
+                parse(&String::from_utf8_lossy(&rest[..end]))
+            })
+    }
+
+    /// `0x57 (87)`: the same number twice.
+    fn error(text: &str) -> Option<u32> {
+        let (hex, decimal) = text.strip_prefix("0x")?.split_once(" (")?;
+        let code = u32::from_str_radix(hex, 16).ok()?;
+        (decimal.parse() == Ok(code as i32)).then_some(code)
+    }
+
+    fn at_once(text: &str) -> Option<String> {
+        let (code, rest) = text.split_once("), File=")?;
+        let (path, rest) = rest.rsplit_once(", Offset=")?;
+        let (offset, size) = rest.split_once(", Size=")?;
+        let code = error(code)?;
+        let (offset, size) = (offset.parse::<u32>().ok()?, size.parse::<u32>().ok()?);
+        let name: String = path
+            .rsplit(['/', '\\'])
+            .next()?
+            .chars()
+            .map(|c| match c {
+                ' '..='~' => c,
+                _ => '?',
+            })
+            .collect();
+        Some(format!(
+            "ReadFileEx Failed: Error=0x{code:X} ({code}), File={name}, Offset={offset}, Size={size}"
+        ))
+    }
+
+    fn later(text: &str) -> Option<String> {
+        let (code, handle) = text.split_once("). File=")?;
+        let code = error(code)?;
+        matches!(handle, "Valid Handle" | "Invalid Handle").then(|| {
+            format!("AsyncFile Read Failed: Error Code=0x{code:X} ({code}). File={handle}")
+        })
+    }
+}
+
 /// Windows' dump of the process, and what of it is code.
 #[cfg(all(windows, target_arch = "x86"))]
 mod dump {
@@ -388,7 +452,8 @@ mod dump {
     }
 
     /// The dump of process `pid` in `path`, which exists only when it is complete (written as `<path>.part` first).
-    pub fn write(pid: u32, path: &Path) -> io::Result<()> {
+    /// Returns the game's own sentence about a refused file read, if its stacks hold one.
+    pub fn write(pid: u32, path: &Path) -> io::Result<Option<String>> {
         let target = Target::open(pid)?;
         let raw = target.raw(FLAGS)?;
         let mut known = std::collections::HashMap::new();
@@ -401,7 +466,7 @@ mod dump {
         if done.is_err() {
             let _ = std::fs::remove_file(&part);
         }
-        done
+        done.map(|()| super::refused::read(&raw))
     }
 }
 
@@ -419,8 +484,11 @@ fn main() -> std::process::ExitCode {
     };
     let started = std::time::Instant::now();
     match dump::write(pid, path.as_ref()) {
-        Ok(()) => {
+        Ok(refused) => {
             println!("{}", started.elapsed().as_millis());
+            if let Some(refused) = refused {
+                println!("{refused}");
+            }
             ExitCode::SUCCESS
         }
         Err(e) => {

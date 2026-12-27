@@ -30,6 +30,7 @@ pub mod dog_bird;
 pub mod dog_in_blind;
 pub mod empty_ammo;
 pub mod empty_fetch;
+pub mod file_buffering;
 pub mod flock_landing;
 pub mod frameless_start;
 pub mod goose_call;
@@ -96,6 +97,8 @@ pub struct Start<'a> {
     pub antler_colour: bool,
     /// The hunt starts in the evening hours of a seasonal event: the game's end of day is moved past midnight (`day_end`).
     pub no_day_end: bool,
+    /// The game or the content folder is on a drive whose sectors the game's reads do not fit (`file_buffering::needed`).
+    pub buffered: bool,
     /// The ids of the fixes the player's support setting leaves out (`skip_patches`), comma-separated. The host patch is applied whatever this says.
     pub skip: &'a str,
 }
@@ -212,6 +215,14 @@ pub fn apply_all(
         migration_spot::MigrationSpot::KNOWN.apply(game),
     );
     fix!("shot_scale", shot_scale::ShotScale::KNOWN.apply(game),);
+    if start.buffered || start.skips("file_buffering") {
+        fix!(
+            "file_buffering",
+            file_buffering::FileBuffering::KNOWN.apply(game),
+        );
+    } else {
+        report("file_buffering", Line::Off);
+    }
     fix!(
         "animation_list",
         animation_list::AnimationList::KNOWN.apply(game),
@@ -433,6 +444,7 @@ mod tests {
             rack_draw::RackDraw,
             remote_kill::RemoteKill,
             shot_scale::ShotScale,
+            file_buffering::FileBuffering,
             shot_weapon_name::ShotWeaponName,
             sound_device::SoundDevice,
             spawn_fuel::SpawnFuel,
@@ -475,7 +487,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 67);
+        assert_eq!(fixes.len(), 68);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
@@ -611,6 +623,7 @@ mod tests {
             content,
             antler_colour,
             no_day_end: false,
+            buffered: true,
             skip: "",
         };
         let mut lines = Vec::new();
@@ -794,6 +807,7 @@ mod tests {
                 content: Ok(None),
                 antler_colour: true,
                 no_day_end: false,
+                buffered: true,
                 skip,
             };
             let mut lines = Vec::new();
@@ -850,6 +864,7 @@ mod tests {
                 content: Ok(None),
                 antler_colour: true,
                 no_day_end: asked,
+                buffered: false,
                 skip: "",
             };
             let mut lines = Vec::new();
@@ -866,6 +881,38 @@ mod tests {
                 .map(|s| IMAGE + s)
                 .collect();
             assert_eq!(asked, game.writes.iter().any(|(a, _)| sites.contains(a)));
+        }
+    }
+
+    #[test]
+    fn the_games_files_stay_as_it_opens_them_on_drives_that_do_not_need_the_fix() {
+        let fix = file_buffering::FileBuffering::KNOWN;
+        for buffered in [true, false] {
+            let start = Start {
+                direct: None,
+                frameless: false,
+                compression: true,
+                reporter_off: false,
+                dlls_clean: false,
+                content: Ok(None),
+                antler_colour: true,
+                no_day_end: false,
+                buffered,
+                skip: "",
+            };
+            let (at, call) = fix.checks[0];
+            let mut memory = vec![0; at as usize + 64];
+            let call = expect(call, IMAGE);
+            memory[at as usize..][..call.len()].copy_from_slice(&call);
+            let mut game = FakeGame::new(IMAGE, memory);
+            let mut line = None;
+            assert!(apply_all(&mut game, &start, &mut |id, l| {
+                if id == "file_buffering" {
+                    line = Some((matches!(l, Line::Applied), matches!(l, Line::Off)));
+                }
+            }));
+            assert_eq!(Some((buffered, !buffered)), line);
+            assert_eq!(buffered, !game.writes.is_empty());
         }
     }
 }
