@@ -276,6 +276,8 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Kezdő Szett</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Legutóbbi felszerelés</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Hiba történt a játékmenet létrehozásakor. Kérjük, töltsd újra a szerverlistát, és próbálj meg egy másik játékhoz csatlakozni.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>Még fut egy vadászatod vagy egy általad hosztolt játék. Zárd be azt a játékot, és próbáld újra. Ha már bezártad, várj néhány percet.</value></data>
+  <data name="Launch.NoRange" xml:space="preserve"><value>A szerver most nem kínál lőteret.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>A játék már fut.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>A játék egy példánya még fut a háttérben ablak nélkül, valószínűleg összeomlás után. Zárd be, és indítsd újra.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>Fut a játéknak egy példánya, amelyet ez a launcher nem indított el (másik launcher, a Steam, egy parancsikon vagy ez a launcher az újraindítása előtt), vagy egy másik launcher éppen most indítja a játékot. Zárd be magad azt a játékot, vagy várj egy kicsit, majd indítsd újra.</value></data>
@@ -370,6 +372,9 @@
   <data name="Tut.Intro" xml:space="preserve"><value>Ajánlott végigjátszani az alapvető oktatójátékokat, mielőtt elkezded az első igazi vadászatodat az első vadászterületen. Ezekben az oktatójátékokban megismered a vadászterület helyi vadőrét. Ő végigvezet az alapokon, és megtanítja, mit kell tudnod ahhoz, hogy sikeres vadász legyél.</value></data>
   <data name="Tut.Start" xml:space="preserve"><value>Oktatójáték indítása</value></data>
   <data name="Tut.Location" xml:space="preserve"><value>Helyszín: {0}</value></data>
+  <data name="Range.Title" xml:space="preserve"><value>Lőtér</value></data>
+  <data name="Range.Text" xml:space="preserve"><value>Próbáld ki az áruház fegyvereit, irányzékait és lőszereit, mielőtt megveszed őket. Erre a látogatásra kölcsönkapod őket: állj rá egy lőszőnyegre, és nyisd meg a készletet, hogy elvedd őket. Semmi sem számít bele az eredményeidbe, és semmi sem fogy el. A távozáshoz zárd be a játékot.</value></data>
+  <data name="Range.Start" xml:space="preserve"><value>Irány a lőtér</value></data>
   <data name="GameSettings.Title" xml:space="preserve"><value>Játékbeállítások</value></data>
   <data name="GameSettings.Initial" xml:space="preserve"><value>Kezdeti beállítás</value></data>
   <data name="GameSettings.Save" xml:space="preserve"><value>Mentés</value></data>

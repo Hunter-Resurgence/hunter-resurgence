@@ -276,6 +276,8 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Startutrustning</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Sist brukte utrustning</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Noe gikk galt under opprettelsen av spilløkten. Last serverlisten på nytt og prøv å bli med i et annet spill.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>En jakt du har, eller et spill du er vert for, pågår fortsatt. Lukk det spillet og prøv igjen. Hvis det allerede er lukket, vent noen minutter.</value></data>
+  <data name="Launch.NoRange" xml:space="preserve"><value>Serveren tilbyr ikke skytebanen akkurat nå.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Spillet kjører allerede.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>En kopi av spillet kjører fortsatt i bakgrunnen uten vindu, sannsynligvis etter et krasj. Lukk den og start på nytt.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>En kopi av spillet kjører som denne launcheren ikke startet (en annen launcher, Steam, en snarvei eller denne launcheren før den ble startet på nytt), eller en annen launcher starter spillet akkurat nå. Lukk det spillet selv eller vent litt, og start på nytt.</value></data>
@@ -370,6 +372,9 @@
   <data name="Tut.Intro" xml:space="preserve"><value>Det anbefales at du spiller gjennom de grunnleggende opplæringene før du starter din første ekte jakt i det første reservatet. I opplæringen møter du reservatets oppsynsmann. Han tar deg gjennom det grunnleggende og lærer deg det du trenger å vite for å lykkes som jeger.</value></data>
   <data name="Tut.Start" xml:space="preserve"><value>Start opplæring</value></data>
   <data name="Tut.Location" xml:space="preserve"><value>Sted: {0}</value></data>
+  <data name="Range.Title" xml:space="preserve"><value>Skytebane</value></data>
+  <data name="Range.Text" xml:space="preserve"><value>Prøv våpnene, siktene og ammunisjonen i butikken før du kjøper. Du låner dem for dette besøket: still deg på en skytematte og åpne inventaret for å ta dem. Ingenting teller, og ingenting blir brukt opp. Lukk spillet når du vil gå.</value></data>
+  <data name="Range.Start" xml:space="preserve"><value>Gå til skytebanen</value></data>
   <data name="GameSettings.Title" xml:space="preserve"><value>Spillinnstillinger</value></data>
   <data name="GameSettings.Initial" xml:space="preserve"><value>Førstegangsoppsett</value></data>
   <data name="GameSettings.Save" xml:space="preserve"><value>Lagre</value></data>

@@ -73,7 +73,11 @@ public sealed record ServerGamePlayer(string? Handle, long Hunterscore, string? 
 public sealed record ServerGameReserve(long Id);
 
 /// <summary>The JSON of <see cref="ServerCatalogApi.Reserves"/>.</summary>
-public sealed record ServerLaunchCatalogue(ServerReserve[] Reserves, ServerTutorial[] Tutorials);
+/// <param name="Range">Only while the server offers a range session (docs/server.md#range-session); null otherwise and from a server that does not know it.</param>
+public sealed record ServerLaunchCatalogue(ServerReserve[] Reserves, ServerTutorial[] Tutorials, ServerRange? Range = null);
+
+/// <param name="Reserve">The reserve of the shooting range.</param>
+public sealed record ServerRange(int Reserve);
 
 public sealed record ServerReserve(int Id, string Name, ServerStart[] Starts);
 
