@@ -193,9 +193,9 @@ public sealed class LauncherUpdater(UpdateManager manager, Func<bool> gameRunnin
 /// The release's releases.win.json holds one delta, made against the full package listed before it. Velopack would lay it over any older package too, where a file the delta calls unchanged stays old:
 /// the delta is offered only over the version it was made from, and from further behind the full package is downloaded.
 /// </summary>
-/// <param name="quiet">How long a package download may bring nothing before it is given up (default 1 minute).</param>
+/// <param name="quiet">How long a package download may bring nothing, once the server has answered, before it is given up (default 10 minutes).</param>
 internal sealed class LatestReleaseSource(string url = LatestReleaseSource.Releases, IFileDownloader? downloader = null, TimeSpan? quiet = null)
-    : SimpleWebSource(url, downloader ?? new GivesUpWhenQuiet(quiet ?? TimeSpan.FromMinutes(1)))
+    : SimpleWebSource(url, downloader ?? new GivesUpWhenQuiet(quiet ?? TimeSpan.FromMinutes(10)))
 {
     internal const string Releases = "https://github.com/hunter-resurgence/hunter-resurgence/releases/latest/download/";
 
@@ -208,17 +208,18 @@ internal sealed class LatestReleaseSource(string url = LatestReleaseSource.Relea
     }
 
     // Velopack's time limit ends a package request only until the server answers: a body that stopped arriving was waited for without end, and the next check with it.
-    // Here every piece that arrives starts the wait anew, so a slow download has no limit.
+    // Here every piece that arrives starts the wait anew, so a slow download has no limit. The wait is long on purpose: a proxy or virus scanner that reads the whole file
+    // before it passes any of it on is silent meanwhile, and a launcher that always gave up there would never update again.
     sealed class GivesUpWhenQuiet(TimeSpan quiet) : HttpClientFileDownloader
     {
         protected override async Task DownloadToStreamInternal(HttpClient client, string requestUri, Stream destination, Action<int>? progress = null, CancellationToken cancelToken = default)
         {
             using var silence = CancellationTokenSource.CreateLinkedTokenSource(cancelToken);
-            silence.CancelAfter(quiet);
             try
             {
-                using var response = await client.GetAsync(requestUri, HttpCompletionOption.ResponseHeadersRead, silence.Token);
+                using var response = await client.GetAsync(requestUri, HttpCompletionOption.ResponseHeadersRead, silence.Token); // the wait for the answer keeps Velopack's limit
                 response.EnsureSuccessStatusCode();
+                silence.CancelAfter(quiet);
                 using var body = await response.Content.ReadAsStreamAsync(silence.Token);
                 var (size, done, buffer) = (response.Content.Headers.ContentLength ?? 0, 0L, new byte[81920]);
                 for (int read; (read = await body.ReadAsync(buffer, silence.Token)) > 0;)
