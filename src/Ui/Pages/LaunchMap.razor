@@ -85,9 +85,15 @@ else
         }
         <h3>@reserves.FirstOrDefault(r => r.Id == reserve)?.Name</h3>
         <div class="strip">
-            @foreach (var m in markers.Where(m => strips.Contains(m.Kind)).OrderBy(m => m.Kind))
+            @{ var now = TimeProvider.System.GetUtcNow(); }
+            @foreach (var m in markers.Where(m => strips.Contains(m.Kind) && m.At(now) is not null).OrderBy(m => m.Kind))
             {
                 <button type="button" class="hover-tint" data-tip="@m.Name" aria-label="@m.Name" @onmouseenter="() => hover = m.Id" @onmouseleave="() => hover = null" @onclick="() => mapView?.CentreOn(m.Id)"><Icon Name="@MapPlaceholder.IconFor(m.Kind)" /></button>
+            }
+            @foreach (var group in markers.Where(m => groups.Contains(m.Kind)).GroupBy(m => m.Kind).OrderBy(g => g.Key))
+            {
+                var name = L[$"Launch.Group.{group.Key}", group.Count()].Value;
+                <button type="button" class="hover-tint" data-tip="@name" aria-label="@name" @onmouseleave="() => hover = null" @onclick="() => Next(group)"><Icon Name="@MapPlaceholder.IconFor(group.Key)" /></button>
             }
         </div>
         <p class="legend"><Icon Name="house" /> @L["Launch.Lodges"]</p>
@@ -103,7 +109,8 @@ else
             </ul>
         }
     </div>
-    <MapPlaceholder @ref="mapView" Markers="markers" Reserve="reserve" Height="750" Selected="marker" Hover="hover" OnPick="m => marker = m.Id" World="world" OnWorldPick="ChooseStart">
+    @* Changed draws the page again, so a tower that is gone leaves the strip too *@
+    <MapPlaceholder @ref="mapView" Markers="markers" Reserve="reserve" Height="750" Selected="marker" Hover="hover" OnPick="m => marker = m.Id" World="world" OnWorldPick="ChooseStart" Changed="() => { }">
         @if (markers.FirstOrDefault(m => m.Id == marker) is { } at)
         {
             <span class="start-label" style="left:@MapPlaceholder.Pc(at.X)%;top:@MapPlaceholder.Pc(at.Y)%">@L["Launch.StartingAt", at.Name]</span>
@@ -136,6 +143,17 @@ else
     // "patching" ends when the launcher reports its ready state, which PatchWatcher keeps current
     bool ready => Status.State is PatchState.Ready or PatchState.Done;
     static readonly MarkerKind[] strips = [MarkerKind.Tower, MarkerKind.Campsite, MarkerKind.Interest, MarkerKind.Bait, MarkerKind.Feeder, MarkerKind.TreeStand, MarkerKind.GroundBlind, MarkerKind.WaterfowlBlind, MarkerKind.Caller, MarkerKind.Tripod, MarkerKind.DeployableTower, MarkerKind.Climbing, MarkerKind.Decoy];
+    static readonly MarkerKind[] groups = [MarkerKind.TripodRest, MarkerKind.Target, MarkerKind.ShootingMat, MarkerKind.Flag];  // one entry a kind: there are dozens of them
+
+    int step;
+
+    /// <summary>A click on a group's entry: the next of its markers comes to the middle of the map, with its name.</summary>
+    void Next(IEnumerable<MapMarker> group)
+    {
+        var m = group.ElementAt(step++ % group.Count());
+        hover = m.Id;
+        mapView?.CentreOn(m.Id);
+    }
 
     /// <summary>Lodges or tents of the reserve as a list; hovering shows the marker's label on the map.</summary>
     RenderFragment Starts(MarkerKind kind) => @<ul>

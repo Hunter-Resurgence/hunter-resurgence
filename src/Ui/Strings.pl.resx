@@ -245,6 +245,10 @@
   <data name="Launch.Patching" xml:space="preserve"><value>Aktualizacja</value></data>
   <data name="Launch.Lodges" xml:space="preserve"><value>Leśniczówki:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Namioty:</value></data>
+  <data name="Launch.Group.TripodRest" xml:space="preserve"><value>Podpórki pod karabin ({0})</value></data>
+  <data name="Launch.Group.Target" xml:space="preserve"><value>Tarcze ({0})</value></data>
+  <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Maty strzeleckie ({0})</value></data>
+  <data name="Launch.Group.Flag" xml:space="preserve"><value>Chorągiewki znacznikowe ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Nie masz żadnych namiotów w tym rezerwacie. Namioty rozstawione w rezerwacie działają jak przenośne punkty startowe i punkty dostępu do ekwipunku. Namioty kupisz w {0}sklepie{1}.</value></data>
   <data name="Launch.Animals" xml:space="preserve"><value>Zwierzęta:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Przybliż</value></data>

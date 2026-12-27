@@ -245,6 +245,10 @@
   <data name="Launch.Patching" xml:space="preserve"><value>Päivitetään</value></data>
   <data name="Launch.Lodges" xml:space="preserve"><value>Erämajat:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Teltat:</value></data>
+  <data name="Launch.Group.TripodRest" xml:space="preserve"><value>Kivääritelineet ({0})</value></data>
+  <data name="Launch.Group.Target" xml:space="preserve"><value>Maalitaulut ({0})</value></data>
+  <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Ampumamatot ({0})</value></data>
+  <data name="Launch.Group.Flag" xml:space="preserve"><value>Merkkiliput ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Sinulla ei ole telttoja tällä alueella. Alueelle pystyttämäsi teltat toimivat siirrettävinä aloituspisteinä ja varusteiden käyttöpisteinä. Hanki teltat {0}kaupasta{1}.</value></data>
   <data name="Launch.Animals" xml:space="preserve"><value>Eläimet:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Lähennä</value></data>

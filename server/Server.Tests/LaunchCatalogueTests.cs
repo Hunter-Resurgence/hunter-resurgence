@@ -37,7 +37,11 @@ public class LaunchCatalogueTests : StateTestBase
                                      Gear(913, "CANADA_GOOSE_DECOY_01", "Canada Goose Decoy"), Gear(914, "TEST_GROUND_BLIND_DECOY", "Test Decoy Blind"), Gear(915, "TARGET_01", "Test Target"),
                                      Gear(916, "AMERICAN_BLACK_DUCK_SPINNING_DECOY_01", "Test Duck"), Gear(917, "MAGPIE_GOOSE_DECOY_02", "Test Goose"), Gear(918, "TURKEY_DECOY_01", "Test Turkey"),
                                      Gear(919, "WOOD_GROUSE_DECOY_01", "Test Grouse"), Gear(920, "MOTION_PREDATOR_DECOY_1", "Test Motion One"), Gear(921, "MOTION_PREDATOR_DECOY_2", "Test Motion Two"),
-                                     Gear(922, "TEST_OWL_DECOY_01", "Test Owl") })
+                                     Gear(922, "TEST_OWL_DECOY_01", "Test Owl"),
+                                     Gear(923, "TENT09", "Test Heated Tent"), Gear(924, "DUAL_TREE_STAND_02", "Test Two Stand"), Gear(925, "DUAL_TRIPOD_STAND_01", "Test Two Tripod"),
+                                     Gear(926, "GOAT_MINERAL_FEEDER", "Test Mineral Feeder", "HOG_BAIT_01"), Gear(927, "TRIPOD_REST_02", "Test Rest"), Gear(928, "DEPLOYABLE_TARGET_ARCHER_01", "Test Archery Target"),
+                                     Gear(929, "DEPLOYABLE_SHOOTING_MAT_02", "Test Mat"), Gear(930, "MARKER_FLAG_01", "Test Red Flag"), Gear(931, "MARKER_FLAG_06", "Test White Flag"),
+                                     Gear(932, "DISTANCE_MARKER_FLAG_01", "Test Distance Flag"), Gear(933, "CANADA_GOOSE_FLAG_01", "Test Goose Flag") })
             app["items"]!.AsArray().Add(gear);
         return app;
     }
@@ -591,17 +595,39 @@ public class LaunchCatalogueTests : StateTestBase
         Assert.Equal(["601 decoy Canada Goose Decoy", "603 groundblind Test Decoy Blind"], listed);
     }
 
-    // #2548: the kind stays `decoy`, which decoy it is goes into a field of its own, by the define; a decoy with no picture of its own and any other item have none
+    // #2548, #2610: the kind stays what an older launcher reads, which one of its kind an item is goes into a field of its own, by the define; a plain item has none
     [Fact]
-    public async Task APlacedDecoySaysWhichDecoyItIsInAFieldOfItsOwn()
+    public async Task APlacedItemSaysWhichOneOfItsKindItIsInAFieldOfItsOwn()
     {
         await using var server = await Start(facts: MapFacts);
-        foreach (var (guid, item) in new[] { (601, 913), (602, 916), (603, 917), (604, 918), (605, 919), (606, 920), (607, 921), (608, 922), (609, 914) })
+        foreach (var (guid, item) in new[] { (601, 913), (602, 916), (603, 917), (604, 918), (605, 919), (606, 920), (607, 921), (608, 922), (609, 914),
+                                             (610, 901), (611, 923), (612, 924), (613, 902), (614, 925), (615, 908), (616, 926), (617, 911), (618, 927), (619, 928), (620, 929), (621, 930), (622, 931), (623, 932), (624, 933) })
             Place(guid, item, 1, 0, 0);
 
-        var listed = state.PlacedItems(ME)["items"]!.AsArray().Select(i => $"{i!["id"]} {i["kind"]} {(i.AsObject().TryGetPropertyValue("decoy", out var d) ? (string)d! : "-")}");
+        var listed = state.PlacedItems(ME)["items"]!.AsArray().Select(i => $"{i!["id"]} {i["kind"]} {(i.AsObject().TryGetPropertyValue("variant", out var v) ? (string)v! : "-")}");
 
-        Assert.Equal(["601 decoy goose", "602 decoy duck", "603 decoy goose", "604 decoy turkey", "605 decoy turkey", "606 decoy motion-1", "607 decoy motion-2", "608 decoy -", "609 groundblind -"], listed);
+        Assert.Equal(["601 decoy goose", "602 decoy duck", "603 decoy goose", "604 decoy turkey", "605 decoy turkey", "606 decoy motion-1", "607 decoy motion-2", "608 decoy -", "609 groundblind -",
+                      "610 tent -", "611 tent heated", "612 treestand dual", "613 treestand -", "614 tripod dual", "615 tripod -", "616 feeder mineral", "617 feeder -",
+                      "618 tripodrest -", "619 target -", "620 shootingmat -", "621 flag red", "622 flag white"], listed);  // no distance marker and no goose flag (932, 933)
+    }
+
+    // #2610: a tower's state is told from its stored end time: what is left of it, none for a tower built, and 0 for one whose taking down is over
+    [Fact]
+    public async Task APlacedTowerSaysWhileItIsBuiltOrTakenDownAndForHowLong()
+    {
+        await using var server = await Start(facts: MapFacts);
+        var now = 1_800_000_000.0;
+        state.Clock = () => now;
+        foreach (var (guid, constructing, end) in new[] { (631, 1, 600), (632, -1, 900), (633, 1, -5), (634, -1, -5), (635, 0, -5) })
+        {
+            Place(guid, 909, 1, 0, 0);
+            using var con = state.Store.Open(ME);
+            con.Exec("UPDATE items SET metadata = json_set(metadata, '$.is_constructing', ?, '$.deployable_timestamp', ?) WHERE account_id = $a AND guid = ?", constructing, (long)now + end, guid);
+        }
+
+        var listed = state.PlacedItems(ME)["items"]!.AsArray().Select(i => $"{i!["id"]} {(string?)i["variant"] ?? "-"} {i["left"]?.ToString() ?? "-"}");
+
+        Assert.Equal(["631 building 600", "632 removing 900", "633 - -", "634 removing 0", "635 - -"], listed);
     }
 
     [Fact]

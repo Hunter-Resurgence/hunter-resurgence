@@ -245,6 +245,10 @@
   <data name="Launch.Patching" xml:space="preserve"><value>Обновление</value></data>
   <data name="Launch.Lodges" xml:space="preserve"><value>Охотничьи домики:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Палатки:</value></data>
+  <data name="Launch.Group.TripodRest" xml:space="preserve"><value>Упоры для ружья ({0})</value></data>
+  <data name="Launch.Group.Target" xml:space="preserve"><value>Мишени ({0})</value></data>
+  <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Стрелковые коврики ({0})</value></data>
+  <data name="Launch.Group.Flag" xml:space="preserve"><value>Маркерные флажки ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>У вас нет палаток на этом охотугодье. Палатки, которые вы ставите на охотугодье, служат переносными точками возрождения и доступа к инвентарю. Палатки можно приобрести в {0}магазине{1}.</value></data>
   <data name="Launch.Animals" xml:space="preserve"><value>Животные:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Приблизить</value></data>

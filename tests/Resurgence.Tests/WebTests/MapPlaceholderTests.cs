@@ -61,7 +61,7 @@ public sealed class MapPlaceholderTests : UiContext
     public void ADecoyOfAKnownKindDrawsItsOwnSlotNormalAndActive(string kind)
     {
         Services.AddSingleton(new AssetImages(new[] { "marker-decoy", $"marker-decoy-{kind}", $"marker-decoy-{kind}-active" }.ToDictionary(k => k + ".png", _ => "1")));
-        var cut = Render<MapPlaceholder>(p => p.Add(m => m.Markers, [new MapMarker(-1, MarkerKind.Decoy, "Test Decoy", 10, 10, Decoy: kind), new MapMarker(-2, MarkerKind.Decoy, "Test Decoy", 20, 10, Decoy: kind)])
+        var cut = Render<MapPlaceholder>(p => p.Add(m => m.Markers, [new MapMarker(-1, MarkerKind.Decoy, "Test Decoy", 10, 10, Variant: kind), new MapMarker(-2, MarkerKind.Decoy, "Test Decoy", 20, 10, Variant: kind)])
             .Add(m => m.Selected, -2).Add(m => m.Reserve, 5));
 
         Assert.Equal([$"marker-decoy-{kind}", $"marker-decoy-{kind}-active"], cut.FindAll("button.marker img").Select(i => i.GetAttribute("alt")));
@@ -75,7 +75,7 @@ public sealed class MapPlaceholderTests : UiContext
     {
         var images = new AssetImages(new Dictionary<string, string> { ["marker-decoy.png"] = "1" });
         Services.AddSingleton(images);
-        var cut = Render<MapPlaceholder>(p => p.Add(m => m.Markers, [new MapMarker(-1, MarkerKind.Decoy, "Test Decoy", 10, 10, Decoy: kind)]).Add(m => m.Selected, -1).Add(m => m.Reserve, 5));
+        var cut = Render<MapPlaceholder>(p => p.Add(m => m.Markers, [new MapMarker(-1, MarkerKind.Decoy, "Test Decoy", 10, 10, Variant: kind)]).Add(m => m.Selected, -1).Add(m => m.Reserve, 5));
 
         Assert.Equal("marker-decoy", cut.Find("button.k-decoy img").GetAttribute("alt"));
         Assert.Equal(kind is null ? [] : ["marker-decoy-turkey"], images.Missing.Keys.Where(k => k.StartsWith("marker-", StringComparison.Ordinal)));
@@ -85,12 +85,74 @@ public sealed class MapPlaceholderTests : UiContext
     public void ASpreadHasThePictureOfItsMostFrequentKindAndOfTheFirstKindAmongEquals()
     {
         static string? Of(params string?[] kinds) =>
-            Assert.Single(MapPlaceholder.Spreads(2, [.. kinds.Select((k, i) => Decoy(-1 - i, i) with { Decoy = k })])).Decoy;
+            Assert.Single(MapPlaceholder.Spreads(2, [.. kinds.Select((k, i) => Decoy(-1 - i, i) with { Variant = k })])).Variant;
 
         Assert.Equal("motion-1", Of("duck", "motion-1", "motion-1"));
         Assert.Equal("goose", Of("motion-2", "turkey", "goose", "goose", "turkey"));  // two geese, two turkeys
         Assert.Equal("turkey", Of(null, null, "turkey"));
         Assert.Null(Of(null, null));
+    }
+
+    // #2610: an item with a variant and no picture of it shows the picture of its kind, as before; with none either, the icon
+    [Theory]
+    [InlineData("marker-tent-heated", "marker-tent", "marker-tent-heated")]
+    [InlineData("marker-tent", null, "marker-tent")]
+    [InlineData(null, null, null)]
+    public void AVariantFallsBackToThePictureOfItsKindThenToTheIcon(string? first, string? second, string? shown)
+    {
+        Services.AddSingleton(new AssetImages(new[] { first, second }.OfType<string>().ToDictionary(k => k + ".png", _ => "1")));
+        var cut = Render<MapPlaceholder>(p => p.Add(m => m.Markers, [new MapMarker(-1, MarkerKind.Tent, "Test Tent", 10, 10, Variant: "heated")]).Add(m => m.Reserve, 5));
+
+        Assert.Equal(shown, cut.FindAll("button.k-tent img").SingleOrDefault()?.GetAttribute("alt"));
+        if (shown is null) Assert.NotEmpty(cut.FindAll("button.k-tent svg"));
+    }
+
+    // #2610: flags, targets and mats are drawn first, so that nothing is under them, and none of them is a start
+    [Fact]
+    public void TheSmallThingsAreDrawnUnderTheOthersAndAreNoStarts()
+    {
+        var cut = Render<MapPlaceholder>(p => p.Add(m => m.Markers,
+            [new MapMarker(1, MarkerKind.Lodge, "Lodge", 10, 10), new(-2, MarkerKind.Tent, "Tent", 10, 10), new(-3, MarkerKind.Flag, "Flag", 10, 10, Variant: "red"),
+             new(-4, MarkerKind.Target, "Target", 10, 10), new(-5, MarkerKind.ShootingMat, "Mat", 10, 10), new(-6, MarkerKind.TripodRest, "Rest", 10, 10)]));
+
+        Assert.Equal(["Flag", "Target", "Mat", "Rest", "Lodge", "Tent"], cut.FindAll("button.marker").Select(b => b.GetAttribute("aria-label")));
+        Assert.Equal(["Lodge", "Tent"], cut.FindAll("button.marker:not([disabled])").Select(b => b.GetAttribute("aria-label")));
+    }
+
+    /// <summary>A clock the test moves, with the one timer the map waits on.</summary>
+    sealed class Hand : TimeProvider
+    {
+        public DateTimeOffset Now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+        public TimeSpan? Wait;
+        TimerCallback? callback;
+        public override DateTimeOffset GetUtcNow() => Now;
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            (this.callback, Wait) = (callback, dueTime);
+            return System.CreateTimer(_ => { }, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        }
+        public void Ring() { Now += Wait!.Value; callback!(null); }
+    }
+
+    // #2610: the time of a tower runs out while the page is open: a tower that was being built is a plain tower then, one that was being taken down is gone
+    [Fact]
+    public void ATowerChangesWhenItsTimeRunsOutWhileTheMapIsOpen()
+    {
+        Services.AddSingleton(new AssetImages(new[] { "marker-deployabletower", "marker-deployabletower-building", "marker-deployabletower-removing" }.ToDictionary(k => k + ".png", _ => "1")));
+        var time = new Hand();
+        var changed = 0;
+        var cut = Render<MapPlaceholder>(p => p.Add(m => m.Clock, time).Add(m => m.Changed, () => changed++).Add(m => m.Reserve, 5).Add(m => m.Markers,
+            [new MapMarker(-1, MarkerKind.DeployableTower, "Built", 10, 10, Variant: "building", Until: time.Now.AddMinutes(1)),
+             new(-2, MarkerKind.DeployableTower, "Removed", 20, 10, Variant: "removing", Until: time.Now.AddMinutes(2))]));
+        IEnumerable<string> Shown() => cut.FindAll("button.marker").Select(b => $"{b.GetAttribute("aria-label")} {b.QuerySelector("img")!.GetAttribute("alt")}");
+
+        Assert.Equal(["Built marker-deployabletower-building", "Removed marker-deployabletower-removing"], Shown());
+        Assert.Equal(TimeSpan.FromMinutes(1), time.Wait);
+        time.Ring();
+        cut.WaitForAssertion(() => Assert.Equal(["Built marker-deployabletower", "Removed marker-deployabletower-removing"], Shown()));
+        cut.WaitForAssertion(() => Assert.Equal(1, changed));
+        time.Ring();
+        cut.WaitForAssertion(() => Assert.Equal(["Built marker-deployabletower"], Shown()));
     }
 
     // #1925: a spread of decoys is one marker. Reserve 2's picture is 5076 m a side, so a metre is 100/5076 percent of it

@@ -1,15 +1,31 @@
 namespace Resurgence.Services;
 
 public sealed record Reserve(int Id, string Name);
-public enum MarkerKind { Lodge, Tent, Campsite, Tower, Interest, Bait, Feeder, TreeStand, GroundBlind, Caller, Tripod, DeployableTower, Climbing, WaterfowlBlind, Decoy }
-/// <summary>A place on a reserve map; X and Y are percent of the map pane (the reserve's map picture). A start's Id is the catalogue's location number; a placed item (tent, caller, blind, stand, tripod, tower, climbing rope, decoy)
+public enum MarkerKind { Lodge, Tent, Campsite, Tower, Interest, Bait, Feeder, TreeStand, GroundBlind, Caller, Tripod, DeployableTower, Climbing, WaterfowlBlind, Decoy, TripodRest, Target, ShootingMat, Flag }
+/// <summary>A place on a reserve map; X and Y are percent of the map pane (the reserve's map picture). A start's Id is the catalogue's location number; a placed item (tent, caller, blind, stand, tripod, tower, climbing rope, decoy, rifle rest, target, shooting mat, flag)
 /// has the negated guid of the item, so no two markers of a map share an Id. <c>Only</c>: the marker is shown, never picked as a start (a host's stand or caller on a join map). <c>Description</c>: a lodge's text, with
 /// <c>&lt;br/&gt;</c>, <c>&lt;b&gt;</c> and <c>&lt;/b&gt;</c> as its only markup; null for the rest, and for a server that sends none.
-/// <c>Decoy</c>: which of <see cref="DecoyKinds"/> a decoy is, for its picture; null for the rest, and for a server that sends none.</summary>
-public sealed record MapMarker(int Id, MarkerKind Kind, string Name, double X, double Y, bool Only = false, string? Description = null, string? Decoy = null)
+/// <c>Variant</c>: which of its kind's <see cref="Variants"/> it is, for its picture; null for a plain one, and for a server that sends none.
+/// <c>Until</c>: when the <c>Variant</c> ends (a tower being built or taken down), null for one that does not.</summary>
+public sealed record MapMarker(int Id, MarkerKind Kind, string Name, double X, double Y, bool Only = false, string? Description = null, string? Variant = null, DateTimeOffset? Until = null)
 {
-    /// <summary>The decoys that have a picture of their own, <c>marker-decoy-&lt;kind&gt;</c>; a spread with as many of two takes the first.</summary>
-    public static readonly string[] DecoyKinds = ["duck", "goose", "turkey", "motion-1", "motion-2"];
+    /// <summary>The kinds with more than one picture and what tells them apart, <c>marker-&lt;kind&gt;-&lt;variant&gt;</c>; a spread of decoys with as many of two takes the first.</summary>
+    public static readonly IReadOnlyDictionary<MarkerKind, string[]> Variants = new Dictionary<MarkerKind, string[]>
+    {
+        [MarkerKind.Tent] = ["heated"],
+        [MarkerKind.Feeder] = ["mineral"],
+        [MarkerKind.TreeStand] = ["dual"],
+        [MarkerKind.Tripod] = ["dual"],
+        [MarkerKind.DeployableTower] = ["building", "removing"],
+        [MarkerKind.Decoy] = ["duck", "goose", "turkey", "motion-1", "motion-2"],
+        [MarkerKind.Flag] = ["red", "blue", "black", "orange", "yellow", "white"],
+    };
+
+    /// <summary>The picture slot of a marker of this kind and variant.</summary>
+    public static string Slot(MarkerKind kind, string? variant = null) => "marker-" + kind.ToString().ToLowerInvariant() + (variant is null ? "" : "-" + variant);
+
+    /// <summary>The marker as it is at <paramref name="now"/>: after <see cref="Until"/> a tower that was being built is a plain tower, and one that was being taken down is gone (null).</summary>
+    public MapMarker? At(DateTimeOffset now) => Until is not { } end || now < end ? this : Variant == "removing" ? null : this with { Variant = null, Until = null };
 }
 /// <summary>The answer of <see cref="IServersService.JoinMarkersAsync"/>: the markers, or none with the message key of the reason (<c>Join.WrongPassword</c> for a password the game has and none or a wrong one was given, <c>Join.Full</c>, <c>Join.NotAllowed</c>, <c>Join.HostNotReady</c>, <c>Join.HostNetwork</c>, <c>Join.Banned</c>; <c>Launch.SignedOut</c> for an ended sign-in; <c>Signin.LinkFailed</c> for no answer; <c>Launch.Failed</c> for a broken reply, a game that is gone or any other).</summary>
 public sealed record JoinMap(IReadOnlyList<MapMarker>? Markers, string? Error = null);

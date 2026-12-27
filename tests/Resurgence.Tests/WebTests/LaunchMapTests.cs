@@ -524,6 +524,16 @@ public sealed class LaunchMapTests : UiContext
         Assert.Equal(["Other Decoy x1, Test Decoy x1"], cut.FindAll("button.marker.k-decoy").Select(b => b.GetAttribute("aria-label")));
     }
 
+    // #2610: the strip has one entry for all flags, not one a flag, and none of them is a start
+    [Fact]
+    public void TheStripHasOneEntryForTheFlagsOfTheReserve()
+    {
+        Services.AddSingleton<IServersService>(new Recording { Markers = [new(101, MarkerKind.Lodge, "Lodge 1", 10, 80), new(-601, MarkerKind.Flag, "Red flag", 40, 40, Variant: "red"), new(-602, MarkerKind.Flag, "Blue flag", 60, 60, Variant: "blue")] });
+        var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
+
+        cut.WaitForAssertion(() => Assert.Equal(["Marker flags (2)"], cut.FindAll(".strip button").Select(b => b.GetAttribute("aria-label"))));
+    }
+
     // #1660: the chosen reserve's animals, by their names in the player's language; the mock's reserve 2 (the first shown) and reserve 3 differ, reserve 5 has none
     [Fact]
     public void TheAnimalListIsThatOfTheChosenReserveInThePlayersLanguage()
