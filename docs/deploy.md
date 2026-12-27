@@ -30,7 +30,7 @@ One Ubuntu 24.04 VPS behind Cloudflare runs the Docker Compose project `web` of 
 
 | Where | What it holds |
 |---|---|
-| `~/web/` | `compose.yml`, `Caddyfile`, `rollout.sh` and `rollback-level` (every deploy replaces them), `.env`, the files the deploy writes (`versions`, `replaced`, `rollout.lock`, `rollout-record/`, `incoming/`: leave them alone), `certs/`, `sites/`, `compose.override.yml`. Changes of this host only go into the override: no deploy touches it |
+| `~/web/` | `compose.yml`, `Caddyfile`, `rollout.sh` and `rollback-level` (every deploy replaces them), `.env`, the files the deploy writes (`versions`, `replaced`, `rollout.lock`, `rollout.pid`, `rollout.log`, `rollout-record/`, `incoming/`: leave them alone), `certs/`, `sites/`, `compose.override.yml`. Changes of this host only go into the override: no deploy touches it |
 | `~/server/` (`SERVER_DIR`) | the operator's files: `settings.json`, `install/`, `mirror/`, `images/` ([The community server](#the-community-server)) |
 | Volume `web_serverdata` (`/data`) | the database, the key file, the data files |
 | Volume `web_serverbackups` (`/backups`) | the database copies |
@@ -219,7 +219,7 @@ It prints `announced: <time> UTC (in <n> min)`. Players in a hunt get an in-game
 
 The `deploy` run checks the tag, that its commit is on `main` and that `ci` of that commit passed (it waits up to 30 minutes for a running one); then it builds the images, copies `compose.yml`, `Caddyfile`, `rollout.sh` and `rollback-level` to the VPS and rolls out ([`rollout.sh`](../deploy/rollout.sh)). `is not on main`: merge first. `ci of <sha> on main is ..., not a success`: nothing was deployed; run the failed `ci` again (`gh run rerun <run id> --failed`) or fix it, then run the deploy again or tag the new commit.
 
-While the server is replaced, the game and the website are unanswered. A start **normally takes about 20 s**, longer after a database change. Caddy holds requests for up to 50 s, so players see a slow reply; after that they get a 502. The roll-out counts as good when, **within 300 s**, every container runs, the website, the server and `play.<domain>` answer, and `/news` and `/stats/online` each answer 200 within 1 s, three times in a row (`web_host` in the server's `settings.json` must be `SITE_DOMAIN`). At worst it ends after about 25 minutes plus the download. A release whose first start needs longer (a long database change: measure it on a copy of the live data) must raise `bound` in `rollout.sh` and `start_period` of `server` in `compose.yml` to the same number before the tag, and `timeout-minutes` of `Roll out` in `deploy.yml` when both starts and the download can pass 30 minutes.
+While the server is replaced, the game and the website are unanswered. A start **normally takes about 20 s**, longer after a database change. Caddy holds requests for up to 50 s, so players see a slow reply; after that they get a 502. The roll-out counts as good when, **within 300 s**, every container runs, the website, the server and `play.<domain>` answer, and `/news` and `/stats/online` each answer 200 within 1 s, three times in a row (`web_host` in the server's `settings.json` must be `SITE_DOMAIN`). At worst it ends after about 25 minutes plus the download, which gets 5 minutes. A release whose first start needs longer (a long database change: measure it on a copy of the live data) must raise `bound` in `rollout.sh` and `start_period` of `server` in `compose.yml` to the same number before the tag, and `timeout-minutes` of `Roll out` in `deploy.yml` when both starts and the download can pass 30 minutes.
 
 ### Check after
 
@@ -246,12 +246,12 @@ It needs the secret `DEPLOY_ALERT_WEBHOOK` ([GitHub](#github)); without it the r
 
 ### When a deploy fails
 
-The end of the run's log says which case it is, and shows the last lines of the failed containers.
+The end of the run's log says which case it is and names what failed. Container lines can name players, so the public run log doesn't show them: on the VPS, run the `journalctl` command the run's log prints.
 
 | The run says | State | Do, in `~/web` |
 |---|---|---|
 | `putting the new files in place failed` | Nothing was restarted | Free disk space, then Re-run failed jobs. No `docker compose` command before that |
-| `cannot pull the images` | Nothing was restarted. The new `compose.yml`, `Caddyfile` and `.env` link lines are on the VPS already | See that the three packages are public and GitHub is up; Re-run failed jobs |
+| `cannot pull the images` | Nothing was restarted. The new `compose.yml`, `Caddyfile` and `.env` link lines are on the VPS already | See that the three packages are public and GitHub is up, and that the download did not need more than its 5 minutes; Re-run failed jobs |
 | `do NOT re-run the deploy job` | The new server runs and is healthy, but `/news` or `/stats/online` stayed slow. Nothing is rolled back | Look at the pages. **Once they are fast**, run the command the log prints, with both shas: `sh rollout.sh <sha> <natpt sha>`. It restarts nothing. It worked when it ends without an `::error::` line and `tail -1 versions` names the sha. **If they stay slow:** [go back](#to-the-version-before). A re-run of the job can restart the server. Then run [discord-release-threads](#discord-threads-at-release) with the tag, or leave the replies to the next deploy |
 | `nothing rolled back: the server of <sha> runs and is healthy`, without the line above | The new server runs; Caddy, `web`, `natpt` or an address fails. It may have migrated the database: **don't put the old images back by hand**; `rollout.sh rollback` checks whether they may run | `docker compose ps && docker compose logs --tail 100 <service>`, repair, then `docker compose up -d && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile` |
 | `fails and nothing is put back` | **The game is down.** The release has a higher [rollback level](#the-rollback-level), or the version before was not healthy | `docker compose logs --tail 100 server`, repair, start again with the commands the log prints; `sh rollout.sh <sha> <natpt sha>` must end without an `::error::` line. If it cannot be repaired, the reason in the log decides. **`was not healthy`: the database stays.** Roll out an earlier version that ran well, [by hand](#by-hand); [compare the levels](#the-rollback-level) first. **A higher `rollback level`:** [Going back over a schema change](#going-back-over-a-schema-change), also when the schema is the same |
@@ -259,14 +259,16 @@ The end of the run's log says which case it is, and shows the last lines of the 
 | `runs, and the previous images were not put back, but ... still fails` | The new server runs after a second start; what the line names fails | Repair it, then the commands the log prints |
 | `opens the database: starting it again` | The version was started again and nothing checks it | `docker compose ps`; if it fails again, the commands the log prints |
 | `in place and healthy after a second start` | The new release runs; the run stays red | Read why the first start failed or was slow. Don't push the same version again |
-| `NOT in place` | **The game is down** | `docker compose ps && docker compose logs --tail 100 server`, repair (a refused `settings.json`, a full disk, a missing file), then `docker compose up -d && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile`. If it cannot be repaired, the log decides. **`migrated the database`:** [Going back over a schema change](#going-back-over-a-schema-change). **`could not be checked`:** repair what the check printed, then [go back to the version before](#to-the-version-before), which keeps the database; only when the older server says `the database is from a newer server`, the copy |
+| `NOT in place` | **The game is down** | `docker compose ps && docker compose logs --tail 100 server`, repair (a refused `settings.json`, a full disk, a missing file), then `docker compose up -d && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile`. If it cannot be repaired, the log decides. **`migrated the database`:** [Going back over a schema change](#going-back-over-a-schema-change). **`could not be checked`:** repair what the check printed (the `journalctl` command), then [go back to the version before](#to-the-version-before), which keeps the database; only when the older server says `the database is from a newer server`, the copy |
 
 **After a repair or a second start, finish with `sh rollout.sh <sha> <natpt sha>`** (`SERVER_TAG` and `NATPT_TAG` in `~/web/.env`). It restarts nothing that runs well, and only then can the next release be rolled back to this one.
 
-**After a run that was cancelled or lost its connection,** the server may be stopped. Wait until `pgrep -af rollout.sh` shows at most `rollout.sh measure` and `rollout.sh wait`, then look at `grep _TAG ~/web/.env`:
+**After a run that was cancelled, timed out or lost its connection,** the roll-out on the VPS goes on to its end, at most about half an hour. What it prints is in `~/web/rollout.log`; follow it with `tail -f ~/web/rollout.log` until `pgrep -af rollout.sh` shows at most `rollout.sh measure` and `rollout.sh wait`. **Check that its first line is of that run:** the time (UTC), `deploy`, the commit and `ROLLOUT_ID=<the number in the run's address>-<attempt>`. Container lines can name players, so the public run log doesn't show them and `rollout.log` does not keep them: the file names the `journalctl` command that shows them. It worked when `tail -1 ~/web/versions` names the new sha, the log has no `::error::` line and `https://<domain>/` opens; the run stays red, so run [discord-release-threads](#discord-threads-at-release) with the tag, or leave the replies to the next deploy. With an `::error::` line, use the table above. Otherwise the roll-out was cut off (a reboot, `kill`) or, when the first line is of an earlier run, never started, and the server may be stopped: look at `grep _TAG ~/web/.env`:
 
 - **It names the new version:** finish with `sh rollout.sh <sha> <natpt sha>`, both from `.env`, inside `tmux`. If its server fails, the version before comes back when that is safe.
 - **It names the old version:** if `docker compose ps -a` shows a stopped container, `docker compose up -d`. Then `cat replaced`: when it starts with the new sha, the release failed and the old images were put back, so don't re-run it (see `back to the previous images`). Otherwise Re-run failed jobs.
+
+**To stop a roll-out on purpose** (cancelling the run does not): while `pgrep -af rollout.sh` still shows a roll-out, `kill "$(cut -d' ' -f1 ~/web/rollout.pid)"`, never `kill -9`. It ends after the step at hand, during the download at once. Then go on as after a cut-off.
 
 After an automatic rollback to before server-1.109.0, mute the [monitors](#monitoring).
 
@@ -294,7 +296,7 @@ It keeps the database, and checks first that the older server may run on it. It 
 - `the rollback from <bad> to <older> is not finished`: run the command it names.
 - Anything else: [When a deploy fails](#when-a-deploy-fails).
 
-After a dropped connection, `tmux attach` first: the command has gone on. Only when it is gone, run it again. If it then says `what ran before the running <older> is not noted`, the rollback is already done: `SERVER_TAG` in `~/web/.env` is the older commit.
+After a dropped connection the command goes on: `tmux attach`, or `tail -f ~/web/rollout.log`, whose first line reads `rollback`, the older commit and `from <bad>`. Run it again only when `pgrep -af rollout.sh` shows no `rollout.sh rollback` and the log does not say how it ended. If it then says `what ran before the running <older> is not noted`, the rollback is already done: `SERVER_TAG` in `~/web/.env` is the older commit.
 
 3. Before the next `server-*` tag, revert or fix the bad release on `main`, do what [the table](#going-back-below-a-version-do-this) says for the roll-forward, and don't re-run the bad release's job.
 

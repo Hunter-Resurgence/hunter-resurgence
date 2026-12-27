@@ -7,6 +7,7 @@
 # over a limit (docs/deploy.md, "The roll-out's alert").
 # `rollout.sh rollback [<commit sha being left>]` rolls out the healthy version before the running one in the same way, after it checked that the old server may run on the data
 # (docs/deploy.md, "Rollback").
+# A started deploy or rollback runs on when the connection to its caller is lost; what it prints, but for the containers' own lines, is also in rollout.log of this folder.
 set -u
 bound=300 # seconds the server may take from its start to answering, start_period in compose.yml (ci checks they match): about 20 s on the live data, longer on the first start after a schema change or when the personal bests are filled again (88 s seen)
 py_image=python:3.12-alpine # the staging scripts use it too
@@ -121,8 +122,19 @@ PY
 # `rollout.sh wait <ROLLOUT_ID>`: the record of that roll-out, once the measurement has written it, for the deploy run's summary
 if [ "${1:-}" = wait ]; then
 	record=rollout-record/${2:-}
+	# the roll-out of this id is still at work: rollout.pid names the last holder of the lock. Asking takes no lock, which could get a roll-out refused
+	coming() { read -r pid id 2> /dev/null < rollout.pid && [ "$id" = "$1" ] && kill -0 "$pid" 2> /dev/null; }
 	n=0
-	while [ -d "$record" ] && [ ! -f "$record/summary.md" ] && [ "$n" -lt 324 ]; do sleep 5; n=$((n + 1)); done # 27 min: the measurement stops after 25
+	# 33 min: while there is no folder yet, the look at the server and the download (5 min at most); then the measurement, which stops after 25
+	while [ "$n" -lt 396 ]; do
+		if [ -d "$record" ]; then
+			[ ! -f "$record/summary.md" ] || break
+		else
+			coming "${2:-}" || break
+		fi
+		sleep 5
+		n=$((n + 1))
+	done
 	# the marker holds the record's heading, so that how that roll-out ended still reaches the alert
 	if [ -f "$record.superseded" ]; then cat "$record.superseded"; echo "No roll-out record: the watch was ended by the next roll-out."; exit 0; fi
 	cat "$record/summary.md" 2> /dev/null || echo "No roll-out record: nothing was rolled out, another roll-out started, or the measurement did not finish (docs/deploy.md)."
@@ -248,7 +260,8 @@ if [ "${1:-}" = alert ]; then
 	[ -n "${DEPLOY_ALERT_WEBHOOK:-}" ] || lost "the alert was not sent: the DEPLOY_ALERT_WEBHOOK secret is not set"
 	short=$(printf %.12s "${SHA:-}")
 	message="Deploy alert: ${TAG:-?} ($short)${verdict:+, roll-out $verdict}$reasons
-Run: ${RUN_URL:-?}"
+Run: ${RUN_URL:-?}
+On the VPS, also after a lost connection: ~/web/rollout.log"
 	# without a record nothing may have been rolled out, and after a watch ended on purpose somebody is already at it
 	if [ -n "$gap" ] && [ -z "$ended" ]; then
 		case $verdict in
@@ -289,6 +302,10 @@ domain=$(sed -n 's/^SITE_DOMAIN=//p' .env)
 # one roll-out at a time (#2110): a rollback by hand and a deploy, or two of either, would write .env and recreate containers under each other
 exec 9>> rollout.lock
 flock -n 9 || { echo "::error::another roll-out is running in this folder: nothing changed"; exit 1; }
+# `wait` reads this while the roll-out of its id has no record's folder yet
+echo "$$ ${ROLLOUT_ID:-}" > rollout.pid
+# A lost terminal (HUP) is no request to stop; Ctrl+C and TERM are. Nor is a lost connection (#2395): until the pipe below the script changes nothing, and a print that fails must not end it.
+trap '' HUP PIPE
 # start_*: what .env holds now, and all that is written back when nothing was replaced. back*: the way back when the new server fails; it differs only when a release is run again (below).
 start_tags=$(grep -E '^(WEB|SERVER|NATPT)_TAG=' .env)
 start_server=$(printf '%s\n' "$start_tags" | sed -n 's/^SERVER_TAG=//p')
@@ -424,16 +441,35 @@ if [ "$back_server" != "$sha" ]; then
 	fi
 fi
 new=$(printf '%s\n' "WEB_TAG=$sha" "SERVER_TAG=$sha" "NATPT_TAG=$natpt")
-# set while the server is stopped for the probe: whatever ends the script then (an error, a cancelled job, a dropped ssh session) removes the probe and starts the server it stopped
+# set while the server is stopped for the probe: whatever ends the script then (an error, Ctrl+C, TERM) removes the probe and starts the server it stopped
 stopped=
 # set from the first write of the new state until the first `up -d`: whatever ends the script then puts .env and `replaced` back, since nothing runs the new version yet
 unstarted=
 restore() { printf '%s\n' "$start_tags" | set_env "$start_level"; printf '%s\n' "$was" | note; }
+# the process that downloads the images (empty: none), which a signal to the script alone does not reach
+pulling=
 # the folder of this roll-out's record (empty: none), and how the roll-out ended, for it
 record=
 verdict='failed (see the log of the deploy job)'
-trap '[ -z "$unstarted" ] || restore; [ -z "$stopped" ] || { docker rm -f rollout-probe; docker compose start server; } > /dev/null 2>&1; [ -z "$record" ] || echo "$verdict" > "$record/done"' EXIT
-trap 'exit 1' HUP INT TERM PIPE
+# From here on things change, and the roll-out runs to its end whatever happens to the connection of its caller (#2395): the script writes to a pipe of its own, which `tee` copies into
+# rollout.log and to the caller, so a caller that is gone fails one of tee's writes (-p), never one of this script or of its commands. Ignoring SIGPIPE would not do: a Go program, like
+# `docker compose`, dies of a write to a closed stdout or stderr all the same, between the stop of a container and the start of the next. /dev/null: tee ends with its last output, and a
+# full disk can take rollout.log away. A refusal above leaves the log of the roll-out before it.
+began=$(date -u '+%F %T UTC')
+rm -f rollout.pipe
+mkfifo rollout.pipe || { echo "::error::cannot make ~/web/rollout.pipe: nothing changed"; exit 1; }
+exec 8>&1 # the caller itself, for to_caller
+(umask 077; exec tee -p rollout.log /dev/null) < rollout.pipe 8>&- 9>&- &
+tee_pid=$!
+exec > rollout.pipe 2>&1 < /dev/null
+rm rollout.pipe
+leaving=
+[ "$mode" != rollback ] || leaving=" from $back_server"
+echo "== $began $mode $sha $natpt$leaving${ROLLOUT_ID:+ ROLLOUT_ID=$ROLLOUT_ID}"
+# the last line of the trap: the script ends only when tee has written what is left
+trap '[ -z "$pulling" ] || kill "$pulling" 2> /dev/null; [ -z "$unstarted" ] || restore; [ -z "$stopped" ] || { docker rm -f rollout-probe; docker compose start server; } > /dev/null 2>&1; [ -z "$record" ] || echo "$verdict" > "$record/done"
+exec > /dev/null 2>&1 8>&-; wait "$tee_pid"' EXIT
+trap 'exit 1' INT TERM PIPE
 
 # the services that are not running (restarting, exited) or whose own health check says so
 bad() { docker compose ps -a --format '{{.Service}} {{.State}} {{.Health}}' | awk '$2 != "running" || $3 == "starting" || $3 == "unhealthy" {print $1}'; }
@@ -484,14 +520,22 @@ start() {
 	until healthy; do [ "$(date +%s)" -lt "$end" ] || return 1; sleep 5; done
 	ready
 }
+# What a container printed can name players. With ROLLOUT_ID the caller is the workflow, whose run log is public: none of it is printed, only the command that shows it on the VPS (the
+# journal keeps those lines, 30 days at most). By hand it goes to the caller only, through its own descriptor, never into rollout.log, which nothing ages out; a caller that is gone, or that
+# stopped reading, costs these lines and nothing else. In a subshell: dash points the script's own stderr where the command's goes until it ends, and writes "Killed" there.
+to_caller() { (exec timeout -k 5 30 "$@" >&8 2>&1); }
+journal_hint() { echo "  container lines can name players, so the public run log doesn't show them and rollout.log doesn't keep them: journalctl --since '$began'$1"; } # $1: the containers' CONTAINER_NAME= matches
 logs() { # what failed and the logs of the failed containers, before an up -d recreates them
 	what=$(failing | tr '\n' ' ')
 	what=${what% }
 	what=${what:-up -d or the Caddy reload}
 	echo "::error::the roll-out of $sha is not healthy: $what"
 	failed=$(bad | tr '\n' ' ')
+	names=
+	for service in ${failed:-web server caddy}; do names="$names CONTAINER_NAME=web-$service-1"; done
 	# shellcheck disable=SC2086 # a list of service names
-	docker compose logs --no-color --tail 30 ${failed:-web server caddy}
+	[ -n "${ROLLOUT_ID:-}" ] || to_caller docker compose logs --no-color --tail 30 ${failed:-web server caddy}
+	journal_hint "$names"
 }
 manual() {
 	echo "  docker compose ps && docker compose logs --tail 100 <service>   # why it fails"
@@ -576,7 +620,7 @@ record_start() {
 	if timeout -k 5 15 docker run --rm --init --pull never --network none --user 1654 -v web_serverdata:/data "$py_image" python -c "$record_py" snapshot /data/state.db "$(date +%s)" > "$record/hunts.tmp"; then
 		mv "$record/hunts.tmp" "$record/hunts"
 	fi
-	nohup sh "$record/rollout.sh" measure "$record" "$old" > "$record/measure.log" 2>&1 < /dev/null 9>&- & # without the lock: it outlives the roll-out
+	nohup sh "$record/rollout.sh" measure "$record" "$old" > "$record/measure.log" 2>&1 < /dev/null 8>&- 9>&- & # without the lock and the caller's connection: it outlives the roll-out
 }
 # the three images of the version to roll back to are on the host
 have_images() {
@@ -610,8 +654,13 @@ printf '%s\n' "$new" | set_env "$level"
 for line in $new ${level:+SERVER_LEVEL=$level}; do grep -qxF "$line" .env || unwritten; done
 # a rollback to images the host still has needs no registry
 if [ "$mode" != rollback ] || ! have_images; then
-	# the state goes back before the message: a lost SSH connection ends the script at the echo
-	docker compose pull || { restore; unstarted=; echo "::error::cannot pull the images of $sha: nothing changed"; exit 1; }
+	# bounded, since a caller that gives up no longer ends it and it holds the lock. In the background, because a shell runs a trap only after a command in the foreground has ended
+	timeout -k 5 300 docker compose pull &
+	pulling=$!
+	wait "$pulling"
+	pulled=$?
+	pulling=
+	[ "$pulled" = 0 ] || { restore; unstarted=; echo "::error::cannot pull the images of $sha: nothing changed"; exit 1; }
 fi
 record_start
 unstarted=
@@ -677,7 +726,10 @@ if printf '%s\n' "$probe" | grep -q 'the database is from a newer server'; then
 	echo "::error::no rollback: $newer migrated the database and $older refuses it; starting $sha again"
 else
 	echo "::error::no rollback: $older could not be checked on the database (exit $status), so $newer may have migrated it; starting $sha again. The check printed:"
-	printf '%s\n' "$probe" | tail -20
+	[ -n "${ROLLOUT_ID:-}" ] || printf '%s\n' "$probe" | to_caller tail -20
+	journal_hint ' CONTAINER_NAME=rollout-probe'
+	# compose's own words cannot be told from the container's, which can name players
+	echo "  no lines there? Then the check's container never started; compose's reason is printed only when the script runs by hand"
 fi
 if start; then
 	echo "::error::the release $sha is in place and healthy after a second start; the first start's logs above say why it failed"
