@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -47,9 +48,11 @@ public class LatestReleaseSourceTests
         public ConcurrentQueue<string> Asked { get; } = new();
         public int Refuses; // every request gets this status; 0: the files
         public bool Silent; // takes the request and never answers
+        public TimeSpan Pause; // a package arrives byte by byte, with this between them
+        public bool Stalls; // and stops coming half way
         WebApplication app = null!;
 
-        public LatestReleaseSource Source => new(app.Urls.Single() + "/releases/latest/download/");
+        public LatestReleaseSource Source(TimeSpan? quiet = null) => new(app.Urls.Single() + "/releases/latest/download/", quiet: quiet);
 
         public static async Task<Server> Start()
         {
@@ -64,8 +67,19 @@ public class LatestReleaseSourceTests
                 s.Asked.Enqueue(name);
                 if (s.Silent) await Task.Delay(Timeout.Infinite, ctx.RequestAborted);
                 else if (s.Refuses != 0) ctx.Response.StatusCode = s.Refuses;
-                else if (s.Files.TryGetValue(name, out var bytes)) await ctx.Response.Body.WriteAsync(bytes);
-                else ctx.Response.StatusCode = 404;
+                else if (!s.Files.TryGetValue(name, out var bytes)) ctx.Response.StatusCode = 404;
+                else
+                {
+                    ctx.Response.ContentLength = bytes.Length;
+                    if (name.EndsWith(".nupkg") && (s.Stalls || s.Pause > TimeSpan.Zero))
+                        for (var i = 0; i < bytes.Length; i++)
+                        {
+                            await ctx.Response.Body.WriteAsync(bytes.AsMemory(i, 1), ctx.RequestAborted);
+                            await ctx.Response.Body.FlushAsync(ctx.RequestAborted);
+                            await Task.Delay(s.Stalls && i == bytes.Length / 2 ? Timeout.InfiniteTimeSpan : s.Pause, ctx.RequestAborted);
+                        }
+                    else await ctx.Response.Body.WriteAsync(bytes, ctx.RequestAborted);
+                }
             });
             await s.app.StartAsync(TestContext.Current.CancellationToken);
             return s;
@@ -130,7 +144,7 @@ public class LatestReleaseSourceTests
         using var dir = new TempDir("updater-");
         await using var server = await Server.Start();
         Publish(server.Files, "1.2.0", before: "1.1.0");
-        var (_, manager, _, _) = Installed(dir, server.Source, package ?? "1.1.0", package);
+        var (_, manager, _, _) = Installed(dir, server.Source(), package ?? "1.1.0", package);
 
         var update = await manager.CheckForUpdatesAsync();
 
@@ -144,7 +158,7 @@ public class LatestReleaseSourceTests
         using var dir = new TempDir("updater-");
         await using var server = await Server.Start();
         Publish(server.Files, "1.2.0", before: "1.1.0");
-        var (u, _, packages, _) = Installed(dir, server.Source, "1.0.0", "1.0.0");
+        var (u, _, packages, _) = Installed(dir, server.Source(), "1.0.0", "1.0.0");
 
         Assert.True(await u.CheckAsync());
 
@@ -158,7 +172,7 @@ public class LatestReleaseSourceTests
         using var dir = new TempDir("updater-");
         await using var server = await Server.Start();
         Publish(server.Files, "1.1.0", badChecksum: true);
-        var (u, _, packages, _) = Installed(dir, server.Source, "1.0.0");
+        var (u, _, packages, _) = Installed(dir, server.Source(), "1.0.0");
 
         var check = await u.CheckLauncherAsync();
 
@@ -174,7 +188,7 @@ public class LatestReleaseSourceTests
     {
         using var dir = new TempDir("updater-");
         await using var server = await Server.Start();
-        var (u, _, packages, log) = Installed(dir, server.Source, "1.0.0");
+        var (u, _, packages, log) = Installed(dir, server.Source(), "1.0.0");
 
         var check = await u.CheckLauncherAsync();
         Assert.Equal(UpdateOutcome.Failed, check.Outcome);
@@ -202,7 +216,7 @@ public class LatestReleaseSourceTests
         // bound and never listening: the port stays ours (a parallel test cannot bind it) and a connect is refused
         using var dead = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
         dead.Bind(new IPEndPoint(IPAddress.Loopback, 0));
-        var source = fault == "refused" ? new LatestReleaseSource($"http://{dead.LocalEndPoint}/releases/latest/download/") : server.Source;
+        var source = fault == "refused" ? new LatestReleaseSource($"http://{dead.LocalEndPoint}/releases/latest/download/") : server.Source();
         server.Refuses = fault == "403" ? 403 : 0;
         server.Silent = fault == "silent";
         if (server.Silent) source.Timeout = 0.01; // minutes
@@ -215,6 +229,42 @@ public class LatestReleaseSourceTests
         Assert.InRange(server.Asked.Count, 0, 2); // Velopack asks a second time, with the address in lower case; nothing more until the next tick
     }
 
+    // Velopack's own limit ends a package request only until the server answers; a body that stopped half way was waited for without end
+    [Fact]
+    public async Task ADownloadThatStopsArrivingIsGivenUpAndALaterCheckGetsIt()
+    {
+        using var dir = new TempDir("updater-");
+        await using var server = await Server.Start();
+        Publish(server.Files, "1.1.0");
+        server.Stalls = true;
+        var (u, _, packages, _) = Installed(dir, server.Source(TimeSpan.FromSeconds(2)), "1.0.0");
+
+        var check = await u.CheckLauncherAsync();
+
+        Assert.Equal(UpdateOutcome.DownloadFailed, check.Outcome);
+        Assert.StartsWith("TimeoutException", check.Detail);
+        Assert.False(File.Exists(Path.Combine(packages, Name("1.1.0", "Full"))));
+        server.Stalls = false;
+        await u.RetryOnceAsync();
+        Assert.True(u.Pending);
+    }
+
+    [Fact]
+    public async Task ASlowDownloadThatKeepsArrivingIsNotCutOff()
+    {
+        using var dir = new TempDir("updater-");
+        await using var server = await Server.Start();
+        Publish(server.Files, "1.1.0");
+        server.Pause = TimeSpan.FromMilliseconds(400); // ten bytes: longer in all than the 3 seconds of silence allowed
+        var (u, _, packages, _) = Installed(dir, server.Source(TimeSpan.FromSeconds(3)), "1.0.0");
+        var clock = Stopwatch.StartNew();
+
+        Assert.True(await u.CheckAsync());
+
+        Assert.True(clock.Elapsed > TimeSpan.FromSeconds(3));
+        Assert.Equal(Package("1.1.0", "Full"), File.ReadAllBytes(Path.Combine(packages, Name("1.1.0", "Full"))));
+    }
+
     // a release taken back: the one marked latest is then older than the installed launcher
     [Fact]
     public async Task AnOlderLatestReleaseIsNotInstalled()
@@ -222,7 +272,7 @@ public class LatestReleaseSourceTests
         using var dir = new TempDir("updater-");
         await using var server = await Server.Start();
         Publish(server.Files, "1.0.0", before: "0.9.0");
-        var (u, _, _, _) = Installed(dir, server.Source, "1.1.0", "1.1.0");
+        var (u, _, _, _) = Installed(dir, server.Source(), "1.1.0", "1.1.0");
 
         var check = await u.CheckLauncherAsync();
 

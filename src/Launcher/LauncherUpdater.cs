@@ -193,7 +193,9 @@ public sealed class LauncherUpdater(UpdateManager manager, Func<bool> gameRunnin
 /// The release's releases.win.json holds one delta, made against the full package listed before it. Velopack would lay it over any older package too, where a file the delta calls unchanged stays old:
 /// the delta is offered only over the version it was made from, and from further behind the full package is downloaded.
 /// </summary>
-internal sealed class LatestReleaseSource(string url = LatestReleaseSource.Releases, IFileDownloader? downloader = null) : SimpleWebSource(url, downloader)
+/// <param name="quiet">How long a package download may bring nothing before it is given up (default 1 minute).</param>
+internal sealed class LatestReleaseSource(string url = LatestReleaseSource.Releases, IFileDownloader? downloader = null, TimeSpan? quiet = null)
+    : SimpleWebSource(url, downloader ?? new GivesUpWhenQuiet(quiet ?? TimeSpan.FromMinutes(1)))
 {
     internal const string Releases = "https://github.com/hunter-resurgence/hunter-resurgence/releases/latest/download/";
 
@@ -203,5 +205,34 @@ internal sealed class LatestReleaseSource(string url = LatestReleaseSource.Relea
         var before = feed.Assets.Where(a => a.Type == VelopackAssetType.Full).Select(a => a.Version).OrderDescending().ElementAtOrDefault(1);
         if (before is null || before != latestLocalRelease?.Version) feed.Assets = [.. feed.Assets.Where(a => a.Type != VelopackAssetType.Delta)];
         return feed;
+    }
+
+    // Velopack's time limit ends a package request only until the server answers: a body that stopped arriving was waited for without end, and the next check with it.
+    // Here every piece that arrives starts the wait anew, so a slow download has no limit.
+    sealed class GivesUpWhenQuiet(TimeSpan quiet) : HttpClientFileDownloader
+    {
+        protected override async Task DownloadToStreamInternal(HttpClient client, string requestUri, Stream destination, Action<int>? progress = null, CancellationToken cancelToken = default)
+        {
+            using var silence = CancellationTokenSource.CreateLinkedTokenSource(cancelToken);
+            silence.CancelAfter(quiet);
+            try
+            {
+                using var response = await client.GetAsync(requestUri, HttpCompletionOption.ResponseHeadersRead, silence.Token);
+                response.EnsureSuccessStatusCode();
+                using var body = await response.Content.ReadAsStreamAsync(silence.Token);
+                var (size, done, buffer) = (response.Content.Headers.ContentLength ?? 0, 0L, new byte[81920]);
+                for (int read; (read = await body.ReadAsync(buffer, silence.Token)) > 0;)
+                {
+                    silence.CancelAfter(quiet);
+                    await destination.WriteAsync(buffer.AsMemory(0, read), cancelToken);
+                    done += read;
+                    if (size > 0) progress?.Invoke((int)(100 * done / size));
+                }
+            }
+            catch (OperationCanceledException e) when (silence.IsCancellationRequested && !cancelToken.IsCancellationRequested)
+            {
+                throw new TimeoutException($"The download stopped: nothing arrived for {quiet.TotalSeconds:0} seconds.", e);
+            }
+        }
     }
 }
