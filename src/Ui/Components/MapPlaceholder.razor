@@ -212,7 +212,8 @@
     {
         if (Fit is null && MaxZoom <= MaxScale) return scale + (up ? Step : -Step);
         var next = up ? scale * 1.5 : scale / 1.5;
-        return (up ? scale < Rest && next > Rest : scale > Rest && next < Rest) ? Rest : next;
+        // a step that all but reaches the reserve's scale ends on it: the next one would move nothing to see
+        return Math.Abs(next - Rest) <= Rest * .01 || (up ? scale < Rest && next > Rest : scale > Rest && next < Rest) ? Rest : next;
     }
 
     /// <summary>A "+" from outside the reserve moves the view to the reserve on the way, arriving with it at the reserve's scale: back in is the way out, not a zoom on the middle of the world.</summary>
