@@ -407,7 +407,7 @@ public sealed class GalleryTabTests : UiPageContext
         cut.WaitForAssertion(() => Assert.Single(receive.Invocations), Wait);
 
         var sent = (DotNetStreamReference)receive.Invocations.Single().Arguments[0]!;
-        Assert.Equal(0, await sent.Stream.ReadAsync(new byte[16], TestContext.Current.CancellationToken));
+        Assert.Equal(0, await sent.Stream.ReadAsync(new byte[16], Xunit.TestContext.Current.CancellationToken));
         receive.SetResult("blob:part");
 
         cut.WaitForAssertion(() => Assert.Equal(["blob:part", null], shell.VerifyInvoke("save").Arguments), Wait);

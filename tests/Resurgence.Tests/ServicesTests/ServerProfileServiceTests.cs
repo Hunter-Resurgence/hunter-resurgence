@@ -614,8 +614,8 @@ public class ServerProfileServiceTests
     [InlineData("Elm", false, false)]
     public async Task AHeaderSaysWhetherThePlayerIsAFriendOrHasAsked(string handle, bool friend, bool pending)
     {
-        var service = new ServerProfileService(new HttpClient(new Fake(_ => Json(HttpStatusCode.OK, $$"""{"handle": "{{handle}}", "hunterscore": 1, "rank": 2}"""))) { BaseAddress = new Uri("http://server.test") },
-            new ServerCookie { Value = "abc" }, new Fox(), new MockProfileService(), NullLogger<ServerProfileService>.Instance, new Friends(["Oak"], ["Ash"]));
+        var http = new HttpClient(new Fake(_ => Json(HttpStatusCode.OK, $$"""{"handle": "{{handle}}", "hunterscore": 1, "rank": 2}"""))) { BaseAddress = new Uri("http://server.test") };
+        var service = new ServerProfileService(http, http, new ServerCookie { Value = "abc" }, new Fox(), new MockProfileService(), NullLogger<ServerProfileService>.Instance, new Friends(["Oak"], ["Ash"]));
         var p = await service.ProfileAsync(handle);
         Assert.Equal((friend, pending), (p!.Friend, p.RequestPending));
     }
@@ -653,7 +653,10 @@ public class ServerProfileServiceTests
     }
 
     [Fact]
-    public async Task ATaxidermyWithoutASessionIsNotSent() =>
-        Assert.Equal("Taxidermy.Failed", (await new ServerProfileService(new HttpClient(new Fake(_ => throw new InvalidOperationException("no request"))) { BaseAddress = new Uri("http://server.test") },
-            new ServerCookie(), new Fox(), new MockProfileService(), NullLogger<ServerProfileService>.Instance).TaxidermizeAsync(5, "taxidermy", "ems")).Error);
+    public async Task ATaxidermyWithoutASessionIsNotSent()
+    {
+        var unasked = new HttpClient(new Fake(_ => throw new InvalidOperationException("no request"))) { BaseAddress = new Uri("http://server.test") };
+        Assert.Equal("Taxidermy.Failed", (await new ServerProfileService(unasked, unasked, new ServerCookie(), new Fox(), new MockProfileService(), NullLogger<ServerProfileService>.Instance)
+            .TaxidermizeAsync(5, "taxidermy", "ems")).Error);
+    }
 }
