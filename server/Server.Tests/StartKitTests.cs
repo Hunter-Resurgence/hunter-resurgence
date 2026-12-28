@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Resurgence.Restore;
 using Resurgence.Server;
 using static Resurgence.Server.Tests.Fixtures;
 
@@ -147,18 +148,58 @@ public class StartKitTests : StateTestBase
         Assert.Single(LoadoutRows(A));
     }
 
-    [Fact]
-    public void TheLoadoutGivenToAnOlderAccountStaysThroughRestores()
+    /// <summary>The backups hold no loadout item, as one made before the gift does; a claim is a public save applied as an archive's (`archive:` in place of the file's hash).</summary>
+    [Theory]
+    [InlineData("public")]
+    [InlineData("own")]
+    [InlineData("claim")]
+    public void TheLoadoutGivenToAnOlderAccountStaysThroughRestores(string kind)
     {
         state = Open(KitV4);
         state.CreateAccount(A, "alpha");
         state = OpenV5();
         foreach (var name in new[] { "first.zip", "second.zip" })
         {
-            Restorer.Import(state, TestZip.Public().Write(tmp, name), A, tmp);
+            var zip = (kind == "own" ? TestZip.Own() : TestZip.Public()).Write(tmp, name);
+            if (kind == "claim")
+                Restorer.Apply(state, null, "archive:1", Importer.Read(zip, state.Catalogue), A, A, "alpha", exists: true, backupDatabase: false, tmp, null);
+            else
+                Restorer.Import(state, zip, A, tmp);
             Assert.Equal(1, Count(A, 811));
             Assert.Single(LoadoutRows(A));
         }
+    }
+
+    [Fact]
+    public void ARestoreKeepsTheLoadoutsOfAnOldBundleBesideTheGivenOne()
+    {
+        state = Open(KitV4);
+        state.CreateAccount(A, "alpha");
+        using (var con = state.Store.Open(A))
+        {
+            con.Begin();
+            foreach (var guid in new[] { 900L, 901, 902 })
+                PlayerRows.AddItem(con, guid, 811, 0, null, []);  // bought before each copy of a bundle had a `purchases` row
+            State.AddCurrency(con, "em", -1, "In-game payment.", [811, 811, 811, 90]);
+            con.Commit();
+        }
+        state = OpenV5();
+        Restorer.Import(state, TestZip.Public().Write(tmp), A, tmp);
+        Assert.Equal(4, Count(A, 811));
+    }
+
+    [Fact]
+    public void ARestoreBeforeTheStartReachedAnAccountGivesItsLoadoutOnce()
+    {
+        state = Open(KitV4);
+        state.CreateAccount(A, "alpha");
+        Sql(A, "UPDATE accounts SET banned = 1 WHERE id = $a");
+        state = OpenV5();
+        Restorer.Import(state, TestZip.Public().Write(tmp), A, tmp);
+        Sql(A, "UPDATE accounts SET banned = 0 WHERE id = $a");
+        state = OpenV5();
+        Assert.Equal(1, Count(A, 811));
+        Assert.Single(LoadoutRows(A));
     }
 
     [Fact]
