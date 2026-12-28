@@ -54,9 +54,9 @@ $modes = [Native]::Modes(); $first = "$([Native]::GetSystemMetrics(0))x$([Native
 Write-Host "screen sizes here: $($modes -join ' ')"
 foreach ($s in @('1024x768', 100), @('1024x768', 125), @('1366x768', 125), @('1920x1080', 150), @('1920x1080', 175), @('2560x1440', 200), @('3840x2160', 250), @('3840x2160', 300)) {
     Case 'Scaling' "$($s[1]) % at $($s[0]), all languages, the longest page and the progress page" {
-        $size = $s[0] -split 'x'
+        $screen = $s[0] -split 'x'
         if ($s[0] -notin $modes) { return "not tested: this PC's screen has no $($s[0]) (it has $($modes -join ', '))" }
-        $e = [Native]::SetMode($size[0], $size[1]); if ($e) { return "not tested: Windows refused the screen size ($e)" }
+        $e = [Native]::SetMode($screen[0], $screen[1]); if ($e) { return "not tested: Windows refused the screen size ($e)" }
         Start-Sleep 1
         $why = [Native]::SetScale($s[1]); if ($why) { return "not tested: $why" }
         Start-Sleep 2
@@ -68,7 +68,7 @@ foreach ($s in @('1024x768', 100), @('1024x768', 125), @('1366x768', 125), @('19
         "nothing cut off, all inside the screen; last window $Size"
     }
 }
-$size = $first -split 'x'; [void][Native]::SetScale(100); [void][Native]::SetMode($size[0], $size[1]); Start-Sleep 1
+$screen = $first -split 'x'; [void][Native]::SetScale(100); [void][Native]::SetMode($screen[0], $screen[1]); Start-Sleep 1
 
 # --- the shipped exe from here on
 Case 'Keyboard only' 'Tab reaches every button of an error page, Enter and Space press them, Esc closes' {

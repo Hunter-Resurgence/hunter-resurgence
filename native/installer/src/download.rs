@@ -6,7 +6,7 @@ use std::io::{self, Seek, Write};
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU8, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use windows_sys::Win32::Foundation::{
     ERROR_DISK_FULL, ERROR_DISK_QUOTA_EXCEEDED, ERROR_HANDLE_DISK_FULL, ERROR_SHARING_VIOLATION,
 };
@@ -24,6 +24,8 @@ const WAITS: [Duration; 3] = [
     Duration::from_secs(3),
     Duration::from_secs(6),
 ];
+/// No further attempt after this long without a byte: a firewall that drops everything takes 15 seconds per attempt.
+const PATIENCE: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Failure {
@@ -147,6 +149,7 @@ impl Download {
     /// Downloads what is still missing. After `Broken` the next call continues.
     pub fn run(&mut self, setup: &Url, gate: &Gate, report: &dyn Fn(&Progress)) -> Result<(), End> {
         let mut failed = 0;
+        let begun = Instant::now();
         loop {
             let before = self.progress.received;
             let code = match self.attempt(setup, gate, report) {
@@ -159,7 +162,8 @@ impl Download {
             }
             let offline = !online();
             // without a network there is nothing to wait for; a short gap during the download is worth the attempts
-            if failed == WAITS.len() || offline && self.progress.received == 0 {
+            let nothing = self.progress.received == 0;
+            if failed == WAITS.len() || nothing && (offline || begun.elapsed() > PATIENCE) {
                 return Err(if offline {
                     Failure::Offline
                 } else if self.progress.received > 0 {

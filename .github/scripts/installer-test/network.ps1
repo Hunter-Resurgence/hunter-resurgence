@@ -56,7 +56,7 @@ Case 'Wrong server' 'A redirect to an address without https' { Set-Plan @{ file 
 
 function Set-Hosts([string]$Address) { [IO.File]::WriteAllText($HostsFile, "$HostsBefore`r`n$Address github.com`r`n$Address release-assets.githubusercontent.com`r`n"); Clear-DnsClientCache }
 Case 'Address unreachable' 'Nobody answers there (connection refused)' { Set-Hosts '127.0.0.9'; $watch = [Diagnostics.Stopwatch]::StartNew(); Assert-Error "can't be reached" -Seconds 120; "after $([int]$watch.Elapsed.TotalSeconds) s" }
-Case 'Address unreachable' 'Packets vanish (a firewall that drops them)' { Set-Hosts '192.0.2.1'; $watch = [Diagnostics.Stopwatch]::StartNew(); Assert-Error "can't be reached" -Seconds 180; "after $([int]$watch.Elapsed.TotalSeconds) s" }
+Case 'Address unreachable' 'Packets vanish (a firewall that drops them)' { Set-Hosts '192.0.2.1'; $watch = [Diagnostics.Stopwatch]::StartNew(); Assert-Error "can't be reached" -Seconds 45; "after $([int]$watch.Elapsed.TotalSeconds) s" }
 Case 'Address unreachable' 'The name is not found (DNS blocks GitHub)' {
     Add-DnsClientNrptRule -Namespace 'github.com' -NameServers '127.0.0.9'
     try { Use-Real; $watch = [Diagnostics.Stopwatch]::StartNew(); Assert-Error "can't be reached" -Seconds 180; "after $([int]$watch.Elapsed.TotalSeconds) s" } finally { Get-DnsClientNrptRule | Remove-DnsClientNrptRule -Force; Clear-DnsClientCache }
