@@ -84,6 +84,7 @@ pub mod stuck_death;
 pub mod track_fade;
 pub mod track_jam;
 pub mod track_pick;
+pub mod track_pictures;
 pub mod trophy_drag;
 #[cfg(test)]
 mod vectors;
@@ -214,6 +215,10 @@ pub fn apply_all(
     fix!("spawn_fuel", spawn_fuel::SpawnFuel::KNOWN.apply(game),);
     fix!("lost_track", lost_track::LostTrack::KNOWN.apply(game),);
     fix!("track_jam", track_jam::TrackJam::KNOWN.apply(game),);
+    fix!(
+        "track_pictures",
+        track_pictures::TrackPictures::KNOWN.apply(game),
+    );
     fix!("track_pick", track_pick::TrackPick::KNOWN.apply(game),);
     fix!(
         "collectable_pick",
@@ -479,6 +484,7 @@ mod tests {
             track_fade::TrackFade,
             track_jam::TrackJam,
             track_pick::TrackPick,
+            track_pictures::TrackPictures,
             trophy_drag::TrophyDrag,
             wide_view::WideView,
         );
@@ -530,7 +536,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 74);
+        assert_eq!(fixes.len(), 75);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes

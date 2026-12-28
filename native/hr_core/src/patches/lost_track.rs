@@ -16,7 +16,7 @@ const SIZE: [u8; 4] = (POINTS * 36).to_le_bytes();
 /// this needs the suspended start every fix has.
 /// Every value is checked before anything is written. The order keeps every first part of the writes harmless alone: the larger buffer comes before the test that lets more points into it, and the no-op before the jump (the no-op alone
 /// keeps the track in use outside that index, where the game still draws, ages and ends it; the jump alone would leave a deleted track in the index).
-/// Alone it still leaves a gentle blink when more than 600 marks are wanted near the player (`track_jam` stops that). The HunterMate's crosses are copies, so a cross with no print was the sign of the fault.
+/// Alone it still leaves a gentle blink when more than 600 marks are wanted near the player (`track_jam` stops that), and two tracks can clear each other for the rest of a hunt after 15 pictures (`track_pictures`). The HunterMate's crosses are copies, so a cross with no print was the sign of the fault.
 pub struct LostTrack {
     /// The bytes written, in order: the offset from the image base and the new bytes (each one lies in a check). The jump is relative, so they do not depend on the image base.
     pub writes: &'static [(u32, &'static [u8])],
