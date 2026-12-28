@@ -865,6 +865,7 @@ The `referral` block (read without a restart) sets these limits and `recruit_rew
     - em$ and gm$ never below the lowest balance he has had since just before the first of those payments.
     - For what is still missing, what he bought after that first payment, newest first, at the price paid and never more than is missing.
   - His inbox names what was taken. `referral_takebacks` keeps the changed items, purchases, lodges and Steam marks as they were and the numbers of the wallet rows, to put them back by hand. `--apply` is refused while he is locked or being deleted, and, unless with `--keep-rewards`, while he is in a hunt.
+  - A restore of any backup applies it again and says so in its report. An item taken (by copy number and item) that the backup brings and the account did not hold just before is left out. The money taken comes off a wallet the backup gives, never below 0, when the backup was made before the take-back, does not say when (or says a time still to come), or brings such an item.
   - `--keep-rewards` cancels the recruits and takes nothing; his inbox says he keeps what he got: the steps paid by then are his for good and are not paid again. A hunt does not delay it; a locked or deleting account does.
 - Deploy a server with `referrals.welcome_ts` before first setting `recruit_reward`, and never roll back past it afterwards, or recruits are paid twice ([deploy.md](deploy.md#rollback)).
 

@@ -1,5 +1,6 @@
 // `admin referral take-back` (#2678, docs/server.md#referrals): the operator cancels some recruits of a recruiter, stops them from recruiting and takes back from him what only they earned. Nobody is banned.
 using System.Text.Json.Nodes;
+using Resurgence.Restore;
 
 namespace Resurgence.Server;
 
@@ -44,6 +45,78 @@ public sealed partial class State
             result.Add(new(steps.GetRange(first, end - first), [.. rows.Where(r => r.Ts >= from && r.Ts <= to)], rows.Any(r => r.Ts >= from && r.Ts <= to && r.Ts >= welcomed - 5 && r.Ts <= welcomed + 5)));
         }
         return result;
+    }
+
+    void Delete(Db con, TakenCopy c)
+    {
+        con.Exec("DELETE FROM items WHERE account_id = $a AND guid = ?", c.Guid);
+        con.Exec("DELETE FROM purchases WHERE account_id = $a AND guid = ?", c.Guid);
+        if (c.Lodge is not { } lodge) return;
+        foreach (var stored in LodgeRows(con).Where(r => ExactId(r.Id) == lodge))
+            con.Exec("DELETE FROM lodges WHERE account_id = $a AND n = ?", stored.N);
+    }
+
+    void TakeDownGone(Db con, List<TakenCopy> gone)
+    {
+        foreach (var item in gone.Select(c => c.Item).Distinct())
+            if (con.Scalar("SELECT 1 FROM items WHERE account_id = $a AND item_id = ?", item) is null) TakeDown(con, item);
+    }
+
+    /// <summary>What the account has before a restore writes: its copies by number and item, and whether it has a wallet.</summary>
+    internal sealed record HeldBefore(HashSet<(long Guid, long Item)> Copies, bool Wallet);
+
+    internal static HeldBefore HeldNow(Db con) =>
+        new([.. con.Rows("SELECT guid, item_id FROM items WHERE account_id = $a").Select(r => ((long)r[0], (long)r[1]))], con.Scalar("SELECT 1 FROM wallet WHERE account_id = $a") is not null);
+
+    /// <summary>What take-backs took does not come back with a restore of any backup (#2678), in the restore's transaction. A copy taken then, by number and item, that the backup brings and the account did not hold just
+    /// before is removed again (a later copy can reuse a number, hence that test). The money taken comes off a wallet the backup gave, never below 0, when the backup was made before that take-back, does not say when,
+    /// says a time still to come, or brings such a copy. Lines for the restore's report.</summary>
+    internal List<string> TakeBackAgain(Db con, PlayerModel m, HeldBefore before, bool merge, bool fill)
+    {
+        var lines = new List<string>();
+        var records = con.Rows("SELECT ts, record FROM referral_takebacks WHERE account_id = $a ORDER BY id").Select(r => (Ts: (long)r[0], Record: JsonNode.Parse((string)r[1])!)).ToList();
+        if (records.Count == 0) return lines;
+        var zip = m.Items.Select(i => ((long)i.Guid, (long)i.ItemId)).ToHashSet();
+        var at = m.Wallet?.At is { } made ? new DateTimeOffset(made).ToUnixTimeSeconds() : (long?)null;
+        var walletGiven = !merge && m.Wallet is not null && !(fill && before.Wallet);
+        var back = new SortedSet<(long Guid, long Item)>();
+        var owed = new SortedDictionary<(string Currency, string Why), long>();
+        foreach (var (ts, record) in records)
+        {
+            var brought = record["items"]!.AsArray().Select(i => (Py.L(i!["guid"]), Py.L(i["item"]))).Where(c => zip.Contains(c) && !before.Copies.Contains(c)).ToList();
+            back.UnionWith(brought);
+            var why = at is null ? "the backup does not say when it was made"
+                : at > (long)Clock() ? "the backup's time is still to come"
+                : at <= ts ? "the backup was made before the take-back"
+                : brought.Count > 0 ? "the backup brings an item taken then"
+                : null;
+            if (why is null || !walletGiven) continue;
+            foreach (var currency in new[] { "em", "gm" })
+                if (Py.L(record[currency]) is > 0 and var amount) owed[(currency, why)] = owed.GetValueOrDefault((currency, why)) + amount;
+        }
+        var gone = new List<TakenCopy>();
+        var lodges = new HashSet<long>();
+        foreach (var (guid, item) in back)
+        {
+            if (con.Rows("SELECT metadata, units FROM items WHERE account_id = $a AND guid = ? AND item_id = ?", guid, item) is not [var row]) continue;
+            if (Removal(con, guid, item, (string)row[0], row[1], lodges) is not { } copy)
+            {
+                lines.Add($"referral take-back: {ItemName(item)} (item {item}, copy {guid}) was taken, but stays: used up or in use");
+                continue;
+            }
+            Delete(con, copy);
+            gone.Add(copy);
+            lines.Add($"referral take-back: left out: {ItemName(item)} (item {item}, copy {guid}), taken back before");
+        }
+        TakeDownGone(con, gone);
+        foreach (var ((currency, why), amount) in owed)
+        {
+            var balance = (long)Math.Floor(Convert.ToDouble(con.Scalar("SELECT amount FROM wallet WHERE account_id = $a AND currency = ?", currency) ?? 0));
+            var take = Math.Clamp(balance, 0, amount);
+            if (take > 0) AddCurrency(con, currency, -take, TakenBackSummary, null);
+            lines.Add($"referral take-back: {take} {currency}$ taken off the backup's wallet, of {amount} taken back before: {why}");
+        }
+        return lines;
     }
 
     /// <summary>The copy as a take-back removes it, or null when it stays: a used stack or a timed licence (used up), the loadout item (the player may have filled the loadout it made) and a lodge item with no empty lodge of its
@@ -301,14 +374,9 @@ public sealed partial class State
                 ["guid"] = c.Guid, ["item"] = c.Item, ["slot"] = (long)row[0], ["metadata"] = (string)row[1], ["units"] = Py.FromSql(row[2]),
                 ["purchase"] = row[3] is DBNull ? null : new JsonObject { ["currency"] = (string)row[3], ["paid"] = (long)row[4], ["ts"] = (long)row[5], ["restored"] = (long)row[6] },
             });
-            con.Exec("DELETE FROM items WHERE account_id = $a AND guid = ?", c.Guid);
-            con.Exec("DELETE FROM purchases WHERE account_id = $a AND guid = ?", c.Guid);
-            if (c.Lodge is not { } lodge) continue;
-            foreach (var stored in LodgeRows(con).Where(r => ExactId(r.Id) == lodge))
-                con.Exec("DELETE FROM lodges WHERE account_id = $a AND n = ?", stored.N);
+            Delete(con, c);
         }
-        foreach (var item in taken.Select(c => c.Item).Distinct())
-            if (con.Scalar("SELECT 1 FROM items WHERE account_id = $a AND item_id = ?", item) is null) TakeDown(con, item);
+        TakeDownGone(con, taken);
 
         // every lodge row that changed, as it was: a removed lodge's, and those whose weapon racks lost the item
         var lodgesAfter = LodgeRows(con).ToDictionary(r => r.N, r => r.Node);

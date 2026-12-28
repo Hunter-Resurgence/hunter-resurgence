@@ -30,7 +30,7 @@ public sealed record Profile(long Id, string? Handle, int Gender, int Hunterscor
 public sealed record AccountDefaults(bool FacebookEnabled, int ShareOnFacebook, string? FacebookId, string? Email, int EmailVerified, int HasPassword,
     int AccountState, int FirstTime, int Face, string? SteamId, int UseImperial, int UserGroup);
 
-public sealed record Wallet(double Em, double Gm);
+public sealed record Wallet(double Em, double Gm, DateTime? At = null);  // At: the server's clock when the backup tool got the reply that holds it
 
 /// <summary>Integer millimetres.</summary>
 public sealed record Vec3I(int X, int Y, int Z);

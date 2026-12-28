@@ -14,6 +14,8 @@ sealed class TestZip
     public string Handle { get; }
     const string Email = "nobody@example.invalid";
     readonly bool own;
+    /// <summary>The server's time the backup tool stores per reply (`date`); none when null.</summary>
+    public DateTime? Made { get; set; }
     readonly List<(string Path, string Endpoint, string Json, Dictionary<string, string> Params)> files = [];
 
     TestZip(bool own, string uid, string? steam, string handle) => (this.own, Uid, Steam, Handle) = (own, uid, steam, handle);
@@ -39,6 +41,13 @@ sealed class TestZip
             .Replace("Inventory_dict.json", Encoding.UTF8.GetString(state.InventoryDictReply(account)))
             .Replace($"game_user_{zip.Uid}_lodges.json", new JsonArray([.. lodges]).ToJsonString())
             .Reply("game_user_loadout.json", "/game/user/loadout", new JsonArray([.. loadouts]).ToJsonString());
+    }
+
+    /// <summary>The zip without a reply, as one edited by hand.</summary>
+    public TestZip Without(string path)
+    {
+        files.RemoveAll(f => f.Path == path);
+        return this;
     }
 
     /// <summary>Another body for a reply already added (by its path).</summary>
@@ -137,7 +146,7 @@ sealed class TestZip
             ["files"] = new JsonArray([.. files.Select(f => (JsonNode?)new JsonObject
             {
                 ["path"] = f.Path, ["endpoint"] = f.Endpoint, ["params"] = new JsonObject([.. f.Params.Select(p => KeyValuePair.Create(p.Key, (JsonNode?)p.Value))]),
-                ["status"] = 200, ["sha256"] = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(f.Json))),
+                ["status"] = 200, ["sha256"] = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(f.Json))), ["date"] = Made?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
             }).Concat(media.Select(m => (JsonNode?)new JsonObject { ["path"] = m.Path, ["status"] = 200, ["sha256"] = Convert.ToHexStringLower(SHA256.HashData(m.Body)) }))]),
         };
         if (own)
