@@ -66,8 +66,8 @@ public sealed partial class State
     /// <summary>`admin referral take-back` (docs/server.md#referrals), in one transaction: the named recruits' entries are cancelled (dropped, no longer counted, their own codes closed), the steps the recruiter does not reach
     /// without them come off the record, and what those paid is taken back: the reward items he still holds, then the money in his wallet, then, for what is still missing, what he bought since the first of those payments,
     /// newest first, at the price paid and never more than is missing. What he was told goes to his inbox. With <paramref name="keepRewards"/> the entries are cancelled the same, but he keeps what he was paid: nothing is taken,
-    /// only steps that paid nothing leave the record, and his message says that he keeps them. A dry run only reads. `Refused`: why nothing was done.</summary>
-    public (string? Refused, List<string> Lines) TakeBackReferrals(long recruiter, IEnumerable<long> recruits, bool apply, bool keepRewards = false)
+    /// only steps that paid nothing leave the record, and his message says that he keeps them. The steps at the positions in <paramref name="keepSteps"/> are spared for good. A dry run only reads. `Refused`: why nothing was done.</summary>
+    public (string? Refused, List<string> Lines) TakeBackReferrals(long recruiter, IEnumerable<long> recruits, bool apply, bool keepRewards = false, IReadOnlySet<long>? keepSteps = null)
     {
         var cfg = referral;
         var now = (long)Clock();
@@ -119,7 +119,9 @@ public sealed partial class State
             .Select(r => new PayoutRow((string)r[0], (long)r[1], (long)r[2], (long)r[3] == 1))
             .OrderByDescending(p => Ladder(p.Kind) == "tier").ThenBy(p => p.Recruits).ToList();
         var records = con.Rows("SELECT record FROM referral_takebacks WHERE account_id = ?", recruiter).Select(r => JsonNode.Parse((string)r[0])!).ToList();
-        // the steps he was told he keeps (--keep-rewards) are his for good
+        if (keepSteps?.Except(payouts.Select(p => p.Recruits)).ToList() is [var unknown, ..])
+            return ($"no step at {unknown} recruits is on record for him: nothing was changed", []);
+        // the steps he was told he keeps (--keep-rewards) and those an operator spared (--keep-step) are his for good
         var his = records.SelectMany(r => r["kept"]!.AsArray()).Select(p => ((string)p!["kind"]!, (long)p["recruits"]!, (long)p["paidTs"]!)).ToHashSet();
         var everCounted = con.Rows("SELECT r.recruit_id, r.paid_ts, d.linked_ts FROM referrals r LEFT JOIN discord_links d ON d.account_id = r.recruit_id WHERE r.recruiter_id = ? AND r.paid_ts IS NOT NULL", recruiter)
             .Select(r => (Id: (long)r[0], PaidTs: (long)r[1], LinkedTs: r[2] as long?)).ToList();
@@ -128,7 +130,8 @@ public sealed partial class State
         // A recruit who deleted his account since is in no row: a step paid late (`pay-qualified`) with more counted than its position can go although he supported it
         string? Stays(PayoutRow p)
         {
-            if (his.Contains((p.Kind, p.Recruits, p.Ts))) return "his to keep since --keep-rewards";
+            if (his.Contains((p.Kind, p.Recruits, p.Ts))) return "his to keep since an earlier take-back";
+            if (keepSteps?.Contains(p.Recruits) == true) return "kept by --keep-step";
             if (keepRewards && p.Paid) return "he keeps it";
             var tier = Ladder(p.Kind) == "tier";
             var then = everCounted.Where(r => r.PaidTs <= p.Ts && (tier || r.LinkedTs <= p.Ts)).ToList();
@@ -164,6 +167,9 @@ public sealed partial class State
                 continue;
             }
             dealt.AddRange(group.Rows.Select(r => r.N));
+            // one recruit counted in the second a step was paid is the usual check; otherwise more may have counted than are on record now
+            foreach (var p in going.Where(p => everCounted.Count(r => r.PaidTs == p.Ts) != 1))
+                lines.Add($"  {Named2(p)}: paid late: if a real recruit deleted his account or unlinked Discord since, this may be his; check before --apply (--keep-step {p.Recruits} spares it)");
             var stays = group.Steps.Where(p => !Goes(p)).Select(Named2).ToList();
             if (group.Welcome) stays.Add("what may be his own welcome reward");
             if (stays.Count > 0 && group.Rows.Count > 0)
@@ -326,7 +332,7 @@ public sealed partial class State
         con.Exec("INSERT INTO referral_takebacks (account_id, ts, record) VALUES (?, ?, ?)", recruiter, now, new JsonObject
         {
             ["keepRewards"] = keepRewards,
-            ["kept"] = new JsonArray([.. payouts.Where(p => keepRewards && p.Paid).Select(p => (JsonNode?)new JsonObject { ["kind"] = p.Kind, ["recruits"] = p.Recruits, ["paidTs"] = p.Ts })]),
+            ["kept"] = new JsonArray([.. payouts.Where(p => keepRewards && p.Paid || keepSteps?.Contains(p.Recruits) == true).Select(p => (JsonNode?)new JsonObject { ["kind"] = p.Kind, ["recruits"] = p.Recruits, ["paidTs"] = p.Ts })]),
             ["recruits"] = new JsonArray([.. fresh.Select(f => (JsonNode?)new JsonObject { ["recruit"] = f.Id, ["paidTs"] = f.PaidTs, ["revoked"] = f.Revoked, ["linked"] = Linked(f.Id) })]),
             ["steam"] = steam,
             ["payouts"] = new JsonArray([.. gone.Select(p => (JsonNode?)new JsonObject { ["kind"] = p.Kind, ["recruits"] = p.Recruits, ["paidTs"] = p.Ts, ["paid"] = p.Paid })]),

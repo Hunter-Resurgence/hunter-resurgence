@@ -362,6 +362,35 @@ public partial class ReferralTests
         Assert.Equal((1L, 1L), (con.Scalar("SELECT COUNT(*) FROM referral_payouts WHERE recruiter_id = $a"), con.Scalar("SELECT MAX(recruits) FROM referral_payouts WHERE recruiter_id = $a")));
     }
 
+    [Fact]
+    public void AStepPaidLateIsMarkedAndCanBeSpared()
+    {
+        RealClock();
+        Referral("{}");
+        var a = Account("alice");
+        var r = CountedRecruits(a, 3);
+        Referral("""{"tiers": [{"recruits": 2, "reward": {"gm": 100}}]}""");
+        state.PayReferralMilestones(true);
+        var gm = Gm(a);
+
+        Assert.Contains(state.TakeBackReferrals(a, r[1..], false).Lines, l => l.StartsWith("  tier 2: paid late: ", StringComparison.Ordinal));
+        Assert.Contains("no step at 7 recruits", state.TakeBackReferrals(a, r[1..], true, keepSteps: new HashSet<long> { 7 }).Refused);
+        Assert.Null(state.TakeBackReferrals(a, [r[1]], true, keepSteps: new HashSet<long> { 2 }).Refused);
+        Assert.Null(state.TakeBackReferrals(a, [r[2]], true).Refused);  // spared for good
+        Assert.Equal(gm, Gm(a));
+    }
+
+    [Fact]
+    public void AStepPaidAsItsRecruitCountedIsNotMarked()
+    {
+        RealClock();
+        Referral(Steps);
+        var a = Account("alice");
+        var r = CountedRecruits(a, 1);
+
+        Assert.DoesNotContain(state.TakeBackReferrals(a, r, false).Lines, l => l.Contains("paid late", StringComparison.Ordinal));
+    }
+
     /// <summary>A purchase made after the first gm$ payment and before the first em$ one is older than every em$ reward.</summary>
     [Fact]
     public void EachCurrencyCountsPurchasesFromItsOwnFirstPayment()
