@@ -50,8 +50,8 @@ public sealed partial class State
         var given = GivenHere(con, from);
         var old = Unmarked(con);
         var since = old is { } o ? Bundled(con, Math.Max(o.At, from), GivenHere(con, Math.Max(o.At, from))) : [];
-        var kit = KitCopies(con, given);
         var recorded = Bundled(con, from, new(given));  // a copy of a bundle bought before each copy had a row is owned as a given one is
+        var kit = KitCopies(con, recorded);
         foreach (var g in Rowless(con))
         {
             var doubt = old is { } u && u.Items.Contains(g.Key);
@@ -423,7 +423,7 @@ public sealed partial class State
         var given = GivenHere(con, revoked, restoredAt);
         var after = GivenHere(con, Math.Max(restoredAt, revoked));
         var old = Unmarked(con);
-        var kit = KitCopies(con, GivenHere(con, RecordsFrom(con)));
+        var kit = KitCopies(con, Bundled(con, RecordsFrom(con), GivenHere(con, RecordsFrom(con))));
         var held = Rowless(con).ToDictionary(g => g.Key, g => g.Count() - kit(g.Key, g.Count()));
         var (items, consumables, services) = (new List<(long, int, int, int, long)>(), 0, 0);
         var bundled = Bundled(con, Math.Max(restoredAt, revoked), []);  // a bundle's copy without a row is not the owed item

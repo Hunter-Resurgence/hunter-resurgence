@@ -148,7 +148,7 @@ The game's catalogue, avatar list and challenge definitions are the publisher's 
 
 The player state is built from the data files, the operator's install and [the facts file](#the-facts-file), so a new server works without any data file (with fewer features: no catalogue means no missions, bundles or achievements). Without the install's sample connect reply the player state is off.
 
-A new account is neutral and the same for everyone: the original game's free start and a few later additions ([guide](guide.md)). The start kit is in the facts file. When you add items to it, raise `start.version`: older accounts then get what they lack once, at the next start (banned accounts after the ban is lifted).
+A new account is neutral and the same for everyone: the original game's free start and a few later additions ([guide](guide.md)). The start kit is in the facts file, and holds one inventory loadout with its empty [loadout](#loadouts). When you add items to it, raise `start.version`: older accounts then get what they lack once, at the next start (banned accounts after the ban is lifted), or at a restore of the account before that. To give older accounts one more copy of an item instead, whether or not they own it, also list it under `start.one_more` with the new version.
 
 Promises to players:
 
