@@ -99,6 +99,17 @@ fn starts_over_when_the_server_continues_at_the_wrong_byte() {
 }
 
 #[test]
+fn a_long_download_that_must_start_over_gets_its_time_again() {
+    let mut case = Case::new("patience", []);
+    // the first half takes longer than the patience, the attempt after it comes one second later
+    let faults = [Fault::Cut(HALF), Fault::WrongPart];
+    case.server = Server::start(release("1.2.3", 1), faults, Duration::from_millis(900));
+    case.download.patience = Duration::from_millis(2500);
+    case.run().unwrap();
+    assert_eq!(case.file(), release("1.2.3", 1).file);
+}
+
+#[test]
 fn takes_no_more_bytes_than_the_file_has() {
     let mut case = Case::new("longer", [Fault::Cut(HALF), Fault::Longer(1000)]);
     let seen = case.run().unwrap();

@@ -8,7 +8,8 @@ use std::hash::{BuildHasher, Hasher, RandomState};
 use std::os::windows::io::AsRawHandle;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::{Mutex, MutexGuard};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use windows_sys::Win32::System::Threading::WaitForInputIdle;
 use windows_sys::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow;
@@ -33,6 +34,8 @@ pub struct Work {
     status: Mutex<Status>,
     download: Mutex<Download>,
     folder: PathBuf,
+    /// This run made the folder. The download itself is locked while it runs.
+    made: Arc<AtomicBool>,
 }
 
 impl Work {
@@ -41,11 +44,13 @@ impl Work {
         let random = RandomState::new().build_hasher().finish();
         let name = format!("{FOLDER}{random:016x}");
         let folder = std::env::temp_dir().join(name);
+        let download = Download::new(folder.clone());
         Work {
             config,
             gate: Gate::default(),
             status: Mutex::new(Status::Connecting),
-            download: Mutex::new(Download::new(folder.clone())),
+            made: download.made(),
+            download: Mutex::new(download),
             folder,
         }
     }
@@ -112,7 +117,7 @@ impl Work {
 
     /// Deletes what a cancelled download left; false while the check still holds the file.
     pub fn clean(&self) -> bool {
-        remove(&self.folder)
+        !self.made.load(Ordering::SeqCst) || remove(&self.folder)
     }
 }
 
@@ -131,4 +136,58 @@ fn tidy(temp: &Path, own: &Path) {
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().expect("a panic ends the program")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs::{self, OpenOptions};
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::time::SystemTime;
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_FLAG_BACKUP_SEMANTICS, FILE_WRITE_ATTRIBUTES,
+    };
+
+    #[test]
+    fn only_old_leftovers_of_other_runs_are_deleted() {
+        let temp = std::env::temp_dir().join(format!("installer-tidy-{}", std::process::id()));
+        let folder = |name: &str, hours: u64| {
+            let path = temp.join(name);
+            fs::create_dir_all(&path).unwrap();
+            fs::write(path.join("part"), "part").unwrap();
+            let changed = SystemTime::now() - Duration::from_secs(hours * 60 * 60);
+            OpenOptions::new()
+                .access_mode(FILE_WRITE_ATTRIBUTES)
+                .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+                .open(&path)
+                .and_then(|open| open.set_modified(changed))
+                .unwrap();
+            path
+        };
+        let leftover = folder(&format!("{FOLDER}1"), 25);
+        let own = folder(&format!("{FOLDER}2"), 25);
+        let running = folder(&format!("{FOLDER}3"), 23);
+        let foreign = folder("Somebody-Else", 25);
+
+        tidy(&temp, &own);
+
+        let stays = [&leftover, &own, &running, &foreign].map(|path| path.exists());
+        fs::remove_dir_all(&temp).unwrap();
+        assert_eq!(stays, [false, true, true, true]);
+    }
+
+    #[test]
+    fn a_folder_this_run_did_not_make_is_not_deleted() {
+        let work = Work::new(Config {
+            setup: "https://example.com/Setup.exe",
+            page: "",
+            publisher: None,
+            setup_args: Vec::new(),
+            texts: crate::texts::of("en").unwrap(),
+        });
+        fs::create_dir(&work.folder).unwrap();
+        assert!(work.clean());
+        // fails when `clean` has deleted it
+        fs::remove_dir(&work.folder).unwrap();
+    }
 }

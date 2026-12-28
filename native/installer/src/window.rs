@@ -348,3 +348,24 @@ unsafe extern "system" fn callback(
     }
     S_OK
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_whole_size_shows_only_when_all_of_it_is_there() {
+        let total = 81 * MB + 200_000;
+        let shown = |received| {
+            let version = Some("0.83.0".to_owned());
+            let progress = Progress {
+                version,
+                received,
+                total,
+            };
+            amount(crate::texts::of("en").unwrap(), &progress)
+        };
+        assert_eq!(shown(total - 1), "Version 0.83.0\n81 of 82 MB");
+        assert_eq!(shown(total), "Version 0.83.0\n82 of 82 MB");
+    }
+}

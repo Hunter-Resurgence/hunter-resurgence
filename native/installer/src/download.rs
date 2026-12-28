@@ -5,7 +5,8 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Seek, Write};
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::time::{Duration, Instant};
 use windows_sys::Win32::Foundation::{
     ERROR_DISK_FULL, ERROR_DISK_QUOTA_EXCEEDED, ERROR_HANDLE_DISK_FULL, ERROR_SHARING_VIOLATION,
@@ -24,7 +25,7 @@ const WAITS: [Duration; 3] = [
     Duration::from_secs(3),
     Duration::from_secs(6),
 ];
-/// No further attempt after this long without a byte: a firewall that drops everything takes 15 seconds per attempt.
+/// Long enough for two attempts: a firewall that drops everything takes 15 seconds for each.
 const PATIENCE: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -108,13 +109,15 @@ pub struct Progress {
 
 pub struct Download {
     folder: PathBuf,
-    /// This download made the folder, so it may delete it.
-    made: bool,
+    /// This download made the folder, so it may be deleted.
+    made: Arc<AtomicBool>,
     /// Open while the download is unfinished.
     file: Option<File>,
     /// Names the content the received bytes belong to: only the same content is continued.
     etag: Option<String>,
     progress: Progress,
+    /// No further attempt after this long without a byte.
+    pub patience: Duration,
 }
 
 enum Stop {
@@ -134,15 +137,21 @@ impl Download {
     pub fn new(folder: PathBuf) -> Download {
         Download {
             folder,
-            made: false,
+            made: Arc::default(),
             file: None,
             etag: None,
             progress: Progress::default(),
+            patience: PATIENCE,
         }
     }
 
     pub fn path(&self) -> PathBuf {
         self.folder.join(FILE)
+    }
+
+    /// Whether the folder is this download's; readable while the download runs.
+    pub fn made(&self) -> Arc<AtomicBool> {
+        self.made.clone()
     }
 
     pub fn progress(&self) -> &Progress {
@@ -167,7 +176,8 @@ impl Download {
             let offline = !online();
             // without a network there is nothing to wait for; a short gap during the download is worth the attempts
             let nothing = self.progress.received == 0;
-            if failed == WAITS.len() || nothing && (offline || last_byte.elapsed() > PATIENCE) {
+            if failed == WAITS.len() || nothing && (offline || last_byte.elapsed() > self.patience)
+            {
                 return Err(if offline {
                     Failure::Offline
                 } else if self.progress.received > 0 {
@@ -269,7 +279,7 @@ impl Download {
         let blocked = |e| disk_failure(&e, total);
         // both new: a folder or a link that somebody else put there is not used
         fs::create_dir(&self.folder).map_err(blocked)?;
-        self.made = true;
+        self.made.store(true, Ordering::SeqCst);
         let file = OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -338,8 +348,9 @@ impl Download {
         self.file = None;
         self.etag = None;
         self.progress = Progress::default();
-        if std::mem::take(&mut self.made) {
-            remove(&self.folder);
+        // stays set when something still holds the file: closing the window tries again
+        if self.made.load(Ordering::SeqCst) && remove(&self.folder) {
+            self.made.store(false, Ordering::SeqCst);
         }
     }
 }
