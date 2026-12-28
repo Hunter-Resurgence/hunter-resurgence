@@ -38,7 +38,7 @@ Next time, press **Play** in Steam (or **Hunt now** on the website, or the Start
 **Hunting**
 - All 12 reserves: pick the start on a map and the time of day.
 - Every species licensed for every player, for now.
-- A free start kit (two weapons, ammunition, binoculars); ammunition is unlimited, and the free water bottle is refilled at every hunt start.
+- A free start kit (two weapons, ammunition, binoculars, an inventory loadout); ammunition is unlimited, and the free water bottle is refilled at every hunt start.
 - Kills, harvest, score sheets, gold and XP; a tutorial for new players.
 - Missions, daily missions and challenges. The server can't judge some mission objectives yet; those can't be finished until it can.
 - Seasonal events while the operator runs them, such as Halloween 2026 on its 5 reserves, with its panel, one personal mission and a community campaign all hunters work on together (the operator gives the prizes after it ends). Turn events on or off in Settings or on the hunt start screen.

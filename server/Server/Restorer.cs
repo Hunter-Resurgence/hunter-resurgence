@@ -244,7 +244,7 @@ public static class Restorer
         try
         {
             if (!exists)
-                store.CreateAccount(current, handle, account, null, Write);
+                store.CreateAccount(current, handle, account, null, Write, state.KitVersion);  // the restore adds the whole kit
             else
             {
                 using var con = store.Open(current);
