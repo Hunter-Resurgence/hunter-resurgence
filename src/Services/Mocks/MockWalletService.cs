@@ -23,7 +23,7 @@ public sealed class MockWalletService(MockWalletState state, string? mock = null
     readonly IReadOnlyList<WalletEntry> emChain = Chain(mock == "wallet:many" ? 130 : 35, 100, i => (2 + i * 7 % 28, EmItems[i % EmItems.Length], "In-game payment.", true));
     readonly IReadOnlyList<WalletEntry> gmChain = Chain(mock == "wallet:many" ? 130 : 43, 1000, i => (4 + i * 37 % 140, i % 6 == 5 ? EmItems[i % EmItems.Length] : "", i % 6 == 5 ? "In-game payment." : $"Reward (Id: {1110544551 - i * 1873})", i % 6 == 5));
 
-    public Task<Balances?> BalancesAsync() => Task.FromResult<Balances?>(new Balances(state.Ems, state.Gms, 150, 0));
+    public Task<Balances?> BalancesAsync() => Task.FromResult<Balances?>(new Balances(state.Ems, state.Gms, 150, 0, state.Score));
 
     public Task<AccountMembership> MembershipAsync() => Task.FromResult(new AccountMembership(state.Membership, state.MembershipEnds));
 

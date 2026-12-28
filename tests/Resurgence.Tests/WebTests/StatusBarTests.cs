@@ -1,6 +1,10 @@
 using System.Globalization;
+using System.Net;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Resurgence.Services;
+using Resurgence.Services.Mocks;
 using Resurgence.Ui;
 using Resurgence.Ui.Shell;
 
@@ -117,6 +121,47 @@ public sealed class StatusBarTests : UiContext
         cut.Find(".answer .btn-primary").Click();
 
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("button.friends .dot")));
+    }
+
+    // the session's score is the sign-in's: the poll's one read of the account brings the current one (#2670)
+    [Fact]
+    public void TheScoreFollowsThePollAndIsNeverAnotherAccounts()
+    {
+        var server = new Server { Score = 100 };
+        Services.AddSingleton<IWalletService>(new ServerWalletService(new HttpClient(server) { BaseAddress = new Uri("http://server.test") },
+            new ServerCookie { Value = "abc", Host = "site.test" }, new MockWalletService(new MockWalletState()), NullLogger<ServerWalletService>.Instance));
+        Services.GetRequiredService<HostMode>().Mock = "poll:fast";
+        var cut = Render<StatusBar>(p => p.Add(b => b.Session, new Resurgence.Services.Session("Fox", 5)));
+        string Shown() => cut.Find(".score").TextContent.Trim();
+        cut.WaitForAssertion(() => Assert.Equal("100", Shown()));
+        Assert.Equal(1, server.Reads);  // the balances' read, nothing beside it
+
+        server.Score = 150;
+        cut.WaitForAssertion(() => Assert.Equal("150", Shown()), TimeSpan.FromSeconds(10));
+
+        server.Score = 0;  // 0: the server fails from here on
+        var reads = server.Reads;
+        cut.WaitForAssertion(() => Assert.True(server.Reads > reads), TimeSpan.FromSeconds(10));
+        cut.Render();
+        Assert.Equal("150", Shown());
+
+        cut.Render(p => p.Add(b => b.Session, new Resurgence.Services.Session("Owl", 9)));
+        Assert.Equal("9", Shown());
+    }
+
+    sealed class Server : HttpMessageHandler
+    {
+        public volatile int Score;
+        public int Reads;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Interlocked.Increment(ref Reads);
+            var score = Score;
+            return Task.FromResult(score > 0
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent($$"""{"userId":7,"handle":"Fox","hunterscore":{{score}},"ems":1,"gms":2}""", System.Text.Encoding.UTF8, "application/json") }
+                : new HttpResponseMessage(HttpStatusCode.InternalServerError));
+        }
     }
 
     [Fact]

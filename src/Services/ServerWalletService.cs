@@ -11,7 +11,7 @@ public sealed class ServerWalletService(HttpClient http, ServerCookie cookie, Mo
 {
     // its own request, not the session's remembered GET /auth/me (ServerCookie.SessionMemo): it holds no balances, and a purchase reads them again at once
     public async Task<Balances?> BalancesAsync() =>
-        await GetAsync<ServerAccount>(ServerSessionApi.Me) is { } me ? new Balances(me.Ems, me.Gms, null, null) : null;
+        await GetAsync<ServerAccount>(ServerSessionApi.Me) is { } me ? new Balances(me.Ems, me.Gms, null, null, new(me.Handle, me.Hunterscore)) : null;
 
     public async Task<WalletSummary?> SummaryAsync()
     {
