@@ -43,7 +43,7 @@ impl SunkenAnimals {
                 5083926,
                 "8B 46 18 8B 48 08 8B 04 B9 8B 48 2C 81 E1 00 00 FF FF 80 B8 D8 00 00 00 06 74 05 83 C9 0A EB 03 83 C9 0B 6A 01 6A 00 89 48 2C 8B 4A 6C 50 E8 E7 B9 24 00",
             ),
-            // where the game itself notes a change: only when a part really changes, so a body whose parts are loose already is not set again
+            // where the game itself notes a change: for a part to be loose only when it was held, for a part to be held every time; so a body whose parts are loose already is not set again
             (
                 5083446,
                 "80 BE D8 00 00 00 06 75 1C 6A 00 6A 01 6A 01 EB 06 6A 00 6A 01 6A 06 8B CE E8 CC 0A 25 00 C6 83 A8 00 00 00 01",
