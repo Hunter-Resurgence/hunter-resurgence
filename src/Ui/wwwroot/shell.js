@@ -219,13 +219,20 @@ export function showOpened(el) {
     if (el?.open) el.scrollIntoView({ block: 'start' });
 }
 
-// Saves a file made in the app through the browser (a stream from the server side).
-export async function save(name, stream) {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([await stream.arrayBuffer()]));
-    a.download = name;
-    a.click();
-    URL.revokeObjectURL(a.href);
+// Takes a file made in the app (a stream from the server side) into the browser; returns the address `save` saves it from.
+export async function receive(stream) {
+    return URL.createObjectURL(new Blob([await stream.arrayBuffer()]));
+}
+
+// Saves what `receive` took as `name` and lets go of it; with no name (only part of the file came) it only lets go.
+export function save(url, name) {
+    if (name) {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        a.click();
+    }
+    URL.revokeObjectURL(url);
 }
 
 // Closes the popover with the given id (the friends list after "Send message").

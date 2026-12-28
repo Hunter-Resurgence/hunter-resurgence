@@ -31,9 +31,11 @@ public class ServerProfileServiceTests
         public Task AcceptLicenseAsync() => throw new NotSupportedException();
     }
 
-    static ServerProfileService Make(HttpMessageHandler handler) =>
-        new(new HttpClient(handler) { BaseAddress = new Uri("http://server.test:8080") }, new ServerCookie { Value = "abc", Host = "site.test" }, new Fox(),
-            new MockProfileService(), NullLogger<ServerProfileService>.Instance);
+    static ServerProfileService Make(HttpMessageHandler handler)
+    {
+        var client = new HttpClient(handler) { BaseAddress = new Uri("http://server.test:8080") };
+        return new(client, client, new ServerCookie { Value = "abc", Host = "site.test" }, new Fox(), new MockProfileService(), NullLogger<ServerProfileService>.Instance);
+    }
 
     static HttpResponseMessage Json(HttpStatusCode code, string body) => new(code) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
 
@@ -572,19 +574,24 @@ public class ServerProfileServiceTests
         Assert.Equal("id=7", form);
         Assert.True(request.Headers.Contains("X-Requested-With"));
         Assert.False((await Make(new Fake(_ => Json(HttpStatusCode.NotFound, """{"status":"invalid"}"""))).DeleteGalleryImageAsync(7)).Ok);
-        Assert.False((await new ServerProfileService(new HttpClient(new Fake(_ => throw new InvalidOperationException("no request"))) { BaseAddress = new Uri("http://server.test") },
-            new ServerCookie(), new Fox(), new MockProfileService(), NullLogger<ServerProfileService>.Instance).DeleteGalleryImageAsync(7)).Ok);  // signed out
+        var unasked = new HttpClient(new Fake(_ => throw new InvalidOperationException("no request"))) { BaseAddress = new Uri("http://server.test") };
+        Assert.False((await new ServerProfileService(unasked, unasked, new ServerCookie(), new Fox(), new MockProfileService(), NullLogger<ServerProfileService>.Instance).DeleteGalleryImageAsync(7)).Ok);  // signed out
     }
 
     [Fact]
     public async Task TheGalleryZipIsTheServersFileOfTheCookiesPlayerAndABusyServerIsSaid()
     {
-        var fake = new Fake(_ => new(HttpStatusCode.OK) { Content = new ByteArrayContent([1, 2, 3]) });
-        Assert.Equal([1, 2, 3], (await Make(fake).GalleryZipAsync("fox")).Value!);
+        var sent = new MemoryStream([1, 2, 3]);
+        var fake = new Fake(_ => new(HttpStatusCode.OK) { Content = new StreamContent(sent) });
+        using var zip = (await Make(fake).GalleryZipAsync("fox")).Value!;
+        Assert.Equal(0, sent.Position);  // nothing of the file is taken into memory before the caller reads it
+        var taken = new MemoryStream();
+        await zip.CopyToAsync(taken, TestContext.Current.CancellationToken);
+        Assert.Equal([1, 2, 3], taken.ToArray());
         Assert.Equal("/account/gallery/zip", Assert.Single(fake.Seen).RequestUri!.AbsolutePath);
-        Assert.Equal(Result<byte[]>.Fail("Mis.Failed"), await Make(new Fake(_ => Json(HttpStatusCode.Unauthorized, "{}"))).GalleryZipAsync("fox"));
+        Assert.Equal(Result<Stream>.Fail("Mis.Failed"), await Make(new Fake(_ => Json(HttpStatusCode.Unauthorized, "{}"))).GalleryZipAsync("fox"));
         var busy = Make(new Fake(_ => Json(HttpStatusCode.TooManyRequests, """{"status":"busy"}""")));
-        Assert.Equal(Result<byte[]>.Fail("Prof.GalleryBusy"), await busy.GalleryZipAsync("fox"));
+        Assert.Equal(Result<Stream>.Fail("Prof.GalleryBusy"), await busy.GalleryZipAsync("fox"));
         Assert.False(busy.ReadsPaused);  // a busy zip is not the server's read limit
     }
 

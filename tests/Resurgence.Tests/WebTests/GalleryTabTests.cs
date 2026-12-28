@@ -1,6 +1,7 @@
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.JSInterop;
 using Resurgence.Services;
 using Resurgence.Services.Mocks;
 using Resurgence.Ui.Components;
@@ -354,6 +355,7 @@ public sealed class GalleryTabTests : UiPageContext
     {
         Profile();
         var shell = JSInterop.SetupModule("./_content/Resurgence.Ui/shell.js");
+        shell.Setup<string>("receive", _ => true).SetResult("blob:gallery");
         shell.SetupVoid("save", _ => true).SetVoidResult();
 
         var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true).Add(g => g.Sub, "download"));
@@ -364,8 +366,71 @@ public sealed class GalleryTabTests : UiPageContext
 
         Click(cut, "div.empty button");
 
-        cut.WaitForAssertion(() => Assert.Equal("Hunter01-gallery.zip", shell.VerifyInvoke("save").Arguments[0]), Wait);
+        cut.WaitForAssertion(() => Assert.Equal(["blob:gallery", "Hunter01-gallery.zip"], shell.VerifyInvoke("save").Arguments), Wait);
         Assert.Contains("GalleryZipAsync(Hunter01)", spy!.Calls);
+    }
+
+    [Fact]
+    public void WhileTheFileIsMadeThePageSaysSoAndASecondPressAsksNothing()
+    {
+        Profile();
+        var made = new TaskCompletionSource<Result<Stream>>();
+        spy!.Replace[nameof(IProfileService.GalleryZipAsync)] = _ => made.Task;
+        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true).Add(g => g.Sub, "download"));
+        cut.WaitForElement("div.empty button", Wait);
+
+        Click(cut, "div.empty button");
+        cut.WaitForAssertion(() => Assert.True(cut.Find("div.empty button").HasAttribute("disabled")), Wait);
+        Assert.Equal(T("Prof.GalleryGenerating"), cut.Find("div.empty p").TextContent);
+        Assert.Equal(T("Prof.GalleryKeepOpen"), cut.Find("p.small").TextContent);
+        Click(cut, "div.empty button");  // a press that was on its way before the button was locked
+        made.SetResult(Result<Stream>.Fail("Mis.Failed"));
+
+        cut.WaitForAssertion(() => Assert.False(cut.Find("div.empty button").HasAttribute("disabled")), Wait);
+        Assert.Equal(T("Mis.Failed"), AlertText);
+        Assert.Equal(T("Prof.GalleryReady"), cut.Find("div.empty p").TextContent);
+        Assert.Single(spy.Calls, c => c.StartsWith(nameof(IProfileService.GalleryZipAsync)));
+    }
+
+    // a stream that throws would close the website's connection to the page, and the page could say nothing
+    [Fact]
+    public async Task AFileThatStopsArrivingEndsItsStreamAndSavesNothing()
+    {
+        Profile();
+        spy!.Replace[nameof(IProfileService.GalleryZipAsync)] = _ => Task.FromResult(Result<Stream>.Success(new Dropped()));
+        var shell = JSInterop.SetupModule("./_content/Resurgence.Ui/shell.js");
+        var receive = shell.Setup<string>("receive", _ => true);
+        shell.SetupVoid("save", _ => true).SetVoidResult();
+        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true).Add(g => g.Sub, "download"));
+        cut.WaitForElement("div.empty button", Wait);
+        Click(cut, "div.empty button");
+        cut.WaitForAssertion(() => Assert.Single(receive.Invocations), Wait);
+
+        var sent = (DotNetStreamReference)receive.Invocations.Single().Arguments[0]!;
+        Assert.Equal(0, await sent.Stream.ReadAsync(new byte[16], TestContext.Current.CancellationToken));
+        receive.SetResult("blob:part");
+
+        cut.WaitForAssertion(() => Assert.Equal(["blob:part", null], shell.VerifyInvoke("save").Arguments), Wait);
+        Assert.Equal(T("Mis.Failed"), AlertText);
+    }
+
+    /// <summary>A file whose server drops the connection: every read fails.</summary>
+    sealed class Dropped : MemoryStream
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancel = default) => throw new IOException("The response ended prematurely.");
+    }
+
+    [Fact]
+    public void ABrowserThatCannotTakeTheFileGetsTheErrorAndTheButtonAgain()
+    {
+        Profile();
+        var shell = JSInterop.SetupModule("./_content/Resurgence.Ui/shell.js");
+        shell.Setup<string>("receive", _ => true).SetException(new JSException("out of memory"));
+        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true).Add(g => g.Sub, "download"));
+        cut.WaitForElement("div.empty button", Wait);
+        Click(cut, "div.empty button");
+        cut.WaitForAssertion(() => Assert.Equal(T("Mis.Failed"), AlertText), Wait);
+        cut.WaitForAssertion(() => Assert.False(cut.Find("div.empty button").HasAttribute("disabled")), Wait);
     }
 
     [Theory]
@@ -374,7 +439,7 @@ public sealed class GalleryTabTests : UiPageContext
     public void AZipThatFailsOpensItsAlertAndSavesNothing(string error)
     {
         Profile();
-        spy!.Replace[nameof(IProfileService.GalleryZipAsync)] = _ => Task.FromResult(Result<byte[]>.Fail(error));
+        spy!.Replace[nameof(IProfileService.GalleryZipAsync)] = _ => Task.FromResult(Result<Stream>.Fail(error));
         var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true).Add(g => g.Sub, "download"));
         cut.WaitForElement("div.empty button", Wait);
         Click(cut, "div.empty button");

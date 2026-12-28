@@ -6,9 +6,9 @@
 @if (Sub == "download" && Own)
 {
     <div class="empty">
-        <p>@(done ? L["Prof.GalleryReady"] : L["Prof.GalleryGenerating"] + " (" + progress + "%)")</p>
-        @if (done) { <button class="btn btn-primary" @onclick="Save">@L["Prof.DownloadGallery"]</button> }
-        else { <p class="small">@L["Prof.GalleryKeepOpen"]</p> }
+        <p>@(making ? L["Prof.GalleryGenerating"] : done ? L["Prof.GalleryReady"] : L["Prof.GalleryGenerating"] + " (" + progress + "%)")</p>
+        @if (done) { <button class="btn btn-primary" disabled="@making" @onclick="Save">@L["Prof.DownloadGallery"]</button> }
+        @if (making || !done) { <p class="small">@L["Prof.GalleryKeepOpen"]</p> }
     </div>
 }
 else if (photos is not null)
@@ -40,8 +40,10 @@ else if (photos is not null)
 
 @code {
     Page<Photo>? photos;
-    bool done;
+    bool done, making;
     int progress;
+    // how long the browser has to take the file once the server starts to send it: until then the server keeps the file, and the account's place for one
+    static readonly TimeSpan SendLimit = TimeSpan.FromMinutes(10);
     bool shared, saving, stored;  // the switch of the pictures' time and map position: as shown, locked while it is saved, and as the server last said
     int reads;  // the number of the newest page read: an older one's late reply is dropped
 
@@ -143,12 +145,27 @@ else if (photos is not null)
         if (back != page && back > 0) Nav.NavigateTo($"/profile/{Handle}/gallery/{back}");
     }
 
+    // the button stays locked from the press until the browser has the file, which goes on to it as it arrives from the server, never held whole here
     async Task Save()
     {
-        var zip = await Service.GalleryZipAsync(Handle);
-        if (!zip.Ok) { Modal.Alert(L[zip.Error!]); return; }
-        using var file = new MemoryStream(zip.Value!);
-        using var stream = new DotNetStreamReference(file);
-        await JS.ShellAsync(shell => shell.InvokeVoidAsync("save", $"{Handle}-gallery.zip", stream));
+        if (making) return;  // a second press sent before the button was locked
+        making = true;
+        var name = $"{Handle}-gallery.zip";
+        try
+        {
+            var zip = await Service.GalleryZipAsync(Handle);
+            if (!zip.Ok) { Modal.Alert(L[zip.Error!]); return; }
+            using var file = new EndsOnErrorStream(zip.Value!);
+            using var stream = new DotNetStreamReference(file);
+            await JS.ShellAsync(async shell =>
+            {
+                var url = await shell.InvokeAsync<string>("receive", SendLimit, stream);
+                if (file.Failed) Modal.Alert(L["Mis.Failed"]);
+                await shell.InvokeVoidAsync("save", url, file.Failed ? null : name);
+            });
+        }
+        // the browser took longer than SendLimit, or could not take the file
+        catch (Exception e) when (e is JSException or OperationCanceledException) { Modal.Alert(L["Mis.Failed"]); }
+        finally { making = false; }
     }
 }
