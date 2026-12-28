@@ -1536,6 +1536,7 @@ public sealed partial class State
     void RecountHunterscore(long id)
     {
         using var con = Store.Open(id);
+        var yield = TimeSpan.FromSeconds(0.5);  // for the account, over all its tries: under writers that never stop, the pass still ends
         for (var attempt = 0; attempt < 3; attempt++)
         {
             Action<Db> write = null!;
@@ -1543,7 +1544,7 @@ public sealed partial class State
             var reads = con.Note(() => write = ReadHunterscore(con, id, closing: true));
             con.Commit();
             AfterScoreRead?.Invoke(id);
-            con.YieldToWriters();
+            yield -= con.YieldToWriters(yield);
             con.Begin();
             if (con.Unchanged(reads))
             {
@@ -1554,7 +1555,7 @@ public sealed partial class State
             }
             con.Rollback();
         }
-        con.YieldToWriters();
+        con.YieldToWriters(yield);
         UpdateHunterscore(con, id);
     }
 

@@ -103,6 +103,41 @@ public class RecountTests : StateTestBase
         return lines;
     }
 
+    /// <summary>What players see of the seeded accounts: the stored scores, the ranks replies, the achievements and the hunterscore board.</summary>
+    List<string> Summary()
+    {
+        var lines = new List<string>();
+        foreach (var id in state.Store.AccountIds().Order())
+        {
+            using var con = state.Store.Open(id);
+            var achievements = con.Rows("SELECT id, value, triggers FROM achievements WHERE account_id = $a ORDER BY id").Select(r => $"{r[0]}={r[1]} {r[2]}");
+            lines.Add($"{id}: score {Stored(id)}, shown {con.Scalar("SELECT shown_hunterscore FROM accounts WHERE id = $a")}, ranks {System.Text.Encoding.UTF8.GetString(state.RanksReply(id))}, achievements {string.Join("; ", achievements)}");
+        }
+        foreach (var viewer in new long?[] { null, Uncounted })
+            lines.Add($"board for {viewer}: {string.Join(", ", state.Store.Board(null, 0, 100, viewer).Select(r => $"{r.Rank}. {r.Id} {r.Hunterscore}"))}");
+        return lines;
+    }
+
+    // What Summary gave for this data after the recount of e5419af22, which did all of an account under the write lock: both ways must still give it.
+    static readonly string[] Expected =
+    [
+        """7: score 999999, shown 999999, ranks [{"id": 1, "category_id": 1, "value": 0}, {"id": 2, "category_id": 1, "value": 0}, {"id": 3, "category_id": 2, "value": 0}], achievements """,
+        """101: score 6, shown , ranks [{"id": 1, "category_id": 1, "value": 3}, {"id": 2, "category_id": 1, "value": 0}, {"id": 3, "category_id": 2, "value": 3}], achievements 1=3 {"1": 1800000000, "3": 1800000000}; 2=3 {"1": 1800000000, "3": 1800000000}; 3=3 {"1": 1800000000, "3": 1800000000}""",
+        """102: score 76, shown , ranks [{"id": 1, "category_id": 1, "value": 43}, {"id": 2, "category_id": 1, "value": 0}, {"id": 3, "category_id": 2, "value": 33}], achievements 1=43 {"1": 1800000000, "3": 1800000000}; 2=33 {"1": 1800000000, "3": 1800000000}; 3=43 {"1": 1800000000, "3": 1800000000}; 4=5 {"1": 1800000000, "3": 1800000000}""",
+        """103: score 13, shown , ranks [{"id": 1, "category_id": 1, "value": 10}, {"id": 2, "category_id": 1, "value": 0}, {"id": 3, "category_id": 2, "value": 3}], achievements 1=3 {"1": 1800000000, "3": 1800000000}; 2=3 {"1": 1800000000, "3": 1800000000}; 3=3 {"1": 1800000000, "3": 1800000000}""",
+        """104: score 0, shown , ranks [{"id": 1, "category_id": 1, "value": 0}, {"id": 2, "category_id": 1, "value": 0}, {"id": 3, "category_id": 2, "value": 0}], achievements """,
+        """105: score 6, shown 2, ranks [{"id": 1, "category_id": 1, "value": 3}, {"id": 2, "category_id": 1, "value": 0}, {"id": 3, "category_id": 2, "value": 3}], achievements 1=3 {"1": 1800000000, "3": 1800000000}; 2=3 {"1": 1800000000, "3": 1800000000}; 3=3 {"1": 1800000000, "3": 1800000000}""",
+        """106: score 6, shown 4, ranks [{"id": 1, "category_id": 1, "value": 3}, {"id": 2, "category_id": 1, "value": 0}, {"id": 3, "category_id": 2, "value": 3}], achievements 1=3 {"1": 1800000000, "3": 1800000000}; 2=3 {"1": 1800000000, "3": 1800000000}; 3=3 {"1": 1800000000, "3": 1800000000}""",
+        """107: score 3, shown , ranks [{"id": 1, "category_id": 1, "value": 1}, {"id": 2, "category_id": 1, "value": 0}, {"id": 3, "category_id": 2, "value": 2}], achievements 1=2 {"1": 1800000000}; 2=2 {"1": 1800000000}; 3=1 {"1": 1800000000}""",
+        """108: score 2, shown , ranks [{"id": 1, "category_id": 1, "value": 1}, {"id": 2, "category_id": 1, "value": 0}, {"id": 3, "category_id": 2, "value": 1}], achievements """,
+        """109: score 6, shown 4, ranks [{"id": 1, "category_id": 1, "value": 3}, {"id": 2, "category_id": 1, "value": 0}, {"id": 3, "category_id": 2, "value": 3}], achievements 1=3 {"1": 1800000000, "3": 1800000000}; 2=3 {"1": 1800000000, "3": 1800000000}; 3=3 {"1": 1800000000, "3": 1800000000}""",
+        """110: score 6, shown , ranks [{"id": 1, "category_id": 1, "value": 3}, {"id": 2, "category_id": 1, "value": 0}, {"id": 3, "category_id": 2, "value": 3}], achievements 1=3 {"1": 1800000000, "3": 1800000000}; 2=3 {"1": 1800000000, "3": 1800000000}; 3=3 {"1": 1800000000, "3": 1800000000}""",
+        """111: score 6, shown , ranks [{"id": 1, "category_id": 1, "value": 3}, {"id": 2, "category_id": 1, "value": 0}, {"id": 3, "category_id": 2, "value": 3}], achievements 1=3 {"1": 1800000000, "3": 1800000000}; 2=3 {"1": 1800000000, "3": 1800000000}; 3=3 {"1": 1800000000, "3": 1800000000}""",
+        """112: score 0, shown , ranks [{"id": 1, "category_id": 1, "value": 0}, {"id": 2, "category_id": 1, "value": 0}, {"id": 3, "category_id": 2, "value": 0}], achievements """,
+        """board for : 1. 7 999999, 2. 102 76, 3. 103 13, 4. 101 6, 5. 106 4, 6. 109 4, 7. 107 3, 8. 105 2, 9. 108 2, 10. 104 0, 11. 112 0""",
+        """board for 109: 1. 7 999999, 2. 102 76, 3. 103 13, 4. 101 6, 5. 109 6, 6. 106 4, 7. 107 3, 8. 105 2, 9. 108 2, 10. 104 0, 11. 112 0""",
+    ];
+
     [Fact]
     public void TestTheRecountWritesWhatTheRecountUnderTheLockWrites()
     {
@@ -120,6 +155,7 @@ public class RecountTests : StateTestBase
             state.UpdateHunterscore(con, id);
         }
         var locked = Everything();
+        Assert.Equal(Expected, Summary());
         Assert.NotEqual(stale, locked);
         Assert.NotEqual(Stored(Plain), Stored(Restored));
 
@@ -130,6 +166,7 @@ public class RecountTests : StateTestBase
         state.RecountHunterscores();
         Assert.Equal(state.Store.AccountIds().Count(), reads);  // nothing changed, so no account twice
         Assert.Equal(locked, Everything());
+        Assert.Equal(Expected, Summary());
     }
 
     [Theory]
@@ -151,6 +188,25 @@ public class RecountTests : StateTestBase
         var kills = 1 + Math.Min(changes, 3);
         Assert.Equal(changes == 1 ? 2 : 3, reads);
         Assert.Equal(2 * kills, Stored(Plain));  // the species row and the weapon row
+    }
+
+    [Theory]
+    [InlineData(1)]  // changed once: read again
+    [InlineData(int.MaxValue)]  // changes at every read: finished under the lock
+    public void TestAChangedValueIsCountedAgain(int changes)
+    {
+        state = Online(Db);
+        state.CreateAccount(Plain, "player");
+        Sql(Plain, "INSERT INTO statistics (account_id, user_stats, distance, duration) VALUES ($a, ?, 0, 0)", """{"animal": {"1": {"ethical_kills": 1}}}""");
+        var reads = 0;
+        state.AfterScoreRead = id =>
+        {
+            if (id == Plain && ++reads <= changes)  // as many rows as before, and nothing but the recount stores the score
+                Sql(Plain, "UPDATE statistics SET user_stats = json_set(user_stats, '$.animal.\"1\".ethical_kills', ?) WHERE account_id = $a", 1 + reads);
+        };
+        state.RecountHunterscores();
+        Assert.Equal(changes == 1 ? 2 : 3, reads);
+        Assert.Equal(1 + Math.Min(changes, 3), Stored(Plain));
     }
 
     [Fact]

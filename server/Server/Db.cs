@@ -87,7 +87,10 @@ public sealed class Db : IDisposable
 
     /// <summary>This connection, and the transaction it is in, as another account's: `$a` is `other` in what is run through the result, which is the one way a change spans two accounts in one transaction.
     /// It must not outlive this Db, which owns the connection and the transaction (a view's Begin and Commit throw).</summary>
-    public Db Sharing(long other) => new(con, other) { Campaign = Campaign, Filtering = Filtering };
+    public Db Sharing(long other) => Unnoted(new Db(con, other) { Campaign = Campaign, Filtering = Filtering });
+
+    // what a noted read does past Rows and Scalar is not checked again, so it is refused (Note)
+    T Unnoted<T>(T passed) => noted is null ? passed : throw new InvalidOperationException("a noted read goes through Rows and Scalar only");
 
     /// <summary>Run statements as written, no account check: the schema and the pragmas.</summary>
     internal void Script(string sql)
@@ -100,7 +103,7 @@ public sealed class Db : IDisposable
     /// <summary>A query as written, no account check, no parameters (it may read the per-player tables of every account): its rows.</summary>
     internal List<object[]> UncheckedRows(string sql)
     {
-        using var c = con.CreateCommand();
+        using var c = Unnoted(con).CreateCommand();
         c.CommandText = sql;
         using var r = c.ExecuteReader();
         var rows = new List<object[]>();
@@ -116,7 +119,7 @@ public sealed class Db : IDisposable
     /// <summary>One statement as written, no account check, no parameters; the rows it changed.</summary>
     internal int Unchecked(string sql)
     {
-        using var c = con.CreateCommand();
+        using var c = Unnoted(con).CreateCommand();
         c.CommandText = sql;
         return c.ExecuteNonQuery();
     }
@@ -152,12 +155,13 @@ public sealed class Db : IDisposable
     internal int WritersWaiting => Volatile.Read(ref asking.Value);
 
     /// <summary>For a pass that takes the write lock in a loop, before it takes it again: those waiting for it go first. SQLite's busy wait is no queue: a waiter looks again only after a sleep of up to 100 ms, so
-    /// a loop that asks again at once keeps winning (#2080). At most half a second, so that steady traffic does not stop the pass.</summary>
-    internal void YieldToWriters()
+    /// a loop that asks again at once keeps winning (#2080). At most <paramref name="atMost"/>, so that steady traffic does not stop the pass. Returns how long it waited.</summary>
+    internal TimeSpan YieldToWriters(TimeSpan atMost)
     {
         var since = Stopwatch.GetTimestamp();
-        while (WritersWaiting > 0 && Stopwatch.GetElapsedTime(since).TotalMilliseconds < 500)
+        while (WritersWaiting > 0 && Stopwatch.GetElapsedTime(since) < atMost)
             Thread.Sleep(1);
+        return Stopwatch.GetElapsedTime(since);
     }
 
     /// <summary>Runs <paramref name="read"/> and returns every query it made here with its rows, for <see cref="Unchanged"/>. It must read only, and through this connection.</summary>
@@ -244,7 +248,7 @@ public sealed class Db : IDisposable
 
     public int Exec(string sql, params object?[] args)
     {
-        using var c = Cmd(sql, args);
+        using var c = Unnoted(Cmd(sql, args));
         return c.ExecuteNonQuery();
     }
 
