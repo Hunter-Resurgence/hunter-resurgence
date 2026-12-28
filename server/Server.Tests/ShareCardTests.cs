@@ -706,9 +706,9 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
 
         Assert.DoesNotContain("reservePosition", await Save(card, null));
         var off = CardLink(photo)!;
-        Assert.Contains("\"reservePosition\":true", await Save(card, true));
+        Assert.Contains("\"reservePosition\": true", await Save(card, true));
         Assert.NotEqual(off, CardLink(photo));
-        Assert.Contains("\"reservePosition\":true", await Save(card with { Mark = false }, null));  // an older app's save
+        Assert.Contains("\"reservePosition\": true", await Save(card with { Mark = false }, null));  // an older app's save
         Assert.True(state.Store.HarvestCardOf(ME).ReservePosition);
         Assert.DoesNotContain("reservePosition", await Save(card, false));
         Assert.Equal(off, CardLink(photo));
