@@ -152,7 +152,7 @@ impl Download {
     /// Downloads what is still missing. After `Broken` the next call continues.
     pub fn run(&mut self, setup: &Url, gate: &Gate, report: &dyn Fn(&Progress)) -> Result<(), End> {
         let mut failed = 0;
-        let begun = Instant::now();
+        let mut last_byte = Instant::now();
         loop {
             let before = self.progress.received;
             let code = match self.attempt(setup, gate, report) {
@@ -162,11 +162,12 @@ impl Download {
             };
             if self.progress.received > before {
                 failed = 0;
+                last_byte = Instant::now();
             }
             let offline = !online();
             // without a network there is nothing to wait for; a short gap during the download is worth the attempts
             let nothing = self.progress.received == 0;
-            if failed == WAITS.len() || nothing && (offline || begun.elapsed() > PATIENCE) {
+            if failed == WAITS.len() || nothing && (offline || last_byte.elapsed() > PATIENCE) {
                 return Err(if offline {
                     Failure::Offline
                 } else if self.progress.received > 0 {

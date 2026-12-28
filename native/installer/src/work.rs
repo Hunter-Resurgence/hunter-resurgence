@@ -66,7 +66,7 @@ impl Work {
     }
 
     fn install(&self) -> Result<(), End> {
-        tidy(&std::env::temp_dir());
+        tidy(&std::env::temp_dir(), &self.folder);
         let mut download = lock(&self.download);
         let setup = Url::parse(self.config.setup).expect("a fixed address");
         download.run(&setup, &self.gate, &|progress| {
@@ -116,13 +116,15 @@ impl Work {
     }
 }
 
-/// Deletes what an earlier run left when the PC was switched off in the middle. Only after a day: another installer may be running now.
-fn tidy(temp: &Path) {
+/// Deletes what an earlier run left when the PC was switched off in the middle. Only after a day: another installer may be running now. Never `own`: Continue may come a day later and needs its part.
+fn tidy(temp: &Path, own: &Path) {
     let day = Duration::from_secs(24 * 60 * 60);
     for entry in std::fs::read_dir(temp).into_iter().flatten().flatten() {
         let old = || Some(entry.metadata().ok()?.modified().ok()?.elapsed().ok()? > day);
-        if entry.file_name().to_string_lossy().starts_with(FOLDER) && old() == Some(true) {
-            remove(&entry.path());
+        let path = entry.path();
+        let ours = entry.file_name().to_string_lossy().starts_with(FOLDER) && path != own;
+        if ours && old() == Some(true) {
+            remove(&path);
         }
     }
 }

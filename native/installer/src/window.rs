@@ -236,13 +236,18 @@ impl Window {
     }
 }
 
-/// "Version 0.83.0" and "12 of 81 MB" on two lines.
+/// "Version 0.83.0" and "12 of 82 MB" on two lines; "82 of 82 MB" only when all of it is there.
 fn amount(texts: &Texts, progress: &Progress) -> String {
     let version = match &progress.version {
         Some(version) => fill(texts.version, &[version]),
         None => " ".into(),
     };
-    let (received, total) = (progress.received / MB, progress.total.div_ceil(MB));
+    let total = progress.total.div_ceil(MB);
+    let received = if progress.received == progress.total {
+        total
+    } else {
+        progress.received / MB
+    };
     let amount = fill(texts.amount, &[&received.to_string(), &total.to_string()]);
     format!("{version}\n{amount}")
 }
