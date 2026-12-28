@@ -27,7 +27,7 @@ const string AdminUsage = """
     admin event list | admin event add <name> <start> <end> [--kind seasonal] writes the events log (the periods that changed what a hunt paid or how it was played): a gm$ or mission bonus is written by the server when its setting starts, add a period without a money bonus (a seasonal event) with add;
     <start> and <end> are ISO times, no zone means UTC; list prints one line per event.
     admin event-prizes [--apply] after the end of the event of settings.json that has a campaign (docs/server.md#seasonal-events): every account that plays events and made at least the campaign's `qualify` of its animals gets the em$ of every tier the community reached and the lantern trophy of the highest one, once. It refuses before the end; without --apply it only lists the accounts, the em$ and the trophy.
-    admin competition-prizes [--apply] pays the places of every competition of settings.json that has ended (docs/server.md#competitions): each prize place with a hunter on the board gets its em$ and gm$ (wallet row `<name> prize`), its trophy and an inbox message, once. It refuses a competition before its end; without --apply it only lists the winners and each kill that made their value (for review: weapon, ammunition, distance, hits, flags). Stop the server and take a backup before --apply.
+    admin competition-prizes [--apply] pays the places of every competition of settings.json that has ended (docs/server.md#competitions): every hunter of each prize place (equal results share one) gets its em$ and gm$ (wallet row `<name> prize`), its trophy and an inbox message, once; a competition is paid all at once, or not at all. It refuses a competition before its end; without --apply it only lists the winners and each kill that made their value (for review: weapon, ammunition, distance, hits, flags). Stop the server and take a backup before --apply.
     admin competition-void <competition id> <account: user id or handle> [--kill <kill id>] [reason] takes one kill of the account, or without --kill the account, off the competition's board at once and for good.
     admin harvest-flags [--dry-run | --clear <account> <kill id> | --void <account> <kill id>] lists the harvests and pickups the harvest checks flagged (docs/server.md#harvest-checks); --clear lets a flagged kill count again (boards, competitions, campaign, missions, today's daily mission and the community missions), --void keeps it out for good; --dry-run judges every stored harvest and pickup with the checks in force (a check set to off apart), read only, and writes nothing.
     admin competition-check <db file> works on a scratch copy of a state.db it makes and deletes (give it a copy of the live file): the state starts on it with the competitions of settings.json (and fills `competition_entries` when they changed), prints each competition with its `visible_from`, then compares the table with the rows made again from every account's harvests, prints the lines that differ and the time of a fill, and exits 1 when any differ.
@@ -222,6 +222,7 @@ catch (Exception e) when (e is InvalidDataException or IOException)
 Scoring.Load(settings.Cfg);
 
 var cmd = words.Count > 0 ? words[0] : "serve";
+const string Commands = "serve | admin | import | review | claim | coverage | backup | check-hosts | check-facts | check-in | mission-texts";
 if (PictureCommand.Parse([.. words]) is { } pictureCommand)  // claim, import, most of review and the admin commands that write pictures or delete accounts
 {
     await RunPictures([.. words], pictureCommand);
@@ -251,7 +252,7 @@ switch (cmd)
     case "check-in":  // the host's audit script reports its jobs with it (docs/deploy.md#monitoring)
         if (CheckIn.Command([.. words.Skip(1)], settings.Cfg, Console.Out, Console.Error) is var checkInCode and not 0) CliHooks.Exit(checkInCode);
         break;
-    default: Die($"unknown command {cmd}: serve | admin | import | review | claim | coverage | backup | check-hosts | check-facts | check-in | mission-texts"); break;
+    default: Die($"unknown command {cmd}: {Commands}"); break;
 }
 return 0;
 
@@ -1608,6 +1609,12 @@ void Review(string[] a)
 
 Claims OpenClaims(State state) => new(state, new Archive((string)settings.Cfg["archive_db"]!), settings.DataDir) { Pictures = PictureLinks.FromCfg(settings.Cfg) };
 
+FileStream HoldOneServer()
+{
+    try { return ServerLock.TryOneServer(settings.DataDir) ?? throw new InvalidOperationException($"{settings.DataDir}: a server is already running on this folder; commands: {Commands}"); }
+    catch (InvalidOperationException e) { Die(e.Message); throw; }
+}
+
 async Task<FileStream> HoldServerLock()
 {
     try { return await ServerLock.ServeAsync(settings.DataDir, Console.WriteLine, CliHooks.Stop); }
@@ -1643,6 +1650,7 @@ async Task Serve()
         foreach (var file in new[] { l.Cert, l.Key })
             if (file is not null && !File.Exists(file)) Die($"{file}: not found (listener {l.Address}:{l.Port})");
     Directory.CreateDirectory(settings.DataDir);
+    using var oneServer = HoldOneServer();  // a second server of the folder ends here, before it opens the database or changes a file (#2621)
     var start = new StartLog(Console.Out);
     start.Step("process and settings");
     using var serverLock = await HoldServerLock();  // before the folder is touched: a command that writes pictures on its own must see this server, also while it starts or hangs (#1863)

@@ -276,6 +276,8 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Starting Loadout</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Last used equipment</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Ceva nu a mers bine la crearea sesiunii de joc. Reîncărcați lista de servere și încercați să vă alăturați altui joc.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>O vânătoare a dvs. sau un joc găzduit de dvs. este încă în desfășurare. Închideți jocul respectiv și încercați din nou. Dacă este deja închis, așteptați până la 10 minute.</value></data>
+  <data name="Launch.NoRange" xml:space="preserve"><value>Serverul nu oferă momentan poligonul de tragere.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Jocul rulează deja.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>O copie a jocului încă rulează în fundal, fără fereastră, probabil după o blocare. Închideți-o și porniți din nou.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>Rulează o copie a jocului pe care acest launcher nu a pornit-o (alt launcher, Steam, o comandă rapidă sau acest launcher înainte de repornire), sau alt launcher pornește jocul chiar acum. Închideți singur acel joc sau așteptați puțin, apoi porniți din nou.</value></data>
@@ -370,6 +372,9 @@
   <data name="Tut.Intro" xml:space="preserve"><value>Vă recomandăm să parcurgeți tutorialele de bază înainte de prima vânătoare adevărată din prima rezervație. În aceste tutoriale îl veți întâlni pe paznicul rezervației, care vă va ghida prin noțiunile de bază și vă va învăța ce trebuie să știți pentru a avea succes ca vânător.</value></data>
   <data name="Tut.Start" xml:space="preserve"><value>Începeți tutorialul</value></data>
   <data name="Tut.Location" xml:space="preserve"><value>Locație: {0}</value></data>
+  <data name="Range.Title" xml:space="preserve"><value>Poligon de tragere</value></data>
+  <data name="Range.Text" xml:space="preserve"><value>Încercați armele, optica și muniția din magazin înainte de a cumpăra. Vă sunt împrumutate pentru această vizită: așezați-vă pe o saltea de tir și deschideți inventarul ca să le luați. Nimic nu se contorizează și nimic nu se consumă. Pentru a pleca, închideți jocul.</value></data>
+  <data name="Range.Start" xml:space="preserve"><value>Mergeți la poligon</value></data>
   <data name="GameSettings.Title" xml:space="preserve"><value>Setările de joc</value></data>
   <data name="GameSettings.Initial" xml:space="preserve"><value>Configurare inițială</value></data>
   <data name="GameSettings.Save" xml:space="preserve"><value>Salvați</value></data>

@@ -276,6 +276,8 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Start-Ausrüstung</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Letzte benutzte Ausrüstung</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Beim Erstellen Ihrer Spielsitzung ist ein Fehler aufgetreten. Bitte laden Sie die Serverliste neu und versuchen Sie, einem anderen Spiel beizutreten.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>Eine Jagd von Ihnen oder ein Spiel, das Sie hosten, läuft noch. Schließen Sie dieses Spiel und versuchen Sie es erneut. Wenn es schon geschlossen ist, warten Sie bis zu 10 Minuten.</value></data>
+  <data name="Launch.NoRange" xml:space="preserve"><value>Der Server bietet den Schießstand zurzeit nicht an.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Das Spiel läuft bereits.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Eine Kopie des Spiels läuft noch ohne Fenster im Hintergrund, wahrscheinlich nach einem Absturz. Schließen Sie sie und starten Sie erneut.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>Es läuft eine Kopie des Spiels, die dieser Launcher nicht gestartet hat (ein anderer Launcher, Steam, eine Verknüpfung oder dieser Launcher vor seinem Neustart), oder ein anderer Launcher startet das Spiel gerade. Schließen Sie dieses Spiel selbst oder warten Sie einen Moment und starten Sie dann erneut.</value></data>
@@ -370,6 +372,9 @@
   <data name="Tut.Intro" xml:space="preserve"><value>Es wird empfohlen, die grundlegenden Tutorials durchzuspielen, bevor Sie Ihre erste echte Jagd im ersten Revier beginnen. In diesen Tutorials lernen Sie den ansässigen Aufseher dieses Reviers kennen. Er führt Sie durch die Grundlagen und vermittelt Ihnen alles, was Sie wissen müssen, um ein erfolgreicher Jäger zu werden.</value></data>
   <data name="Tut.Start" xml:space="preserve"><value>Tutorial starten</value></data>
   <data name="Tut.Location" xml:space="preserve"><value>Ort: {0}</value></data>
+  <data name="Range.Title" xml:space="preserve"><value>Schießstand</value></data>
+  <data name="Range.Text" xml:space="preserve"><value>Probieren Sie Waffen, Visiere und Munition aus dem Shop aus, bevor Sie kaufen. Sie bekommen alles für diesen Besuch geliehen: Stellen Sie sich auf eine Schießmatte und wählen Sie im Inventar aus, was Sie brauchen. Nichts wird gezählt und nichts verbraucht. Zum Verlassen schließen Sie das Spiel.</value></data>
+  <data name="Range.Start" xml:space="preserve"><value>Zum Schießstand</value></data>
   <data name="GameSettings.Title" xml:space="preserve"><value>Spieleinstellungen</value></data>
   <data name="GameSettings.Initial" xml:space="preserve"><value>Ersteinrichtung</value></data>
   <data name="GameSettings.Save" xml:space="preserve"><value>Speichern</value></data>

@@ -276,6 +276,8 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Aloitustavarat</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Edelliset tarvikkeet</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Pelisession luomisessa tapahtui virhe. Lataa palvelinluettelo uudelleen ja yritä liittyä toiseen peliin.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>Metsästyksesi tai isännöimäsi peli on vielä käynnissä. Sulje se peli ja yritä uudelleen. Jos se on jo suljettu, odota enintään 10 minuuttia.</value></data>
+  <data name="Launch.NoRange" xml:space="preserve"><value>Palvelin ei tarjoa ampumarataa juuri nyt.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Peli on jo käynnissä.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Kopio pelistä on yhä käynnissä taustalla ilman ikkunaa, todennäköisesti kaatumisen jälkeen. Sulje se ja aloita uudelleen.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>Käynnissä on kopio pelistä, jota tämä käynnistäjä ei käynnistänyt (toinen käynnistäjä, Steam, pikakuvake tai tämä käynnistäjä ennen uudelleenkäynnistystään), tai toinen käynnistäjä käynnistää peliä juuri nyt. Sulje se peli itse tai odota hetki ja aloita uudelleen.</value></data>
@@ -370,6 +372,9 @@
   <data name="Tut.Intro" xml:space="preserve"><value>Suosittelemme, että pelaat perusharjoitukset läpi ennen ensimmäistä oikeaa metsästystäsi ensimmäisellä alueella. Harjoituksissa tapaat kyseisen alueen vartijan. Hän opastaa sinut perusasioihin ja opettaa, mitä tarvitset menestyäksesi metsästäjänä.</value></data>
   <data name="Tut.Start" xml:space="preserve"><value>Aloita harjoitus</value></data>
   <data name="Tut.Location" xml:space="preserve"><value>Sijainti: {0}</value></data>
+  <data name="Range.Title" xml:space="preserve"><value>Ampumarata</value></data>
+  <data name="Range.Text" xml:space="preserve"><value>Kokeile kaupan aseita, tähtäimiä ja ammuksia ennen ostamista. Saat ne lainaksi tämän käynnin ajaksi: astu ampumamatolle ja avaa varasto ottaaksesi ne. Mitään ei lasketa eikä mitään kulu. Poistu sulkemalla peli.</value></data>
+  <data name="Range.Start" xml:space="preserve"><value>Mene ampumaradalle</value></data>
   <data name="GameSettings.Title" xml:space="preserve"><value>Pelin asetukset</value></data>
   <data name="GameSettings.Initial" xml:space="preserve"><value>Alkuasetukset</value></data>
   <data name="GameSettings.Save" xml:space="preserve"><value>Tallenna</value></data>

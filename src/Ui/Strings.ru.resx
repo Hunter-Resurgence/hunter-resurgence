@@ -276,6 +276,8 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Набор снаряжения</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Последнее использованное снаряжение</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>При создании игровой сессии что-то пошло не так. Обновите список серверов и попробуйте присоединиться к другой игре.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>Ваша охота или созданная вами игра всё ещё идёт. Закройте эту игру и попробуйте снова. Если она уже закрыта, подождите до 10 минут.</value></data>
+  <data name="Launch.NoRange" xml:space="preserve"><value>Сервер сейчас не предлагает стрельбище.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Игра уже запущена.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Копия игры всё ещё работает в фоне без окна, вероятно, после сбоя. Закройте её и запустите игру снова.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>Запущена копия игры, которую этот лаунчер не запускал (другой лаунчер, Steam, ярлык или этот же лаунчер до перезапуска), либо другой лаунчер как раз запускает игру. Закройте эту игру сами или подождите немного, затем запустите снова.</value></data>
@@ -370,6 +372,9 @@
   <data name="Tut.Intro" xml:space="preserve"><value>Перед первой настоящей охотой на первом охотугодье рекомендуется пройти базовое обучение. Там вы познакомитесь с местным егерем: он расскажет об основах и научит всему, что нужно для успеха в роли охотника.</value></data>
   <data name="Tut.Start" xml:space="preserve"><value>Начать обучение</value></data>
   <data name="Tut.Location" xml:space="preserve"><value>Место: {0}</value></data>
+  <data name="Range.Title" xml:space="preserve"><value>Стрельбище</value></data>
+  <data name="Range.Text" xml:space="preserve"><value>Опробуйте оружие, прицелы и боеприпасы из магазина, прежде чем покупать. Всё это выдаётся вам только на это посещение: встаньте на стрелковый коврик и откройте инвентарь, чтобы взять нужное. Ничего не засчитывается и не расходуется. Чтобы уйти, закройте игру.</value></data>
+  <data name="Range.Start" xml:space="preserve"><value>Отправиться на стрельбище</value></data>
   <data name="GameSettings.Title" xml:space="preserve"><value>Настройки игры</value></data>
   <data name="GameSettings.Initial" xml:space="preserve"><value>Первоначальная настройка</value></data>
   <data name="GameSettings.Save" xml:space="preserve"><value>Сохранить</value></data>

@@ -210,8 +210,29 @@ public class HuntingSeriesTests : StateTestBase
     [InlineData("""[{"id": 1, "at": "2026-12-20", "kind": "payout", "title": "A", "issue": 0}]""", "stats_markers[0].issue:")]
     [InlineData("""[{"id": 1, "at": "2026-12-20", "kind": "payout", "title": "A", "issue": 2147483648}]""", "stats_markers[0].issue:")]
     [InlineData("""[{"id": 1, "at": "2026-12-20", "kind": "payout", "title": "A", "specie": 1}]""", "stats_markers[0].specie: unknown key")]
+    [InlineData("""[{"id": 1, "at": "2026-12-20", "kind": "payout", "title": "A", "titles": ["B"]}]""", "stats_markers[0].titles: an object")]
+    [InlineData("""[{"id": 1, "at": "2026-12-20", "kind": "payout", "title": "A", "titles": {"xx": "B"}}]""", "stats_markers[0].titles.xx: not a language code")]
+    [InlineData("""[{"id": 1, "at": "2026-12-20", "kind": "payout", "title": "A", "titles": {"de": " "}}]""", "stats_markers[0].titles.de: 1 to 200")]
     public void AWrongMarkerIsRefusedByName(string setting, string message) =>
         Assert.StartsWith(message, Assert.Throws<InvalidDataException>(() => Settings.ParseStatsMarkers(JsonNode.Parse(setting))).Message);
+
+    [Fact]
+    public void AMarkerHasItsTitleInTheLanguageAskedForElseInEnglish()
+    {
+        Markers(Entry(1, "2026-12-20", "Deer pay more", """, "titles": {"de": " Hirsche zahlen mehr ", "pt-BR": "Cervos pagam mais"}"""), Entry(2, "2026-12-21", "Second"));
+        string[] Titles(string? lang) => [.. state.HuntingDays(new(), lang: lang).Markers.Select(m => m.Title)];
+        Assert.Equal(["Hirsche zahlen mehr", "Second"], Titles("de"));
+        Assert.Equal(["Hirsche zahlen mehr", "Second"], Titles("de-AT"));
+        Assert.Equal(["Cervos pagam mais", "Second"], Titles("pt-BR"));
+        foreach (var english in new[] { null, "", "en", "fr", "xx" }) Assert.Equal(["Deer pay more", "Second"], Titles(english));
+    }
+
+    [Fact]
+    public void MarkersOfOneMomentKeepTheirOrderInEveryLanguage()
+    {
+        Markers(Entry(2, "2026-12-20", "Alpha", """, "titles": {"de": "Zebra"}"""), Entry(1, "2026-12-20", "Beta", """, "titles": {"de": "Affe"}"""), Entry(3, "2026-12-20", "Aardvark"));
+        foreach (var lang in new[] { null, "de" }) Assert.Equal([1L, 2, 3], state.HuntingDays(new(), lang: lang).Markers.Select(m => (long)m.Id!));
+    }
 
     [Fact]
     public void ATitleHasAtMostTwoHundredCharacters()

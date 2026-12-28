@@ -276,6 +276,8 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Équipement de départ</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Le dernier équipement utilisé</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Une erreur est survenue lors de la création de votre session de jeu. Veuillez actualiser la liste des parties et essayer d’en rejoindre une autre.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>Une de vos chasses, ou une partie que vous hébergez, est encore en cours. Fermez ce jeu et réessayez. S’il est déjà fermé, attendez jusqu’à 10 minutes.</value></data>
+  <data name="Launch.NoRange" xml:space="preserve"><value>Le serveur ne propose pas le stand de tir pour le moment.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Le jeu est déjà en cours d’exécution.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Une copie du jeu tourne encore en arrière-plan sans fenêtre, probablement après un plantage. Fermez-la et recommencez.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>Une copie du jeu que ce launcher n’a pas démarrée est en cours d’exécution (un autre launcher, Steam, un raccourci ou ce launcher avant son redémarrage), ou un autre launcher démarre le jeu en ce moment. Fermez ce jeu vous-même ou attendez un instant, puis recommencez.</value></data>
@@ -370,6 +372,9 @@
   <data name="Tut.Intro" xml:space="preserve"><value>Il est recommandé de jouer aux tutoriels de base avant de commencer votre première vraie chasse dans la première réserve. Dans ces tutoriels, vous rencontrerez le gardien de cette réserve. Il vous expliquera les bases et vous apprendra ce qu’il faut savoir pour réussir en tant que chasseur.</value></data>
   <data name="Tut.Start" xml:space="preserve"><value>Lancer le tutoriel</value></data>
   <data name="Tut.Location" xml:space="preserve"><value>Localisation : {0}</value></data>
+  <data name="Range.Title" xml:space="preserve"><value>Stand de tir</value></data>
+  <data name="Range.Text" xml:space="preserve"><value>Essayez les armes, les viseurs et les munitions de la boutique avant d’acheter. Ils vous sont prêtés pour cette visite : placez-vous sur un tapis de tir et ouvrez l’inventaire pour les prendre. Rien n’est comptabilisé et rien n’est consommé. Pour partir, fermez le jeu.</value></data>
+  <data name="Range.Start" xml:space="preserve"><value>Aller au stand de tir</value></data>
   <data name="GameSettings.Title" xml:space="preserve"><value>Paramètres de jeu</value></data>
   <data name="GameSettings.Initial" xml:space="preserve"><value>Configuration initiale</value></data>
   <data name="GameSettings.Save" xml:space="preserve"><value>Appliquer</value></data>

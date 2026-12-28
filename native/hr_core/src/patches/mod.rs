@@ -16,6 +16,7 @@ pub mod built_in_sight;
 pub mod caller_sender;
 pub mod carcass_feeding;
 pub mod coat_table;
+pub mod collectable_pick;
 pub mod confirm_score;
 pub mod content_folder;
 pub mod crash_redirect;
@@ -28,9 +29,11 @@ pub mod device_lost;
 pub mod dog_answer;
 pub mod dog_bird;
 pub mod dog_in_blind;
+pub mod dog_stay;
 pub mod empty_ammo;
 pub mod empty_fetch;
 pub mod file_buffering;
+pub mod flock_air;
 pub mod flock_landing;
 pub mod frameless_start;
 pub mod goose_call;
@@ -65,6 +68,7 @@ pub mod pellet_organs;
 pub mod predator_self;
 pub mod rabbit_sound;
 pub mod rack_draw;
+pub mod reindeer_herds;
 pub mod remote_kill;
 pub mod screen_ratio;
 pub mod shot_scale;
@@ -209,6 +213,10 @@ pub fn apply_all(
     fix!("lost_track", lost_track::LostTrack::KNOWN.apply(game),);
     fix!("track_jam", track_jam::TrackJam::KNOWN.apply(game),);
     fix!("track_pick", track_pick::TrackPick::KNOWN.apply(game),);
+    fix!(
+        "collectable_pick",
+        collectable_pick::CollectablePick::KNOWN.apply(game),
+    );
     fix!("hint_places", hint_places::HintPlaces::KNOWN.apply(game),);
     fix!(
         "migration_spot",
@@ -240,6 +248,7 @@ pub fn apply_all(
     fix!("left_player", left_player::LeftPlayer::KNOWN.apply(game),);
     fix!("dead_bodies", dead_bodies::DeadBodies::KNOWN.apply(game),);
     fix!("overheating", overheating::Overheating::KNOWN.apply(game));
+    fix!("dog_stay", dog_stay::DogStay::KNOWN.apply(game),);
     if start.frameless {
         fix!(
             "frameless_start",
@@ -342,7 +351,12 @@ pub fn apply_all(
         "flock_landing",
         flock_landing::FlockLanding::KNOWN.apply(game),
     );
+    fix!("flock_air", flock_air::FlockAir::KNOWN.apply(game));
     fix!("goose_flocks", goose_flocks::GooseFlocks::KNOWN.apply(game),);
+    fix!(
+        "reindeer_herds",
+        reindeer_herds::ReindeerHerds::KNOWN.apply(game),
+    );
     fix!("empty_ammo", empty_ammo::EmptyAmmo::KNOWN.apply(game),);
     fix!("screen_ratio", screen_ratio::ScreenRatio::KNOWN.apply(game),);
     fix!("blind_seat", blind_seat::BlindSeat::KNOWN.apply(game),);
@@ -410,8 +424,10 @@ mod tests {
             dog_answer::DogAnswer,
             dog_bird::DogBird,
             dog_in_blind::DogInBlind,
+            dog_stay::DogStay,
             empty_ammo::EmptyAmmo,
             empty_fetch::EmptyFetch,
+            flock_air::FlockAir,
             flock_landing::FlockLanding,
             frameless_start::FramelessStart,
             goose_flocks::GooseFlocks,
@@ -442,6 +458,7 @@ mod tests {
             predator_self::PredatorSelf,
             rabbit_sound::RabbitSound,
             rack_draw::RackDraw,
+            reindeer_herds::ReindeerHerds,
             remote_kill::RemoteKill,
             shot_scale::ShotScale,
             file_buffering::FileBuffering,
@@ -471,6 +488,23 @@ mod tests {
                 screen_ratio::ScreenRatio::KNOWN.apply(g)
             },
         ));
+        // the collectables' rule applies only where the track pick fix already jumps to its routine
+        fixes.push(fix(
+            "collectable_pick",
+            collectable_pick::CollectablePick::KNOWN.checks,
+            |g| {
+                // its page at a free place of the image, and its jump to it
+                let (pick, page) = (track_pick::TrackPick::KNOWN, IMAGE + 10_990_000);
+                let written = pick.page(IMAGE, page);
+                g.memory[10_990_000..10_990_000 + written.len()].copy_from_slice(&written);
+                let (at, site) = (pick.site as usize, IMAGE + pick.site);
+                let to = crate::game::rel(site, 5, page + track_pick::CODE + track_pick::GATE);
+                g.memory[at] = 0xE9;
+                g.memory[at + 1..at + 5].copy_from_slice(&to);
+                g.memory[at + 5] = 0x90;
+                collectable_pick::CollectablePick::KNOWN.apply(g)
+            },
+        ));
         // the species fixes read more than their table of checks (the name tables and the names), which `places` gives
         fixes.push(Fix {
             name: "species_slots",
@@ -487,7 +521,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 68);
+        assert_eq!(fixes.len(), 72);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes

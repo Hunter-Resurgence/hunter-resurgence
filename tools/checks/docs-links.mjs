@@ -23,7 +23,7 @@ function slug(heading) {
     .replace(/!\[[^\]]*\](\([^)]*\)|\[[^\]]*\])/g, '')
     .replace(/\[((?:[^[\]]|\[[^\]]*\])*)\](\([^()]*(?:\([^()]*\)[^()]*)*\)|\[[^\]]*\])/g, '$1')
     .replace(/<(https?:[^>]*)>/g, '$1')
-    .replace(/<\/?[a-z][^>]*>|<!--.*?-->/gi, '')
+    .replace(/<\/?[a-z][^>]*>|<!--.*?-->/gi, () => keep('')) // its place is held, so the text on both sides of it does not become a new tag
     .replace(/(?<![\p{L}\p{N}])(_{1,3})(?=\S)(.+?)(?<=\S)\1(?![\p{L}\p{N}])/gu, '$2')
   )
     .replace(/\0(\d+)\0/g, (_, i) => kept[i])

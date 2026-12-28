@@ -40,7 +40,8 @@ public sealed class ServerCompetitionsService(HttpClient http, ServerCookie cook
     {
         if (await ReadAsync(id, 1) is not { } c) return null;
         var m = Map(c, CompetitionValue.Formatter(c.Rule.Metric, Shown(c)));
-        return new(m, false, "", m.Own?.Rank, "", 0, 0, [.. (c.Prizes ?? []).OrderBy(p => p.Place).Select(p => new Prize(p.Em, p.Gm, p.Trophy is { Length: > 0 }, p.Trophy is { Length: > 0 } ? p.Trophy : null, p.Place))], "", "", "", "", "", "", "");
+        return new(m, false, "", m.Own?.Rank, "", 0, 0, [.. (c.Prizes ?? []).OrderBy(p => p.Place).Select(p => new Prize(p.Em, p.Gm, p.Trophy is { Length: > 0 }, p.Trophy is { Length: > 0 } ? p.Trophy : null, p.Place))], "", "", "", "", "", "", "",
+            c.Podium is { } podium ? CompetitionValue.Formatter(c.Rule.Metric, Shown(c))(podium) : null);
     }
 
     public async Task<Page<Participant>> ParticipantsAsync(long id, int page)
@@ -65,7 +66,7 @@ public sealed class ServerCompetitionsService(HttpClient http, ServerCookie cook
     static DateTime At(long unix) => DateTimeOffset.FromUnixTimeSeconds(unix).UtcDateTime;
 
     /// <summary>The values of one read that are on a page together: its rows and the player's own.</summary>
-    static IEnumerable<double> Shown(ServerCompetition c) => (c.Rows ?? []).Select(r => r.Value).Concat(c.Own is { } o ? [o.Value] : []);
+    static IEnumerable<double> Shown(ServerCompetition c) => (c.Rows ?? []).Select(r => r.Value).Concat(c.Own is { } o ? [o.Value] : []).Concat(c.Podium is { } podium ? [podium] : []);
 
     static Competition Map(ServerCompetition c, Func<double, string>? format = null)
     {
@@ -76,7 +77,7 @@ public sealed class ServerCompetitionsService(HttpClient http, ServerCookie cook
         var rule = new CompetitionRule(r.Species, r.ClientSpecies, r.SpeciesName ?? "", Items(r.Coats), r.Gender, Items(r.Reserves), Weapons(r.Weapons?.Include), Weapons(r.Weapons?.Exclude), r.Metric, r.Order == "lowest", r.Pick?.Sum ?? 1);
         return new(c.Id, c.Name, r.Metric == "score" ? "board" : "weight", [rule.SpeciesName], "", null, 0, At(c.From), At(c.Until),
             c.State switch { "running" => "Started", "ended" => "Finished", _ => "Upcoming" }, false,
-            Rule: rule, Own: c.Own is { } o ? new Standing(o.Rank, format(o.Value)) : null);
+            Rule: rule, Own: c.Own is { } o ? new Standing(o.Rank, format(o.Value), o.Row) : null);
     }
 
     async Task<ServerCompetition[]> ListAsync()

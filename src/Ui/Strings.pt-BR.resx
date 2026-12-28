@@ -276,6 +276,8 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Composição inicial</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Último equipamento usado</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Algo deu errado ao criar a sessão do seu jogo. Recarregue a lista de servidores e tente entrar em outro jogo.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>Uma caçada sua, ou um jogo que você hospeda, ainda está em andamento. Feche esse jogo e tente de novo. Se ele já estiver fechado, espere até 10 minutos.</value></data>
+  <data name="Launch.NoRange" xml:space="preserve"><value>O servidor não oferece o estande de tiro no momento.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>O jogo já está em execução.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Uma cópia do jogo ainda está em execução em segundo plano, sem janela, provavelmente após uma falha. Feche-a e inicie de novo.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>Há uma cópia do jogo em execução que este launcher não iniciou (outro launcher, a Steam, um atalho ou este launcher antes de ser reiniciado), ou outro launcher está iniciando o jogo agora mesmo. Feche esse jogo você mesmo ou espere um momento e inicie de novo.</value></data>
@@ -370,6 +372,9 @@
   <data name="Tut.Intro" xml:space="preserve"><value>Recomendamos fazer os tutoriais básicos antes de começar sua primeira caçada de verdade na primeira reserva. Nesses tutoriais, você vai conhecer o guarda residente da reserva. Ele vai explicar o básico e ensinar o que você precisa saber para ser um bom caçador.</value></data>
   <data name="Tut.Start" xml:space="preserve"><value>Iniciar tutorial</value></data>
   <data name="Tut.Location" xml:space="preserve"><value>Local: {0}</value></data>
+  <data name="Range.Title" xml:space="preserve"><value>Estande de tiro</value></data>
+  <data name="Range.Text" xml:space="preserve"><value>Experimente as armas, miras e munições da loja antes de comprar. Elas são emprestadas a você nesta visita: pise em um tapete de tiro e abra o inventário para pegá-las. Nada conta e nada é gasto. Para sair, feche o jogo.</value></data>
+  <data name="Range.Start" xml:space="preserve"><value>Ir para o estande de tiro</value></data>
   <data name="GameSettings.Title" xml:space="preserve"><value>Ajustes do Jogo</value></data>
   <data name="GameSettings.Initial" xml:space="preserve"><value>Ajuste inicial</value></data>
   <data name="GameSettings.Save" xml:space="preserve"><value>Salvar</value></data>
