@@ -206,6 +206,48 @@ public partial class RestoreKeepTests
         Assert.Equal(2, Loadouts());
     }
 
+    void Loadout(string name) => Sql("INSERT INTO loadouts (account_id, name, color, entries) VALUES ($a, ?, 3, ?)", name, Filled(1));
+
+    static string Filled(int slot) => $$"""[{"slot_id":{{slot}},"item_id":10}]""";
+
+    [Theory]
+    [InlineData("first", "renamed", "second", 2, "first|second")]  // renamed since the backup: the one got since comes back, not the new name
+    [InlineData("A|B|C", null, "D", 2, "A|B|C|D")]  // more loadouts than items
+    [InlineData("AA", null, "AA", 1, "AA|AA")]  // two alike
+    [InlineData("first", "renamed", "gift", 0, "first|renamed")]  // an empty one (slot 0) got since does not push out an older filled one
+    public void TestNoLoadoutGotSinceTheBackupIsLost(string saved, string? rename, string later, int laterSlot, string after)
+    {
+        SellLoadouts();
+        Assert.True(state.GrantItems(ME, State.LoadoutItem));
+        Sql("DELETE FROM loadouts WHERE account_id = $a");
+        foreach (var name in saved.Split('|')) Loadout(name);
+        var zip = Here();
+        if (rename is not null) Sql("UPDATE loadouts SET name = ? WHERE account_id = $a", rename);
+        Assert.True(state.GrantItems(ME, State.LoadoutItem));  // a second one, with its loadout
+        Sql("UPDATE loadouts SET name = ?, color = 3, entries = ? WHERE account_id = $a AND id = (SELECT MAX(id) FROM loadouts WHERE account_id = $a)", later, laterSlot == 0 ? "[]" : Filled(laterSlot));
+
+        RestoreHere(zip);
+        RestoreHere(zip);
+
+        using var con = state.Store.Open(ME);
+        Assert.Equal(after.Split('|'), con.Rows("SELECT name FROM loadouts WHERE account_id = $a ORDER BY id").Select(r => (string)r[0]));
+    }
+
+    [Fact]
+    public void TestAHuntNumberTooLargeProvesNothing()
+    {
+        Buy(6106);
+        var bought = Owned(6106).Single();
+        Hunted();
+        var zip = TestZip.Here(state, ME);
+        zip.Replace("Expedition_list.json", """{"total":1,"expeditions":[{"id":99999999999999999999,"kills":0,"start_ts":1800000000}]}""");
+
+        RestoreHere(zip.Write(tmp, "big.zip"));
+
+        Assert.Equal(2, Owned(6106).Length);
+        Assert.Contains(bought, Owned(6106));
+    }
+
     [Fact]
     public void TestAZipNotProvenMadeHereKeepsTheCopiesGotHereBesideItsOwn()
     {

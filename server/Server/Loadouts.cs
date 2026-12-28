@@ -121,7 +121,7 @@ public sealed partial class State
     internal static List<(string Name, long Color, string Entries)> SavedLoadouts(Db con) =>
         [.. con.Rows("SELECT name, color, json(entries) FROM loadouts WHERE account_id = $a ORDER BY id").Select(r => ((string)r[0], (long)r[1], (string)r[2]))];
 
-    /// <summary>For each unit of <see cref="LoadoutItem"/> the account keeps beyond the zip's <paramref name="inZip"/>, one of its saved loadouts that the restored ones lack comes back, the newest first
+    /// <summary>For each unit of <see cref="LoadoutItem"/> the account keeps beyond the zip's <paramref name="inZip"/>, one of its saved loadouts that the restored ones lack comes back, filled ones before empty ones, then the newest
     /// (a unit's loadout is made when it is delivered). Equal loadouts count one each. An edited loadout the zip holds in its old form is not one the account keeps a unit for.</summary>
     internal static void PutBackLoadouts(Db con, List<(string Name, long Color, string Entries)> own, int inZip)
     {
@@ -130,7 +130,7 @@ public sealed partial class State
         var lacked = own.ToList();
         foreach (var restored in SavedLoadouts(con))
             lacked.Remove(restored);
-        foreach (var (name, color, entries) in lacked.TakeLast((int)extra))
+        foreach (var (name, color, entries) in lacked.OrderBy(l => l.Entries != "[]").TakeLast((int)extra))
             con.Exec("INSERT INTO loadouts (account_id, name, color, entries) VALUES ($a, ?, ?, ?)", name, color, entries);
     }
 

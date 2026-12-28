@@ -483,13 +483,16 @@ public static class Restorer
 
     static JsonObject Vec(Vec3I v) => new() { ["x"] = v.X, ["y"] = v.Y, ["z"] = v.Z };
 
-    /// <summary>The zip's hunt list names a hunt the account played here, by its id and start: only a backup made on this server from this account can.
+    /// <summary>The zip's hunt list names a hunt the account played here, by its id and start, as a backup made on this server from this account does. A zip edited to name one passes too: that only makes a restore add less.
     /// Without one (another zip, or no hunt played before the backup) nothing proves it, and no copy is taken for one the zip holds.</summary>
     static bool MadeHere(Db con, PlayerModel m) =>
         m.Extras.Where(e => e.Key.StartsWith("Expedition_list", StringComparison.Ordinal))
             .SelectMany(e => (e.Value as JsonObject)?["expeditions"] as JsonArray ?? [])
-            .Any(h => h is JsonObject o && o["id"] is { } id && Py.IsNum(id) && o["start_ts"] is { } ts && Py.IsNum(ts)
-                      && con.Scalar("SELECT 1 FROM expeditions WHERE account_id = $a AND id = ? AND CAST(start_ts AS INTEGER) = ?", Py.L(id), Py.L(ts)) is not null);
+            .Any(h => h is JsonObject o && Number(o["id"]) is { } id && Number(o["start_ts"]) is { } ts
+                      && con.Scalar("SELECT 1 FROM expeditions WHERE account_id = $a AND id = ? AND CAST(start_ts AS INTEGER) = ?", id, ts) is not null);
+
+    /// <summary>A number of a zip that fits a column, else null.</summary>
+    static long? Number(JsonNode? n) => Py.IsNum(n) && Math.Abs(Py.D(n)) < 9e18 ? Py.L(n) : null;
 
     /// <summary>Replace the account's profile rows with the model's (inside the caller's transaction) and add the audit row; `filled` not null: replace nothing, fill what the account lacks (see <see cref="Apply"/>).
     /// returns the report.</summary>
