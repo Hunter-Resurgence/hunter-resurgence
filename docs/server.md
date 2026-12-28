@@ -860,6 +860,7 @@ The `referral` block (read without a restart) sets these limits and `recruit_rew
   - The steps the recruiter no longer reaches without them come off his record and are paid again only when other recruits reach them.
   - Taken back: the reward items he still holds, then em$ and gm$, never below 0, then, for what is still missing, what he bought since the first of those payments, newest first, at the price paid. What he had before, or used up, or a restore replaced, is let go.
   - His inbox names what was taken. `referral_takebacks` keeps every removed row, to put it back by hand. `--apply` is refused while he is in a hunt.
+  - With `--keep-rewards` nothing is taken and he is not written to: the entries are cancelled the same, later steps count only his other recruits, and steps he was paid for are not paid again.
 - Deploy a server with `referrals.welcome_ts` before first setting `recruit_reward`, and never roll back past it afterwards, or recruits are paid twice ([deploy.md](deploy.md#rollback)).
 
 ## Daily links

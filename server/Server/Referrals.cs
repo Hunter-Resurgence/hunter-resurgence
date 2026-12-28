@@ -541,6 +541,9 @@ public sealed partial class State
             .OrderBy(r => r.Qualified is not null).ThenByDescending(r => Ratio(r.Hours, cfg.QualifyHours) + Ratio(r.Score, cfg.QualifyScore)).ThenByDescending(r => r.Qualified).ThenBy(r => r.Handle, StringComparer.OrdinalIgnoreCase)
             .ToList();
         var (counted, linked) = ReferralCounts(con, account);
+        // the highest step he was paid on a list is reached too: above his count only after `take-back --keep-rewards`, and not paid again
+        long PaidTo(string ladder) => (long)con.Scalar("SELECT COALESCE(MAX(recruits), 0) FROM referral_payouts WHERE recruiter_id = ? AND paid = 1 AND kind IN (?, ?)", account, ladder, ladder + "_extra")!;
+        var (tiersTo, discordTo) = (Math.Max(counted, PaidTo("tier")), Math.Max(linked, PaidTo("discord")));
         JsonArray Tiers(ReferralTier[] tiers, long n) => new([.. tiers.Select(t => (JsonNode?)new JsonObject { ["recruits"] = t.Recruits, ["reward"] = RewardJson(t.Reward), ["reached"] = n >= t.Recruits })]);
         JsonObject Extra(Reward? reward, ReferralTier[] tiers, long n) => new() { ["reward"] = RewardJson(reward), ["reached"] = ExtraReached(tiers, n) };
         return new JsonObject
@@ -560,9 +563,9 @@ public sealed partial class State
             })]),
             ["qualifiedCount"] = (int)(long)con.Scalar("SELECT COUNT(*) FROM referrals WHERE recruiter_id = ? AND revoked = 0 AND qualified_ts IS NOT NULL", account)!,
             ["countedCount"] = (int)counted,
-            ["tiers"] = Tiers(cfg.Tiers, counted),
-            ["discord"] = new JsonObject { ["linkedCount"] = linked, ["milestones"] = Tiers(cfg.DiscordMilestones, linked), ["extra"] = Extra(cfg.ExtraDiscordReward, cfg.DiscordMilestones, linked) },
-            ["extraRecruit"] = Extra(cfg.ExtraRecruitReward, cfg.Tiers, counted),
+            ["tiers"] = Tiers(cfg.Tiers, tiersTo),
+            ["discord"] = new JsonObject { ["linkedCount"] = linked, ["milestones"] = Tiers(cfg.DiscordMilestones, discordTo), ["extra"] = Extra(cfg.ExtraDiscordReward, cfg.DiscordMilestones, discordTo) },
+            ["extraRecruit"] = Extra(cfg.ExtraRecruitReward, cfg.Tiers, tiersTo),
             ["recruitReward"] = RewardJson(cfg.RecruitReward),
         };
     }

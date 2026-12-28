@@ -36,7 +36,7 @@ const string AdminUsage = """
     admin store-items [--check <file>] lists the entries of `store_items` in settings.json (docs/server.md#store-items), each with the item's or bundle's name and its old (catalogue.json) and new em$ and gm$ prices and whether it is for sale; with --check the block of <file>, a candidate settings.json, checked whole as a reload checks it and against the catalogue, before it is installed. Exit 1 and the key and reason for a wrong one. Nothing is written.
     admin referral list [--account <id or handle>] lists the recruiters with their code, their recruits (hours and hunterscore since the entry of 'referral' in settings.json, and the state: waiting, qualified over the weekly cap, qualified (same device) (never counted), qualified (same device, not stored yet), qualified (held), qualified (not counted yet), paid, dropped; 'held: paid nothing' on a held recruiter) and the tiers and Discord milestones reached (docs/server.md#referrals); with --account, that account as recruiter and as recruit. Nothing is written.
     admin referral revoke <recruit: id or handle> drops his entry while the recruiter has not been paid for him (the entry stays on record: he cannot enter another code; paid rewards stay).
-    admin referral take-back <recruiter: id or handle> <recruit: id or handle>... [--apply] cancels those recruits of the recruiter (they stay on record and cannot enter another code; their own codes take nobody) and takes back what only they earned him, paid rewards too: the reward items he still holds, then em$ and gm$ from his wallet, never below 0, then for what is missing what he bought since, newest first (docs/server.md#referrals). Without --apply it only lists what would happen; he must not be in a hunt for --apply.
+    admin referral take-back <recruiter: id or handle> <recruit: id or handle>... [--keep-rewards] [--apply] cancels those recruits of the recruiter (they stay on record and cannot enter another code; their own codes take nobody) and takes back what only they earned him, paid rewards too: the reward items he still holds, then em$ and gm$ from his wallet, never below 0, then for what is missing what he bought since, newest first (docs/server.md#referrals). With --keep-rewards nothing is taken: he keeps what he was paid, and those steps are not paid again. Without --apply it only lists what would happen; without --keep-rewards he must not be in a hunt for --apply.
     admin referral pay-qualified [--apply] pays the tier, Discord milestone and extra (past the last step) rewards that are set now to the recruiters who already reached them while the reward was unset or while they were banned, locked or held, once each; a banned, locked or held recruiter is paid nothing. Without --apply it only lists them.
     admin referral pay-welcome [--apply] pays the welcome reward that is set now (`recruit_reward`) to the recruits whose entry paid nothing (they entered a code while it was unset), once each; dropped entries and banned accounts are skipped. Without --apply it only lists them.
     admin referral mark-welcome --since <ISO time> [--apply] marks the entries made at or after that time (no zone means UTC) that have no mark and whose recruit has a "Referral reward" wallet row written at the entry (a server from before `welcome_ts` paid them), so `pay-welcome` skips them: the recovery after a rollback (docs/deploy.md#rollback). Without --apply it lists each entry it would mark and the count.
@@ -703,7 +703,7 @@ void Admin(string[] a)
         }
         else if (a[1..] is ["take-back", _, .. var named])
         {
-            if (!named.Any(x => x != "--apply") || named.Any(x => x.StartsWith("--", StringComparison.Ordinal) && x != "--apply")) { Die(AdminUsage); return; }
+            if (named.All(x => x is "--apply" or "--keep-rewards") || named.Any(x => x.StartsWith("--", StringComparison.Ordinal) && x is not ("--apply" or "--keep-rewards"))) { Die(AdminUsage); return; }
         }
         else if (a[1..] is not (["list"] or ["list", "--account", _] or ["revoke", _] or ["pay-qualified"] or ["pay-qualified", "--apply"] or ["pay-welcome"] or ["pay-welcome", "--apply"])) { Die(AdminUsage); return; }
         var loaded = CommandState();
@@ -728,12 +728,12 @@ void Admin(string[] a)
             case ["take-back", var theirs, .. var words]:
                 if (Resolve(theirs) is not { } recruiter) { Die($"no account {theirs}"); return; }
                 var recruits = new List<long>();
-                foreach (var word in words.Where(x => x != "--apply"))
+                foreach (var word in words.Where(x => x is not ("--apply" or "--keep-rewards")))
                 {
                     if (Resolve(word) is not { } one) { Die($"no account {word}"); return; }
                     recruits.Add(one);
                 }
-                var (why, report) = loaded.TakeBackReferrals(recruiter, recruits, words.Contains("--apply"));
+                var (why, report) = loaded.TakeBackReferrals(recruiter, recruits, words.Contains("--apply"), words.Contains("--keep-rewards"));
                 if (why is not null) { Die(why); return; }
                 foreach (var line in report) Console.WriteLine(line);
                 break;

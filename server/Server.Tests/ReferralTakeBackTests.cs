@@ -83,6 +83,34 @@ public partial class ReferralTests
     }
 
     [Fact]
+    public void WithTheRewardsLeftToHimTheRecruitsAreCancelledAndTheStepsAreNotPaidAgain()
+    {
+        RealClock();
+        Referral(Steps);
+        var a = Account("alice");
+        var r = CountedRecruits(a, 3);
+        var had = (Gm(a), Em(a), Owned(a, 3), Owned(a, 2), Owned(a, 9), Notices(a).Length);
+
+        var (refused, dry) = state.TakeBackReferrals(a, [r[1], r[2]], false, keepRewards: true);
+        Assert.Null(refused);
+        Assert.Contains("total: nothing is taken: he keeps what he was paid, and those steps are not paid again", dry);
+        Assert.DoesNotContain(dry, l => l.Contains("goes", StringComparison.Ordinal));
+        Assert.Equal(3, (int)Status(a)["countedCount"]!);
+
+        Assert.Null(state.TakeBackReferrals(a, [r[1], r[2]], true, keepRewards: true).Refused);
+        var status = Status(a);
+        Assert.Equal(1, (int)status["countedCount"]!);
+        Assert.All(status["tiers"]!.AsArray(), t => Assert.True((bool)t!["reached"]!));
+        Assert.Equal("closed", state.EnterReferralCode(Account("dave"), Code(r[1])).Status);
+
+        Counted(Account("erin"), a);
+        Counted(Account("frank"), a);
+        state.PayReferralMilestones(true);
+        Assert.Equal(3, (int)Status(a)["countedCount"]!);
+        Assert.Equal(had, (Gm(a), Em(a), Owned(a, 3), Owned(a, 2), Owned(a, 9), Notices(a).Length));
+    }
+
+    [Fact]
     public void MissingMoneyComesFromWhatWasBoughtSinceNewestFirstAndNothingFromBefore()
     {
         RealClock();

@@ -96,8 +96,9 @@ public sealed partial class State
 
     /// <summary>`admin referral take-back` (docs/server.md#referrals), in one transaction: the named recruits' entries are cancelled (dropped, no longer counted, their own codes closed), the steps the recruiter does not reach
     /// without them come off the record, and what those paid is taken back: the reward items he still holds, then the money in his wallet, then, for what is still missing, what he bought since the first of those payments,
-    /// newest first, at the price paid and never more than is missing. What he was told goes to his inbox. A dry run only reads. `Refused`: why nothing was done.</summary>
-    public (string? Refused, List<string> Lines) TakeBackReferrals(long recruiter, IEnumerable<long> recruits, bool apply)
+    /// newest first, at the price paid and never more than is missing. What he was told goes to his inbox. With <paramref name="keepRewards"/> the entries are cancelled the same, but he keeps what he was paid: nothing is taken,
+    /// only steps that paid nothing leave the record, and he is not written to. A dry run only reads. `Refused`: why nothing was done.</summary>
+    public (string? Refused, List<string> Lines) TakeBackReferrals(long recruiter, IEnumerable<long> recruits, bool apply, bool keepRewards = false)
     {
         var cfg = referral;
         var now = (long)Clock();
@@ -121,15 +122,16 @@ public sealed partial class State
             lines.Add("nothing to do");
             return (null, lines);
         }
-        var hunting = HuntAlive(con);
-        if (apply)
+        // with the rewards left to him nothing of his is touched: a hunt or a lock is no reason to wait
+        if (!keepRewards)
         {
-            if (con.Scalar($"SELECT 1 FROM accounts a WHERE a.id = ? AND (a.banned = {AccountDeletes.Flag} OR {Locks.Of()})", recruiter) is not null)
+            var hunting = HuntAlive(con);
+            if (apply && con.Scalar($"SELECT 1 FROM accounts a WHERE a.id = ? AND (a.banned = {AccountDeletes.Flag} OR {Locks.Of()})", recruiter) is not null)
                 return ($"account {recruiter} is locked or being deleted: nothing was changed", []);
-            if (hunting)
+            if (apply && hunting)
                 return ($"account {recruiter} is in a hunt: nothing was changed; run it again when the hunt has ended", []);
+            if (hunting) lines.Add("  he is in a hunt now: --apply is refused until it ends");
         }
-        else if (hunting) lines.Add("  he is in a hunt now: --apply is refused until it ends");
 
         var (counted, linked) = ReferralCounts(con, recruiter);
         bool Linked(long id) => con.Scalar("SELECT 1 FROM discord_links WHERE account_id = ?", id) is not null;
@@ -147,7 +149,7 @@ public sealed partial class State
         long Keeps(string ladder, long left, long cancelled) => Math.Max(left, payouts.Where(p => Ladder(p.Kind) == ladder).Select(p => p.Recruits - cancelled).DefaultIfEmpty().Max());
         var keepTiers = Keeps("tier", counted - drop + next.Count, drop);
         var keepDiscord = Keeps("discord", linked - dropLinked + next.Count(Linked), dropLinked);
-        bool Goes(PayoutRow p) => p.Recruits > (Ladder(p.Kind) == "tier" ? keepTiers : keepDiscord);
+        bool Goes(PayoutRow p) => !(keepRewards && p.Paid) && p.Recruits > (Ladder(p.Kind) == "tier" ? keepTiers : keepDiscord);
         lines.Add($"  counted recruits: {counted} -> {counted - drop}, with Discord linked: {linked} -> {linked - dropLinked}{(next.Count > 0 ? $"; {next.Count} more qualified, counted at the next check" : "")}");
 
         var used = con.Rows("SELECT record FROM referral_takebacks WHERE account_id = ?", recruiter)
@@ -226,10 +228,10 @@ public sealed partial class State
         }
         foreach (var c in taken)
             lines.Add($"  goes: {ItemName(c.Item)} (item {c.Item}, copy {c.Guid}), {(c.Currency is null ? "a reward" : $"bought for {c.Paid} {c.Currency}$")}{(c.Lodge is { } l ? $", with its empty lodge {l}" : "")}");
-        lines.Add($"total: {em} em$, {gm} gm$ and {taken.Count} item(s)");
+        lines.Add(keepRewards ? "total: nothing is taken: he keeps what he was paid, and those steps are not paid again" : $"total: {em} em$, {gm} gm$ and {taken.Count} item(s)");
         if (!apply)
         {
-            lines.Add("dry run: nothing written; add --apply to take it back");
+            lines.Add($"dry run: nothing written; add --apply to {(keepRewards ? "cancel them" : "take it back")}");
             return (null, lines);
         }
 
@@ -280,6 +282,7 @@ public sealed partial class State
         }
         con.Exec("INSERT INTO referral_takebacks (account_id, ts, record) VALUES (?, ?, ?)", recruiter, now, new JsonObject
         {
+            ["keepRewards"] = keepRewards,
             ["recruits"] = new JsonArray([.. fresh.Select(f => (JsonNode?)new JsonObject { ["recruit"] = f.Id, ["paidTs"] = f.PaidTs, ["revoked"] = f.Revoked })]),
             ["payouts"] = new JsonArray([.. gone.Select(p => (JsonNode?)new JsonObject { ["kind"] = p.Kind, ["recruits"] = p.Recruits, ["paidTs"] = p.Ts, ["paid"] = p.Paid })]),
             ["walletRows"] = new JsonArray([.. goneRows.Select(n => (JsonNode?)n)]),
@@ -288,7 +291,7 @@ public sealed partial class State
             ["items"] = itemRows,
             ["lodges"] = lodgeRows,
         }.ToJsonString());
-        Uploads.Notify(con, lang =>
+        if (!keepRewards) Uploads.Notify(con, lang =>
         {
             var parts = new List<string>();
             if (em > 0) parts.Add($"{em} em$");
