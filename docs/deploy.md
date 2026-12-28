@@ -1382,7 +1382,7 @@ In the browser's network tab a WebSocket to `/_blazor` (101) stays open while yo
 
 A workflow answers on Discord when a fix or idea reached players, after a successful `release` (launcher side) and a successful `deploy` (server side). Closing an issue changes nothing on Discord.
 
-**Your step:** put the Discord link of the post or message in the body of the pull request, or of the issue it closes. Only bodies opened by the owner or a member of the organization count; comments are not read. A pull request that only says "part of" an issue does not close it: write the link into the pull request's own body.
+**Your step:** put the Discord link of the post or message in the body of the pull request, or of the issue it closes. Only bodies opened by a maintainer count (the list `MAINTAINERS` in `.github/scripts/discord-release-threads.mjs`); comments are not read. A pull request that only says "part of" an issue does not close it: write the link into the pull request's own body.
 
 ### Prepared replies
 
@@ -1399,12 +1399,12 @@ Discord reply (stays open): https://discord.com/channels/<server>/<channel>/<mes
 ```
 
 - The text starts on the line right under `Discord reply:`, every line with `>`; an empty line inside it is a lone `>`; an empty line ends it. Blank space at the start and end of the text is dropped.
-- One block per link, at most 2000 characters. For a message outside a forum, copy the message's own link; a link to a thread there answers the message the thread was started from.
-- One text per link: if the issue and its pull request hold different ones, neither is posted and the run fails.
-- `(stays open)`: the player still has to confirm, so the post gets no tag and the bot does not archive it.
+- One block per link, at most 2000 characters. For a message outside a forum, copy the message's own link; a link to a thread there is refused.
+- One text per link: different ones (in an issue and its pull request, or in two issues for one post) are not posted and the run fails. Take one block out or make them the same, then run the workflow again.
+- `(stays open)`: the player still has to confirm, so the post keeps its tags and is not archived by the bot, also when Discord had archived it before. A locked post stays locked.
 - A block written wrongly: nothing from that issue or pull request is posted and the run fails.
 - The bot replies to the message and notifies its author only, whatever the text mentions. For a post link that is the post's first message; if it was deleted, the text is posted in the post and nobody is notified. An author who left the server is not notified either.
-- A post with a prepared reply gets no fixed sentence. A post already `Resolved` or `Done` keeps its tag. An archived or locked post is left archived or locked.
+- A post with a prepared reply gets no fixed sentence. A post already `Resolved` or `Done` keeps its tag. An archived or locked post is left archived or locked, except an archived one that gets a `(stays open)` reply.
 
 ### What is posted when
 
@@ -1435,7 +1435,7 @@ The log ends with a summary: one line per link or post (answered, resolved, left
 
 To run it again or catch up: Actions → discord-release-threads → Run workflow with the `vX.Y.Z` or `server-X.Y.Z` tag, optionally `from`. It posts nothing that its earlier messages there already say. A text you changed after it was posted is not sent again: the run says so, and you correct the message by hand. A new text for a later change is posted. With one run working and one waiting, a third cancels the waiting one: run it by hand.
 
-Once: the repository secrets `DISCORD_BOT_TOKEN` and `DISCORD_GUILD_ID` (without them the run ends with a notice). The bot needs, on both forums and on every channel a reply goes to, view, read history and send messages (also in threads and posts), plus manage threads for tags and archived or locked posts. The forum names (`bug-reports`, `ideas`) and their status tags (`Open`, `In progress`, `Resolved`, `Won't fix`; `Idea`, `Planned`, `Done`, `Not planned`) must stay.
+Once: the repository secrets `DISCORD_BOT_TOKEN` and `DISCORD_GUILD_ID` (without them the run ends with a notice). The bot needs, on both forums and on every channel a reply goes to, view, read history and send messages (also in threads and posts), plus manage threads for tags and archived or locked posts. Both forums, `bug-reports` and `ideas` (an emoji before the name is fine), and their status tags (`Open`, `In progress`, `Resolved`, `Won't fix`; `Idea`, `Planned`, `Done`, `Not planned`) must stay: without one of the forums the run fails and posts nothing.
 
 ## Code signing
 

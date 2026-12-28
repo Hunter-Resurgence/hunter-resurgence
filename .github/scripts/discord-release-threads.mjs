@@ -12,7 +12,9 @@ import { setTimeout as sleep } from 'node:timers/promises';
 const DISCORD = 'https://discord.com/api/v10';
 const GITHUB = 'https://api.github.com';
 const THREADS = [10, 11, 12], FORUM_TYPES = [15, 16];
-const TRUSTED = ['OWNER', 'MEMBER']; // not COLLABORATOR: that includes accounts with less than write access, and a body now says what the bot says to players
+// whose bodies count, by login: a body says what the bot says to players. Not the association GitHub reports, which also covers accounts that cannot write to the repository; the workflow's token cannot ask for permissions
+const MAINTAINERS = ['yinyin99'];
+const maintainer = (opened) => MAINTAINERS.includes(opened.author?.login);
 const LOOK_BACK = 30 * 24 * 3600_000; // how far before this run's range a reply that had to wait is looked for
 const CHANGED = 'text changed after posting: correct it by hand';
 const SUPPRESS_EMBEDS = 1 << 2;
@@ -124,15 +126,17 @@ const scrub = (s) => s.replace(/\d{15,}/g, '<id>');
 
 // ---- GitHub ----
 
-const PR_FIELDS = `number title body authorAssociation createdAt mergedAt baseRefName author { __typename }
+// `labels`: only the check reads them, and a list inside a list is what GitHub's GraphQL limit counts
+const issueFields = (labels) => `number state body createdAt author { login }${labels ? ' labels(first: 30) { nodes { name } }' : ''}`;
+const prFields = (labels) => `number title body createdAt mergedAt baseRefName author { __typename login }
   files(first: 100) { nodes { path } pageInfo { hasNextPage } }
-  closingIssuesReferences(first: 50) { nodes { number state body authorAssociation createdAt labels(first: 30) { nodes { name } } repository { nameWithOwner } } }`;
+  closingIssuesReferences(first: 50) { nodes { ${issueFields(labels)} repository { nameWithOwner } } }`;
 
 const version = (t) => t.match(/^server-(\d+)\.(\d+)\.(\d+)$/)?.slice(1).map(Number);
 const byVersion = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 const chunks = (list, size) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
 
-function github(env) {
+function github(env, { labels = false } = {}) {
   const repo = env.GITHUB_REPOSITORY;
   const [owner, name] = repo.split('/');
 
@@ -177,12 +181,12 @@ function github(env) {
 
   // a pull request: what it changed, the issues it closes, and `sources`, the bodies whose links and replies count (only those a maintainer opened: anyone can edit their own body after the merge, and a Dependabot body quotes third parties)
   async function model(pr) {
-    const trusted = TRUSTED.includes(pr.authorAssociation);
+    const trusted = maintainer(pr);
     const issues = pr.closingIssuesReferences.nodes.filter((i) => i.repository.nameWithOwner.toLowerCase() === repo.toLowerCase());
     const changed = parts(await filesOf(pr), trusted ? (pr.body ?? '') : '');
     const sources = [
       { ref: `PR #${pr.number}`, body: pr.body ?? '', opened: pr.createdAt, trusted },
-      ...issues.map((i) => ({ ref: `#${i.number}`, body: i.body ?? '', opened: i.createdAt, trusted: TRUSTED.includes(i.authorAssociation) })),
+      ...issues.map((i) => ({ ref: `#${i.number}`, body: i.body ?? '', opened: i.createdAt, trusted: maintainer(i) })),
     ];
     return { number: pr.number, title: pr.title, body: pr.body ?? '', trusted, bot: pr.author?.__typename === 'Bot', mergedAt: pr.mergedAt, base: pr.baseRefName, parts: changed, sides: sides(changed), issues, sources };
   }
@@ -201,7 +205,7 @@ function github(env) {
     }
     const wanted = [...new Set(shas.flatMap((s) => numbers.get(s)))];
     for (const batch of chunks(wanted.filter((n) => !models.has(n)), 25)) {
-      const found = await query(batch.map((n) => `p${n}: pullRequest(number: ${n}) { ${PR_FIELDS} }`));
+      const found = await query(batch.map((n) => `p${n}: pullRequest(number: ${n}) { ${prFields(labels)} }`));
       for (const n of batch) models.set(n, await model(found[`p${n}`]));
     }
     const branch = await defaultBranch();
@@ -225,8 +229,7 @@ function github(env) {
     committedAt: async (ref) => (await rest(`/repos/${repo}/commits/${encodeURIComponent(ref)}`)).commit.committer.date,
     async issues(wanted) {
       if (!wanted.length) return [];
-      const fields = 'number state body authorAssociation labels(first: 30) { nodes { name } }';
-      const found = await query(wanted.map((n) => `i${n}: issueOrPullRequest(number: ${n}) { ... on Issue { ${fields} } }`));
+      const found = await query(wanted.map((n) => `i${n}: issueOrPullRequest(number: ${n}) { ... on Issue { ${issueFields(labels)} } }`));
       return wanted.map((n) => found[`i${n}`]).filter((i) => i?.number);
     },
   };
@@ -274,10 +277,11 @@ const earliest = (a, b) => (!a || b < a ? b : a);
 
 /**
  * Every Discord target (a channel, or a message in it) of the pull requests of the range. `current`: a pull request of this run's side, in this run's range, holds it.
- * `older` are pull requests from before the range: their replies are still posted when nothing was ever said (a reply that had to wait).
+ * `older` are pull requests from before the range: their replies are still posted when they had to wait. They can only have when this run's change of that target was already merged
+ * at the last deploy or release before this one (`shippedBefore`); otherwise nothing was open for it then, and the old text is settled (posted, answered by hand, or covered by a fixed sentence).
  * A target has one reply. Two different texts in the range hold the target back (`conflict`); older ones give way to the range's, else to the newest.
  */
-function collect(current, older, kind, guild) {
+function collect(current, older, kind, guild, shippedBefore) {
   const targets = new Map(), malformed = new Map(), foreign = new Set();
   const now = new Set(current.map((pr) => pr.number));
   for (const pr of [...current, ...older]) {
@@ -321,7 +325,7 @@ function collect(current, older, kind, guild) {
   for (const t of targets.values()) {
     const all = [...t.replies.values()].sort((a, b) => (a.since < b.since ? 1 : -1));
     const here = all.filter((r) => r.inRange);
-    t.reply = here[0] ?? all[0];
+    t.reply = here[0] ?? (t.current && Date.parse(t.since) < shippedBefore ? all[0] : undefined);
     if (here.length > 1 && t.current) {
       t.conflict = true;
       t.broken ??= 'different prepared replies for one link';
@@ -358,8 +362,9 @@ async function answer(env, kind, tag, targets, open, items) {
   const discord = discordApi(env);
   const me = (await discord('GET', '/users/@me')).id;
   // renamed or missing forums would turn every post into an ordinary channel: nothing tagged, and a green run
-  const known = (await discord('GET', `/guilds/${env.DISCORD_GUILD_ID}/channels`)).some((c) => FORUM_TYPES.includes(c.type) && forumKey(c.name));
-  if (!known) return items.push({ refs: 'every link', state: 'failed', why: 'neither bug-reports nor ideas is a forum of the server: nothing answered' });
+  const forums = (await discord('GET', `/guilds/${env.DISCORD_GUILD_ID}/channels`)).filter((c) => FORUM_TYPES.includes(c.type)).map((c) => forumKey(c.name));
+  const missing = Object.keys(FORUMS).filter((key) => !forums.includes(key));
+  if (missing.length) return items.push({ refs: 'every link', state: 'failed', why: `no ${missing.join(' and no ')} forum on the server: nothing answered` });
   const item = (of, state, why, warn) => items.push({ refs: names(of), state, why, warn });
   const failure = (of, e, said = false) =>
     gone(e) ? item(of, 'skipped', 'the post, channel or message was deleted', true) : item(of, 'failed', `${said ? 'answered, but then: ' : ''}${scrub(e.message)}`);
@@ -402,7 +407,7 @@ async function answer(env, kind, tag, targets, open, items) {
     }
   }
 
-  // posts what is not there yet, then sets the tag (`applied_tags`) when nothing failed. An archived post that gets no tag is archived again; a locked one stays locked
+  // posts what is not there yet, then sets the tag (`applied_tags`) when nothing failed. An archived post that gets no tag is archived again, unless the reply just posted waits for the player (`stays`); a locked one stays locked
   async function deliver(channel, sends, applied_tags) {
     let unarchived = false, resolved = false;
     const unarchive = async () => {
@@ -431,14 +436,14 @@ async function answer(env, kind, tag, targets, open, items) {
         resolved = true;
       }
     } finally {
-      if (unarchived && !resolved) await discord('PATCH', `/channels/${channel.id}`, { archived: true });
+      if (unarchived && !resolved && !sends.some((s) => s.stays && s.posted)) await discord('PATCH', `/channels/${channel.id}`, { archived: true });
     }
     return resolved;
   }
 
   // the send of a prepared reply, or null when the message it answers is gone. A forum post's own link answers its first message; with that one deleted, the text is posted in the post and notifies nobody
   async function replyTo(channel, isPost, target, reply) {
-    const id = target.message ?? target.channel;
+    const id = target.message ?? channel.id;
     let ref = id;
     try {
       await discord('GET', `/channels/${channel.id}/messages/${id}`);
@@ -449,12 +454,14 @@ async function answer(env, kind, tag, targets, open, items) {
     }
     // the same text is looked for since its issue or pull request was opened (a second change of the same issue says nothing again); a different one since the change merged (an edited text is not sent as a second message)
     const opened = snowflake(reply.opened), merged = BigInt(snowflake(reply.since));
+    // with the message deleted, a reply that answered it before or one that answers none; never a reply to another message of the post
+    const answers = (m) => (ref ? m.message_reference?.message_id === ref : !m.message_reference || m.message_reference.message_id === id);
     return {
       content: reply.text,
       ref,
       after: String(BigInt(ref ?? 0) > BigInt(opened) ? ref : opened),
-      match: (m) => (!ref || m.message_reference?.message_id === ref) && m.content === reply.text,
-      other: ref && ((m) => m.message_reference?.message_id === ref && BigInt(m.id) > merged),
+      match: (m) => answers(m) && m.content === reply.text,
+      other: (m) => answers(m) && BigInt(m.id) > merged,
       note: ref ? undefined : 'the first message is deleted: nobody is notified',
       target,
     };
@@ -521,18 +528,16 @@ async function answer(env, kind, tag, targets, open, items) {
   }
 
   // a message in any other channel or thread: only a prepared reply is posted there, and no tag is set
-  async function answerMessage(channel, parent, isPost, t) {
+  async function answerMessage(channel, isPost, t) {
     if (t.broken) return item([t], 'skipped', `held back by ${t.broken}`);
     if (!t.reply) return item([t], 'skipped', 'no prepared reply: only that is posted outside bug-reports and ideas');
-    if (!t.message && !isPost) {
-      // a thread outside a forum was started from a message of the channel above it, which has the thread's id
-      if (!parent) return item([t], 'skipped', 'the link names no message: use the message\'s own link');
-      channel = parent;
-    }
+    // also a thread outside a forum: the message it was started from is in the channel above, where nothing is posted that no link named
+    if (!t.message && !isPost) return item([t], 'skipped', 'the link names no message: use the message\'s own link');
     const wait = waits(keyOf(t));
     if (wait.length) return item([t], 'skipped', `the prepared reply ${waitsText(wait)}`);
     const send = await replyTo(channel, isPost, t, t.reply);
     if (!send) return item([t], 'skipped', 'the message was deleted', true);
+    send.stays = t.reply.open;
     await deliver(channel, [send]);
     const note = send.changed ? CHANGED : send.posted ? send.note : undefined;
     if (send.error) failure([t], send.error);
@@ -558,7 +563,7 @@ async function answer(env, kind, tag, targets, open, items) {
       else
         for (const t of current) {
           try {
-            await answerMessage(channel, parent, isPost, t);
+            await answerMessage(channel, isPost, t);
           } catch (e) {
             failure([t], e);
           }
@@ -585,9 +590,10 @@ async function release(env, log) {
 
   const gh = github(env);
   const shipped = { server: () => gh.deployed(), launcher: () => gh.releases() };
+  const ownShipped = await shipped[kind]();
   let base = from;
   if (!base) {
-    const tags = (await shipped[kind]()).map((s) => s.tag);
+    const tags = ownShipped.map((s) => s.tag);
     if (kind === 'server') base = tags.find((t) => byVersion(version(t), version(tag)) < 0);
     else {
       if (!tags.includes(tag)) throw new Error(`no published release ${tag}`);
@@ -614,7 +620,9 @@ async function release(env, log) {
   };
   log(`${base}...${tag}: ${current.length} merged pull request(s)`);
 
-  const { targets, malformed, foreign } = collect(current, older, kind, guild);
+  const shippedAt = Date.parse(ownShipped.find((s) => s.tag === tag)?.at ?? new Date().toISOString());
+  const shippedBefore = Math.max(...[...ownShipped, ...otherShipped].map((s) => Date.parse(s.at)).filter((at) => at < shippedAt));
+  const { targets, malformed, foreign } = collect(current, older, kind, guild, shippedBefore);
   const items = [];
   for (const [ref, why] of malformed) items.push({ refs: ref, state: 'failed', why });
   for (const t of targets.values()) if (t.conflict) items.push({ refs: names([t]), state: 'failed', why: 'different prepared replies for one link: none is posted' });
@@ -628,7 +636,7 @@ async function release(env, log) {
 // ---- the check before a release ----
 
 async function check(range, env, log) {
-  const gh = github(env);
+  const gh = github(env, { labels: true });
   const main = await gh.defaultBranch();
   let base, head = main;
   if (range === 'server') base = (await gh.deployed())[0]?.tag;
@@ -674,7 +682,7 @@ async function check(range, env, log) {
         notes.push(`#${issue.number} is still open`);
       }
       const noBounty = issue.labels.nodes.some((l) => l.name.toLowerCase() === 'no-bounty');
-      if (!noBounty && TRUSTED.includes(issue.authorAssociation) && missesBounty(issue.body ?? '', rule) && once(`bounty ${issue.number}`)) {
+      if (!noBounty && maintainer(issue) && missesBounty(issue.body ?? '', rule) && once(`bounty ${issue.number}`)) {
         counts.bounty++;
         notes.push(`#${issue.number}: its first line would miss the bug bounty (if its Discord link is a player's bug report)`);
       }
@@ -706,6 +714,8 @@ async function check(range, env, log) {
         const bodies = differing.get(keyOf(r));
         if (bodies && once(`differing ${keyOf(r)}`)) notes.push(`different prepared replies for one link, in ${bodies.join(' and ')}: none is posted, ${url}`);
         notes.push(`prepared reply in ${source.ref}${r.open ? ' (stays open)' : ''}, ${r.text.length} characters, for ${url}\n${r.text.replace(/^/gm, '      | ')}`);
+        // without Discord, a forum post and a thread elsewhere look the same
+        if (!r.message) notes.push(`that link names no message: it is answered only if it is a forum post; a thread anywhere else is refused, so link the message itself`);
         if (guild && r.guild !== guild) notes.push(`${source.ref} replies to another server, which is refused`);
       }
     }

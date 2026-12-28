@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { bountyRule, forumKey, main, missesBounty, parse, parts, sides, text, told } from './discord-release-threads.mjs';
 
 // made-up ids
+const MAINTAINER = 'yinyin99';
 const GUILD = '900000000000000001', OTHER_GUILD = '900000000000000002', BOT = '900000000000000003', PLAYER = '900000000000000004', AUTHOR = '900000000000000005';
 const BUGS = '1400000000000000001', IDEAS = '1400000000000000002', HELP = '1400000000000000003';
 const post = (n) => String(1500000000000000000n + BigInt(n));
@@ -23,7 +24,7 @@ const SERVER = 'server/Server/A.cs', LAUNCHER = 'src/Launcher/A.cs', NATIVE = 'n
 function world(t) {
   const w = {
     commits: [], tags: {}, releases: [], deploys: [], prs: new Map(), issues: new Map(),
-    channels: new Map(), messages: new Map(), calls: [], fail: () => undefined, sequence: 0,
+    channels: new Map(), messages: new Map(), calls: [], queries: [], fail: () => undefined, sequence: 0,
     at: new Map(), minutes: 0,
   };
   const tick = () => new Date(Date.UTC(2026, 5, 1) + ++w.minutes * 60000).toISOString();
@@ -48,13 +49,13 @@ function world(t) {
   w.tagsOf = (channel) => w.channels.get(channel).applied_tags;
   w.meta = (channel) => w.channels.get(channel).thread_metadata;
 
-  w.issue = (number, body, extra = {}) => w.issues.set(number, { number, state: 'CLOSED', body, authorAssociation: 'MEMBER', createdAt: w.issues.get(number)?.createdAt ?? tick(), labels: { nodes: [] }, repository: { nameWithOwner: 'o/r' }, ...extra });
+  w.issue = (number, body, extra = {}) => w.issues.set(number, { number, state: 'CLOSED', body, author: { login: MAINTAINER }, createdAt: w.issues.get(number)?.createdAt ?? tick(), labels: { nodes: [] }, repository: { nameWithOwner: 'o/r' }, ...extra });
   // one merged pull request, one commit on main
-  w.pr = (number, files, { body = '', closes = [], by = 'MEMBER', bot = false, title = `change ${number}` } = {}) => {
+  w.pr = (number, files, { body = '', closes = [], by = MAINTAINER, bot = false, title = `change ${number}` } = {}) => {
     const sha = number.toString(16).padStart(40, '0');
     w.commits.push({ sha, number });
     const createdAt = tick(), mergedAt = tick();
-    w.prs.set(number, { number, title, body, authorAssociation: by, author: { __typename: bot ? 'Bot' : 'User' }, createdAt, mergedAt, baseRefName: 'main', files: { nodes: files.map((path) => ({ path })), pageInfo: { hasNextPage: false } }, closes });
+    w.prs.set(number, { number, title, body, author: { __typename: bot ? 'Bot' : 'User', login: by }, createdAt, mergedAt, baseRefName: 'main', files: { nodes: files.map((path) => ({ path })), pageInfo: { hasNextPage: false } }, closes });
   };
   // `count`: how many commits the tag holds, all of main unless given
   const ship = (list) => (tag, count = w.commits.length) => ((w.tags[tag] = count), w.at.set(tag, tick()), list.unshift(tag));
@@ -65,6 +66,7 @@ function world(t) {
 
   const github = (path, body) => {
     if (path === '/graphql') {
+      w.queries.push(body.query);
       const found = {};
       for (const [, i, sha] of body.query.matchAll(/c(\d+): object\(oid: "(\w+)"\)/g))
         found[`c${i}`] = { associatedPullRequests: { nodes: [{ number: w.commits.find((c) => c.sha === sha).number }] } };
@@ -658,40 +660,90 @@ test('two different texts for one link, in the issue and in its pull request: ne
   assert.deepEqual([w.texts(bug), w.texts(other), w.tagsOf(bug)], [[], ['Same.'], []]);
 });
 
-test('a link to a thread outside a forum answers the message the thread was started from', async (t) => {
+test('a link to a thread outside a forum is refused: nothing goes to the channel above, and the check says what such a link needs', async (t) => {
   const w = world(t);
-  const general = w.textChannel(4, []);
-  const thread = w.thread(5, general);
-  w.messages.set(thread, []);
-  w.messages.get(general).push({ id: thread, author: { id: PLAYER }, content: 'me too' });
-  w.pr(10, [SERVER], { body: reply(link(thread, thread), 'Fixed.') });
+  const general = w.textChannel(4, []), news = w.textChannel(6, []);
+  w.channels.get(news).type = 5;
+  const threads = [w.thread(5, general), w.thread(7, news)];
+  for (const [thread, above] of [[threads[0], general], [threads[1], news]]) w.messages.get(above).push({ id: thread, author: { id: PLAYER }, content: 'started here' });
+  w.pr(10, [SERVER], { body: `${reply(link(threads[0], threads[0]), 'Fixed.')}\n${reply(link(threads[1]), 'Fixed.')}` });
+  assert.match((await w.check('server')).out, /that link names no message: it is answered only if it is a forum post/);
   w.deploy('server-1.1.0');
-  await w.run('server-1.1.0');
-  await w.run('server-1.1.0');
-  assert.deepEqual(w.said(general).map((m) => [m.content, m.message_reference.message_id]), [['Fixed.', thread]]);
-  assert.deepEqual(w.texts(thread), []);
+  const { code, out } = await w.run('server-1.1.0');
+  assert.equal(code, 0);
+  assert.equal(w.calls.filter((c) => c.method !== 'GET').length, 0);
+  assert.equal(out.match(/the link names no message: use the message's own link/g).length, 2);
 });
 
-test('a reply marked to stay open leaves an archived post archived', async (t) => {
+test('a reply marked to stay open: a post Discord had archived is left open for the player, a locked one stays locked', async (t) => {
   const w = world(t);
-  const bug = w.thread(1, BUGS, { thread_metadata: { archived: true, locked: false } });
-  w.pr(10, [SERVER], { body: reply(link(bug), 'Does it work now?', true) });
+  const bug = w.thread(1, BUGS, { applied_tags: ['tag-Open'], thread_metadata: { archived: true, locked: false } });
+  const locked = w.thread(2, BUGS, { thread_metadata: { archived: true, locked: true } });
+  w.pr(10, [SERVER], { body: `${reply(link(bug), 'Does it work now?', true)}\n${reply(link(locked), 'And now?', true)}` });
   w.deploy('server-1.1.0');
   await w.run('server-1.1.0');
-  assert.deepEqual([w.texts(bug), w.tagsOf(bug), w.meta(bug).archived], [['Does it work now?'], [], true]);
+  assert.deepEqual([w.texts(bug), w.tagsOf(bug), w.meta(bug)], [['Does it work now?'], ['tag-Open'], { archived: false, locked: false }]);
+  assert.deepEqual([w.texts(locked), w.meta(locked)], [['And now?'], { archived: false, locked: true }]);
 });
 
-test('neither forum found on the server: the run fails and posts nothing', async (t) => {
+test('a forum that is not found on the server: the run fails, names it and posts nothing', async (t) => {
   const w = world(t);
-  const bug = w.thread(1);
-  w.channels.get(BUGS).name = '🐞-defects';
+  const bug = w.thread(1), idea = w.thread(2, IDEAS);
   w.channels.get(IDEAS).name = '💡-wishes';
-  w.pr(10, [SERVER], { body: `Discord report: ${link(bug)}` });
+  w.pr(10, [SERVER], { body: `Discord report: ${link(bug)}\nDiscord idea: ${link(idea)}` });
   w.deploy('server-1.1.0');
   const { code, out } = await w.run('server-1.1.0');
   assert.equal(code, 1);
-  assert.match(out, /neither bug-reports nor ideas is a forum of the server/);
+  assert.match(out, /no ideas forum on the server/);
+  assert.equal(w.calls.filter((c) => c.method !== 'GET').length, 0);
+});
+
+// an old text in an issue does not count again for a later change of the same post
+async function later(w, bug) {
+  w.issue(101, `Discord report: ${link(bug)}`);
+  w.pr(11, [SERVER], { closes: [101] });
+  w.deploy('server-1.2.0');
+  return w.run('server-1.2.0');
+}
+
+test('a reply that failed and was answered by hand is not posted at a later change of the post', async (t) => {
+  const w = world(t);
+  const bug = w.thread(1);
+  w.issue(100, reply(link(bug), 'Old words.'));
+  w.pr(10, [SERVER], { closes: [100] });
+  w.deploy('server-1.1.0');
+  w.fail = (method) => (method === 'POST' ? [403, { code: 50013, message: 'Missing Permissions' }] : undefined);
+  await w.run('server-1.1.0');
+  w.fail = () => undefined;
+  w.channels.get(bug).applied_tags = ['tag-Resolved']; // by hand, with an answer of the maintainer's own
+  await later(w, bug);
   assert.deepEqual(w.texts(bug), []);
+});
+
+test('a text added after the post got its sentence is not posted at a later change of the post', async (t) => {
+  const w = world(t);
+  const bug = w.thread(1);
+  w.issue(100, `Discord report: ${link(bug)}`);
+  w.pr(10, [SERVER], { closes: [100] });
+  w.deploy('server-1.1.0');
+  await w.run('server-1.1.0');
+  w.issue(100, reply(link(bug), 'Added afterwards.'));
+  await later(w, bug);
+  assert.deepEqual(w.texts(bug), [LIVE]);
+});
+
+test('a deleted first message: an edited text is not posted again, and a reply to another message does not stand for it', async (t) => {
+  const w = world(t);
+  const bug = w.thread(1);
+  w.messages.set(bug, [{ id: post(2), author: { id: PLAYER }, content: 'me too' }]);
+  w.issue(100, `${reply(link(bug, post(2)), 'Fixed.')}\n${reply(link(bug), 'Fixed.')}`);
+  w.pr(10, [SERVER], { closes: [100] });
+  w.deploy('server-1.1.0');
+  await w.run('server-1.1.0');
+  w.issue(100, `${reply(link(bug, post(2)), 'Fixed.')}\n${reply(link(bug), 'Fixed!')}`);
+  const { out } = await w.run('server-1.1.0');
+  assert.deepEqual(w.said(bug).map((m) => [m.content, m.message_reference?.message_id]), [['Fixed.', post(2)], ['Fixed.', undefined]]);
+  assert.match(out, /text changed after posting/);
 });
 
 // ---- what is not answered ----
@@ -713,14 +765,18 @@ test('another server is refused; a channel message without a reply and a link wi
   assert.ok(!w.calls.some((c) => c.path.includes(post(5))));
 });
 
-test('only bodies the owner or a member opened count; the log holds no Discord id and no text', async (t) => {
+test('only bodies a maintainer on the list opened count, not any member of the organization; the log holds no Discord id and no text', async (t) => {
   const w = world(t);
   const mine = w.thread(1), theirs = w.thread(2), third = w.thread(3);
-  w.issue(100, `${reply(link(theirs), 'not ours')}`, { authorAssociation: 'NONE' });
-  w.pr(10, [SERVER], { closes: [100], by: 'COLLABORATOR', body: reply(link(theirs), 'not ours either') });
+  const other = { author: { login: 'a-member' }, authorAssociation: 'MEMBER' };
+  w.issue(100, `${reply(link(theirs), 'not ours')}`, other);
+  w.pr(10, [SERVER], { closes: [100], by: 'a-member', body: reply(link(theirs), 'not ours either') });
   w.issue(102, `Discord report: ${link(third)}`);
-  w.pr(12, [SERVER], { closes: [102], by: 'COLLABORATOR', body: 'Ships with: launcher' });
-  w.pr(11, [SERVER], { by: 'OWNER', body: reply(link(mine), 'Secret words') });
+  w.pr(12, [SERVER], { closes: [102], by: 'a-member', body: 'Ships with: launcher' });
+  w.pr(11, [SERVER], { body: reply(link(mine), 'Secret words') });
+  const check = await w.check('server');
+  assert.match(check.out, /#100 was not opened by a maintainer/);
+  assert.doesNotMatch(check.out, /#100: its first line/);
   w.deploy('server-1.1.0');
   const { out } = await w.run('server-1.1.0');
   assert.deepEqual([w.texts(mine), w.texts(theirs), w.texts(third)], [['Secret words'], [], [LIVE]]);
@@ -740,13 +796,19 @@ test('check: lists per shipped change what is missing, without a Discord token a
   w.pr(11, [SERVER], { body: 'Part of #100 and a change of its own.', title: 'feat: towers' });
   w.pr(12, ['docs/a.md'], { title: 'docs only' });
   w.pr(13, [LAUNCHER], { closes: [101], body: 'Ships with: luncher', title: 'fix: launcher' });
-  w.pr(14, [SERVER], { bot: true, by: 'NONE', title: 'deps' });
+  w.pr(14, [SERVER], { bot: true, by: 'dependabot', title: 'deps' });
   w.issue(103, `Discord report: ${link(post(4))}`);
-  w.pr(15, [SERVER], { bot: true, by: 'NONE', title: 'bump with a fix', closes: [103], body: 'Ships with: launcher' });
+  w.pr(15, [SERVER], { bot: true, by: 'dependabot', title: 'bump with a fix', closes: [103], body: 'Ships with: launcher' });
   const { code, out } = await w.check('launcher', { DISCORD_GUILD_ID: GUILD });
   assert.equal(code, 0);
   assert.equal(w.calls.length, 0);
   assert.match(out, /Check of v1\.0\.0\.\.main: 5 shipped change\(s\), 4 with something to look at/);
+  // only the check reads labels: in a release run they would cost GitHub's hourly GraphQL limit
+  assert.ok(w.queries.some((q) => q.includes('labels(')));
+  w.queries.length = 0;
+  w.deploy('server-1.1.0');
+  await w.run('server-1.1.0');
+  assert.ok(w.queries.length && !w.queries.some((q) => q.includes('labels(')));
   // the same pull requests and the same trust as the run: a bot's is listed, its "Ships with:" line does not count
   assert.match(out, /PR #15 \[server\] bump with a fix\n {2}- its "Ships with:" line is ignored/);
   assert.ok(out.includes(`no prepared reply in #103 for ${link(post(4))}`));
