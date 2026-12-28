@@ -2480,6 +2480,7 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Card.Fields" xml:space="preserve"><value>Alanlar ve sıraları</value></data>
   <data name="Card.Distance" xml:space="preserve"><value>Atış mesafesi</value></data>
   <data name="Card.Organs" xml:space="preserve"><value>Vurulan organlar</value></data>
+  <data name="Card.ReservePosition" xml:space="preserve"><value>konumla</value></data>
   <data name="Card.Up" xml:space="preserve"><value>Yukarı taşı</value></data>
   <data name="Card.Down" xml:space="preserve"><value>Aşağı taşı</value></data>
   <data name="Card.Place" xml:space="preserve"><value>Yerleşim</value></data>

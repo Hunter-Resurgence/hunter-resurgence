@@ -672,6 +672,50 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public void TheReserveLineNamesTheShotsPlaceOnlyWhenTheCardAsks()
+    {
+        var sheet = state.PublicSheet(ME, 1)!;
+        sheet["shotLocation"] = "Test Reserve (1238, 5678)";
+        string[] Lines(bool position, params string[] fields) =>
+            [.. state.CardLines(sheet, state.CardInputsOf(ME) with { Settings = HarvestCardSettings.Default with { Fields = fields, ReservePosition = position } }, "en").Select(l => l.Value)];
+
+        Assert.Equal(["Test Reserve"], Lines(false, "reserve"));
+        Assert.Equal(["Test Reserve (1238, 5678)"], Lines(true, "reserve"));
+        Assert.Equal(Lines(false, "species", "weapon"), Lines(true, "species", "weapon"));  // no reserve on the card: the tick does nothing
+        sheet["shotLocation"] = "Test Reserve (, )";  // a kill with no position
+        Assert.Equal(["Test Reserve"], Lines(false, "reserve"));
+        Assert.Equal(["Test Reserve"], Lines(true, "reserve"));
+    }
+
+    [Fact]
+    public async Task ASaveWithoutTheKeyKeepsThePositionTickAndOffIsTheCardOfBefore()
+    {
+        var photo = Photo(Picture());
+        var cookie = ("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}");
+        var own = ("X-Requested-With", "XMLHttpRequest");
+        async Task<string> Save(HarvestCardSettings card, bool? position)
+        {
+            var json = card.ToJson();
+            Assert.False(json.ContainsKey("reservePosition"));  // what an app that does not know the key sends, and what is kept while it is off
+            if (position is { } value) json["reservePosition"] = value;
+            var reply = await server.SendAsync("POST", "web.test", "/account/harvest-card", [cookie, own], Encoding.ASCII.GetBytes("card=" + Uri.EscapeDataString(json.ToJsonString())));
+            Assert.Equal(200, reply.Status);
+            return Encoding.UTF8.GetString(reply.Body);
+        }
+        var card = HarvestCardSettings.Default with { Fields = ["species", "reserve"] };
+
+        Assert.DoesNotContain("reservePosition", await Save(card, null));
+        var off = CardLink(photo)!;
+        Assert.Contains("\"reservePosition\": true", await Save(card, true));
+        Assert.NotEqual(off, CardLink(photo));
+        Assert.Contains("\"reservePosition\": true", await Save(card with { Mark = false }, null));  // an older app's save
+        Assert.True(state.Store.HarvestCardOf(ME).ReservePosition);
+        Assert.DoesNotContain("reservePosition", await Save(card, false));
+        Assert.Equal(off, CardLink(photo));
+        Assert.DoesNotContain("reservePosition", await Save(card, null));  // and it does not switch it on again
+    }
+
+    [Fact]
     public async Task SavingTheCardDropsTheCopiesOfTheOldOneThroughTheSettingsEndpoint()
     {
         var photo = Photo(Picture());
