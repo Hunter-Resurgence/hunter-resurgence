@@ -337,12 +337,11 @@ impl Download {
     }
 }
 
-/// Deletes a download's file and folder; false when the file is still there.
+/// Deletes a download's folder; false when it is still there.
+///
+/// Not `remove_file` and `remove_dir`: on Windows 10 1809 a file that a cancelled download still has open keeps its name until it is closed, and its folder stayed. `remove_dir_all` takes the name away at once.
 pub fn remove(folder: &std::path::Path) -> bool {
-    let file = folder.join(FILE);
-    let gone = fs::remove_file(&file).is_ok() || !file.exists();
-    let _ = fs::remove_dir(folder);
-    gone
+    fs::remove_dir_all(folder).is_ok() || !folder.exists()
 }
 
 pub fn disk_failure(error: &io::Error, total: u64) -> Failure {

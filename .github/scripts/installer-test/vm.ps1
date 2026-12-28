@@ -41,7 +41,8 @@ try {
             Copy-Item $TestExe "$Work\downloaded.exe"
             Set-Content "$Work\downloaded.exe" -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3`r`nHostUrl=https://github.com/x"
             $before = [Native]::Windows(0); Start-Process explorer.exe "$Work\downloaded.exe"; Start-Sleep 15; Save-Screen 'vm-downloaded-mark'
-            $new = [Native]::Windows(0) | Where-Object { $_ -notin $before }; Get-Process downloaded, smartscreen -ErrorAction Ignore | Stop-Process -Force -ErrorAction Ignore
+            $new = [Native]::Windows(0) | Where-Object { $_ -notin $before }; Get-Process smartscreen, ApplicationFrameHost -ErrorAction Ignore | Stop-Process -Force -ErrorAction Ignore
+            Start-Sleep 5; Get-Process downloaded -ErrorAction Ignore | Stop-Process -Force; Start-Sleep 1
             "windows after 15 s: $(($new | ForEach-Object { ($_ -split '\|', 2)[1] }) -join ', ') (picture vm-downloaded-mark)"
         }
         # a real restart in the middle
@@ -79,5 +80,5 @@ try {
 } finally {
     Copy-Item "$Out\*" $Share -Force
     ConvertTo-Json @($Rows) | Set-Content "$Share\rows-vm-$Part.json"
-    if ($Part -eq 'second' -or $Error.Count -and -not (Test-Path "$Work\before-restart.txt")) { "$($Error | Select-Object -First 3)" | Set-Content "$Share\done.txt" }
+    if ($Part -eq 'second' -or -not (Test-Path "$Work\before-restart.txt")) { "$($Error | Select-Object -First 3)" | Set-Content "$Share\done.txt" }
 }
