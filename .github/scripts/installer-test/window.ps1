@@ -96,6 +96,7 @@ Case 'Screen reader' 'Every element has a name (what Narrator and NVDA read thro
     $p = Start-Installer; $w = Get-Window $p.Id; [void](Wait-Text $w '[12] of 4 MB')
     $list = @(Get-Elements $w | Where-Object { $_.type -in 'Text', 'Button', 'ProgressBar', 'Image' })
     $bar = $list | Where-Object type -EQ ProgressBar | Select-Object -First 1
+    Assert $bar "no progress bar, but: $((Get-Elements $w | ForEach-Object { "$($_.type) '$($_.name)' $($_.id)" }) -join ', ')"
     $value = $bar.element.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).Current
     $title = $A::FromHandle($w).Current.Name
     Push-Button $w '^Cancel$'; [void](Wait-End $p 10)

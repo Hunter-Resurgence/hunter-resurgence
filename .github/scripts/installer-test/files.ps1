@@ -65,13 +65,8 @@ Case 'Temp folder' 'On a network share' {
     Assert-Installs -Temp '\\localhost\installertest'
 }
 Case 'Temp folder' 'Spaces, accents, Cyrillic, Chinese and an emoji in the path' { $t = "$Work\Zoë & Ömer Папка 文件 🦌"; [void](New-Item -ItemType Directory $t); Assert-Installs -Temp $t }
-foreach ($n in 150, 200, 240) {
-    Case 'Temp folder' "Very long path ($n characters, the file's path $($n + 75))" {
-        $t = $Work; while ($t.Length -lt $n - 41) { $t += '\' + ('a' * 39) }; $t += '\' + ('b' * ($n - $t.Length - 1))
-        [void][IO.Directory]::CreateDirectory("\\?\$t")
-        Assert-Installs -Temp $t
-    }
-}
+# longer ones are in real.ps1: the stand-in for the Setup is a .NET Framework program, which Windows does not start from a path over 260 characters
+Case 'Temp folder' "Long path (150 characters, the file's path 225)" { Assert-Installs -Temp (New-LongFolder 150) }
 
 # --- virus scanner and "downloaded" mark
 Case 'Antivirus' 'Microsoft Defender with current definitions scans the program' {
@@ -99,7 +94,7 @@ Case 'Windows warning' 'What Windows shows for the unsigned test build, marked a
     Start-Sleep -Seconds 8
     Save-Screen 'downloaded-mark'
     $new = [Native]::Windows(0) | Where-Object { $_ -notin $before }
-    Get-Process downloaded, smartscreen -ErrorAction Ignore | Where-Object Name -EQ downloaded | Stop-Process -Force
+    Get-Process downloaded, smartscreen, ApplicationFrameHost -ErrorAction Ignore | Stop-Process -Force
     "windows after 8 s: $(($new | ForEach-Object { ($_ -split '\|', 2)[1] }) -join ', ') (picture downloaded-mark; SmartScreen setting: $((Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer -Name SmartScreenEnabled -ErrorAction Ignore).SmartScreenEnabled ?? 'not set'))"
 }
 Case 'Windows warning' 'The Setup it downloads has no "downloaded" mark, so Windows does not ask a second time' {

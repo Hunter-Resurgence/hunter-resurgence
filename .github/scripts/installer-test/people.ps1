@@ -81,10 +81,10 @@ Case 'Two at once' 'Both download, both start their Setup' {
     Assert-Clean; "$folders folders at once, both ended with 0, nothing left"
 }
 Case 'Two at once' 'One is cancelled, the other goes on' {
-    Set-Plan @{ file = "$Work\good.exe"; rate = 600000 }
+    Set-Plan @{ file = "$Work\good.exe"; rate = 200000 }
     $p = Start-Installer; $q = Start-Installer; $w = Get-Window $p.Id; [void](Wait-Text $w '[12] of 4 MB')
-    Push-Button $w '^Cancel$'
-    $a = Wait-End $p 10; $b = Wait-End $q; Assert ($a -eq 1 -and $b -eq 0 -and (Get-Ran).Count -eq 1) "exit codes $a and $b"; Assert-Clean; 'exit codes 1 and 0, nothing left'
+    Push-Button $w '^Cancel$'; $pressed = Get-Text $w
+    $a = Wait-End $p 10; $b = Wait-End $q; Assert ($a -eq 1 -and $b -eq 0 -and (Get-Ran).Count -eq 1) "exit codes $a and $b; when Cancel was pressed: $pressed"; Assert-Clean; 'exit codes 1 and 0, nothing left'
 }
 
 Case 'Cut off (ended hard, as when the PC is switched off)' 'In the middle of the download: the next start works, the leftover goes after a day' {

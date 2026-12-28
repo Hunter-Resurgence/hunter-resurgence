@@ -44,11 +44,16 @@ function Reset-All {
     Remove-Item "$Work\ran\*" -ErrorAction Ignore
 }
 
+function New-LongFolder([int]$Length) {
+    $t = $Work; while ($t.Length -lt $Length - 41) { $t += '\' + ('a' * 39) }; $t += '\' + ('b' * ($Length - $t.Length - 1))
+    [void][IO.Directory]::CreateDirectory("\\?\$t"); $t
+}
+
 # --- the fake GitHub
 function Use-Fake { [IO.File]::WriteAllText($HostsFile, "$HostsBefore`r`n127.0.0.1 github.com`r`n127.0.0.1 release-assets.githubusercontent.com`r`n"); Clear-DnsClientCache }
 function Use-Real { [IO.File]::WriteAllText($HostsFile, $HostsBefore); Clear-DnsClientCache }
 function Set-Plan([hashtable]$Plan) { [void](Invoke-RestMethod http://127.0.0.1:8081/plan -Method Post -Body ($Plan | ConvertTo-Json -Depth 5) -NoProxy) }
-function Get-Asked { @(Invoke-RestMethod http://127.0.0.1:8081/log -NoProxy) }
+function Get-Asked { Invoke-RestMethod http://127.0.0.1:8081/log -NoProxy | ForEach-Object { $_ } }
 
 # --- windows
 # How much of the launcher's window is pure black, in percent (a window that has not drawn anything yet)

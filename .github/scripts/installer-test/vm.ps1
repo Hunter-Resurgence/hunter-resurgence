@@ -1,5 +1,5 @@
 # The small installer in a virtual machine with an old or a client Windows (job `vm` of the workflow installer-test): what a runner cannot show.
-# C:\installer-test holds the programs the job `build` made and the newest published Setup. Restarts Windows once in the middle of a download; the second part runs after the sign-in.
+# C:\installer-test holds the programs the job `vm-files` made and the newest published Setup. Restarts Windows once in the middle of a download; the second part runs after the sign-in.
 param([Parameter(Mandatory)][ValidateSet('first', 'second')][string]$Part)
 $ErrorActionPreference = 'Stop'
 $Work = 'C:\installer-test'; $Out = "$Work\out"; $Share = '\\host.lan\Data'

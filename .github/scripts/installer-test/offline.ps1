@@ -23,7 +23,7 @@ try {
         Set-ItemProperty $internet ProxyServer '127.0.0.1:8888'; Set-ItemProperty $internet ProxyEnable 1
         try {
             $p = Start-Installer -Exe $RealExe; $w = Get-Window $p.Id
-            $seen = @(Wait-Text $w 'Downloading.*\b[5-9] of \d\d+ MB' 60)
+            $seen = @(Wait-Text $w '(?s)Downloading.*\b([5-9]|1\d) of \d\d+ MB' 60)
             $adapters | ForEach-Object { Disable-NetAdapter $_ -Confirm:$false }
             Start-Sleep 5; $seen += Get-Text $w; Set-Network $true
             for ($i = 0; $i -lt 1200 -and -not (Get-Process HunterResurgence-win-Setup -ErrorAction Ignore); $i++) {

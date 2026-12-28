@@ -12,8 +12,8 @@ function Remove-Launcher {
 }
 function Get-Shortcuts { @(Get-ChildItem ([Environment]::GetFolderPath('Desktop')), ([Environment]::GetFolderPath('StartMenu')), ([Environment]::GetFolderPath('CommonStartMenu')) -Recurse -Filter '*Hunter Resurgence*.lnk' -ErrorAction Ignore | ForEach-Object FullName) }
 # Runs the small installer and presses what the Setup asks. Returns what was seen.
-function Invoke-Real([string]$Press = 'none', [int]$Seconds = 240, [string]$Picture) {
-    $p = Start-Installer -Exe $RealExe; $seen = [Collections.Generic.List[string]]::new(); $until = (Get-Date).AddSeconds($Seconds)
+function Invoke-Real([string]$Press = 'none', [int]$Seconds = 240, [string]$Picture, [string]$Temp) {
+    $p = Start-Installer -Exe $RealExe -Temp $Temp; $seen = [Collections.Generic.List[string]]::new(); $until = (Get-Date).AddSeconds($Seconds)
     while (-not $p.HasExited) {
         if ((Get-Date) -gt $until) { Save-Screen "stuck-$Picture"; throw "still running after $Seconds s, saw: $($seen -join ' > ')" }
         foreach ($owner in @($p.Id) + @(Get-Process HunterResurgence-win-Setup -ErrorAction Ignore | ForEach-Object Id)) {
@@ -43,6 +43,17 @@ Case 'For comparison' 'The normal Setup alone on the same PC: the launcher''s wi
     $p = Start-Process "$Work\latest\HunterResurgence-win-Setup.exe" -PassThru; Assert ($p.WaitForExit(240000)) 'still running after 240 s'
     Assert-Launcher; Start-Sleep 12; $a = Get-Black 'normal-launcher-12s'; Start-Sleep 33; $b = Get-Black 'normal-launcher-45s'
     [void](Remove-Launcher); "installed $Latest; black part of its window: $a after 12 s, $b after 45 s"
+}
+Case 'For comparison' 'What Windows shows for the published normal Setup, marked as downloaded' {
+    # no pictures and no text of the windows: they can name the publisher
+    $file = "$Work\normal.exe"; Copy-Item "$Work\latest\HunterResurgence-win-Setup.exe" $file
+    Set-Content $file -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3`r`nHostUrl=https://github.com/x"
+    $before = [Native]::Windows(0); Start-Process explorer.exe $file; Start-Sleep 10
+    $classes = [Native]::Windows(0) | Where-Object { $_ -notin $before } | ForEach-Object { ($_ -split '\|')[1] }
+    $runs = [bool](Get-Process normal, resurgence-launcher -ErrorAction Ignore)
+    Get-Process smartscreen, ApplicationFrameHost -ErrorAction Ignore | Stop-Process -Force
+    for ($i = 0; (Get-Process normal -ErrorAction Ignore) -and $i -lt 120; $i++) { Start-Sleep 1 }
+    [void](Remove-Launcher); "after 10 s: the Setup $($runs ? 'runs without a question' : 'does not run, Windows shows a warning'); windows: $($classes -join ', ')"
 }
 Case 'Real install' 'Fresh PC, published Setup from the real GitHub' {
     Invoke-Real -Picture 'real-fresh'
@@ -100,6 +111,13 @@ Case 'Uninstall' 'Everything the Setup made is gone' {
     $left = @(Get-ChildItem $Root -Recurse -File -ErrorAction Ignore | ForEach-Object { $_.FullName -replace [regex]::Escape($Root) })
     Assert ($code -eq 0 -and -not (Test-Path $UninstallKey) -and -not (Get-Shortcuts) -and -not (Test-Path 'HKCU:\Software\Classes\hunter-resurgence') -and -not (Test-Path "$Root\current")) "exit code $code, entry $(Test-Path $UninstallKey), shortcuts $(Get-Shortcuts), link $(Test-Path 'HKCU:\Software\Classes\hunter-resurgence')"
     "exit code 0; no entry, shortcuts or link; files left in the launcher's folder: $($left.Count) $(($left | Select-Object -First 5) -join ', ')"
+}
+
+foreach ($n in 200, 240) {
+    Case 'Temp folder' "Very long path ($n characters, the file's path $($n + 75)), published Setup" {
+        Invoke-Real -Seconds 120 -Temp (New-LongFolder $n); Assert ((Get-Version) -eq $Latest) "installed: $(Get-Version)"; "installed $Latest"
+    }
+    [void](Remove-Launcher)
 }
 
 $Password = 'Aa1!' + [guid]::NewGuid().ToString('N').Substring(0, 12)
