@@ -336,6 +336,7 @@ This comparison counts, also where the script says `none recorded, only with the
 
 | Going back to before | Do |
 |---|---|
+| the release with the harvest card's "with position" tick (#2655) | Run the card command below before the older server starts, or right after an automatic way back. The older server cannot read a card with the tick on: it shows the default card, and a player who saves it loses their own. The command keeps the cards and turns the tick off |
 | the release with daily 2107 by clue or spot (#2601) | **When you upload its [mission texts](server.md#mission-texts),** keep the previous `<lang>.mt.json` files and put them back **before** the older server starts (after an automatic way back, put them back and restart the server): it asks for a spot only |
 | server-1.113.0 (the easier Christmas dailies, #2561) | **When you upload its [mission texts](server.md#mission-texts),** keep the previous `<lang>.mt.json` files. Put those back **before** the older server starts, or players in other languages read the new targets while it judges the old ones; after an automatic way back, put them back and restart the server. An account without the event's content that has daily 2128 or 2133 open keeps it until the UTC day ends, and an open spot step asks for a coat its game does not show |
 | server-1.112.0 | **Before:** list the accounts whose deletion is still ordered (command below). The older server deletes none of them; the roll-forward goes on with it. Meanwhile approve no backup of such an account, and neither `admin ban` and `admin unban` nor `admin revoke --delete` it. Broken daily streaks that could be continued are kept, but not offered. `store_items` does not count: the catalogue's prices apply, and withdrawn items are sold |
@@ -353,6 +354,12 @@ This comparison counts, also where the script says `none recorded, only with the
 | server-1.94.0 | First run the old image's `admin missions-recheck` on a **copy** of the database: if it lists objectives, fix forward instead (they would be paid twice). After the roll-forward: `admin missions-audit`, then `missions-rollback --apply` with the [server stopped](#with-the-server-stopped) |
 | server-1.93.0 | **First** take `visible_from` out of `competitions`, and every `pickup` rule out of `mission_rules.json`. Flagged harvests come back onto the boards and stay there after the roll-forward: open an issue to have them filled again. A restore of an account with a flagged harvest fails with `FOREIGN KEY constraint failed` (below) |
 | server-1.92.0 | Harvests made meanwhile are missing from the competitions after the roll-forward: **no `admin competition-prizes`** until they are filled again; open an issue for that. A restore of an account with a voided competition result fails the same way: delete its rows of `competition_voids` too, and void again after the roll-forward |
+
+The cards with the tick:
+
+```
+docker run --rm --user 1654 -v web_serverdata:/data python:3.12-alpine python -c "import sqlite3; c = sqlite3.connect('/data/state.db'); print(c.execute('UPDATE accounts SET harvest_card = json_remove(harvest_card, ?) WHERE json_extract(harvest_card, ?) IS NOT NULL', ('$.reservePosition',) * 2).rowcount); c.commit(); c.close()"
+```
 
 The ordered deletions:
 
