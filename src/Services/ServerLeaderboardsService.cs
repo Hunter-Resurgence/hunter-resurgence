@@ -39,7 +39,7 @@ public sealed class ServerLeaderboardsService(HttpClient http, ServerCookie cook
     {
         var query = string.Join('&', new[] { ("from", Date(from)), ("to", Date(to)), ("reserve", reserve?.ToString(CultureInfo.InvariantCulture)), ("species", species?.ToString(CultureInfo.InvariantCulture)) }
             .Where(p => p.Item2 is not null).Select(p => $"{p.Item1}={p.Item2}"));
-        return await GetAsync<HuntingDaily>(query.Length > 0 ? $"{ServerSessionApi.HuntingDays}?{query}" : ServerSessionApi.HuntingDays) is { Days: not null, Markers: not null } d ? d : null;
+        return await GetAsync<HuntingDaily>(ServerAccountApi.InLanguage(query.Length > 0 ? $"{ServerSessionApi.HuntingDays}?{query}" : ServerSessionApi.HuntingDays)) is { Days: not null, Markers: not null } d ? d : null;
 
         static string? Date(DateOnly? day) => day?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     }

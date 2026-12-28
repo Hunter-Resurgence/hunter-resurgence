@@ -60,13 +60,13 @@
             @if (participants.Count == 0) { <p class="empty">@L[rule is null ? "Comp.NoResults" : ended ? "Comp.BoardEmptyEnded" : "Comp.BoardEmpty"]</p> }
             else
             {
-                @if (rule is not null && d.Position is { } mine && participants.All(p => p.Position != mine)) { <p class="mine"><a href="@(root + Id + "/leaderboard/" + ((mine - 1) / ICompetitionsService.ParticipantsPageSize + 1))">@L["Comp.ShowMine", mine]</a></p> }
+                @if (rule is not null && d.Position is { } mine && (OwnRow <= FirstRow || OwnRow > FirstRow + participants.Count)) { <p class="mine"><a href="@(root + Id + "/leaderboard/" + ((OwnRow - 1) / ICompetitionsService.ParticipantsPageSize + 1))">@L["Comp.ShowMine", mine]</a></p> }
                 <table class="board tbl">
                     <thead><tr><th>@L["Comp.Position"]</th><th>@L["Comp.Player"]</th><th>@L.ResultHeader(rule)</th>@if (rule is not null) { <th>@L["Comp.When"]</th> }</tr></thead>
                     <tbody>
-                    @foreach (var p in participants)
+                    @foreach (var (p, row) in participants.Select((p, i) => (p, FirstRow + i + 1)))
                     {
-                        <tr class="@(IsOwn(p) ? "own" : "")" aria-current="@(IsOwn(p) ? "true" : null)">
+                        <tr class="@(row == OwnRow ? "own" : "")" aria-current="@(row == OwnRow ? "true" : null)">
                             <td class="pos">@if (rule is not null && p.Position <= 3) { <span class="medal m@(p.Position)">@p.Position</span> } else { @p.Position }</td>
                             <td class="who"><a href="/profile/@p.Handle">@if (rule is not null) { <AssetSlot Name="@p.Avatar" Width="30" Height="30" Class="avatar" Alt="" /> }@p.Handle</a></td>
                             <td class="res">@if (p.Kill > 0) { <a href="/profile/@p.Handle/score/@p.Kill">@p.Result</a> } else { @p.Result }</td>
@@ -162,11 +162,11 @@
     // from the dates, so the page counts down by itself
     string state => d!.Competition is { Start: { } s, End: { } e } ? DateTime.UtcNow < s ? L[rule is null ? "Comp.StateSignUp" : "Comp.StatusUpcoming"] : DateTime.UtcNow < e ? L["Comp.StateOngoing"] : L["Comp.StateEnded"] : L["Comp.StateEnded"];
 
-    /// <summary>Where the player stands, against the podium (the first page's third row): the server's competitions have no sign-up, so it also says how to get on the board.</summary>
+    /// <summary>Where the player stands, against the podium (the value place 3 starts at; a server that does not send it has one row a place): the server's competitions have no sign-up, so it also says how to get on the board.</summary>
     string Standing => upcoming ? L["Comp.OpenEntry"] : d!.Position switch
     {
         <= 3 => L[ended ? "Comp.FinishedOnPodium" : "Comp.OnPodium"],
-        { } => top.FirstOrDefault(p => p.Position == 3) is { } third ? L["Comp.PodiumAt", third.Result] : "",
+        { } => (d.Podium ?? top.FirstOrDefault(p => p.Position == 3)?.Result) is { } third ? L["Comp.PodiumAt", third] : "",
         null => L[ended ? "Comp.DidNotTake" : "Comp.NotRankedHint"],
     };
 
@@ -196,8 +196,11 @@
         }
     }
 
-    /// <summary>The player's own place: the server's competitions mark the row with the rank the details name.</summary>
-    bool IsOwn(Participant p) => rule is not null && p.Position == d?.Position;
+    /// <summary>How many of the board's rows come before this page.</summary>
+    int FirstRow => (page - 1) * ICompetitionsService.ParticipantsPageSize;
+
+    /// <summary>The player's own row of the board, 0 for none: several rows can have one place, so the server names the row (one that does not has one row a place).</summary>
+    int OwnRow => rule is null ? 0 : d!.Competition.Own is { Row: > 0 and var row } ? row : d.Position ?? 0;
 
     string PrizeText(Prize p) => (p.Ems, p.Gms, p.Trophy) switch
     {

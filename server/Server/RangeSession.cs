@@ -82,6 +82,8 @@ public sealed partial class State
         TrimAddonSkills(reply["skills"], []);
         // 2 (not available) empties a species' population; a species past the list's end is one as well
         reply["spawn_licenses"] = new JsonArray([.. (reply["spawn_licenses"] as JsonArray ?? []).Select(_ => (JsonNode?)2)]);
+        // the game works out unlocks by itself, from these definitions and the statistics, and announces them: with none here, one an earlier hunt left waits for the next real hunt
+        reply["achievements"] = new JsonArray();
         reply["spawn"] = new JsonArray();  // no placed or named animal
         reply["ingame_store"] = new JsonArray();  // nothing is sold: a purchase would not be kept (GameApi.RangeGate)
         return Py.DumpBytes(reply, utf8: true);

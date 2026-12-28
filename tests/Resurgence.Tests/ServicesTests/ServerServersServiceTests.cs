@@ -510,6 +510,35 @@ public class ServerServersServiceTests
         Assert.Equal((HttpMethod.Post, ServerLaunchApi.Launch, "hr_session=secret", "reserve=2&lodge=101&time=480&loadout=4&lang=en_US"), (post.Method, post.Path, post.Cookie, post.Body));
     }
 
+    [Fact]
+    public async Task TheShootingRangeIsOfferedWhileTheCatalogueHasIt()
+    {
+        var offered = Make(new Fake(r => r.RequestUri!.AbsolutePath == ServerCatalogApi.Reserves ? Json(HttpStatusCode.OK, """{"reserves": [], "tutorials": [], "range": {"reserve": 2}}""") : Answer(r)), new Bridge());
+        Assert.Equal(2, await offered.RangeAsync());
+        Assert.Null(await Make(new Fake(Answer), new Bridge()).RangeAsync());  // switched off, or a server that does not know it
+    }
+
+    [Fact]
+    public async Task ARangeStartSendsOnlyTheRangeAndTheLanguage()
+    {
+        var fake = new Fake(Answer);
+        var bridge = new Bridge();
+        Assert.True((await Make(fake, bridge).StartRangeAsync()).Ok);
+        Assert.Equal("range=1&lang=en_US", Assert.Single(fake.Seen, s => s.Path == ServerLaunchApi.Launch).Body);
+        Assert.Single(bridge.Started);
+    }
+
+    [Theory]
+    [InlineData("hunt_running", "Launch.HuntRunning")]
+    [InlineData("the shooting range is not offered", "Launch.NoRange")]
+    public async Task ARefusedRangeStartSaysWhyAndTheGameIsNotStarted(string error, string key)
+    {
+        var bridge = new Bridge();
+        var service = Make(new Fake(r => r.RequestUri!.AbsolutePath == ServerLaunchApi.Launch ? Json(HttpStatusCode.BadRequest, $$"""{"error": "{{error}}"}""") : Answer(r)), bridge);
+        Assert.Equal(Result.Fail(key), await service.StartRangeAsync());
+        Assert.Empty(bridge.Started);
+    }
+
     // #1832: a Play the launcher refuses (another game runs, the start lock is held, already starting) leaves no trace on the server; the launcher is asked before the launch endpoint
     [Theory]
     [InlineData("Launch.OtherGame")]

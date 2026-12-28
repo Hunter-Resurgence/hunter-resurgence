@@ -508,8 +508,8 @@ public sealed class Store
             PRIMARY KEY (event, account_id, level, item)) WITHOUT ROWID;
         """;
 
-    // #1976: the kills (kill 0: the whole account) the operator took off a competition's board (`admin competition-void`), and the places `admin competition-prizes --apply` paid (one row each, so a second run gives nothing;
-    // no foreign key: the record stays when the winner's account is deleted, so the place is never paid again). Shared, not in PlayerTables
+    // #1976: the kills (kill 0: the whole account) the operator took off a competition's board (`admin competition-void`), and what `admin competition-prizes --apply` paid: one row for each hunter paid (`Competition.SharedPlaceStep`
+    // for the further ones of a shared place), and any row marks the whole competition as paid, so a second run gives nothing; no foreign key: the record stays when the winner's account is deleted. Shared, not in PlayerTables
     const string CompetitionTables = $"""
         CREATE TABLE IF NOT EXISTS competition_voids (
             competition INTEGER NOT NULL, {A}, kill INTEGER NOT NULL, reason TEXT NOT NULL, ts INTEGER NOT NULL,

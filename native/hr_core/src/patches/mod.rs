@@ -67,6 +67,7 @@ pub mod pellet_organs;
 pub mod predator_self;
 pub mod rabbit_sound;
 pub mod rack_draw;
+pub mod reindeer_herds;
 pub mod remote_kill;
 pub mod screen_ratio;
 pub mod shot_scale;
@@ -350,6 +351,10 @@ pub fn apply_all(
     );
     fix!("flock_air", flock_air::FlockAir::KNOWN.apply(game));
     fix!("goose_flocks", goose_flocks::GooseFlocks::KNOWN.apply(game),);
+    fix!(
+        "reindeer_herds",
+        reindeer_herds::ReindeerHerds::KNOWN.apply(game),
+    );
     fix!("empty_ammo", empty_ammo::EmptyAmmo::KNOWN.apply(game),);
     fix!("screen_ratio", screen_ratio::ScreenRatio::KNOWN.apply(game),);
     fix!("blind_seat", blind_seat::BlindSeat::KNOWN.apply(game),);
@@ -450,6 +455,7 @@ mod tests {
             predator_self::PredatorSelf,
             rabbit_sound::RabbitSound,
             rack_draw::RackDraw,
+            reindeer_herds::ReindeerHerds,
             remote_kill::RemoteKill,
             shot_scale::ShotScale,
             file_buffering::FileBuffering,
@@ -512,7 +518,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 70);
+        assert_eq!(fixes.len(), 71);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
