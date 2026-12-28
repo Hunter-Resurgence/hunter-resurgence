@@ -103,9 +103,12 @@ function Wait-Text([IntPtr]$Window, [string]$Pattern, [double]$Seconds = 30) {
 function Push-Button([IntPtr]$Window, [string]$Name) {
     $b = Get-Elements $Window | Where-Object { $_.type -eq 'Button' -and $_.name -match $Name } | Select-Object -First 1
     if (-not $b) { throw "no button '$Name'" }
+    [void][Native]::SetForegroundWindow($Window); Start-Sleep -Milliseconds 200 # Windows ignores BM_CLICK in a dialog that is not active
     $press = $null
     if ($b.element.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$press)) { $press.Invoke() } else { [void][Native]::PostMessage($b.element.Current.NativeWindowHandle, 0xF5, 0, 0) } # BM_CLICK
 }
+# Windows' questions about a downloaded file belong to Explorer, which starts again by itself
+function Close-Questions { Get-Process explorer, smartscreen, ApplicationFrameHost -ErrorAction Ignore | Stop-Process -Force -ErrorAction Ignore; Start-Sleep 5; Get-Process downloaded -ErrorAction Ignore | Stop-Process -Force }
 function Save-Picture([IntPtr]$Window, [string]$Name) {
     $r = [Native]::Rect($Window)
     Save-Area $r[0] $r[1] ($r[2] - $r[0]) ($r[3] - $r[1]) $Name

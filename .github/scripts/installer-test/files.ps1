@@ -94,7 +94,7 @@ Case 'Windows warning' 'What Windows shows for the unsigned test build, marked a
     Start-Sleep -Seconds 8
     Save-Screen 'downloaded-mark'
     $new = [Native]::Windows(0) | Where-Object { $_ -notin $before }
-    Get-Process downloaded, smartscreen, ApplicationFrameHost -ErrorAction Ignore | Stop-Process -Force
+    Close-Questions
     "windows after 8 s: $(($new | ForEach-Object { ($_ -split '\|', 2)[1] }) -join ', ') (picture downloaded-mark; SmartScreen setting: $((Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer -Name SmartScreenEnabled -ErrorAction Ignore).SmartScreenEnabled ?? 'not set'))"
 }
 Case 'Windows warning' 'The Setup it downloads has no "downloaded" mark, so Windows does not ask a second time' {

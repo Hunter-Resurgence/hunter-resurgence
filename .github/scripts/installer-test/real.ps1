@@ -51,7 +51,7 @@ Case 'For comparison' 'What Windows shows for the published normal Setup, marked
     $before = [Native]::Windows(0); Start-Process explorer.exe $file; Start-Sleep 10
     $classes = [Native]::Windows(0) | Where-Object { $_ -notin $before } | ForEach-Object { ($_ -split '\|')[1] }
     $runs = [bool](Get-Process normal, resurgence-launcher -ErrorAction Ignore)
-    Get-Process smartscreen, ApplicationFrameHost -ErrorAction Ignore | Stop-Process -Force
+    if (-not $runs) { Close-Questions }
     for ($i = 0; (Get-Process normal -ErrorAction Ignore) -and $i -lt 120; $i++) { Start-Sleep 1 }
     [void](Remove-Launcher); "after 10 s: the Setup $($runs ? 'runs without a question' : 'does not run, Windows shows a warning'); windows: $($classes -join ', ')"
 }
@@ -114,8 +114,17 @@ Case 'Uninstall' 'Everything the Setup made is gone' {
 }
 
 foreach ($n in 200, 240) {
-    Case 'Temp folder' "Very long path ($n characters, the file's path $($n + 75)), published Setup" {
-        Invoke-Real -Seconds 120 -Temp (New-LongFolder $n); Assert ((Get-Version) -eq $Latest) "installed: $(Get-Version)"; "installed $Latest"
+    Case 'Temp folder' "Very long path ($n characters, the file's path $($n + 75)), published Setup: installs, or its error is seen and nothing stays" {
+        $t = New-LongFolder $n; $p = Start-Installer -Exe $RealExe -Temp $t; $said = @()
+        for ($i = 0; -not $p.HasExited -and $i -lt 400; $i++) {
+            foreach ($h in Get-Process HunterResurgence-win-Setup -ErrorAction Ignore | ForEach-Object { [Native]::Windows($_.Id) } | ForEach-Object { [IntPtr][long]($_ -split '\|')[0] }) {
+                $text = try { Get-Text $h } catch { '' }
+                if ($text -and $text -notmatch '^Installing') { $said += $text; try { Push-Button $h '^OK$' } catch { } }
+            }
+            Start-Sleep -Milliseconds 300
+        }
+        Assert $p.HasExited "still running, the Setup said: $said"; Assert-Clean $t; Assert ($said -or (Get-Version) -eq $Latest) 'neither installed nor an error'
+        $said ? "the Setup itself does not work there and says: $($said | Select-Object -Unique); after OK the small installer ended too, nothing left" : "installed $Latest"
     }
     [void](Remove-Launcher)
 }

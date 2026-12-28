@@ -41,8 +41,7 @@ try {
             Copy-Item $TestExe "$Work\downloaded.exe"
             Set-Content "$Work\downloaded.exe" -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3`r`nHostUrl=https://github.com/x"
             $before = [Native]::Windows(0); Start-Process explorer.exe "$Work\downloaded.exe"; Start-Sleep 15; Save-Screen 'vm-downloaded-mark'
-            $new = [Native]::Windows(0) | Where-Object { $_ -notin $before }; Get-Process smartscreen, ApplicationFrameHost -ErrorAction Ignore | Stop-Process -Force -ErrorAction Ignore
-            Start-Sleep 5; Get-Process downloaded -ErrorAction Ignore | Stop-Process -Force; Start-Sleep 1
+            $new = [Native]::Windows(0) | Where-Object { $_ -notin $before }; Close-Questions
             "windows after 15 s: $(($new | ForEach-Object { ($_ -split '\|', 2)[1] }) -join ', ') (picture vm-downloaded-mark)"
         }
         # a real restart in the middle
