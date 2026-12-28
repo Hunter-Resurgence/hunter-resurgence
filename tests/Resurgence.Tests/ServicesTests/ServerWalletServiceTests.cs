@@ -30,6 +30,7 @@ public class ServerWalletServiceTests
         var fake = new Fake(_ => Json(HttpStatusCode.OK, """{"userId":7,"handle":"Fox","hunterscore":3,"rank":2,"ems":182,"gms":40}"""));
         var balances = await Make(fake).BalancesAsync();
         Assert.Equal((182, 40, null, null), (balances!.Ems, balances.Gms, balances.AmmoDays, balances.FuelDays));
+        Assert.Equal(new OwnScore(7, 3), balances.Score);
         Assert.Equal("hr_session=abc", Assert.Single(Assert.Single(fake.Seen).Headers.GetValues("Cookie")));
     }
 
