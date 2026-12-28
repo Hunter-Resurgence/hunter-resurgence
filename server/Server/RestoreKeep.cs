@@ -421,6 +421,9 @@ public sealed partial class State
             || ((string)last[4]).Contains(GotHereRepairedMark, StringComparison.Ordinal)) return null;
         var (restoredAt, revoked) = ((long)last[1], RevokedAt(con));
         var given = GivenHere(con, revoked, restoredAt);
+        // what a take-back took or let go (#2678) does not come back
+        foreach (var id in con.Rows("SELECT j.value FROM referral_takebacks t, json_each(t.record, '$.goneItems') j WHERE t.account_id = $a").Select(r => (long)r[0]))
+            if (given.ContainsKey(id)) given[id]--;
         var after = GivenHere(con, Math.Max(restoredAt, revoked));
         var old = Unmarked(con);
         var kit = KitCopies(con, Bundled(con, RecordsFrom(con), GivenHere(con, RecordsFrom(con))));

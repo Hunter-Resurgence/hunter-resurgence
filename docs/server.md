@@ -855,12 +855,16 @@ The `referral` block (read without a restart) sets these limits and `recruit_rew
 - A reward set or raised later pays only later milestones. For earlier ones run `admin referral pay-qualified`, read the dry run, then `--apply` (`pay-welcome` for welcome rewards).
 - A tier added above recruits already paid as extras pays nothing for them: pay a difference by hand.
 - A dropped entry (ban, `admin referral revoke`) is skipped by `pay-welcome` for good, also after an unban: pay by hand.
-- `admin referral take-back <recruiter> <recruit>... [--apply]` is for recruits that were second accounts, paid ones too (run without `--apply` first). Nobody is banned.
+- `admin referral take-back <recruiter> <recruit>... [--keep-rewards] [--apply]` is for recruits that were second accounts, paid ones too (run without `--apply` first). Nobody is banned.
   - Their entries stay, cancelled: they enter no other code, their own codes take nobody and pay them nothing.
   - The steps the recruiter no longer reaches without them come off his record and are paid again only when other recruits reach them.
-  - Taken back: the reward items he still holds, then em$ and gm$, never below 0, then, for what is still missing, what he bought since the first of those payments, newest first, at the price paid. What he had before, or used up, or a restore replaced, is let go.
-  - His inbox names what was taken. `referral_takebacks` keeps every removed row, to put it back by hand. `--apply` is refused while he is in a hunt.
-  - With `--keep-rewards` nothing is taken and he is not written to: the entries are cancelled the same, later steps count only his other recruits, and steps he was paid for are not paid again.
+  - Taken back, only as far as the records prove it; the rest is let go, and the dry run names it with the reason, to decide by hand:
+    - A reward item only when nothing else can have given him a copy of it (start kit, purchase, other reward or present, restored backup).
+    - Steps paid in the same moment (or with his welcome reward) only when all of them go.
+    - em$ and gm$ never below the lowest balance he has had since just before the first of those payments.
+    - For what is still missing, what he bought after that first payment, newest first, at the price paid and never more than is missing.
+  - His inbox names what was taken. `referral_takebacks` keeps every changed row, to put it back by hand. `--apply` is refused while he is in a hunt, locked or being deleted.
+  - `--keep-rewards` cancels the recruits and takes nothing; his inbox says he keeps what he got, and those steps are not paid again.
 - Deploy a server with `referrals.welcome_ts` before first setting `recruit_reward`, and never roll back past it afterwards, or recruits are paid twice ([deploy.md](deploy.md#rollback)).
 
 ## Daily links
