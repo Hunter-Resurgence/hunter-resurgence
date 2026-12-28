@@ -2335,8 +2335,8 @@ public sealed class Store
     /// <summary>The HMAC key of the JWTs (HS256): 32 random bytes in a file beside the database, made on first use. The
     /// client never checks a signature; the server does when a refresh token comes back.
     /// Keep `&lt;db&gt;.jwtkey` with the database: it also keys every stored photo's file name, the stored Discord tokens (sealed) and the paid-reward ledgers. A missing file is made again silently; then photo
-    /// addresses are lost, Discord tokens unreadable (players link again) and rewards of deleted accounts could be paid twice. A server does not start where stored anti-cheat decisions need the lost key
-    /// (<see cref="Decisions.CheckKey"/>). `backup` does not copy it, so that a copy of the database holds no readable token: copy it off the host by hand.</summary>
+    /// addresses are lost, Discord tokens unreadable (players link again) and rewards of deleted accounts could be paid twice. Where stored anti-cheat decisions need the lost key, none is made: the server does
+    /// not start (<see cref="Decisions.CheckKey"/>). `backup` does not copy it, so that a copy of the database holds no readable token: copy it off the host by hand.</summary>
     public byte[] JwtKey
     {
         get
@@ -2344,7 +2344,11 @@ public sealed class Store
             if (jwtKey is { } known) return known;
             lock (keyGate)
             {
-                if (!File.Exists(KeyFile)) File.WriteAllBytes(KeyFile, RandomNumberGenerator.GetBytes(32));
+                if (!File.Exists(KeyFile))
+                {
+                    Decisions.RequireNoneStored(this);  // a new key would name none of the anti-cheat decisions' values
+                    File.WriteAllBytes(KeyFile, RandomNumberGenerator.GetBytes(32));
+                }
                 return jwtKey = File.ReadAllBytes(KeyFile);
             }
         }

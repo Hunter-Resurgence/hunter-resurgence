@@ -307,8 +307,19 @@ async Task RunPictures(string[] words, PictureCommand command)
     try { state = command.Loading == PictureCommand.Load.Import ? Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false) : CommandState(readOnly: command.Loading == PictureCommand.Load.ReadOnly); }
     catch (RefillTakenOverException e) { Die($"{e.Message}: the command can simply be run again"); return; }
     if (state == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
+    if (command.Writes) RequireDecisionKey(state.Store);  // before a picture is named under the key, or a delete is noted with it
     var code = await command.RunAsync(new(state, () => new Uploads(state, settings.DataDir) { Pictures = PictureLinks.FromCfg(settings.Cfg) }, () => OpenClaims(state), settings.Cfg, settings.DataDir, Console.Out, Console.Error));
     if (code != 0) CliHooks.Exit(code);
+}
+
+// Decisions.CheckKey for a command that writes what is keyed, before it reads or makes the key: the check alone, unless `write`
+void RequireDecisionKey(Store store, bool calls = false, bool write = false)
+{
+    try
+    {
+        if (Decisions.CheckKey(store, calls, write) is { } line && write) Console.WriteLine(line);
+    }
+    catch (InvalidOperationException e) { Die(e.Message); }
 }
 
 // the same for a command that needs no player state; `olderCopy`: it answers without the tables a database from before an additive step lacks
@@ -739,6 +750,7 @@ void Admin(string[] a)
                 break;
             case ["pay", ..]:
                 var (issue, reporter, level, thread, apply, quiet) = payment!.Value;
+                if (apply) RequireDecisionKey(loaded.Store);  // the ledger's hashes are keyed by the same file
                 (string Key, BountyOutcome Outcome, long Account)? result = null;
                 var (done, message) = loaded.PayBountyByHand(issue, reporter, level, thread, apply, (key, outcome, account) => result = (key, outcome, account));
                 if (!done) { Die(message); return; }
@@ -1210,10 +1222,13 @@ void Admin(string[] a)
     if (a.Length > 0 && a[0] == "mp-harvests")
     {
         if (a[1..].Any(x => x != "--apply")) Die(AdminUsage);
-        var loaded = CommandState(migrate: a.Contains("--apply"));
+        var apply = a.Contains("--apply");
+        var loaded = CommandState(migrate: apply);
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
-        if (SeamSettings.Calls(settings.Cfg)) loaded.DecisionRefs = new(loaded.Store.JwtKey);  // a harvest moved here gets its brought row, as a credited one
-        foreach (var line in loaded.MoveMpHarvests(a.Contains("--apply"))) Console.WriteLine(line);
+        var rows = apply && SeamSettings.Calls(settings.Cfg);  // a dry run writes no brought row and needs no key
+        RequireDecisionKey(loaded.Store, calls: rows, write: apply);
+        if (rows) loaded.DecisionRefs = new(loaded.Store.JwtKey);  // a harvest moved here gets its brought row, as a credited one
+        foreach (var line in loaded.MoveMpHarvests(apply)) Console.WriteLine(line);
         return;
     }
     // Writes nothing and does no start upkeep, so it is safe beside players on a database of this server's schema. Before a deploy that migrates, run it on a copy after `admin migrate` there.
@@ -1657,10 +1672,14 @@ async Task Serve()
     start.Step("server lock");
     Console.WriteLine($"archives: {ArcList.ArchiveIndex((string)settings.Cfg["install_dir"]!).Count} entries");
     start.Step("archive index");
-    var state = Replay.LoadState(settings.Cfg, settings.DataDir, Console.Out, recount: false, start: start, serving: true);  // the recount is one of the start passes (StartPasses)
-    if (state is not null)  // before the start's purge: under another key file it would drop the anti-cheat service's stored decisions for good
-        try { Decisions.CheckKey(state.Store, state.Online && SeamSettings.Calls(settings.Cfg)); }
-        catch (InvalidOperationException e) { Die(e.Message); }
+    State? state = null;
+    try
+    {
+        state = Replay.LoadState(settings.Cfg, settings.DataDir, Console.Out, recount: false, start: start, serving: true);  // the recount is one of the start passes (StartPasses)
+        // before the start's purge: under another key file it would drop the anti-cheat service's stored decisions for good
+        if (state is not null && Decisions.CheckKey(state.Store, state.Online && SeamSettings.Calls(settings.Cfg)) is { } line) Console.WriteLine(line);
+    }
+    catch (InvalidOperationException e) { Die(e.Message); }
     Console.WriteLine("player state: " + (state != null ? Path.Combine(settings.DataDir, "state.db") : "off (no connect sample in the install)"));
     if (state != null) Console.WriteLine(PhotoStores.StartLine(settings.Cfg, settings.DataDir));
     if (state is { Online: true })
