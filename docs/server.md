@@ -38,7 +38,7 @@ The other `*_host` keys are optional; one left out is a placeholder no client as
 
 **Keep these yourself.** `backup` copies only `state.db`, not:
 
-- `state.db.jwtkey`: it is part of every stored photo's file name and seals the stored Discord tokens. Without it the photos' addresses are lost and the tokens cannot be read.
+- `state.db.jwtkey`: it is part of every stored photo's file name and seals the stored Discord tokens. Without it the photos' addresses are lost and the tokens cannot be read, and a server whose anti-cheat service is or was on may refuse to start ([deploy](deploy.md#anti-cheat-service)).
 - `named_animals.json` (with `spawn_named_animals`, [named animals](#named-animals)): population ids given out again could make a stored harvest count for another animal.
 - `evidence/`: what is kept when a held or banned account is deleted.
 - `photos/`, the players' pictures;

@@ -349,6 +349,7 @@ This comparison counts, also where the script says `none recorded, only with the
 
 | Going back to before | Do |
 |---|---|
+| the release with the key file check (#2667) | Only when the anti-cheat service is or was on. The older server does not check `state.db.jwtkey`: with a missing or different file it deletes the stored anti-cheat decisions when it starts. If this release's server refused to start over that file, put the right one back **before** an older server starts. The automatic way back starts the older server too, so check **before** you deploy this release that the file is in place |
 | the release with the small installer (#2630) | When `SETUP_RELEASE` names an `installer-` tag: **first** put a launcher release's tag into the repository variable and into `~/web/.env`, or the older page's Download button leads to no file. After an automatic way back, do it then and run `docker compose up -d web` in `~/web` |
 | the release with the harvest card's "with position" tick (#2655) | Run the card command below before the older server starts, or right after an automatic way back. The older server cannot read a card with the tick on: it shows the default card, and a player who saves it loses their own. The command keeps the cards and turns the tick off |
 | the release with daily 2107 by clue or spot (#2601) | **When you upload its [mission texts](server.md#mission-texts),** keep the previous `<lang>.mt.json` files and put them back **before** the older server starts (after an automatic way back, put them back and restart the server): it asks for a spot only |
@@ -838,8 +839,43 @@ Optional and **off**: the server is complete without it ([anti-cheat.md](server/
 - **Do not set `attestation` to `observe` or `enforce` on a server with players** until the delete dialog and the "Your data" page say, in every language, what is sent and kept and how it is deleted.
 - The first start in `enforce`, and a start that leaves it, rebuilds the boards before serving (about a minute on live data): plan it as downtime.
 - **Rotating the shared secret:** service file: old and new; server file: new then old, restart; service: new only; server: remove the old line, restart. While the server's file is missing or too short, no edit of `settings.json` is applied.
-- **Never replace `state.db.jwtkey` while decisions are stored**, and back it up with the database: with another key every stored player is taken as deleted at the next start, which drops decisions and lifts limits.
+- **Never replace `state.db.jwtkey` once the service has been on**, and back it up with the database. While the database names players by hashes made with it (solo-only limits, brought harvests and the decisions about them), the server refuses to start with another key, or none, also when the mode is `off` again. It drops nothing: put the right file back and start it again. When that is not possible: [The server refuses to start over its key file](#the-server-refuses-to-start-over-its-key-file).
 
+### The server refuses to start over its key file
+
+The log says `anti-cheat decisions are stored that … does not match`. **Don't go back to an older server:** one without this check deletes the stored decisions when it starts. Look for your own copy of `state.db.jwtkey` first (the backups don't hold it). Copy it into `~/server/`, then:
+
+```sh
+cd ~/web && docker compose stop server server-backup
+chmod 644 ~/server/state.db.jwtkey
+docker compose run --rm --no-deps --entrypoint sh server-backup -c 'cp /srv/state.db.jwtkey /data/ && chmod 600 /data/state.db.jwtkey'
+rm ~/server/state.db.jwtkey
+docker compose up -d
+```
+
+**The file is lost for good, no copy anywhere.** Lost with it: solo-only limits, the decisions kept for later brought harvests, the times of deleted accounts, and which player and hunt a brought harvest came from. Everything stored with an account stays, also what was decided before: a shadowed hunt stays shadowed and a left-out brought harvest stays left out, and neither the service nor `admin restore-brought` can change that any more. As with any lost key file, every player signs in again, the photos' addresses and the Discord links are lost, and a reward of a deleted account could be paid twice.
+
+```sh
+cd ~/web && docker compose stop server server-backup
+docker run --rm --user 1654 -v web_serverdata:/data -v web_serverbackups:/backups python:3.12-alpine python -c "import os, sqlite3; k = '/data/state.db.jwtkey'; c = sqlite3.connect('/data/state.db'); c.execute('VACUUM INTO ?', ('/backups/state-before-key.db',)); c.executescript('BEGIN; DELETE FROM solo_players; DELETE FROM brought_decisions; DELETE FROM decision_deletions; UPDATE brought_harvests SET player = NULL, hunt = NULL; COMMIT'); c.close(); os.path.exists(k) and os.replace(k, k + '.wrong')"
+docker compose up -d
+```
+
+It first copies the database to `/backups/state-before-key.db` (this needs the database's size in free space; when the file exists already, it stops there and changes nothing) and puts a wrong or empty key file aside as `state.db.jwtkey.wrong`; the server then makes a new one. Copy the new file off the host. Once the server runs well, delete both files, the copy holds players' data: `docker compose exec -T server-backup rm -f /backups/state-before-key.db /data/state.db.jwtkey.wrong`.
+
+**The file in place is the right one and the server still refuses.** Only when you are sure, and with the file there before you run it: with a wrong file the stored decisions are deleted and the limits no longer apply. Keep a copy of the database first ([Backups](#backups)). Stored values of players who had an account, but have none under this file, count as those of deleted accounts from then on. The server replaces the value with the file's fingerprint at that start.
+
+```sh
+cd ~/web && docker compose stop server server-backup
+docker run --rm --user 1654 -v web_serverdata:/data python:3.12-alpine python -c "import sqlite3; c = sqlite3.connect('/data/state.db'); c.execute('INSERT OR REPLACE INTO decision_key VALUES (1, \'accept\')'); c.commit(); c.close()"
+docker compose up -d
+```
+
+**The server starts and logs `nothing tells whether … made them`.** This can happen once, at the first start with this check. If the key file was never replaced, do nothing. If it was, put the right one back as above, and before `docker compose up -d` run:
+
+```sh
+docker run --rm --user 1654 -v web_serverdata:/data python:3.12-alpine python -c "import sqlite3; c = sqlite3.connect('/data/state.db'); c.execute('DELETE FROM decision_key'); c.commit(); c.close()"
+```
 
 ## Picture storage (R2)
 
@@ -1104,7 +1140,7 @@ Same rates as [the pictures' bucket](#cost-of-the-bucket). With about 8 days of 
 
 ### Disaster recovery on a new VPS from R2
 
-A backup holds `state.db` and nothing else: up to a day of progress is lost, more when uploads had failed. **Keep these off the VPS, now and after each change:** `~/server/settings.json` (the one thing the bucket cannot give back), `state.db.jwtkey` (`docker compose cp server:/data/state.db.jwtkey ./state.db.jwtkey`, into the password manager, then delete the file), both bucket keys, `~/server/data-files/`, `images/`, `mirror/`, `geoip.mmdb`, `avatar-uploads/`, `~/web/.env`, `compose.override.yml`, `sites/`, `missions-audit.sh` and its crontab line. Of `/data`: `spawn.json` and `named_animals.json` (the server writes them), `content/` (republish otherwise), `news/`, `mission-texts/`, `item-texts/`, `page-texts/`, `archive/archive.db`, `evidence/`, `restores/`. Without `state.db.jwtkey` every player signs in again, links Discord again, a reward can be paid twice and stored picture links and anti-cheat decisions no longer match; without `named_animals.json` a stored harvest can count for another animal.
+A backup holds `state.db` and nothing else: up to a day of progress is lost, more when uploads had failed. If the anti-cheat service is or was on, the server may refuse to start without the `state.db.jwtkey` of that database ([what to do then](#the-server-refuses-to-start-over-its-key-file)). **Keep these off the VPS, now and after each change:** `~/server/settings.json` (the one thing the bucket cannot give back), `state.db.jwtkey` (`docker compose cp server:/data/state.db.jwtkey ./state.db.jwtkey`, into the password manager, then delete the file), both bucket keys, `~/server/data-files/`, `images/`, `mirror/`, `geoip.mmdb`, `avatar-uploads/`, `~/web/.env`, `compose.override.yml`, `sites/`, `missions-audit.sh` and its crontab line. Of `/data`: `spawn.json` and `named_animals.json` (the server writes them), `content/` (republish otherwise), `news/`, `mission-texts/`, `item-texts/`, `page-texts/`, `archive/archive.db`, `evidence/`, `restores/`. Without `state.db.jwtkey` every player signs in again, links Discord again, a reward can be paid twice and stored picture links no longer match; without `named_animals.json` a stored harvest can count for another animal.
 
 **Start no service before step 7.** A server on an empty database deletes our Cloudflare rules, hands out account ids the restore reuses, and its backup job sends an empty copy to the bucket, which is then the newest.
 
@@ -1205,7 +1241,7 @@ The script is [`deploy/missions-audit.sh`](../deploy/missions-audit.sh). A deplo
 
 A private copy of the stack on the production VPS, to try a commit on a scrubbed copy of the live data before a `server-X.Y.Z` tag: it covers Cloudflare, Caddy, the direct host, multiplayer, a real launcher and a data migration, which CI does not. Nobody but the operator can reach it, and **stage only commits you trust**: their code runs on the players' data. It runs as compose project `staging` in `~/staging/` (volume `staging_serverdata`, network `staging-edge` `172.30.20.0/24`, hosts `staging.<domain>` and `play-staging.<domain>`); nothing of production changes except that Caddy joins that network. No backups, no `natpt` of its own, no error tracking ([what the server refuses](server.md#staging)).
 
-**What the copy holds:** `state.db` of production's newest backup, with these emptied: website sessions, launcher tokens, device keys, stored and banned addresses, crash reports, read counts, private messages with their reports and blocks, the anti-cheat decision tables and what they leave out of the boards, the chat conversations kept with restored profiles; the Discord tokens and the address, network, country and anti-cheat mark of hunts are cleared. **Accounts, handles, Steam and Discord ids, inventories, wallets, hunts and moderation records stay**: it is real player data. It lives at most 7 days after the date of its backup (less one hour), and the hourly wipe removes it then; staging's log lines (accounts and handles) stay up to the journal's 30 days. No pictures are copied (profile pages show none).
+**What the copy holds:** `state.db` of production's newest backup, with these emptied: website sessions, launcher tokens, device keys, stored and banned addresses, crash reports, read counts, private messages with their reports and blocks, the anti-cheat decision tables (with the key file's fingerprint) and what they leave out of the boards, the chat conversations kept with restored profiles; the Discord tokens and the address, network, country and anti-cheat mark of hunts are cleared. **Accounts, handles, Steam and Discord ids, inventories, wallets, hunts and moderation records stay**: it is real player data. It lives at most 7 days after the date of its backup (less one hour), and the hourly wipe removes it then; staging's log lines (accounts and handles) stay up to the journal's 30 days. No pictures are copied (profile pages show none).
 
 ### Use it
 
