@@ -74,7 +74,7 @@ Press **Start Game** on the launch map or a tutorial, host or join a multiplayer
 
 **Display mode.** Borderless (the default) is a window over the whole monitor. Windowed and Borderless starts mark the game's exe as DPI-aware in Windows, so that Windows does not stretch the window.
 
-<a id="gamma"></a>**Gamma.** Windows ignores the game's gamma slider in a window, so in Borderless and Windowed the launcher applies it to the game's display while the game is in front, and puts the display back after. If the launcher is killed meanwhile, the screen can stay tinted: start the launcher again, restart Windows or calibrate the display again.
+<a id="gamma"></a>**Gamma.** Windows ignores the game's gamma slider in a window, so in Borderless and Windowed the launcher applies it to the game's display while the game is in front, and puts the display back as soon as you leave it. If the launcher is killed meanwhile, the screen can stay tinted: start the launcher again, restart Windows or calibrate the display again.
 
 ## Game bug fixes
 
