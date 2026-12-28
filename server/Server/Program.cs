@@ -1658,6 +1658,9 @@ async Task Serve()
     Console.WriteLine($"archives: {ArcList.ArchiveIndex((string)settings.Cfg["install_dir"]!).Count} entries");
     start.Step("archive index");
     var state = Replay.LoadState(settings.Cfg, settings.DataDir, Console.Out, recount: false, start: start, serving: true);  // the recount is one of the start passes (StartPasses)
+    if (state is not null)  // before the start's purge: under another key file it would drop the anti-cheat service's stored decisions for good
+        try { Decisions.CheckKey(state.Store, state.Online && SeamSettings.Calls(settings.Cfg)); }
+        catch (InvalidOperationException e) { Die(e.Message); }
     Console.WriteLine("player state: " + (state != null ? Path.Combine(settings.DataDir, "state.db") : "off (no connect sample in the install)"));
     if (state != null) Console.WriteLine(PhotoStores.StartLine(settings.Cfg, settings.DataDir));
     if (state is { Online: true })

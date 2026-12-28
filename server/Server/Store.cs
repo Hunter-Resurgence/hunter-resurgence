@@ -740,8 +740,11 @@ public sealed class Store
         con.Commit();
     }
 
+    /// <summary>Where <see cref="JwtKey"/> is kept.</summary>
+    internal string KeyFile => path + ".jwtkey";
+
     /// <summary>The key file of the values of the anti-cheat service's calls exists (reading <see cref="JwtKey"/> makes one when it does not).</summary>
-    internal bool HasKey => jwtKey is not null || File.Exists(path + ".jwtkey");
+    internal bool HasKey => jwtKey is not null || File.Exists(KeyFile);
 
     /// <summary>The hunterscore of the account row <paramref name="a"/> as <paramref name="viewer"/> sees it (null: another player): its own for the viewer's row, else the shown one.</summary>
     internal string ScoreSql(string a, long? viewer = null)
@@ -2332,7 +2335,8 @@ public sealed class Store
     /// <summary>The HMAC key of the JWTs (HS256): 32 random bytes in a file beside the database, made on first use. The
     /// client never checks a signature; the server does when a refresh token comes back.
     /// Keep `&lt;db&gt;.jwtkey` with the database: it also keys every stored photo's file name, the stored Discord tokens (sealed) and the paid-reward ledgers. A missing file is made again silently; then photo
-    /// addresses are lost, Discord tokens unreadable (players link again) and rewards of deleted accounts could be paid twice. `backup` does not copy it, so that a copy of the database holds no readable token: copy it off the host by hand.</summary>
+    /// addresses are lost, Discord tokens unreadable (players link again) and rewards of deleted accounts could be paid twice. A server does not start where stored anti-cheat decisions need the lost key
+    /// (<see cref="Decisions.CheckKey"/>). `backup` does not copy it, so that a copy of the database holds no readable token: copy it off the host by hand.</summary>
     public byte[] JwtKey
     {
         get
@@ -2340,9 +2344,8 @@ public sealed class Store
             if (jwtKey is { } known) return known;
             lock (keyGate)
             {
-                var file = path + ".jwtkey";
-                if (!File.Exists(file)) File.WriteAllBytes(file, RandomNumberGenerator.GetBytes(32));
-                return jwtKey = File.ReadAllBytes(file);
+                if (!File.Exists(KeyFile)) File.WriteAllBytes(KeyFile, RandomNumberGenerator.GetBytes(32));
+                return jwtKey = File.ReadAllBytes(KeyFile);
             }
         }
     }
