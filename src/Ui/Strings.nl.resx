@@ -276,6 +276,8 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Starting Loadout</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Last used equipment</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Er is iets misgegaan bij het maken van je spelsessie. Laad de serverlijst opnieuw en probeer deel te nemen aan een ander spel.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>Een jacht van jou, of een spel dat je host, draait nog. Sluit dat spel en probeer het opnieuw. Is het al gesloten, wacht dan maximaal 10 minuten.</value></data>
+  <data name="Launch.NoRange" xml:space="preserve"><value>De server biedt de schietbaan nu niet aan.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Het spel draait al.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Een kopie van het spel draait nog op de achtergrond zonder venster, waarschijnlijk na een crash. Sluit het af en start opnieuw.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>Er draait een kopie van het spel die deze launcher niet heeft gestart (een andere launcher, Steam, een snelkoppeling of deze launcher vóór zijn herstart), of een andere launcher start het spel op dit moment. Sluit dat spel zelf of wacht even en start dan opnieuw.</value></data>
@@ -370,6 +372,9 @@
   <data name="Tut.Intro" xml:space="preserve"><value>Het is aan te raden de basislessen te doorlopen voordat je je eerste echte jacht in het eerste reservaat begint. In deze lessen maak je kennis met de vaste jachtopziener van dat reservaat. Hij loodst je door de basis en leert je wat je moet weten om succesvol te zijn als jager.</value></data>
   <data name="Tut.Start" xml:space="preserve"><value>Les starten</value></data>
   <data name="Tut.Location" xml:space="preserve"><value>Locatie: {0}</value></data>
+  <data name="Range.Title" xml:space="preserve"><value>Schietbaan</value></data>
+  <data name="Range.Text" xml:space="preserve"><value>Probeer de wapens, richtmiddelen en munitie uit de winkel voordat je koopt. Je krijgt ze voor dit bezoek te leen: ga op een schietmat staan en open de inventaris om ze te pakken. Niets telt mee en niets raakt op. Sluit het spel om te vertrekken.</value></data>
+  <data name="Range.Start" xml:space="preserve"><value>Naar de schietbaan</value></data>
   <data name="GameSettings.Title" xml:space="preserve"><value>Spelinstellingen</value></data>
   <data name="GameSettings.Initial" xml:space="preserve"><value>Eerste configuratie</value></data>
   <data name="GameSettings.Save" xml:space="preserve"><value>Opslaan</value></data>

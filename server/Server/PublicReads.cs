@@ -538,7 +538,7 @@ public sealed partial class State
         {
             var shown = Texts.Text(lang, $"k{id}.name", english);
             o["competition_name"] = shown;
-            if (con.Scalar("SELECT MIN(place) FROM competition_prizes WHERE competition = ? AND account_id = $a HAVING COUNT(DISTINCT place) = 1", id) is long place
+            if (con.Scalar($"SELECT MIN(place % {Competition.SharedPlaceStep}) FROM competition_prizes WHERE competition = ? AND account_id = $a HAVING COUNT(DISTINCT place % {Competition.SharedPlaceStep}) = 1", id) is long place
                 && Texts.Text(lang, $"kplace.{place}", "") is { Length: > 0 } template)
                 o["name"] = template.Replace("{0}", shown);
         }

@@ -11,8 +11,8 @@ public sealed record Species(int Id, string Name, int Competitions);
 public sealed record Competition(long Id, string Name, string Icon, IReadOnlyList<string> Tags, string Description, string? Requirements, int Players, DateTime? Start, DateTime? End, string? Status, bool Joinable, bool Enrolled = false,
     CompetitionRule? Rule = null, Standing? Own = null);
 
-/// <summary>A place on a board and its value with the unit (<see cref="CompetitionValue.Format"/>).</summary>
-public sealed record Standing(int Rank, string Value);
+/// <summary>A place on a board and its value with the unit (<see cref="CompetitionValue.Format"/>). <paramref name="Row"/>: the position among the board's rows (from 1), which differs from a shared place; 0 when not told.</summary>
+public sealed record Standing(int Rank, string Value, int Row = 0);
 
 /// <summary>What a server competition counts. Empty lists mean any; names are English (the pages show the species' and the weapon categories' own terms).</summary>
 /// <param name="ClientSpecies">Set: only a harvest of that variant of the species counts (an event's, not the base species).</param>
@@ -57,8 +57,9 @@ public sealed record Enrolled(Competition Competition, int Used, int Max, int? P
 public sealed record Prize(long Ems, long Gms, bool Trophy, string? Image = null, int Place = 0);
 
 /// <remarks>How long it is to the start or the end follows from the dates of <see cref="Competition"/>.</remarks>
+/// <param name="Podium">The value place 3 starts at; null while nobody has that place.</param>
 public sealed record CompetitionDetails(Competition Competition, bool Active, string Tagline, int? Position, string ScoreToBeat, int Used, int Max,
-    IReadOnlyList<Prize> Prizes, string Species, string Reserves, string Description, string Weapons, string Scoring, string Special, string Gamemode);
+    IReadOnlyList<Prize> Prizes, string Species, string Reserves, string Description, string Weapons, string Scoring, string Special, string Gamemode, string? Podium = null);
 
 /// <param name="Kill">The harvest's id (its sheet), 0 for none.</param>
 public sealed record Participant(int Position, string Handle, string Result, string Avatar = Avatars.Default, long Kill = 0, DateTimeOffset? When = null);
