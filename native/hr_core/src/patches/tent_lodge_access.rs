@@ -69,7 +69,7 @@ impl TentLodgeAccess {
     };
 
     /// The whole of the routine.
-    pub const SIZE: usize = 137;
+    pub const SIZE: usize = 129;
 
     /// The routine for an image loaded at `image`, written at `page`; esi is the tent, and the flags are those of the comparison of its state with 1.
     pub fn code(&self, image: u32, page: u32) -> Vec<u8> {
