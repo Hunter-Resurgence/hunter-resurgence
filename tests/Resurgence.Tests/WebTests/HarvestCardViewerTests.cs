@@ -102,6 +102,7 @@ public sealed class HarvestCardViewerTests : UiPageContext
 
         Click(cut, "button.next");
         cut.WaitForElement(".bar", Wait);
+        Assert.Empty(cut.FindAll("button.sheet"));  // only the gallery asks for it: the sheet page's own picture has none
         cut.Find("button[role=switch]").Click();
         Assert.Contains(T("Sheet.score_hunter").TrimEnd(':', ' ', '\u00A0') + ": Hunter02", cut.FindAll("ul.sr li").Select(li => li.TextContent));  // the kill's owner, not the photographer
 

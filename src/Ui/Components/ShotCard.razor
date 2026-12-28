@@ -5,6 +5,8 @@
 @inject IProfileService Profile
 @inject IAccountService Account
 @inject ISessionService Sessions
+@inject NavigationManager Nav
+@inject ModalService Modal
 @* The Info switch and Download with info show on other players' pictures on purpose: a display link is public (#1573) and the card only adds the score sheet the viewer
    may already open. Only the card's editor depends on the viewer's own session. *@
 @inject IJSRuntime JS
@@ -24,6 +26,7 @@
         {
             <button type="button" class="btn btn-inverse" disabled="@busy" @onclick="Download"><Icon Name="download" /> @L["Card.Download"]</button>
             if (signedIn) { <button @ref="customizeButton" type="button" class="btn btn-inverse" aria-expanded="@(editing ? "true" : "false")" aria-controls="card-editor" @onclick="ToggleEditor">@L["Card.Customize"]</button> }
+            if (SheetButton) { <button type="button" class="btn btn-inverse sheet" @onclick="OpenSheet">@L["Prof.GalleryScoreSheet"]</button> }
         }
     </div>
 }
@@ -129,6 +132,8 @@
     [Parameter, EditorRequired] public long Kill { get; set; }
     /// <summary>The picture's own link, which the download reads at its full size.</summary>
     [Parameter, EditorRequired] public string Url { get; set; } = "";
+    /// <summary>A button in the same row that opens the kill's score sheet: for a viewer that was not opened from that sheet.</summary>
+    [Parameter] public bool SheetButton { get; set; }
     /// <summary>The Share button of the picture, in the same row; null: no button.</summary>
     [Parameter] public Func<Task>? Share { get; set; }
     /// <summary>The editor opened or closed: the viewer makes room beside the picture.</summary>
@@ -186,6 +191,12 @@
         editing = !editing;
         await OnEdit.InvokeAsync(editing);
         if (editing) postTrophies = await Account.TrophyFeedAsync();  // read when the editor opens, not for every picture
+    }
+
+    void OpenSheet()
+    {
+        Modal.Close();
+        Nav.NavigateTo($"/profile/{Hunter}/score/{Kill}");
     }
 
     // Escape and the editor's own close button close the editor alone; the focus goes back to the Customize button so that Escape and the arrows reach the viewer again
