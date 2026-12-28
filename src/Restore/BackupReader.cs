@@ -18,7 +18,7 @@ public sealed record Limits(int Entries = 100_000, long TotalBytes = 1L << 30, i
 }
 
 /// <summary>A saved JSON reply that passed the checks. Endpoint: from the manifest, else mapped back from the file name ("" when unknown).</summary>
-sealed record SavedFile(string Path, string Endpoint, IReadOnlyDictionary<string, string> Params, int? Status, JsonNode? Json, DateTime? At = null);
+sealed record SavedFile(string Path, string Endpoint, IReadOnlyDictionary<string, string> Params, int? Status, JsonNode? Json);
 
 /// <summary>A saved file that is no JSON reply (a picture, a score sheet page) and passed the checks: Path as the manifest lists it, Entry its name in the zip. The bytes stay in the zip: the server reads them when it stores them.</summary>
 public sealed record MediaFile(string Path, string Entry);
@@ -164,8 +164,7 @@ static class BackupReader
             var (ep, ps) = Text(fe["endpoint"]) is { } e && e.StartsWith('/')
                 ? (e, (fe["params"] as JsonObject ?? []).ToDictionary(p => p.Key, p => Text(p.Value) ?? "", StringComparer.Ordinal))
                 : Endpoints.FromName(path) ?? ("", new Dictionary<string, string>());
-            files.Add(new(path, ep, ps, fe["status"] is JsonValue s && s.TryGetValue<int>(out var st) ? st : null, node,
-                fe["date"] is JsonValue at && at.TryGetValue<DateTime>(out var said) ? said.ToUniversalTime() : null));
+            files.Add(new(path, ep, ps, fe["status"] is JsonValue s && s.TryGetValue<int>(out var st) ? st : null, node));
         }
         foreach (var e in entries.Where(e => !listed.Contains(e.FullName)).OrderBy(e => e.FullName, StringComparer.Ordinal))
             rejected.Add($"{e.FullName}: not listed in the manifest");

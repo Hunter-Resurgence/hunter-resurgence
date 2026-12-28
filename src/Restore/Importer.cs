@@ -223,7 +223,7 @@ public static class Importer
             if (Dbl(me?["ems"]) is { } em && Dbl(me?["gms"]) is { } gm)
             {
                 restored.Add("wallet");
-                return new(em, gm, All("/v1/Me/me").FirstOrDefault()?.At);
+                return new(em, gm);
             }
             Missing("wallet", ownOnly: true);
             return null;

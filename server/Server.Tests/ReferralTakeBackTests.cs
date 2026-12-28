@@ -411,8 +411,6 @@ public partial class ReferralTests
         Assert.DoesNotContain(state.TakeBackReferrals(a, r, false).Lines, l => l.Contains("paid late", StringComparison.Ordinal));
     }
 
-    /// <summary>One counted recruit, paid 100 gm$ and item 9, and a backup of that, made `age` s before the take-back that follows.</summary>
-    (long Account, long[] Recruits, string Zip) BackedUp(int? age = 100, bool huntList = true, bool keepRewards = false)
     (int Code, string Output) Command(Uploads uploads, params string[] words)
     {
         var (said, refused) = (new StringWriter(), new StringWriter());
@@ -426,62 +424,8 @@ public partial class ReferralTests
         RealClock();
         Referral("""{"tiers": [{"recruits": 1, "reward": {"gm": 100, "items": [{"id": 9, "count": 1}]}}]}""");
         var a = Account("alice");
-        Run(a, "INSERT INTO expeditions (account_id, reserve, location_id, start_ts, end_ts) VALUES ($a, 1, 101, 1800000000.5, 1800000600)");
         Run(a, "INSERT INTO expeditions (account_id, reserve, location_id, start_ts, end_ts) VALUES ($a, 1, 101, 1800000000.5, 1800000600)");  // he has played: an approve keeps his id
         var r = CountedRecruits(a, 1);
-        var zip = Backup(a, age, huntList);
-        Assert.Null(state.TakeBackReferrals(a, r, true, keepRewards).Refused);
-        return (a, r, zip);
-    }
-
-    string Backup(long account, int? age, bool huntList = true, string name = "backup.zip")
-    {
-        var zip = TestZip.Here(state, account);
-        zip.Made = age is { } s ? DateTime.UtcNow.AddSeconds(-s) : null;
-        if (!huntList) zip.Without("Expedition_list.json");
-        return zip.Write(tmp, name);
-    }
-
-    string Restore(long account, string zip) => Restorer.Import(state, zip, account, tmp).Report;
-
-    /// <summary>Whatever the backup says about itself (made before, no time, a time still to come) and with or without its hunt list, what was taken stays taken, however often it is restored.</summary>
-    [Theory]
-    [InlineData(100, true, "the backup was made before the take-back")]
-    [InlineData(100, false, "the backup was made before the take-back")]
-    [InlineData(null, false, "the backup does not say when it was made")]
-    [InlineData(-3600, true, "the backup's time is still to come")]
-    public void ARestoreDoesNotBringBackWhatWasTaken(int? age, bool huntList, string why)
-    {
-        var (a, _, zip) = BackedUp(age, huntList);
-        var (gm, held) = (Gm(a), Owned(a, 9));
-
-        for (var i = 0; i < 2; i++)
-        {
-            var report = Restore(a, zip);
-            Assert.Contains($"referral take-back: 100 gm$ taken off the backup's wallet, of 100 taken back before: {why}", report);
-            Assert.Contains("referral take-back: left out: Test Hidden", report);
-            Status(a);  // the step that was taken off is not paid again on top
-            Assert.Equal((gm, held), (Gm(a), Owned(a, 9)));
-        }
-    }
-
-    [Fact]
-    public void ABackupMadeAfterTheTakeBackKeepsItsWalletAndItsNewCopies()
-    {
-        var (a, _, _) = BackedUp();
-        Run(a, "UPDATE referral_takebacks SET ts = ts - 100");
-        // bought again since, under the number the taken copy had
-        using (var con = state.Store.Open(a))
-        {
-            var taken = (long)con.Scalar("SELECT json_extract(record, '$.items[0].guid') FROM referral_takebacks")!;
-            con.Exec("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, ?, 9, 0, '{}', NULL)", taken);
-        }
-        var zip = Backup(a, 0, name: "after.zip");
-        var gm = Gm(a);
-
-        var report = Restore(a, zip);
-        Assert.DoesNotContain("referral take-back", report);
-        Assert.Equal((gm, 1), (Gm(a), Owned(a, 9)));
         var zip = TestZip.Here(state, a).Write(tmp, "backup.zip");
         var uploads = new Uploads(state, tmp) { MinFreeBytes = 0 };
         var id = uploads.Start(a)!;
@@ -492,17 +436,12 @@ public partial class ReferralTests
         return (uploads, a, (long)con.Scalar("SELECT id FROM uploads WHERE account_id = $a")!, zip);
     }
 
-    /// <summary>A time edited to look new does not help while the backup still holds a copy that was taken.</summary>
     [Fact]
-    public void ABackupWithACopyTakenThenLosesItsMoneyWhateverItsTimeSays()
     public async Task ARestoreAfterATakeBackWaitsForTheOperatorToHaveLooked()
     {
-        var (a, _, zip) = BackedUp();
-        Run(a, "UPDATE referral_takebacks SET ts = ts - 1000");
         var (uploads, a, row, zip) = await Waiting();
         var gm = Gm(a);
 
-        Assert.Contains("the backup brings an item taken then", Restore(a, zip));
         var listed = Command(uploads, "review", "list").Output;
         Assert.Contains($"  take-back: referral rewards were taken back from account {a}", listed);
         Assert.Contains("0 em$, 100 gm$, Test Hidden (item 9, copy", listed);
@@ -514,35 +453,17 @@ public partial class ReferralTests
             Assert.Contains("run the command again with --take-back-seen", output);
         }
         Assert.Equal((gm, 0), (Gm(a), Owned(a, 9)));
-    }
 
-    /// <summary>A revoke gives the start state back (here by hand, with its mark): a later restore still applies the take-back.</summary>
-    [Fact]
-    public void AfterARevokeARestoreStillLeavesOutWhatWasTaken()
-    {
-        var (a, _, zip) = BackedUp();
-        Restore(a, zip);
-        var gm = Gm(a);
-        Run(a, "INSERT INTO restore_repairs (account_id, payment, ts, given) VALUES ($a, 0, ?, 0)", (long)Py.Now());
-        Money(a, "gm", 0);
-
-        Restore(a, zip);
-        Assert.Equal((gm, 0), (Gm(a), Owned(a, 9)));
         Assert.Equal(0, Command(uploads, "review", "approve", $"{row}", "--take-back-seen").Code);
         Assert.Equal((gm + 100, 1), (Gm(a), Owned(a, 9)));  // a restore is the zip's, whatever was taken: the operator decided
         Assert.Equal(0, Command(uploads, "import", "backup", zip, "--account", $"{a}", "--take-back-seen").Code);
     }
 
     [Fact]
-    public void ARestoreLeavesKeptRewardsAlone()
     public async Task WithoutATakeBackNothingIsNotedOrRefused()
     {
-        var (a, _, zip) = BackedUp(keepRewards: true);
-        var (gm, held) = (Gm(a), Owned(a, 9));
         var (uploads, _, row, _) = await Waiting(taken: false);
 
-        Assert.DoesNotContain("referral take-back", Restore(a, zip));
-        Assert.Equal((gm, held), (Gm(a), Owned(a, 9)));
         Assert.DoesNotContain("take-back", Command(uploads, "review", "list").Output);
         Assert.Equal(0, Command(uploads, "review", "approve", $"{row}").Code);
     }

@@ -228,10 +228,8 @@ public static class Restorer
             itemsWritten = !merge && (fill is null || con.Scalar("SELECT 1 FROM items WHERE account_id = $a") is null);  // the same test as Rows' `empty` for the items
             pictures = state.PreparePictures(con, read, hashes, replace: fill is null && !merge, keepFiles: fill is not null || merge);
             if (!merge) state.UpgradeStartKit(con, current);  // an account the server's start has not reached gets its kit's additions first, with the records the restore keeps them by
-            var held = State.HeldNow(con);
             report = merge ? Merge(con, model, read.Report, sha, pictures.Report) : Rows(con, model, avatarUrl.EndsWith("/" + State.ImportedAvatar, StringComparison.Ordinal) ? read.Report with { Warnings = [.. read.Report.Warnings.Where(w => !w.StartsWith("the avatar picture address matches no avatar", StringComparison.Ordinal))] } : read.Report,
                           finalId, handle, exists, sha, backup, pictures.Report, avatarUrl, state.StartItems(), fill, state);  // the importer warns of an address that is no stock avatar; a stored picture is no default
-            report += string.Concat(state.TakeBackAgain(con, model, held, merge, fill is not null).Select(line => line + "\n"));
             within?.Invoke(con);
             if (!merge)
             {
