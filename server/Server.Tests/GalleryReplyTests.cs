@@ -25,22 +25,29 @@ public class GalleryReplyTests : StateTestBase, IAsyncLifetime
     [Theory]
     [InlineData(Owner)]
     [InlineData(Other)]
-    public async Task ARowHasNoTimeNoPositionAndNoSwitch(long viewer)
+    public async Task ARowHasNoTimeNoPositionAndNoSwitchAndAnImportedOneKeepsItsFileDate(long viewer)
     {
-        long photo;
+        long photo, imported;
         using (var con = state.Store.Open(Owner))
         {
             photo = con.Insert("INSERT INTO photos (account_id, hash, photo_type, kill_id, ts) VALUES ($a, 1, 2, 701, 1796133780.0)");
             con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", state.PhotoName(Owner, photo, "2"), photo);
+            con.Exec("""INSERT INTO events (account_id, event, body, ts) VALUES ($a, 4, '{"event":4,"hash":1}', 1796133780.0)""");  // the upload's request: what says when it was taken
+            imported = con.Insert("""INSERT INTO photos (account_id, photo_type, saved, ts) VALUES ($a, 2, '{"imported":true,"animal":"Test Deer","reserve":"Test Reserve","date":"2026-11-29 21:11"}', 1795986660.0)""");
+            con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", state.PhotoName(Owner, imported, "2"), imported);
             con.Exec("""INSERT INTO kills (account_id, kill_id, individual, species, harvest) VALUES ($a, 701, 1, 1, '{"player_x":1200,"player_y":3,"player_z":-450}')""");
         }
         var cookie = ("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(viewer, TimeSpan.FromHours(1))}");
 
         var reply = await server.SendAsync("GET", "web.test", "/hunters/second/gallery", [cookie]);
 
-        var row = JsonNode.Parse(reply.Body)!["rows"]!.AsArray().Single(r => (long)r!["id"]! == photo)!.AsObject();
-        foreach (var key in new[] { "taken", "x", "y", "date", "detailsShared" })
-            Assert.False(row.ContainsKey(key), key);
+        var rows = JsonNode.Parse(reply.Body)!["rows"]!.AsArray();
+        JsonObject Row(long id) => rows.Single(r => (long)r!["id"]! == id)!.AsObject();
+        foreach (var id in new[] { photo, imported })
+            foreach (var key in new[] { "taken", "x", "y", "detailsShared" })
+                Assert.False(Row(id).ContainsKey(key), key);
+        Assert.False(Row(photo).ContainsKey("date"));
+        Assert.Equal(("Test Reserve", "2026-11-29 21:11"), ((string?)Row(imported)["reserve"], (string?)Row(imported)["date"]));
         Assert.DoesNotContain("1796133780", Encoding.UTF8.GetString(reply.Body));
     }
 }
