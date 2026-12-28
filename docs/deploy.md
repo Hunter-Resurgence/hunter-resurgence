@@ -193,7 +193,7 @@ A pushed tag is never moved or reused: after a failure take the next number.
 
 **No deploy and no launcher release without a successful code scan of exactly the tagged commit.** A newer push to `main` cancels the older scan, so the commit may have none.
 
-The `deploy` run checks this itself before it builds anything, and a run it refuses names what is missing and the commands to type. It refuses when a language of [`codeql.yml`](../.github/workflows/codeql.yml) has no successful scan of the commit, or when the commit has a finding that is not dismissed, of any severity, even one that a later commit fixed. Dismiss a false positive with a reason on the repository's Security page. A fork needs code scanning on (free for a public repository). `rollout.sh rollback` on the VPS asks for no scan.
+The `deploy` run checks this itself before it builds anything, and a run it refuses says why and what to type. It refuses when a language of [`codeql.yml`](../.github/workflows/codeql.yml) has no successful scan of the commit, or when the commit has a finding that is not dismissed, of any severity, even one that a later commit fixed. Dismiss a false positive with a reason on the repository's Security page. A fork needs code scanning on (free for a public repository). `rollout.sh rollback` on the VPS asks for no scan.
 
 The launcher's release checks nothing: before pushing a `v*` tag, and to spare a `server-*` tag a refused run:
 
@@ -207,7 +207,7 @@ It must print one line for each language of `codeql.yml`'s matrix, each with the
 
 When a line is missing, scan that commit by hand, and ask again when the run is green: `gh workflow run codeql.yml --ref main -f sha=$sha`. The results of an older commit then count as the newest of `main` and can reopen or close alerts there, so scan the newest commit afterwards: `gh workflow run codeql.yml --ref main`.
 
-**An urgent fix that cannot wait** (the maintainer decides): set the repository variable `DEPLOY_SCAN_OVERRIDE` to the full sha of that one commit, then push the tag, or re-run the refused run's failed job.
+**An urgent fix that cannot wait** (the maintainer decides): set the repository variable `DEPLOY_SCAN_OVERRIDE` to the full sha of that one commit, then push the tag, or re-run the refused run's failed job. If it is refused again, push the next tag number on the same commit.
 
 ```
 gh variable set DEPLOY_SCAN_OVERRIDE --body $sha

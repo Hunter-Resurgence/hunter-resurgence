@@ -75,20 +75,24 @@ async function findings(api, good) {
 /** Resolves when `sha` may be deployed; rejects with what stops it. */
 export async function check({ api, repo, sha, since, runId, workflow, override, log, sleep = delay }) {
   const named = override?.trim().toLowerCase();
-  // before any API call: an urgent fix must also go out while the API or the scan is down
-  if (named === sha) return log(`::warning::DEPLOY_SCAN_OVERRIDE names ${sha}: its code scan was NOT checked`);
+  // before any call here: an urgent fix must also go out while the scan or the code scanning API is down (the ci check before this step still needs GitHub's API)
+  if (named && named === sha) return log(`::warning::DEPLOY_SCAN_OVERRIDE names ${sha}: its code scan was NOT checked`);
   if (named) log('::notice::DEPLOY_SCAN_OVERRIDE is set, but not to this commit: ignored');
 
   const wanted = languages(workflow);
   const scan = `gh workflow run codeql.yml -R ${repo} --ref main`;
   const rerun = `gh run rerun ${runId} -R ${repo} --failed`;
   const urgent = 'An urgent fix that cannot wait: docs/deploy.md, "Code scan before a tag".';
+  const ask = (...request) => api(...request).catch(e => {
+    throw new Error([`${e.message}${e.cause ? ` (${e.cause.message})` : ''}`, 'To try again:', `  ${rerun}`, urgent].join('\n'));
+  });
   let result;
   for (let waited = 0; ; waited++) {
-    result = await analyses(api, sha, wanted, since);
+    // asked before the analyses: a scan that ends between the two has uploaded them by then
+    const running = await scanRunning(ask, sha);
+    result = await analyses(ask, sha, wanted, since);
     const missing = wanted.filter(l => !result.good.has(l));
     if (!missing.length) break;
-    const running = await scanRunning(api, sha);
     if (running && waited < WAITS) {
       log(`no analysis yet for ${missing.join(', ')}; a CodeQL run is still going, waiting`);
       await sleep(WAIT_MS);
@@ -106,7 +110,7 @@ export async function check({ api, repo, sha, since, runId, workflow, override, 
       urgent,
     ].join('\n'));
   }
-  const { open, dismissed } = await findings(api, result.good);
+  const { open, dismissed } = await findings(ask, result.good);
   if (open.length) {
     throw new Error([
       `the code scan of ${sha} has findings that are not dismissed:`,
@@ -126,7 +130,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     await check({ api: github(repo, GH_TOKEN), repo, sha, since, runId, workflow, override, log: console.log });
   } catch (e) {
     // one annotation: its line breaks are written %0A
-    const message = `Nothing deployed: ${e.message}${e.cause ? ` (${e.cause.message})` : ''}`;
+    const message = `Nothing deployed: ${e.message}`;
     console.log(`::error::${message.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A')}`);
     process.exitCode = 1;
   }
