@@ -108,6 +108,8 @@ pub struct Progress {
 
 pub struct Download {
     folder: PathBuf,
+    /// This download made the folder, so it may delete it.
+    made: bool,
     /// Open while the download is unfinished.
     file: Option<File>,
     /// Names the content the received bytes belong to: only the same content is continued.
@@ -132,6 +134,7 @@ impl Download {
     pub fn new(folder: PathBuf) -> Download {
         Download {
             folder,
+            made: false,
             file: None,
             etag: None,
             progress: Progress::default(),
@@ -265,6 +268,7 @@ impl Download {
         let blocked = |e| disk_failure(&e, total);
         // both new: a folder or a link that somebody else put there is not used
         fs::create_dir(&self.folder).map_err(blocked)?;
+        self.made = true;
         let file = OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -333,7 +337,9 @@ impl Download {
         self.file = None;
         self.etag = None;
         self.progress = Progress::default();
-        remove(&self.folder);
+        if std::mem::take(&mut self.made) {
+            remove(&self.folder);
+        }
     }
 }
 
