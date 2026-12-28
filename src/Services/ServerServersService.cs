@@ -99,7 +99,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
 
     public async Task<IReadOnlyList<Tutorial>> TutorialsAsync() => [.. (await LoadAsync()).Tutorials.Select(t => new Tutorial(t.Id, t.Name, "", t.Reserve))];
 
-    public async Task<IReadOnlyList<Loadout>> LoadoutsAsync()
+    public async Task<IReadOnlyList<Loadout>?> LoadoutsAsync()
     {
         if (cookie.Value is null) return [];
         try
@@ -107,14 +107,14 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
             using var request = cookie.Request(HttpMethod.Get, ServerAccountApi.Loadouts);
             using var response = await http.SendAsync(request);
             if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<ServerLoadout[]>() is { } loadouts)
-                return [.. loadouts.Select(l => new Loadout(l.Id, l.Name))];
+                return [.. loadouts.Select(l => new Loadout(l.Id, l.Name, l.Items is { Length: 0 }))];
             log.LogWarning("The server answered {Path} with {Status}: no loadouts", ServerAccountApi.Loadouts, (int)response.StatusCode);
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
         {
             log.LogWarning("The server did not answer {Path} ({Reason}): no loadouts", ServerAccountApi.Loadouts, e.Message);
         }
-        return [];
+        return null;
     }
 
     /// <summary>The player's own placed items (<see cref="ServerAccountApi.Placed"/>) with the reserve of each; none when signed out or when the server does not answer.</summary>

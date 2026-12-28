@@ -62,7 +62,7 @@ else
             <h3>@L["Launch.Start"]</h3>
             <label class="muted">@L["Launch.StartTime"]</label>
             @StartTime
-            <LoadoutPicker Loadouts="loadouts" @bind-Value="loadout" />
+            <LoadoutPicker @bind-Value="loadout" />
             <button class="btn btn-primary btn-large btn-block" disabled="@(!ready || starting)" @onclick="Go">@(ready ? L["Launch.Create"].Value : L["Launch.Patching"].Value)</button>
         </div>
     </form>
@@ -80,7 +80,7 @@ else
         {
             <label class="muted">@L["Launch.StartTime"]</label>
             @StartTime
-            <LoadoutPicker Loadouts="loadouts" @bind-Value="loadout" />
+            <LoadoutPicker @bind-Value="loadout" />
             <button class="btn btn-primary btn-large btn-block go" disabled="@(!ready || starting)" @onclick="Go">@(ready ? L["Launch.StartGame"].Value : L["Launch.Patching"].Value)</button>
         }
         <h3>@reserves.FirstOrDefault(r => r.Id == reserve)?.Name</h3>
@@ -138,7 +138,6 @@ else
     bool friendsOnly, limit, member;
     int? hover;
     MapPlaceholder? mapView;
-    IReadOnlyList<Loadout> loadouts = [];
     int loadout;
     SeasonalEvents seasonal = new(true, null, []);
     PermittedAmmo? species;  // the catalogue's animals and each reserve's (GET /catalog/permitted-ammo); null until read, and when the server does not give it
@@ -219,7 +218,6 @@ else
         world = await WorldAsync();
         await RestoreLastStart();
         shown = (Kind, Map);
-        loadouts = await Service.LoadoutsAsync();
         seasonal = await Events.GetAsync();
         language = Languages.ForHosting(await GameSettings.HostLanguageAsync()).Code;
         species = await MissionItems.AmmoAsync();  // last: the map and its starts do not wait for it
