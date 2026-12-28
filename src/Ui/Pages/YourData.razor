@@ -8,7 +8,8 @@
         @* Short items, nothing said twice and no lists of fields, file kinds or limits: the real limits are in the code. The paragraph about what a delete keeps
            (Data.Delete.Records) is also the restore page's delete box, so the two cannot drift apart.
            The anti-cheat service is described as fair play, in general words (Data.Stored.FairPlay). What it keeps of a deleted account (keyed hashes, 180 days by default,
-           and a running solo-only limit) is in Data.Delete.Records: a longer `attestation_keep_days` needs that text changed first. Change the page's date in PageDates.cs whenever the text changes. *@
+           and a running solo-only limit) is in Data.Delete.Records: a longer `attestation_keep_days` needs that text changed first,
+           and a longer keep time in the service itself (90 days) needs Data.Stored.FairPlay changed first. Change the page's date in PageDates.cs whenever the text changes. *@
         <p class="note">@L["Page.Updated", PageDates.YourData.ToString("D", System.Globalization.CultureInfo.CurrentUICulture)]</p>
         <p>@L["Data.Intro"]</p>
         <h3>@L["Data.Stored.Title"]</h3>
