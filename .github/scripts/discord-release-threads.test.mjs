@@ -413,8 +413,9 @@ test('an older reply that was said does not stand for a new fix of the same post
   w.issue(101, `Discord report: ${link(bug)}`);
   w.pr(11, [LAUNCHER], { closes: [101] });
   w.release('v1.2.0');
-  await w.run('v1.2.0');
+  const { out } = await w.run('v1.2.0');
   assert.deepEqual(w.texts(bug), ['First part fixed.', inLauncher('v1.2.0')]);
+  assert.doesNotMatch(out, /never posted/);
 });
 
 test('a deleted first message: the reply is posted in the post, notifies nobody and says so', async (t) => {
@@ -696,6 +697,58 @@ test('a forum that is not found on the server: the run fails, names it and posts
   assert.equal(code, 1);
   assert.match(out, /no ideas forum on the server/);
   assert.equal(w.calls.filter((c) => c.method !== 'GET').length, 0);
+});
+
+test('a waiting reply to a second player goes out although the change that ships last links only the post', async (t) => {
+  const w = world(t);
+  const bug = w.thread(1);
+  w.messages.get(bug).push({ id: post(2), author: { id: PLAYER }, content: 'me too' });
+  w.issue(100, reply(link(bug, post(2)), 'Yours as well.'));
+  w.pr(10, [SERVER], { closes: [100] });
+  w.release('v1.1.0');
+  w.issue(101, `Discord report: ${link(bug)}`);
+  w.pr(11, [LAUNCHER], { closes: [101] });
+  w.deploy('server-1.1.0');
+  await w.run('server-1.1.0');
+  assert.deepEqual(w.texts(bug), []);
+  w.release('v1.2.0');
+  const { out } = await w.run('v1.2.0');
+  assert.deepEqual(w.texts(bug), ['Yours as well.']);
+  assert.doesNotMatch(out, /never posted/);
+});
+
+test('a waiting reply that a late re-run can no longer count as waiting is named in the summary', async (t) => {
+  const w = world(t);
+  const bug = w.thread(1);
+  w.issue(100, reply(link(bug), 'Old words.'));
+  w.pr(10, [SERVER], { closes: [100] });
+  w.release('v1.0.1');
+  w.deploy('server-1.1.0');
+  w.fail = (method) => (method === 'POST' ? [403, { code: 50013, message: 'Missing Permissions' }] : undefined);
+  await w.run('server-1.1.0');
+  w.fail = () => undefined;
+  w.issue(101, `Discord report: ${link(bug)}`);
+  w.pr(11, [LAUNCHER], { closes: [101] });
+  await w.run('server-1.1.0');
+  w.release('v1.1.0');
+  const { code, out } = await w.run('v1.1.0');
+  assert.equal(code, 0);
+  assert.deepEqual(w.texts(bug), [inLauncher('v1.1.0')]);
+  assert.match(out, /::warning::skipped: #100 \(a prepared reply was never posted and no longer counts as waiting/);
+  assert.doesNotMatch(out, /Old words|\d{15}/);
+});
+
+test('a body with a link that is ignored for its author is named by the run and the check', async (t) => {
+  const w = world(t);
+  const bug = w.thread(1);
+  w.issue(100, `Discord report: ${link(bug)}`, { author: { login: 'renamed' } });
+  w.pr(10, [SERVER], { closes: [100] });
+  assert.match((await w.check('server')).out, /#100 was not opened by a maintainer/);
+  w.deploy('server-1.1.0');
+  const { code, out } = await w.run('server-1.1.0');
+  assert.equal(code, 0);
+  assert.deepEqual(w.texts(bug), []);
+  assert.match(out, /::warning::skipped: #100 \(not opened by a maintainer: its links and replies are ignored\)/);
 });
 
 // an old text in an issue does not count again for a later change of the same post

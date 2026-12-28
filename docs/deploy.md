@@ -1431,7 +1431,7 @@ For every change not out yet it lists the links without a prepared reply, the re
 
 ### After the run
 
-The log ends with a summary: one line per link or post (answered, resolved, left open, skipped and why, failed), by issue or pull request. A deleted post or message is a warning. The run fails when a player could not be answered (a permission, a rate limit, a Discord or GitHub error, a malformed block); the others are still answered.
+The log ends with a summary: one line per link or post (answered, resolved, left open, skipped and why, failed), by issue or pull request. A deleted post or message is a warning. So is a prepared reply that was never posted and no longer counts as waiting (send it by hand if it is still due), and a link or reply block in a body whose author is not in `MAINTAINERS`. The run fails when a player could not be answered (a permission, a rate limit, a Discord or GitHub error, a malformed block); the others are still answered.
 
 To run it again or catch up: Actions → discord-release-threads → Run workflow with the `vX.Y.Z` or `server-X.Y.Z` tag, optionally `from`. It posts nothing that its earlier messages there already say. A text you changed after it was posted is not sent again: the run says so, and you correct the message by hand. A new text for a later change is posted. With one run working and one waiting, a third cancels the waiting one: run it by hand.
 

@@ -311,7 +311,8 @@ function collect(current, older, kind, guild, shippedBefore) {
       for (const reply of replies) {
         if (reply.guild !== guild) continue;
         const t = targets.get(keyOf(reply));
-        const r = t.replies.get(reply.text) ?? { text: reply.text, open: false, current: false, inRange: false, since: null, opened: null };
+        const r = t.replies.get(reply.text) ?? { text: reply.text, open: false, current: false, inRange: false, since: null, opened: null, refs: new Set() };
+        r.refs.add(source.ref);
         r.open ||= reply.open;
         r.inRange ||= now.has(pr.number);
         r.opened = earliest(r.opened, source.opened);
@@ -325,6 +326,7 @@ function collect(current, older, kind, guild, shippedBefore) {
   for (const t of targets.values()) {
     const all = [...t.replies.values()].sort((a, b) => (a.since < b.since ? 1 : -1));
     const here = all.filter((r) => r.inRange);
+    t.older = all[0]; // a forum post waits as a whole: whether it did is decided for the post, not for this link
     t.reply = here[0] ?? (t.current && Date.parse(t.since) < shippedBefore ? all[0] : undefined);
     if (here.length > 1 && t.current) {
       t.conflict = true;
@@ -348,6 +350,9 @@ function waiting(prs, side) {
   }
   return out;
 }
+
+// whether a pull request of the range holds a reply for the target
+const inRange = (t) => [...t.replies.values()].some((r) => r.inRange);
 
 // the issues (or else the pull requests) of the targets, for the summary
 function names(targets) {
@@ -476,7 +481,10 @@ async function answer(env, kind, tag, targets, open, items) {
     const broken = all.find((t) => t.broken);
     if (broken) return item(current, 'skipped', `held back by ${broken.broken}`);
     const wait = waits(thread.id);
-    const replies = all.filter((t) => t.reply).map((t) => ({ target: t, reply: t.reply }));
+    const since = current.reduce((min, t) => earliest(min, t.since), null);
+    const waited = Date.parse(since) < open.shippedBefore;
+    const replies = all.map((t) => ({ target: t, reply: t.reply ?? (waited ? t.older : undefined) })).filter((r) => r.reply);
+    for (const { reply } of replies) reply.handled = true;
 
     let sends = [];
     for (const { target: t, reply } of replies) {
@@ -489,7 +497,6 @@ async function answer(env, kind, tag, targets, open, items) {
     for (const send of sends) if (fixed && !(await posted(thread.id, send))) fixed = false;
     if (fixed) {
       if (tagged) return item(current, 'skipped', `already ${done}`);
-      const since = current.reduce((min, t) => earliest(min, t.since), null);
       // what is still to come is said of this tag's changes only, not of one merged after it
       const later = open.later.has(thread.id) ? (open.later.get(thread.id) ? 'code' : 'shared') : null;
       const content = text(kind, verb, tag, later);
@@ -529,6 +536,7 @@ async function answer(env, kind, tag, targets, open, items) {
 
   // a message in any other channel or thread: only a prepared reply is posted there, and no tag is set
   async function answerMessage(channel, isPost, t) {
+    if (t.reply) t.reply.handled = true;
     if (t.broken) return item([t], 'skipped', `held back by ${t.broken}`);
     if (!t.reply) return item([t], 'skipped', 'no prepared reply: only that is posted outside bug-reports and ideas');
     // also a thread outside a forum: the message it was started from is in the channel above, where nothing is posted that no link named
@@ -548,19 +556,19 @@ async function answer(env, kind, tag, targets, open, items) {
   for (const t of targets.values()) channels.set(t.channel, [...(channels.get(t.channel) ?? []), t]);
   for (const [id, all] of channels) {
     const current = all.filter((t) => t.current);
-    if (!current.length) continue; // a link of the other side only: its own run tells it
+    if (!current.length && !all.some(inRange)) continue; // a link of the other side only: its own run tells it
     try {
       const channel = await discord('GET', `/channels/${id}`);
       if (channel.guild_id !== env.DISCORD_GUILD_ID) {
-        item(current, 'skipped', 'not a channel of this server');
+        item(current.length ? current : all, 'skipped', 'not a channel of this server');
         continue;
       }
       const isThread = THREADS.includes(channel.type);
       const parent = isThread ? await discord('GET', `/channels/${channel.parent_id}`) : null;
       const isPost = FORUM_TYPES.includes(parent?.type);
       const key = isPost && forumKey(parent.name);
-      if (key) await answerPost(channel, parent, key, all);
-      else
+      if (key && current.length) await answerPost(channel, parent, key, all);
+      else if (!key)
         for (const t of current) {
           try {
             await answerMessage(channel, isPost, t);
@@ -568,8 +576,25 @@ async function answer(env, kind, tag, targets, open, items) {
             failure([t], e);
           }
         }
+      await unposted(channel, isPost, all);
     } catch (e) {
-      failure(current, e);
+      failure(current.length ? current : all, e);
+    }
+  }
+
+  // a reply this run read and does not post, that nobody got and that waits for nothing: named, so that it is not lost without a word
+  async function unposted(channel, isPost, all) {
+    if (all.some((t) => t.broken)) return; // reported as held back
+    for (const t of all) {
+      if (waits(isPost ? t.channel : keyOf(t)).length) continue;
+      for (const reply of t.replies.values()) {
+        if (reply.handled) continue;
+        // posted: the same text, or any reply to that message since its change merged
+        const merged = BigInt(snowflake(reply.since));
+        const said = await mine(channel.id, snowflake(reply.opened));
+        if (said.some((m) => m.content === reply.text || (m.message_reference?.message_id === (t.message ?? t.channel) && BigInt(m.id) > merged))) continue;
+        items.push({ refs: [...reply.refs].join(', '), state: 'skipped', why: 'a prepared reply was never posted and no longer counts as waiting: send it by hand if it is still due', warn: true });
+      }
     }
   }
 }
@@ -621,13 +646,16 @@ async function release(env, log) {
   log(`${base}...${tag}: ${current.length} merged pull request(s)`);
 
   const shippedAt = Date.parse(ownShipped.find((s) => s.tag === tag)?.at ?? new Date().toISOString());
-  const shippedBefore = Math.max(...[...ownShipped, ...otherShipped].map((s) => Date.parse(s.at)).filter((at) => at < shippedAt));
-  const { targets, malformed, foreign } = collect(current, older, kind, guild, shippedBefore);
+  open.shippedBefore = Math.max(...[...ownShipped, ...otherShipped].map((s) => Date.parse(s.at)).filter((at) => at < shippedAt));
+  const { targets, malformed, foreign } = collect(current, older, kind, guild, open.shippedBefore);
   const items = [];
+  // said, so that a renamed account cannot silence the bot unnoticed
+  const ignored = current.flatMap((pr) => pr.sources).filter((s) => !s.trusted && Object.values(parse(s.body)).some((found) => found.length));
+  for (const ref of new Set(ignored.map((s) => s.ref))) items.push({ refs: ref, state: 'skipped', why: 'not opened by a maintainer: its links and replies are ignored', warn: true });
   for (const [ref, why] of malformed) items.push({ refs: ref, state: 'failed', why });
   for (const t of targets.values()) if (t.conflict) items.push({ refs: names([t]), state: 'failed', why: 'different prepared replies for one link: none is posted' });
   for (const ref of foreign) items.push({ refs: ref, state: 'skipped', why: 'a link to another server is refused' });
-  if ([...targets.values()].some((t) => t.current)) await answer(env, kind, tag, targets, open, items);
+  if ([...targets.values()].some((t) => t.current || inRange(t))) await answer(env, kind, tag, targets, open, items);
   if (!items.length) return log(`No Discord link of a ${kind} change in the range: nothing to do`);
   summary(items, tag, log);
   return items.some((i) => i.state === 'failed') ? 1 : 0;
