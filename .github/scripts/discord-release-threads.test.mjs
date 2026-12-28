@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { bountyRule, main, missesBounty, parse, parts, sides, text } from './discord-release-threads.mjs';
+import { bountyRule, forumKey, main, missesBounty, parse, parts, sides, text, told } from './discord-release-threads.mjs';
 
 // made-up ids
 const GUILD = '900000000000000001', OTHER_GUILD = '900000000000000002', BOT = '900000000000000003', PLAYER = '900000000000000004', AUTHOR = '900000000000000005';
@@ -27,9 +27,10 @@ function world(t) {
     at: new Map(), minutes: 0,
   };
   const tick = () => new Date(Date.UTC(2026, 5, 1) + ++w.minutes * 60000).toISOString();
+  w.stamp = () => Date.UTC(2026, 5, 1) + w.minutes * 60000; // when the bot's messages are posted
   const forum = (id, name, tags) => w.channels.set(id, { id, type: 15, guild_id: GUILD, name, available_tags: tags.map((n) => ({ id: `tag-${n}`, name: n })) });
-  forum(BUGS, 'bug-reports', ['Open', 'In progress', 'Resolved', "Won't fix"]);
-  forum(IDEAS, 'ideas', ['Idea', 'Planned', 'Done', 'Not planned']);
+  forum(BUGS, '🐞-bug-reports', ['Open', 'In progress', 'Resolved', "Won't fix"]);
+  forum(IDEAS, '💡-ideas', ['Idea', 'Planned', 'Done', 'Not planned']);
   w.thread = (n, parent = BUGS, extra = {}) => {
     const id = post(n);
     w.channels.set(id, { id, type: 11, guild_id: GUILD, parent_id: parent, owner_id: AUTHOR, applied_tags: [], thread_metadata: { archived: false, locked: false }, ...extra });
@@ -47,13 +48,13 @@ function world(t) {
   w.tagsOf = (channel) => w.channels.get(channel).applied_tags;
   w.meta = (channel) => w.channels.get(channel).thread_metadata;
 
-  w.issue = (number, body, extra = {}) => w.issues.set(number, { number, state: 'CLOSED', body, authorAssociation: 'MEMBER', labels: { nodes: [] }, repository: { nameWithOwner: 'o/r' }, ...extra });
+  w.issue = (number, body, extra = {}) => w.issues.set(number, { number, state: 'CLOSED', body, authorAssociation: 'MEMBER', createdAt: w.issues.get(number)?.createdAt ?? tick(), labels: { nodes: [] }, repository: { nameWithOwner: 'o/r' }, ...extra });
   // one merged pull request, one commit on main
   w.pr = (number, files, { body = '', closes = [], by = 'MEMBER', bot = false, title = `change ${number}` } = {}) => {
     const sha = number.toString(16).padStart(40, '0');
     w.commits.push({ sha, number });
-    const mergedAt = tick();
-    w.prs.set(number, { number, title, body, authorAssociation: by, author: { __typename: bot ? 'Bot' : 'User' }, mergedAt, baseRefName: 'main', files: { nodes: files.map((path) => ({ path })), pageInfo: { hasNextPage: false } }, closes });
+    const createdAt = tick(), mergedAt = tick();
+    w.prs.set(number, { number, title, body, authorAssociation: by, author: { __typename: bot ? 'Bot' : 'User' }, createdAt, mergedAt, baseRefName: 'main', files: { nodes: files.map((path) => ({ path })), pageInfo: { hasNextPage: false } }, closes });
   };
   // `count`: how many commits the tag holds, all of main unless given
   const ship = (list) => (tag, count = w.commits.length) => ((w.tags[tag] = count), w.at.set(tag, tick()), list.unshift(tag));
@@ -93,6 +94,7 @@ function world(t) {
   const discord = (method, path, body) => {
     const [url, query] = path.split('?');
     if (url === '/users/@me') return [200, { id: BOT }];
+    if (url === `/guilds/${GUILD}/channels`) return [200, structuredClone([...w.channels.values()].filter((c) => c.guild_id === GUILD && !c.parent_id))];
     const [, id, what, mid] = /^\/channels\/(\d+)(?:\/(\w+))?(?:\/(\d+))?$/.exec(url);
     const channel = w.channels.get(id);
     if (!channel) return [404, { code: 10003, message: 'Unknown Channel' }];
@@ -117,7 +119,7 @@ function world(t) {
     const same = body.enforce_nonce && messages.find((m) => m.nonce === body.nonce && m.author.id === BOT);
     if (same) return [200, same];
     if (body.message_reference && !messages.some((m) => m.id === body.message_reference.message_id)) return [400, { code: 50035, message: 'Invalid Form Body' }];
-    const message = { id: String(((BigInt(Date.now()) - 1420070400000n) << 22n) + BigInt(++w.sequence)), author: { id: BOT }, ...body };
+    const message = { id: String(((BigInt(w.stamp()) - 1420070400000n) << 22n) + BigInt(++w.sequence)), author: { id: BOT }, ...body };
     w.messages.set(id, [...messages, message]);
     return [200, message];
   };
@@ -155,6 +157,22 @@ function world(t) {
 
 // ---- the parts and the sentences ----
 
+test('forumKey: a forum is found with or without an emoji before its name; any other channel is not', () => {
+  assert.equal(forumKey('bug-reports'), 'bug-reports');
+  assert.equal(forumKey('🐞-bug-reports'), 'bug-reports');
+  assert.equal(forumKey('💡-ideas'), 'ideas');
+  for (const other of ['bug-reports-old', '🐞-bug-reports-old', 'old-ideas', '🆘-help', '🆕']) assert.equal(forumKey(other), undefined);
+});
+
+test('told: each side\'s sentence is recognised, the launcher one in any version, and nothing else', () => {
+  const launcher = inLauncher('v0.39.2');
+  assert.ok(told(launcher, 'launcher', 'Fixed'));
+  assert.ok(!told(launcher, 'server', 'Fixed'));
+  assert.ok(!told(launcher, 'launcher', 'Done'));
+  for (const sentence of [LIVE, NEXT, WEB]) assert.ok(told(sentence, 'server', 'Fixed'));
+  assert.ok(!told('✅ Fixed in v0.39.2: link. The launcher updates itself.', 'launcher', 'Fixed'));
+});
+
 test('parts: server, website and deploy are the server; the launcher, its native library and the backup tool the launcher; the shared pages both', () => {
   const of = (files, body) => [...sides(parts(files, body))].sort();
   assert.deepEqual(of(['server/Server/GameApi.cs', 'docs/server.md']), ['server']);
@@ -162,6 +180,8 @@ test('parts: server, website and deploy are the server; the launcher, its native
   assert.deepEqual(of(['src/Launcher/Game.cs', 'tools/backup/Program.cs']), ['launcher']);
   assert.deepEqual(of([NATIVE]), ['launcher']);
   assert.deepEqual(of([UI]), ['launcher', 'server']);
+  assert.deepEqual(of(['src/Shared/ErrorReports.cs']), ['server']);
+  assert.deepEqual(of(['server/Server/Db.cs', 'src/Launcher/Game.cs']), ['launcher', 'server']);
   assert.deepEqual(of(['docs/deploy.md', '.github/workflows/ci.yml', 'tests/Resurgence.Tests/A.cs']), []);
 });
 
@@ -175,6 +195,7 @@ test('text: the four sentences in the word of the forum, none with a link', () =
   assert.equal(text('server', 'Fixed', 'server-1.40.0', 'code'), NEXT);
   assert.equal(text('server', 'Done', 'server-1.40.0', 'shared'), "✅ Done. It's on the website now, and in the launcher with its next version.");
   assert.equal(text('launcher', 'Done', 'v0.39.2'), inLauncher('v0.39.2', 'Done'));
+  for (const side of ['server', 'launcher']) assert.doesNotMatch(text(side, 'Fixed', 'v1.0.0'), /https?:/);
 });
 
 // ---- the format of a reply ----
@@ -394,16 +415,17 @@ test('an older reply that was said does not stand for a new fix of the same post
   assert.deepEqual(w.texts(bug), ['First part fixed.', inLauncher('v1.2.0')]);
 });
 
-test('a deleted first message: the reply is posted in the post and notifies its author only', async (t) => {
+test('a deleted first message: the reply is posted in the post, notifies nobody and says so', async (t) => {
   const w = world(t);
   const bug = w.thread(1);
   w.messages.set(bug, []);
   w.issue(100, reply(link(bug), 'Fixed.'));
   w.pr(10, [SERVER], { closes: [100] });
   w.deploy('server-1.1.0');
+  const { out } = await w.run('server-1.1.0');
   await w.run('server-1.1.0');
-  await w.run('server-1.1.0');
-  assert.deepEqual(w.said(bug).map((m) => [m.content, m.message_reference, m.allowed_mentions]), [['Fixed.', undefined, { parse: [], users: [AUTHOR] }]]);
+  assert.deepEqual(w.said(bug).map((m) => [m.content, m.message_reference, m.allowed_mentions]), [['Fixed.', undefined, { parse: [] }]]);
+  assert.match(out, /::warning::resolved: #100 \(the first message is deleted: nobody is notified\)/);
 });
 
 test('the only message to answer is deleted: reported, and the post gets no tag without a word', async (t) => {
@@ -440,6 +462,7 @@ test('a failure after the post: the re-run sets the tag and posts nothing', asyn
   w.issue(100, `Discord report: ${link(bug)}\n\n${reply(link(bug), 'Fixed.')}`);
   w.pr(10, [SERVER], { closes: [100] });
   w.deploy('server-1.1.0');
+  w.stamp = () => Date.UTC(2026, 6, 2);
   w.fail = (method) => (method === 'PATCH' ? [500, {}] : undefined);
   const broken = await w.run('server-1.1.0');
   assert.equal(broken.code, 1);
@@ -531,6 +554,146 @@ test('a malformed block holds back everything of its issue and fails the run; ot
   assert.match(out, /::error::failed: #100 \(reply block malformed: line 3: the text needs an empty line after it\)/);
 });
 
+// ---- what is waiting, and what is already said ----
+
+test('a change merged after the tag does not change the sentence of this tag, and keeps the post open', async (t) => {
+  const w = world(t);
+  const bug = w.thread(1);
+  w.issue(100, `Discord report: ${link(bug)}`);
+  w.pr(10, [SERVER], { closes: [100] });
+  w.deploy('server-1.1.0');
+  w.pr(11, [LAUNCHER], { closes: [100] });
+  await w.run('server-1.1.0');
+  assert.deepEqual([w.texts(bug), w.tagsOf(bug)], [[LIVE], []]);
+});
+
+test('a post waits for a change of either side that is merged and not out', async (t) => {
+  const w = world(t);
+  const bug = w.thread(1);
+  w.issue(100, `Discord report: ${link(bug)}`);
+  w.pr(10, [LAUNCHER], { closes: [100] });
+  w.release('v1.1.0');
+  w.pr(11, [SERVER], { closes: [100] });
+  await w.run('v1.1.0');
+  assert.deepEqual([w.texts(bug), w.tagsOf(bug)], [[inLauncher('v1.1.0')], []]);
+});
+
+test('two deploys before one launcher release: the sentence once; after that release it is said again for a new change', async (t) => {
+  const w = world(t);
+  const bug = w.thread(1);
+  w.issue(100, `Discord report: ${link(bug)}`);
+  w.pr(10, [LAUNCHER, SERVER], { closes: [100] });
+  w.deploy('server-1.1.0');
+  await w.run('server-1.1.0');
+  w.pr(11, [SERVER], { closes: [100] });
+  w.deploy('server-1.2.0');
+  for (const m of w.said(bug)) delete m.nonce;
+  await w.run('server-1.2.0');
+  assert.deepEqual(w.texts(bug), [NEXT]);
+  w.release('v1.1.0');
+  await w.run('v1.1.0');
+  w.channels.get(bug).applied_tags = []; // reported again
+  w.pr(12, [LAUNCHER, SERVER], { closes: [100] });
+  w.deploy('server-1.3.0');
+  for (const m of w.said(bug)) delete m.nonce; // long after: Discord no longer remembers the nonce
+  await w.run('server-1.3.0');
+  assert.deepEqual(w.texts(bug), [NEXT, inLauncher('v1.1.0'), NEXT]);
+});
+
+test('a reply waits twice, for the launcher and then for a newer server change: it still goes out', async (t) => {
+  const w = world(t);
+  const bug = w.thread(1);
+  w.issue(100, reply(link(bug), 'All fixed.'));
+  w.issue(101, `Discord report: ${link(bug)}`);
+  w.issue(102, `Discord report: ${link(bug)}`);
+  w.pr(10, [SERVER], { closes: [100] });
+  w.release('v1.0.1');
+  w.pr(11, [LAUNCHER], { closes: [101] });
+  w.deploy('server-1.1.0');
+  await w.run('server-1.1.0');
+  w.pr(12, [SERVER], { closes: [102] });
+  w.release('v1.1.0');
+  await w.run('v1.1.0');
+  assert.deepEqual(w.texts(bug), []);
+  w.deploy('server-1.2.0');
+  await w.run('server-1.2.0');
+  assert.deepEqual([w.texts(bug), w.tagsOf(bug)], [['All fixed.'], ['tag-Resolved']]);
+});
+
+test('one reply per message: not repeated by a second change, not sent again when its text was edited, a new text of a later change goes out', async (t) => {
+  const w = world(t);
+  const bug = w.thread(1);
+  w.issue(100, reply(link(bug), 'Does it work now?', true));
+  w.pr(10, [SERVER], { closes: [100] });
+  w.deploy('server-1.1.0');
+  await w.run('server-1.1.0');
+  w.pr(11, [SERVER], { closes: [100] });
+  w.deploy('server-1.2.0');
+  for (const m of w.said(bug)) delete m.nonce; // long after: Discord no longer remembers the nonce
+  await w.run('server-1.2.0');
+  assert.deepEqual(w.texts(bug), ['Does it work now?']);
+  w.issue(100, reply(link(bug), 'Does it work now, please?', true));
+  const edited = await w.run('server-1.2.0', { FROM: 'server-1.0.0' });
+  assert.deepEqual(w.texts(bug), ['Does it work now?']);
+  assert.match(edited.out, /::warning::left open: #100 \(text changed after posting: correct it by hand\)/);
+  w.issue(101, reply(link(bug), 'Now it is fixed.'));
+  w.pr(12, [SERVER], { closes: [101] });
+  w.deploy('server-1.3.0');
+  await w.run('server-1.3.0');
+  assert.deepEqual([w.texts(bug), w.tagsOf(bug)], [['Does it work now?', 'Now it is fixed.'], ['tag-Resolved']]);
+});
+
+test('two different texts for one link, in the issue and in its pull request: neither is posted, the run fails and the check says so', async (t) => {
+  const w = world(t);
+  const bug = w.thread(1), other = w.thread(2);
+  w.issue(100, `${reply(link(bug), 'Fixed.')}\n${reply(link(other), 'Same.')}`);
+  w.pr(10, [SERVER], { closes: [100], body: `${reply(link(bug), 'Fixed, really.')}\n${reply(link(other), 'Same.')}` });
+  const { out } = await w.check('server', { DISCORD_GUILD_ID: GUILD });
+  assert.ok(out.includes(`different prepared replies for one link, in PR #10 and #100: none is posted, ${link(bug)}`));
+  assert.ok(!out.includes(`none is posted, ${link(other)}`));
+  w.deploy('server-1.1.0');
+  const run = await w.run('server-1.1.0');
+  assert.equal(run.code, 1);
+  assert.match(run.out, /::error::failed: PR #10, #100 link 1 \(different prepared replies for one link: none is posted\)|::error::failed: #100 link 1/);
+  assert.deepEqual([w.texts(bug), w.texts(other), w.tagsOf(bug)], [[], ['Same.'], []]);
+});
+
+test('a link to a thread outside a forum answers the message the thread was started from', async (t) => {
+  const w = world(t);
+  const general = w.textChannel(4, []);
+  const thread = w.thread(5, general);
+  w.messages.set(thread, []);
+  w.messages.get(general).push({ id: thread, author: { id: PLAYER }, content: 'me too' });
+  w.pr(10, [SERVER], { body: reply(link(thread, thread), 'Fixed.') });
+  w.deploy('server-1.1.0');
+  await w.run('server-1.1.0');
+  await w.run('server-1.1.0');
+  assert.deepEqual(w.said(general).map((m) => [m.content, m.message_reference.message_id]), [['Fixed.', thread]]);
+  assert.deepEqual(w.texts(thread), []);
+});
+
+test('a reply marked to stay open leaves an archived post archived', async (t) => {
+  const w = world(t);
+  const bug = w.thread(1, BUGS, { thread_metadata: { archived: true, locked: false } });
+  w.pr(10, [SERVER], { body: reply(link(bug), 'Does it work now?', true) });
+  w.deploy('server-1.1.0');
+  await w.run('server-1.1.0');
+  assert.deepEqual([w.texts(bug), w.tagsOf(bug), w.meta(bug).archived], [['Does it work now?'], [], true]);
+});
+
+test('neither forum found on the server: the run fails and posts nothing', async (t) => {
+  const w = world(t);
+  const bug = w.thread(1);
+  w.channels.get(BUGS).name = '🐞-defects';
+  w.channels.get(IDEAS).name = '💡-wishes';
+  w.pr(10, [SERVER], { body: `Discord report: ${link(bug)}` });
+  w.deploy('server-1.1.0');
+  const { code, out } = await w.run('server-1.1.0');
+  assert.equal(code, 1);
+  assert.match(out, /neither bug-reports nor ideas is a forum of the server/);
+  assert.deepEqual(w.texts(bug), []);
+});
+
 // ---- what is not answered ----
 
 test('another server is refused; a channel message without a reply and a link without a message are skipped', async (t) => {
@@ -550,15 +713,17 @@ test('another server is refused; a channel message without a reply and a link wi
   assert.ok(!w.calls.some((c) => c.path.includes(post(5))));
 });
 
-test('only bodies a maintainer opened count; the log holds no Discord id and no text', async (t) => {
+test('only bodies the owner or a member opened count; the log holds no Discord id and no text', async (t) => {
   const w = world(t);
-  const mine = w.thread(1), theirs = w.thread(2);
+  const mine = w.thread(1), theirs = w.thread(2), third = w.thread(3);
   w.issue(100, `${reply(link(theirs), 'not ours')}`, { authorAssociation: 'NONE' });
-  w.pr(10, [SERVER], { closes: [100], by: 'CONTRIBUTOR', body: reply(link(theirs), 'not ours either') });
-  w.pr(11, [SERVER], { body: reply(link(mine), 'Secret words') });
+  w.pr(10, [SERVER], { closes: [100], by: 'COLLABORATOR', body: reply(link(theirs), 'not ours either') });
+  w.issue(102, `Discord report: ${link(third)}`);
+  w.pr(12, [SERVER], { closes: [102], by: 'COLLABORATOR', body: 'Ships with: launcher' });
+  w.pr(11, [SERVER], { by: 'OWNER', body: reply(link(mine), 'Secret words') });
   w.deploy('server-1.1.0');
   const { out } = await w.run('server-1.1.0');
-  assert.deepEqual([w.texts(mine), w.texts(theirs)], [['Secret words'], []]);
+  assert.deepEqual([w.texts(mine), w.texts(theirs), w.texts(third)], [['Secret words'], [], [LIVE]]);
   assert.match(out, /resolved: PR #11/);
   assert.doesNotMatch(out, /\d{15}|Secret words|discord\.com/);
 });
@@ -576,10 +741,15 @@ test('check: lists per shipped change what is missing, without a Discord token a
   w.pr(12, ['docs/a.md'], { title: 'docs only' });
   w.pr(13, [LAUNCHER], { closes: [101], body: 'Ships with: luncher', title: 'fix: launcher' });
   w.pr(14, [SERVER], { bot: true, by: 'NONE', title: 'deps' });
+  w.issue(103, `Discord report: ${link(post(4))}`);
+  w.pr(15, [SERVER], { bot: true, by: 'NONE', title: 'bump with a fix', closes: [103], body: 'Ships with: launcher' });
   const { code, out } = await w.check('launcher', { DISCORD_GUILD_ID: GUILD });
   assert.equal(code, 0);
   assert.equal(w.calls.length, 0);
-  assert.match(out, /Check of v1\.0\.0\.\.main: 3 shipped change\(s\), 3 with something to look at/);
+  assert.match(out, /Check of v1\.0\.0\.\.main: 5 shipped change\(s\), 4 with something to look at/);
+  // the same pull requests and the same trust as the run: a bot's is listed, its "Ships with:" line does not count
+  assert.match(out, /PR #15 \[server\] bump with a fix\n {2}- its "Ships with:" line is ignored/);
+  assert.ok(out.includes(`no prepared reply in #103 for ${link(post(4))}`));
   assert.match(out, /#100 is still open/);
   assert.match(out, /#100: its first line would miss the bug bounty/);
   assert.doesNotMatch(out, /#10[12]: its first line/);

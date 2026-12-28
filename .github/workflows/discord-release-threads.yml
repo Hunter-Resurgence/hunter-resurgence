@@ -9,9 +9,8 @@ on:
     types: [completed]
   workflow_dispatch:
     inputs:
-      # the script reads only the newest 100 messages of a thread: in a longer one a re-run can post its reply again
       tag:
-        description: "The launcher release tag vMAJOR.MINOR.PATCH or the server tag server-MAJOR.MINOR.PATCH (a reply already posted is not posted again, so a re-run posts nothing twice)"
+        description: "The launcher release tag vMAJOR.MINOR.PATCH or the server tag server-MAJOR.MINOR.PATCH (what the bot has already posted is not posted again)"
         required: true
       from:
         description: "Start the range at this tag instead of the previous tag of the same kind (optional)"

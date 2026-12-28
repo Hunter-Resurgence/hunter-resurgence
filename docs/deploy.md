@@ -1382,7 +1382,7 @@ In the browser's network tab a WebSocket to `/_blazor` (101) stays open while yo
 
 A workflow answers on Discord when a fix or idea reached players, after a successful `release` (launcher side) and a successful `deploy` (server side). Closing an issue changes nothing on Discord.
 
-**Your step:** put the Discord link of the post or message in the body of the pull request, or of the issue it closes. Only bodies opened by the owner, a member or a collaborator count; comments are not read. A pull request that only says "part of" an issue does not close it: write the link into the pull request's own body.
+**Your step:** put the Discord link of the post or message in the body of the pull request, or of the issue it closes. Only bodies opened by the owner or a member of the organization count; comments are not read. A pull request that only says "part of" an issue does not close it: write the link into the pull request's own body.
 
 ### Prepared replies
 
@@ -1390,7 +1390,7 @@ Without one, a post in `bug-reports` or `ideas` gets a fixed sentence and every 
 
 ```
 Discord reply: https://discord.com/channels/<server>/<post>
-> The text, exactly as the player will read it.
+> The text the player will read.
 >
 > A second paragraph.
 
@@ -1398,12 +1398,13 @@ Discord reply (stays open): https://discord.com/channels/<server>/<channel>/<mes
 > Can you try again and tell us?
 ```
 
-- The text starts on the line right under `Discord reply:`, every line with `>`; an empty line inside it is a lone `>`; an empty line ends it.
-- One block per link, at most 2000 characters. For a message outside a forum, copy the message's own link.
-- `(stays open)`: the player still has to confirm, so the post gets no tag and is not archived.
+- The text starts on the line right under `Discord reply:`, every line with `>`; an empty line inside it is a lone `>`; an empty line ends it. Blank space at the start and end of the text is dropped.
+- One block per link, at most 2000 characters. For a message outside a forum, copy the message's own link; a link to a thread there answers the message the thread was started from.
+- One text per link: if the issue and its pull request hold different ones, neither is posted and the run fails.
+- `(stays open)`: the player still has to confirm, so the post gets no tag and the bot does not archive it.
 - A block written wrongly: nothing from that issue or pull request is posted and the run fails.
-- The bot replies to the message and notifies its author only, whatever the text mentions. For a post link that is the post's first message. An author who left the server is notified of nothing.
-- A post with a prepared reply gets no fixed sentence. A post already `Resolved` or `Done` keeps its tag and stays archived and locked as it was.
+- The bot replies to the message and notifies its author only, whatever the text mentions. For a post link that is the post's first message; if it was deleted, the text is posted in the post and nobody is notified. An author who left the server is not notified either.
+- A post with a prepared reply gets no fixed sentence. A post already `Resolved` or `Done` keeps its tag. An archived or locked post is left archived or locked.
 
 ### What is posted when
 
@@ -1416,7 +1417,7 @@ The files the pull request changes decide. Server: `server/`, `src/Web/`, `src/S
 | launcher and server | "✅ Fixed. It comes with the next launcher version." | "✅ Fixed in the launcher (vX.Y.Z). …" |
 | shared pages | "✅ Fixed. It's on the website now, and in the launcher with its next version." | "✅ Fixed in the launcher (vX.Y.Z). …" |
 
-`ideas` says "Done" for "Fixed". If the launcher part is already released at the deploy, the first sentence is posted. A prepared reply is posted once, when every side is out; only then is the post tagged and archived. `Won't fix` and `Not planned` are set by hand. A prerelease posts nothing.
+`ideas` says "Done" for "Fixed". If the launcher part is already released at the deploy, the first sentence is posted. A sentence a post already holds is not posted again before the next launcher release. A prepared reply is posted once, when every side is out; only then is the post tagged and archived. `Won't fix` and `Not planned` are set by hand. A prerelease posts nothing.
 
 ### Before a release
 
@@ -1432,7 +1433,7 @@ For every change not out yet it lists the links without a prepared reply, the re
 
 The log ends with a summary: one line per link or post (answered, resolved, left open, skipped and why, failed), by issue or pull request. A deleted post or message is a warning. The run fails when a player could not be answered (a permission, a rate limit, a Discord or GitHub error, a malformed block); the others are still answered.
 
-To run it again or catch up: Actions → discord-release-threads → Run workflow with the `vX.Y.Z` or `server-X.Y.Z` tag, optionally `from`. It posts nothing that its earlier messages there already say; a reply whose text you changed is posted as a new one. With one run working and one waiting, a third cancels the waiting one: run it by hand.
+To run it again or catch up: Actions → discord-release-threads → Run workflow with the `vX.Y.Z` or `server-X.Y.Z` tag, optionally `from`. It posts nothing that its earlier messages there already say. A text you changed after it was posted is not sent again: the run says so, and you correct the message by hand. A new text for a later change is posted. With one run working and one waiting, a third cancels the waiting one: run it by hand.
 
 Once: the repository secrets `DISCORD_BOT_TOKEN` and `DISCORD_GUILD_ID` (without them the run ends with a notice). The bot needs, on both forums and on every channel a reply goes to, view, read history and send messages (also in threads and posts), plus manage threads for tags and archived or locked posts. The forum names (`bug-reports`, `ideas`) and their status tags (`Open`, `In progress`, `Resolved`, `Won't fix`; `Idea`, `Planned`, `Done`, `Not planned`) must stay.
 
