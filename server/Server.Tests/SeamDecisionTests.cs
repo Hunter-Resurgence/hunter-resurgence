@@ -431,7 +431,7 @@ public class SeamDecisionCommandTests : IDisposable
     {
         var state = host.Open();
         state.CreateAccount(1001, "player_one", "76561190000002001");  // invented
-        _ = state.Store.JwtKey;  // the server's key, which made the stored hashes
+        Decisions.CheckKey(state.Store, calls: true);  // as a server with the service on leaves it: the key that made the stored hashes, its fingerprint kept
         using (var con = state.Store.Open())
         {
             con.Sharing(1001).Exec("INSERT INTO harvests (account_id, kill_id, body) VALUES ($a, 4, '{}')");  // a start keeps a row only with its harvest
@@ -459,10 +459,11 @@ public class SeamDecisionCommandTests : IDisposable
         Assert.Contains("nothing to restore", text);
         Assert.False(File.Exists(path + ".jwtkey"));
         // something is stored about someone else: this account still has nothing to restore
+        state.CreateAccount(1002, "player_two", "76561190000002002");
+        var refs = new SeamRefs(new Store(path).JwtKey);  // the key, before anything is stored under it
         using (var con = state.Store.Open())
-            con.Exec("INSERT INTO brought_decisions (player, hunt, hidden, at) VALUES ('def', '', 1, 5)");
-        var store = new Store(path);
-        var player = new SeamRefs(store.JwtKey).Player("76561190000002001");
+            con.Exec("INSERT INTO brought_decisions (player, hunt, hidden, at) VALUES (?, '', 1, 5)", refs.Player("76561190000002002"));
+        var player = refs.Player("76561190000002001");
         Assert.Contains("nothing to restore", host.Run(["admin", "restore-brought", player]).Out);
         using var after = state.Store.Open();
         Assert.Equal(1L, after.Scalar("SELECT COUNT(*) FROM brought_decisions"));
@@ -472,7 +473,7 @@ public class SeamDecisionCommandTests : IDisposable
     {
         var state = host.Open();
         state.CreateAccount(1001, "player_one", "76561190000002001");  // invented
-        _ = state.Store.JwtKey;
+        Decisions.CheckKey(state.Store, calls: true);
         using var con = state.Store.Open();
         con.Sharing(1001).Exec("INSERT INTO harvests (account_id, kill_id, body) VALUES ($a, 4, '{}')");
         con.Exec("INSERT INTO brought_harvests (account_id, kill_id, ts, player, hunt, marked, hidden, decided_at) VALUES (1001, 4, 100, 'abc', 'def', 1, 1, 5)");
