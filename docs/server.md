@@ -595,7 +595,7 @@ The gallery holds camera photos, trophy shots and restored pictures; other pictu
 
 <a id="gallery-share-card"></a>**Share link with the harvest card.** A trophy shot with a kill here has a public link with the owner's card drawn on it (SkiaSharp). `admin card-copies [--account <id or handle>]` drops the cached copies ([deploy.md](deploy.md#rollback)).
 
-<a id="harvest-card"></a>The **harvest card** the viewers draw over a trophy shot is an account setting ([website.md](website.md#harvest-card), `HarvestCard.cs`). A save without `reservePosition` (an older app) keeps the saved one.
+<a id="harvest-card"></a>The **harvest card** the viewers draw over a trophy shot is an account setting ([website.md](website.md#harvest-card), `HarvestCard.cs`).
 
 <a id="trophy-feed"></a>**Trophy feed.** With the setting `trophy_feed` (a Discord webhook), notable trophy shots (a rare coat or a top place this season) are posted with the owner's card. Players can turn their posts off; deleting the picture or account deletes its post.
 
