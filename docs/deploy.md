@@ -191,7 +191,11 @@ A pushed tag is never moved or reused: after a failure take the next number.
 
 ### Code scan before a tag
 
-**No deploy and no launcher release without a successful code scan of exactly the tagged commit.** A newer push to `main` cancels the older scan, so the commit may have none. Before pushing a `server-*` or `v*` tag:
+**No deploy and no launcher release without a successful code scan of exactly the tagged commit.** A newer push to `main` cancels the older scan, so the commit may have none.
+
+The `deploy` run checks this itself before it builds anything, and a run it refuses names what is missing and the commands to type. It refuses when a language of [`codeql.yml`](../.github/workflows/codeql.yml) has no successful scan of the commit, or when the commit has a finding that is not dismissed, of any severity, even one that a later commit fixed. Dismiss a false positive with a reason on the repository's Security page. A fork needs code scanning on (free for a public repository). `rollout.sh rollback` on the VPS asks for no scan.
+
+The launcher's release checks nothing: before pushing a `v*` tag, and to spare a `server-*` tag a refused run:
 
 ```
 sha=$(git rev-parse server-X.Y.Z^{commit})
@@ -199,9 +203,18 @@ gh api --paginate "repos/{owner}/{repo}/code-scanning/analyses?ref=refs/heads/ma
   --jq ".[] | select(.commit_sha == \"$sha\" and .error == \"\") | \"\(.category) \(.results_count)\"" | sort -u
 ```
 
-It must print six lines, each with the number of findings in that commit: `/language:actions`, `/language:c-cpp`, `/language:csharp`, `/language:javascript-typescript`, `/language:python` and `/language:rust`. When a number is not 0, look at the findings before tagging: the repository's Security page shows the state of `main`, where a later commit may have fixed them already.
+It must print one line for each language of `codeql.yml`'s matrix, each with the number of findings in that commit. When a number is not 0, look at the findings before tagging: the repository's Security page shows the state of `main`, where a later commit may have fixed them already.
 
 When a line is missing, scan that commit by hand, and ask again when the run is green: `gh workflow run codeql.yml --ref main -f sha=$sha`. The results of an older commit then count as the newest of `main` and can reopen or close alerts there, so scan the newest commit afterwards: `gh workflow run codeql.yml --ref main`.
+
+**An urgent fix that cannot wait** (the maintainer decides): set the repository variable `DEPLOY_SCAN_OVERRIDE` to the full sha of that one commit, then push the tag, or re-run the refused run's failed job.
+
+```
+gh variable set DEPLOY_SCAN_OVERRIDE --body $sha
+gh variable delete DEPLOY_SCAN_OVERRIDE    # after the deploy
+```
+
+Anyone with write access to the repository can set it, as anyone who may push a `server-*` tag. The run's page then warns that the scan was not checked. Every other commit is still checked, so a value left behind skips nothing else.
 
 ### Warn the players
 
@@ -217,7 +230,7 @@ It prints `announced: <time> UTC (in <n> min)`. Players in a hunt get an in-game
 
 ### Watch the run
 
-The `deploy` run checks the tag, that its commit is on `main` and that `ci` of that commit passed (it waits up to 30 minutes for a running one); then it builds the images, copies `compose.yml`, `Caddyfile`, `rollout.sh` and `rollback-level` to the VPS and rolls out ([`rollout.sh`](../deploy/rollout.sh)). `is not on main`: merge first. `ci of <sha> on main is ..., not a success`: nothing was deployed; run the failed `ci` again (`gh run rerun <run id> --failed`) or fix it, then run the deploy again or tag the new commit.
+The `deploy` run checks the tag, that its commit is on `main`, that `ci` of that commit passed (it waits up to 30 minutes for a running one) and its [code scan](#code-scan-before-a-tag) (up to 10 minutes for a running one); then it builds the images, copies `compose.yml`, `Caddyfile`, `rollout.sh` and `rollback-level` to the VPS and rolls out ([`rollout.sh`](../deploy/rollout.sh)). `is not on main`: merge first. `ci of <sha> on main is ..., not a success`: nothing was deployed; run the failed `ci` again (`gh run rerun <run id> --failed`) or fix it, then run the deploy again or tag the new commit.
 
 While the server is replaced, the game and the website are unanswered. A start **normally takes about 20 s**, longer after a database change. Caddy holds requests for up to 50 s, so players see a slow reply; after that they get a 502. The roll-out counts as good when, **within 300 s**, every container runs, the website, the server and `play.<domain>` answer, and `/news` and `/stats/online` each answer 200 within 1 s, three times in a row (`web_host` in the server's `settings.json` must be `SITE_DOMAIN`). At worst it ends after about 25 minutes plus the download, which gets 5 minutes. A release whose first start needs longer (a long database change: measure it on a copy of the live data) must raise `bound` in `rollout.sh` and `start_period` of `server` in `compose.yml` to the same number before the tag, and `timeout-minutes` of `Roll out` in `deploy.yml` when both starts and the download can pass 30 minutes.
 
@@ -370,7 +383,7 @@ docker compose up -d
 
 ### By a new tag
 
-**It checks no rollback level: compare the levels first.** A new, higher tag on an older commit of `main` deploys it like any other ([Deploys](#deploys): scan, warn, push): `git tag -a server-X.Y.Z <older sha> -m "Roll back to server-<old>"`, then `git push origin server-X.Y.Z`. That commit brings its own `compose.yml`, `Caddyfile` and `rollout.sh`. Check that the run really rolled out: `SERVER_TAG` in `~/web/.env` is the older sha.
+**It checks no rollback level: compare the levels first.** A new, higher tag on an older commit of `main` deploys it like any other ([Deploys](#deploys): scan, warn, push): `git tag -a server-X.Y.Z <older sha> -m "Roll back to server-<old>"`, then `git push origin server-X.Y.Z`. That commit brings its own `compose.yml`, `Caddyfile` and `rollout.sh`, and its own deploy run: one that [checks the code scan](#code-scan-before-a-tag) also refuses for a finding fixed since, so an urgent rollback to such a commit needs the override. Check that the run really rolled out: `SERVER_TAG` in `~/web/.env` is the older sha.
 
 A commit up to server-1.112.0 brings a `rollout.sh` without `rollback` and without the lock: start nothing by hand while its run works, and delete the `SERVER_LEVEL` line of `~/web/.env` afterwards.
 
