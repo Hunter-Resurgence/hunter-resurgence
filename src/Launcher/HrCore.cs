@@ -408,6 +408,7 @@ public static class HrCore
         ["mission_call"] = ("The game's mission call guard is applied", "The game's mission call guard is not fully applied: {Why}"),
         ["decoy_message"] = ("The game's decoy message patch is applied", "The game's decoy message patch is not fully applied: {Why}"),
         ["stand_pickup"] = ("The game's stand pick-up patch is applied", "The game's stand pick-up patch is not applied, the game starts without it: {Why}"),
+        ["stand_outline"] = ("The game's stand outline patch is applied", "The game's stand outline patch is not applied, the game starts without it: {Why}"),
         ["left_player"] = ("The game's left player patch is applied", "The game's left player patch is not applied, the game starts without it: {Why}"),
         ["dead_bodies"] = ("The game's dead animal patch is applied", "The game's dead animal patch is not applied, the game starts without it: {Why}"),
         ["overheating"] = ("The game's overheating patch is applied", "The game's overheating patch is not applied, the game starts without it: {Why}"),
