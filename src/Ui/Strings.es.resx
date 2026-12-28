@@ -1256,8 +1256,6 @@
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>¿Seguro que quieres eliminar esta imagen? ¡Esta acción no se puede deshacer!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Abatido por {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Hoja de puntuación</value></data>
-  <data name="Prof.GalleryPosition" xml:space="preserve"><value>Posición en el mapa: {0}, {1}</value></data>
-  <data name="Prof.GalleryShareDetails" xml:space="preserve"><value>Mostrar a otros la hora y la posición en el mapa de mis fotos</value></data>
   <data name="Prof.DogLvl" xml:space="preserve"><value>Nivel:</value></data>
   <data name="Prof.DogSkills" xml:space="preserve"><value>Habilidades</value></data>
   <data name="Prof.DogNoSkills" xml:space="preserve"><value>Este perro aún no ha desbloqueado ninguna habilidad.</value></data>
@@ -1694,7 +1692,6 @@
   <data name="Data.Stored.Title" xml:space="preserve"><value>Qué se guarda</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Tu id de Steam, tu nombre de cazador, tus datos de juego (cacerías, puntuaciones, mensajes, amigos), tus imágenes, los zips de copia de seguridad y los informes de problemas que envías, y tu id de Discord si lo vinculas. También datos de conexión: tu dirección IP, tu país y el navegador o PC con el que inicias sesión.</value></data>
   <data name="Data.Stored.Others" xml:space="preserve"><value>Los demás cazadores con sesión iniciada pueden ver tu nombre, tus cacerías, puntuaciones e imágenes. Cualquiera puede abrir tu avatar y las imágenes que compartas por enlace. Los trofeos especiales se publican en nuestro servidor de Discord; puedes desactivarlo en los ajustes de tu tarjeta de cobro. En una cacería multijugador, los juegos de los jugadores pueden ver las direcciones IP de los demás.</value></data>
-  <data name="Data.Stored.Photos" xml:space="preserve"><value>Los demás solo ven la hora y la posición en el mapa de una foto de la galería si lo activas en tu galería. La tarjeta de cobro y la hoja de puntuación muestran a todos la fecha de la captura; la hoja, también la hora y el lugar.</value></data>
   <data name="Data.Stored.Report" xml:space="preserve"><value>Un informe de problema contiene registros y detalles de tu PC. Tras un fallo también puede contener una parte de la memoria del juego, que puede incluir datos privados, como tu inicio de sesión. Puedes desactivar los informes automáticos en el lanzador. El juego también nos envía sus propios informes de fallos. El interruptor de los informes automáticos no los detiene. Los informes se eliminan a los 30 días; mientras una cuenta está baneada o vigilada, se conservan más tiempo.</value></data>
   <data name="Data.Stored.Archive" xml:space="preserve"><value>También conservamos un archivo de perfiles públicos del juego original, para que los jugadores puedan reclamar su antiguo perfil.</value></data>
   <data name="Data.Stored.Cookies" xml:space="preserve"><value>Las cookies mantienen tu sesión iniciada y recuerdan tus ajustes. No usamos ninguna para rastrearte.</value></data>
@@ -2484,6 +2481,7 @@ Desactivado: el launcher lo inicia directamente.</value></data>
   <data name="Card.Fields" xml:space="preserve"><value>Campos y su orden</value></data>
   <data name="Card.Distance" xml:space="preserve"><value>Distancia del disparo</value></data>
   <data name="Card.Organs" xml:space="preserve"><value>Órganos alcanzados</value></data>
+  <data name="Card.ReservePosition" xml:space="preserve"><value>con posición</value></data>
   <data name="Card.Up" xml:space="preserve"><value>Subir</value></data>
   <data name="Card.Down" xml:space="preserve"><value>Bajar</value></data>
   <data name="Card.Place" xml:space="preserve"><value>Posición</value></data>

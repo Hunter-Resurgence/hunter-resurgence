@@ -1256,8 +1256,6 @@
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Ali res želiš izbrisati to sliko? Tega dejanja ni mogoče razveljaviti!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Uplenil {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Točkovna lista</value></data>
-  <data name="Prof.GalleryPosition" xml:space="preserve"><value>Položaj na zemljevidu: {0}, {1}</value></data>
-  <data name="Prof.GalleryShareDetails" xml:space="preserve"><value>Drugim pokaži čas in položaj na zemljevidu mojih fotografij</value></data>
   <data name="Prof.DogLvl" xml:space="preserve"><value>Raven:</value></data>
   <data name="Prof.DogSkills" xml:space="preserve"><value>Spretnosti</value></data>
   <data name="Prof.DogNoSkills" xml:space="preserve"><value>Ta pes še ni odklenil nobene spretnosti.</value></data>
@@ -1694,7 +1692,6 @@
   <data name="Data.Stored.Title" xml:space="preserve"><value>Kaj je shranjeno</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Tvoj Steam id, tvoje lovsko ime, podatki igre (lovi, točke, sporočila, prijatelji), tvoje slike, zip-i varnostnih kopij in poročila o težavah, ki jih pošlješ, ter tvoj Discord id, če ga povežeš. Tudi podatki o povezavi: tvoj IP-naslov, tvoja država in brskalnik ali računalnik, s katerim se prijaviš.</value></data>
   <data name="Data.Stored.Others" xml:space="preserve"><value>Drugi prijavljeni lovci vidijo tvoje ime, love, točke in slike. Tvoj avatar in slike, ki jih deliš s povezavo, lahko odpre kdor koli. Posebne trofeje se objavijo na našem strežniku Discord; to lahko izklopiš v nastavitvah svoje kartice ulova. V večigralskem lovu lahko igre igralcev vidijo naslove IP druga druge.</value></data>
-  <data name="Data.Stored.Photos" xml:space="preserve"><value>Drugi vidijo čas in položaj na zemljevidu fotografije v galeriji samo, če to vklopiš v svoji galeriji. Kartica ulova in točkovna lista vsem pokažeta datum uplena, točkovna lista tudi čas in mesto.</value></data>
   <data name="Data.Stored.Report" xml:space="preserve"><value>Poročilo o težavi vsebuje dnevnike in podatke o tvojem računalniku. Po sesutju lahko vsebuje tudi del pomnilnika igre, v katerem so lahko zasebni podatki, na primer tvoja prijava. Samodejna poročila lahko izklopiš v zaganjalniku. Igra nam pošilja tudi lastna poročila o sesutju. Stikalo za samodejna poročila jih ne ustavi. Poročila se izbrišejo po 30 dneh; dokler je račun blokiran ali pod nadzorom, se hranijo dlje.</value></data>
   <data name="Data.Stored.Archive" xml:space="preserve"><value>Hranimo tudi arhiv javnih profilov iz izvirne igre, da lahko igralci prevzamejo svoj stari profil.</value></data>
   <data name="Data.Stored.Cookies" xml:space="preserve"><value>Piškotki te ohranjajo prijavljenega in si zapomnijo tvoje nastavitve. Nobenega ne uporabljamo za sledenje.</value></data>
@@ -2484,6 +2481,7 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="Card.Fields" xml:space="preserve"><value>Polja in njihov vrstni red</value></data>
   <data name="Card.Distance" xml:space="preserve"><value>Razdalja strela</value></data>
   <data name="Card.Organs" xml:space="preserve"><value>Zadeti organi</value></data>
+  <data name="Card.ReservePosition" xml:space="preserve"><value>s položajem</value></data>
   <data name="Card.Up" xml:space="preserve"><value>Premakni navzgor</value></data>
   <data name="Card.Down" xml:space="preserve"><value>Premakni navzdol</value></data>
   <data name="Card.Place" xml:space="preserve"><value>Postavitev</value></data>

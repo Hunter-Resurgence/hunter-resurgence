@@ -42,12 +42,12 @@ public class ShareCardLinesTests : StateTestBase
         foreach (var lang in CardTexts.Table.Keys)
         {
             var localizer = new Resx(lang == "en" ? english : english.Concat(Load(lang)).ToLookup(e => e.Key, e => e.Value).ToDictionary(g => g.Key, g => g.Last()));
-            foreach (var imperial in new[] { false, true })
+            foreach (var (imperial, position) in new[] { (false, false), (true, false), (false, true) })
             {
                 state.Store.SetUsesImperial(ME, imperial);
                 state.Store.SetDateFormat(ME, "dd/MM/yyyy");
-                var viewer = Resurgence.Services.HarvestCardSettings.Default with { Fields = [.. Resurgence.Services.HarvestCardSettings.FieldKeys] };
-                var server = HarvestCardSettings.Default with { Fields = [.. HarvestCardSettings.FieldKeys] };
+                var viewer = Resurgence.Services.HarvestCardSettings.Default with { Fields = [.. Resurgence.Services.HarvestCardSettings.FieldKeys], ReservePosition = position };
+                var server = HarvestCardSettings.Default with { Fields = [.. HarvestCardSettings.FieldKeys], ReservePosition = position };
                 Assert.Equal(Resurgence.Ui.HarvestCardLines.Lines(localizer, scoreSheet, state.Store.HandleOf(ME)!, viewer, imperial, null, "dd/MM/yyyy").Select(l => (l.Key, l.Label, l.Value)),
                              state.CardLines(sheet, state.CardInputsOf(ME) with { Settings = server }, lang).Select(l => (l.Key, l.Label, l.Value)));
             }
