@@ -11,7 +11,7 @@ The settings, what the calls carry about a player and their limits are in [serve
 | | `off` (default), or no service address | `observe` | `enforce` |
 |---|---|---|---|
 | Calls to the service | none | yes | yes |
-| Decisions | none arrive; stored ones are ignored | stored | stored and applied |
+| Decisions | none arrive; stored ones change nothing for players | stored | stored and applied |
 | Boards | unfiltered | unfiltered | shadowed hunts and left-out brought harvests are hidden from others |
 | Service down | - | a launch waits at most 2 s and then starts without the service's additions, heartbeats are unaffected, requests passed to the service fail | the same; stored decisions stay, no new ones arrive, and a solo-only limit still ends on time |
 
@@ -21,7 +21,7 @@ A launch made while the service is down is not told to it later. The routes the 
 
 ## What is stored
 
-A hunt's mark (shown, shadowed or held) is on the hunt's own record, which names the account. Solo-only limits, decisions on brought harvests and the times of deleted accounts name a player by keyed hash only. A brought harvest names the player who brought it, and that player's hunt, by hash, and the shooter by account id, with the kill and the shooter's hunt. A fingerprint of the key file the hashes are made with (`state.db.jwtkey`) is stored with them, so that the server notices another key at its start. Decisions are stored in `observe` and `enforce` and stay when the mode is `off` again, whatever happens to the service's own storage. How long records stay and what deleting an account leaves: [Anti-cheat decisions](../server.md#anti-cheat-decisions).
+A hunt's mark (shown, shadowed or held) is on the hunt's own record, which names the account. Solo-only limits, decisions on brought harvests and the times of deleted accounts name a player by keyed hash only. A brought harvest names the player who brought it, and that player's hunt, by hash, and the shooter by account id, with the kill and the shooter's hunt. The hashes are made with `state.db.jwtkey`: keep that file, without it the server may refuse to start ([deploy](../deploy.md#anti-cheat-service)). Decisions are stored in `observe` and `enforce` and stay when the mode is `off` again, whatever happens to the service's own storage. How long records stay and what deleting an account leaves: [Anti-cheat decisions](../server.md#anti-cheat-decisions).
 
 ## What a decision does
 
