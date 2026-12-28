@@ -1256,8 +1256,6 @@
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Haluatko varmasti poistaa tämän kuvan? Toimintoa ei voi kumota!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Kaatoi {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Pistekortti</value></data>
-  <data name="Prof.GalleryPosition" xml:space="preserve"><value>Sijainti kartalla: {0}, {1}</value></data>
-  <data name="Prof.GalleryShareDetails" xml:space="preserve"><value>Näytä muille kuvieni aika ja sijainti kartalla</value></data>
   <data name="Prof.DogLvl" xml:space="preserve"><value>Taso:</value></data>
   <data name="Prof.DogSkills" xml:space="preserve"><value>Taidot</value></data>
   <data name="Prof.DogNoSkills" xml:space="preserve"><value>Tämä koira ei ole vielä avannut yhtään taitoa.</value></data>
@@ -1693,7 +1691,6 @@
   <data name="Data.Stored.Title" xml:space="preserve"><value>Mitä tallennetaan</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Steam-tunnuksesi, metsästäjänimesi, pelitietosi (metsästykset, pisteet, viestit, ystävät), kuvasi, lähettämäsi varmuuskopio-zipit ja ongelmaraportit sekä Discord-tunnuksesi, jos yhdistät sen. Lisäksi verkkoyhteyden tiedot: IP-osoitteesi, maasi sekä selain tai tietokone, jolla kirjaudut.</value></data>
   <data name="Data.Stored.Others" xml:space="preserve"><value>Muut kirjautuneet metsästäjät näkevät nimesi, metsästyksesi, pisteesi ja kuvasi. Kuka tahansa voi avata avatarisi ja linkillä jakamasi kuvat. Erikoiset trofeet julkaistaan Discord-palvelimellamme; voit kytkeä tämän pois saalikorttisi asetuksista. Moninpelimetsästyksessä pelaajien pelit voivat nähdä toistensa IP-osoitteet.</value></data>
-  <data name="Data.Stored.Photos" xml:space="preserve"><value>Muut näkevät gallerian kuvan ajan ja sijainnin kartalla vain, jos otat sen käyttöön galleriassasi. Saalikortti ja pistekortti näyttävät kaikille saaliin päivämäärän, pistekortti myös ajan ja paikan.</value></data>
   <data name="Data.Stored.Report" xml:space="preserve"><value>Ongelmaraportti sisältää lokeja ja tietoja tietokoneestasi. Kaatumisen jälkeen se voi sisältää myös osan pelin muistista, jossa voi olla yksityisiä tietoja, kuten kirjautumisesi. Voit kytkeä automaattiset raportit pois käynnistäjässä. Peli lähettää meille myös omat kaatumisraporttinsa. Automaattisten raporttien kytkin ei pysäytä niitä. Raportit poistetaan 30 päivän kuluttua; kun tili on estetty tai seurannassa, niitä säilytetään pidempään.</value></data>
   <data name="Data.Stored.Archive" xml:space="preserve"><value>Säilytämme myös alkuperäisen pelin julkisten profiilien arkistoa, jotta pelaajat voivat lunastaa vanhan profiilinsa.</value></data>
   <data name="Data.Stored.Cookies" xml:space="preserve"><value>Evästeet pitävät sinut kirjautuneena ja muistavat asetuksesi. Emme käytä niitä seurantaan.</value></data>
