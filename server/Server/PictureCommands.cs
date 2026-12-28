@@ -130,7 +130,7 @@ public sealed class PictureCommand(bool writes, PictureCommand.Load load, Func<P
         return Of(true, c => Restored(() =>
         {
             long? account = a.Length == 4 ? id : (bool?)c.Cfg["offline_mode"] != false ? c.State.LocalAccount : null;  // a local server has one account, the one the client connects as
-            LookedAtTakeBack(c.State, account, a[1], seen);
+            LookedAtTakeBack(c, account, a[1], seen);
             c.Out.Write(Restorer.Import(c.State, a[1], account, c.DataDir, PictureLinks.FromCfg(c.Cfg)).Report);
         }), Load.Import);
     }
@@ -138,10 +138,11 @@ public sealed class PictureCommand(bool writes, PictureCommand.Load load, Func<P
     const string TakeBackSeen = "--take-back-seen";
 
     /// <summary>A restore onto an account that referral rewards were taken back from waits for the operator to say he has looked (<see cref="State.TakeBackNote"/>).</summary>
-    static void LookedAtTakeBack(State state, long? account, string zip, bool seen)
+    static void LookedAtTakeBack(Context c, long? account, string zip, bool seen)
     {
-        if (!seen && state.TakeBackNote(account, zip) is { Count: > 0 } note)
-            throw new Refused($"{string.Join('\n', note)}\nrefused: look at this, then run the command again with {TakeBackSeen}");
+        if (c.State.TakeBackNote(account, zip) is not { Count: > 0 } note) return;
+        if (!seen) throw new Refused($"{string.Join('\n', note)}\nrefused: look at this, then run the command again with {TakeBackSeen}");
+        c.Out.WriteLine(string.Join('\n', note));
     }
 
     static void Restored(Action import)
@@ -235,7 +236,7 @@ public sealed class PictureCommand(bool writes, PictureCommand.Load load, Func<P
                         c.Out.WriteLine(claimed.Message);
                         break;
                     }
-                    if (uploads.KeptZip(id) is { } keptZip) LookedAtTakeBack(state, zipAccount, keptZip, a.Contains(TakeBackSeen));
+                    if (uploads.KeptZip(id) is { } keptZip) LookedAtTakeBack(c, zipAccount, keptZip, a.Contains(TakeBackSeen));
                     var done = uploads.Approve(id, keepHandle: keep);
                     if (done.Kind != "restored") throw new Refused($"refused: {Shown(done.Message)}");
                     c.Out.WriteLine($"approved {id}, account {zipAccount}");

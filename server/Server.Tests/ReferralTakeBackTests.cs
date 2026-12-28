@@ -411,27 +411,34 @@ public partial class ReferralTests
         Assert.DoesNotContain(state.TakeBackReferrals(a, r, false).Lines, l => l.Contains("paid late", StringComparison.Ordinal));
     }
 
-    (int Code, string Output) Command(Uploads uploads, params string[] words)
+    (int Code, string Output) Command(Uploads uploads, params string[] words) => Command(uploads, [], words);
+
+    (int Code, string Output) Command(Uploads uploads, JsonObject cfg, params string[] words)
     {
         var (said, refused) = (new StringWriter(), new StringWriter());
-        var code = PictureCommand.Parse(words)!.RunAsync(new(state, () => uploads, () => new Claims(state, new Archive(Path.Combine(tmp, "no-archive")), tmp), [], tmp, said, refused)).GetAwaiter().GetResult();
+        var code = PictureCommand.Parse(words)!.RunAsync(new(state, () => uploads, () => new Claims(state, new Archive(Path.Combine(tmp, "no-archive")), tmp), cfg, tmp, said, refused)).GetAwaiter().GetResult();
         return (code, said.ToString() + refused);
     }
 
     /// <summary>A recruiter paid 100 gm$ and item 9 with a waiting backup of that, and his row's id. The rewards are then taken back, unless `taken` is off.</summary>
-    async Task<(Uploads Uploads, long Account, long Row, string Zip)> Waiting(bool taken = true)
+    async Task<(Uploads Uploads, long Account, long Row, string Zip)> Waiting(bool taken = true, bool keepRewards = false, bool played = true, bool spent = false)
     {
         RealClock();
         Referral("""{"tiers": [{"recruits": 1, "reward": {"gm": 100, "items": [{"id": 9, "count": 1}]}}]}""");
         var a = Account("alice");
-        Run(a, "INSERT INTO expeditions (account_id, reserve, location_id, start_ts, end_ts) VALUES ($a, 1, 101, 1800000000.5, 1800000600)");  // he has played: an approve keeps his id
+        if (played) Run(a, "INSERT INTO expeditions (account_id, reserve, location_id, start_ts, end_ts) VALUES ($a, 1, 101, 1800000000.5, 1800000600)");  // an approve keeps the id of one who has played
         var r = CountedRecruits(a, 1);
         var zip = TestZip.Here(state, a).Write(tmp, "backup.zip");
         var uploads = new Uploads(state, tmp) { MinFreeBytes = 0 };
         var id = uploads.Start(a)!;
         await uploads.Part(a, id, 0, new MemoryStream(File.ReadAllBytes(zip)));
         Assert.Equal("review", (await uploads.Finish(a, id)).Kind);
-        if (taken) Assert.Null(state.TakeBackReferrals(a, r, true).Refused);
+        if (spent)
+        {
+            Run(a, "DELETE FROM items WHERE account_id = $a AND item_id = 9");
+            Money(a, "gm", 0);
+        }
+        if (taken) Assert.Null(state.TakeBackReferrals(a, r, true, keepRewards).Refused);
         using var con = state.Store.Open(a);
         return (uploads, a, (long)con.Scalar("SELECT id FROM uploads WHERE account_id = $a")!, zip);
     }
@@ -454,18 +461,54 @@ public partial class ReferralTests
         }
         Assert.Equal((gm, 0), (Gm(a), Owned(a, 9)));
 
-        Assert.Equal(0, Command(uploads, "review", "approve", $"{row}", "--take-back-seen").Code);
+        var (approved, said) = Command(uploads, "review", "approve", $"{row}", "--take-back-seen");
+        Assert.Equal(0, approved);
+        Assert.Contains($"take-back: referral rewards were taken back from account {a}", said);  // shown also to one who gave the flag at once
         Assert.Equal((gm + 100, 1), (Gm(a), Owned(a, 9)));  // a restore is the zip's, whatever was taken: the operator decided
         Assert.Equal(0, Command(uploads, "import", "backup", zip, "--account", $"{a}", "--take-back-seen").Code);
     }
 
-    [Fact]
-    public async Task WithoutATakeBackNothingIsNotedOrRefused()
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]  // he kept everything
+    public async Task WithoutATakeBackNothingIsNotedOrRefused(bool taken, bool keepRewards)
     {
-        var (uploads, _, row, _) = await Waiting(taken: false);
+        var (uploads, _, row, _) = await Waiting(taken, keepRewards);
 
         Assert.DoesNotContain("take-back", Command(uploads, "review", "list").Output);
         Assert.Equal(0, Command(uploads, "review", "approve", $"{row}").Code);
+    }
+
+    [Fact]
+    public async Task ATakeBackThatFoundNothingLeftIsStillNoted()
+    {
+        var (uploads, a, row, _) = await Waiting(spent: true);
+
+        Assert.Contains("0 em$, 0 gm$, no item", Command(uploads, "review", "approve", $"{row}").Output);
+    }
+
+    /// <summary>The zip says it was made before the first payment and holds no taken copy; without `--account` it goes to the account of its user id.</summary>
+    [Fact]
+    public async Task AnOlderZipImportedByItsUserIdIsNotedAsBringingNothing()
+    {
+        var (uploads, a, _, _) = await Waiting();
+        var older = TestZip.Own(uid: $"{a}").Write(tmp, "older.zip");
+
+        var (code, output) = Command(uploads, new JsonObject { ["offline_mode"] = false }, "import", "backup", older);
+        Assert.Equal(1, code);
+        Assert.Contains($"taken back from account {a}", output);
+        Assert.Contains("this zip brings back nothing that was taken: approve it as usual", output);
+    }
+
+    /// <summary>An approve moves an account that has not played to the zip's user id: the record moves with it.</summary>
+    [Fact]
+    public async Task TheRecordMovesWithTheAccount()
+    {
+        var (uploads, a, row, zip) = await Waiting(played: false);
+
+        Assert.Equal(0, Command(uploads, "review", "approve", $"{row}", "--take-back-seen").Code);
+        Assert.False(state.Store.AccountExists(a));
+        Assert.NotEmpty(state.TakeBackNote(null, zip));
     }
 
     /// <summary>A purchase made after the first gm$ payment and before the first em$ one is older than every em$ reward.</summary>

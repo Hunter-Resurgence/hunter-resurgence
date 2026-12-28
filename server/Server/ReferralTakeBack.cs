@@ -48,7 +48,7 @@ public sealed partial class State
     }
 
     /// <summary>What a restore of this zip could bring back of what take-backs took from the account (#2678), for the operator, who approves every restore (docs/server/restore.md#review). `target` null: the
-    /// account of the zip's user id. Empty when nothing was ever taken from it.</summary>
+    /// account of the zip's user id. Empty when no take-back removed a paid step, also one that then found nothing left to take.</summary>
     public List<string> TakeBackNote(long? target, string zipPath)
     {
         var read = target is null ? Importer.Read(zipPath, Catalogue) : null;
@@ -57,11 +57,15 @@ public sealed partial class State
         using var con = Con(account);
         var records = con.Rows("SELECT ts, record FROM referral_takebacks WHERE account_id = $a ORDER BY id")
             .Select(r => (Ts: (long)r[0], Record: JsonNode.Parse((string)r[1])!))
-            .Where(r => Py.L(r.Record["em"]) > 0 || Py.L(r.Record["gm"]) > 0 || r.Record["items"]!.AsArray().Count > 0).ToList();
+            .Where(r => r.Record["payouts"]!.AsArray().Any(p => (bool)p!["paid"]!)).ToList();
         if (records.Count == 0) return [];
         string Copy((long Guid, long Item) c) => $"{ItemName(c.Item)} (item {c.Item}, copy {c.Guid})";
         List<(long Guid, long Item)> Copies(JsonNode record) => [.. record["items"]!.AsArray().Select(i => (Py.L(i!["guid"]), Py.L(i["item"])))];
-        List<string> lines = [$"take-back: referral rewards were taken back from account {account}; a backup from before would bring them back"];
+        // only a backup made while he had the rewards can hold them
+        var from = DateTimeOffset.FromUnixTimeSeconds(records.SelectMany(r => r.Record["payouts"]!.AsArray()).Where(p => (bool)p!["paid"]!).Min(p => Py.L(p!["paidTs"])));
+        var to = DateTimeOffset.FromUnixTimeSeconds(records.Max(r => r.Ts));
+        List<string> lines = [$"take-back: referral rewards were taken back from account {account}; only a backup made between {from:u} (the first of those payments) and {to:u} (the take-back) can bring them back. "
+                              + "One from before, as every backup from the official servers is, cannot: approve it as usual"];
         foreach (var (ts, record) in records)
             lines.Add($"  taken {DateTimeOffset.FromUnixTimeSeconds(ts):u}: {Py.L(record["em"])} em$, {Py.L(record["gm"])} gm$, {(Copies(record) is { Count: > 0 } items ? string.Join(", ", items.Select(Copy)) : "no item")}");
         try
@@ -71,6 +75,8 @@ public sealed partial class State
             var held = records.SelectMany(r => Copies(r.Record)).Distinct().Where(zip.Contains).Select(Copy).ToList();
             lines.Add($"  this zip says it was made {(m.Identity.StartedUtc is { } made ? $"{made:u}" : "at no stated time")}; of the items taken it holds {(held.Count > 0 ? string.Join(", ", held) : "none")}; "
                       + (m.Wallet is { } wallet ? FormattableString.Invariant($"its wallet: {wallet.Em} em$, {wallet.Gm} gm$") : "it has no wallet"));
+            if (held.Count == 0 && m.Identity.StartedUtc is { } said && (said < from.UtcDateTime || said > to.UtcDateTime))
+                lines.Add("  by the date it states and the copies it holds, this zip brings back nothing that was taken: approve it as usual");
         }
         catch (Exception e) when (e is RestoreException or InvalidDataException or IOException) { lines.Add("  this zip cannot be read"); }
         return lines;
