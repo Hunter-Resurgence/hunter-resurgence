@@ -3,6 +3,7 @@
 param([Parameter(Mandatory)][ValidateSet('first', 'second')][string]$Part)
 $ErrorActionPreference = 'Stop'
 $Work = 'C:\installer-test'; $Out = "$Work\out"; $Share = '\\host.lan\Data'
+if (-not (Test-Path $Share)) { throw 'only for the virtual machine of the job `vm`: this trusts a test certificate, uninstalls the launcher and restarts Windows' }
 $TestExe = "$Work\test\HunterResurgence-Installer.exe"; $LocalExe = "$Work\local.exe"
 $Setup = "$Work\latest\HunterResurgence-win-Setup.exe"
 $v = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
@@ -59,7 +60,7 @@ try {
         $p = Start-Installer; $w = Get-Window $p.Id; $end = Wait-Text $w 'failed the check' 600; Push-Button $w '^Close$'; $code = Wait-End $p 20
         $left | ForEach-Object { $_.LastWriteTime = (Get-Date).AddHours(-25) }
         $p = Start-Installer; $w = Get-Window $p.Id; [void](Wait-Text $w 'of \d\d+ MB' 60); Push-Button $w '^Cancel$'; [void](Wait-End $p 20); Assert-Clean
-        "at the restart: $before; after it: $($left.Count) folder left, nothing starts by itself; a new start downloaded everything (`"$end`"); a start 25 h later (folder date set back) deleted the leftover"
+        "at the restart: $before; after it: $($left.Count) folder left, nothing starts by itself; a new start downloaded everything (`"$end`"); $($left ? 'a start 25 h later (folder date set back) deleted the leftover' : 'the clean-up of a leftover is not tested here: this Windows left none')"
     }
     $modes = [Native]::Modes(); $languages = 'en', 'de', 'ru', 'fi', 'pt-BR'
     foreach ($s in @('1024x768', 100), @('1920x1080', 150), @('2560x1440', 200), @('3840x2160', 300)) {
