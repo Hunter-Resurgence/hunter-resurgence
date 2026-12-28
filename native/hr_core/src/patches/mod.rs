@@ -80,6 +80,7 @@ pub mod species_kin;
 pub mod species_slots;
 pub mod stand_pickup;
 pub mod stuck_death;
+pub mod sunken_animals;
 pub mod track_fade;
 pub mod track_jam;
 pub mod track_pick;
@@ -249,6 +250,10 @@ pub fn apply_all(
     fix!("stand_pickup", stand_pickup::StandPickup::KNOWN.apply(game),);
     fix!("left_player", left_player::LeftPlayer::KNOWN.apply(game),);
     fix!("dead_bodies", dead_bodies::DeadBodies::KNOWN.apply(game),);
+    fix!(
+        "sunken_animals",
+        sunken_animals::SunkenAnimals::KNOWN.apply(game),
+    );
     fix!("overheating", overheating::Overheating::KNOWN.apply(game));
     fix!("dog_stay", dog_stay::DogStay::KNOWN.apply(game),);
     if start.frameless {
@@ -470,6 +475,7 @@ mod tests {
             spawn_fuel::SpawnFuel,
             stand_pickup::StandPickup,
             stuck_death::StuckDeath,
+            sunken_animals::SunkenAnimals,
             track_fade::TrackFade,
             track_jam::TrackJam,
             track_pick::TrackPick,
@@ -524,7 +530,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 73);
+        assert_eq!(fixes.len(), 74);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
