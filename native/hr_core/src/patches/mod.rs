@@ -73,10 +73,12 @@ pub mod remote_kill;
 pub mod screen_ratio;
 pub mod shot_scale;
 pub mod shot_weapon_name;
+pub mod small_turns;
 pub mod sound_device;
 pub mod spawn_fuel;
 pub mod species_kin;
 pub mod species_slots;
+pub mod stand_outline;
 pub mod stand_pickup;
 pub mod stuck_death;
 pub mod track_fade;
@@ -223,6 +225,7 @@ pub fn apply_all(
         migration_spot::MigrationSpot::KNOWN.apply(game),
     );
     fix!("shot_scale", shot_scale::ShotScale::KNOWN.apply(game),);
+    fix!("small_turns", small_turns::SmallTurns::KNOWN.apply(game),);
     if start.buffered || start.skips("file_buffering") {
         fix!(
             "file_buffering",
@@ -245,6 +248,10 @@ pub fn apply_all(
         decoy_message::DecoyMessage::KNOWN.apply(game),
     );
     fix!("stand_pickup", stand_pickup::StandPickup::KNOWN.apply(game),);
+    fix!(
+        "stand_outline",
+        stand_outline::StandOutline::KNOWN.apply(game),
+    );
     fix!("left_player", left_player::LeftPlayer::KNOWN.apply(game),);
     fix!("dead_bodies", dead_bodies::DeadBodies::KNOWN.apply(game),);
     fix!("overheating", overheating::Overheating::KNOWN.apply(game));
@@ -463,8 +470,10 @@ mod tests {
             shot_scale::ShotScale,
             file_buffering::FileBuffering,
             shot_weapon_name::ShotWeaponName,
+            small_turns::SmallTurns,
             sound_device::SoundDevice,
             spawn_fuel::SpawnFuel,
+            stand_outline::StandOutline,
             stand_pickup::StandPickup,
             stuck_death::StuckDeath,
             track_fade::TrackFade,
@@ -521,7 +530,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 72);
+        assert_eq!(fixes.len(), 74);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes

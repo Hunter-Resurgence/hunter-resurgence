@@ -220,12 +220,12 @@ public class LoadoutTests : StateTestBase, IAsyncLifetime
         Assert.True(ids[0] < ids[1] && !ids.Contains(4242) && !ids.Contains(4243), "new ids");
         Assert.Empty(await Read(V2, "/game/user/loadout", owner));  // not the owner's
 
-        // the saved loadouts are the restore's: an edit and a loadout bought since go with the next restore
+        // the saved loadouts are the restore's: an edit goes with the next restore, the loadout of an item got since comes back beside them
         Assert.Equal(200, (await Call("PUT", V2, $"/game/user/loadout/{ids[0]}", token, Items())).Status);
         state.GrantItems(account, 811);
         Assert.Equal(4, (await Read(V2, "/game/user/loadout", token)).Count);
         Restorer.Import(state, path, account, tmp);
-        Eq("""["Kit A", "Kit B", ""]""", new JsonArray((await Read(V2, "/game/user/loadout", token)).Select(l => l!["name"]!.DeepClone()).ToArray()));
+        Eq("""["Kit A", "Kit B", "", "sample's Loadout #4"]""", new JsonArray((await Read(V2, "/game/user/loadout", token)).Select(l => l!["name"]!.DeepClone()).ToArray()));
     }
 
     [Fact]

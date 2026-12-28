@@ -89,7 +89,7 @@
             }
             @if (s.Password) { <p class="line gap"><Icon Name="lock" /> @L["Servers.PasswordRequired"]</p> }
             @if (s.Event is not null) { <p class="line gap"><span aria-hidden="true">★</span> @L["Event.Mark"]</p> }
-            <LoadoutPicker Loadouts="loadouts" @bind-Value="loadout" Id="preview-loadout" />
+            <LoadoutPicker @bind-Value="loadout" Id="preview-loadout" />
             @* a game the player may not join shows no map, and one with a password none until the password is entered in the join dialog; the structures are the join map's, shown only (a pick is made in the join dialog) *@
             @if (HasMap(s))
             {
@@ -110,7 +110,6 @@
     /// <summary>The id of the preview's game: the player's own pick (<see cref="byPlayer"/>), else the automatic one.</summary>
     long? selected;
     bool byPlayer;
-    IReadOnlyList<Loadout> loadouts = [];
     int loadout;
     /// <summary>The join window's loadout: its picks stay in the preview for the next try, and a join that started the game puts it back to Last used equipment (#1628).</summary>
     EventCallback<int> LoadoutFromJoin => EventCallback.Factory.Create<int>(this, id => loadout = id);
@@ -262,7 +261,6 @@
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
-        loadouts = await Service.LoadoutsAsync();
         reserves = (await Service.ReservesAsync()).ToDictionary(r => r.Id, r => r.Name);
         await Load();
         _ = Refresh();

@@ -53,7 +53,7 @@ public class ServerServicesWithoutAnswerTests
     {
         var servers = Servers(Off);
 
-        Assert.Empty(await servers.LoadoutsAsync());
+        Assert.Null(await servers.LoadoutsAsync());
         Assert.Empty(await servers.MarkersAsync(2));
         Assert.Equal(new JoinMap(null, "Signin.LinkFailed"), await servers.JoinMarkersAsync(7, 2, "secret"));
         Assert.Equal(Result.Fail("Signin.LinkFailed"), await servers.StartSingleAsync(2, 101, 30, 1));
@@ -66,7 +66,7 @@ public class ServerServicesWithoutAnswerTests
     {
         var servers = Servers(Garbage());
 
-        Assert.Empty(await servers.LoadoutsAsync());
+        Assert.Null(await servers.LoadoutsAsync());
         Assert.Empty(await servers.MarkersAsync(2));
         Assert.Equal(Result.Fail("Launch.Failed"), await servers.StartSingleAsync(2, 101, 30, 1));
     }

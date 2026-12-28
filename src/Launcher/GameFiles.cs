@@ -60,11 +60,13 @@ public static class GameFiles
         return all.Length > 0;
     }
 
-    /// <summary>The processes named like the client exe (without extension), without the ones that have ended: Windows still lists a process for a moment after it has ended (<see cref="GameProcess.Ended"/>). The caller disposes them.</summary>
-    internal static Process[] Named(string clientExe) =>
+    /// <summary>The processes named like the client exe (without extension), without the ones that have ended: Windows still lists a process for a moment after it has ended (<see cref="GameProcess.Ended"/>). The caller disposes them.
+    /// The launcher's looks by name for the game and for Steam go through here.</summary>
+    /// <param name="ended">Whether the process of an id has ended; null: asks Windows (<see cref="GameProcess.Ended"/>). A test feeds the answer: how long Windows lists an ended process is not in its hands.</param>
+    internal static Process[] Named(string clientExe, Func<int, bool>? ended = null) =>
         [.. Process.GetProcessesByName(Path.GetFileNameWithoutExtension(clientExe)).Where(p =>
         {
-            if (!GameProcess.Ended(p.Id)) return true;
+            if (!(ended ?? GameProcess.Ended)(p.Id)) return true;
             p.Dispose();
             return false;
         })];
@@ -78,10 +80,10 @@ public static class GameFiles
     /// </summary>
     /// <param name="reporterAge">How long an error-reporting window must have run before it is ended (default 10 s: it is still collecting what the problem report reads, and the callers that are no player's action, the update poll and the start, must not cut it short); a younger one holds its game, which then blocks for now.</param>
     /// <param name="own">The ids of the games this launcher started and that run. Null (no list given): a read-only question, nothing is ended. An empty list: no game of this launcher runs, and what is no game of anyone (a held crashed game, a leftover helper whose game is gone, #1999) may be ended.</param>
-    public static bool ClientBlocks(string? clientExe, ILogger? log = null, Func<int, bool>? endDenied = null, TimeSpan? reporterAge = null, IReadOnlyCollection<int>? own = null)
+    public static bool ClientBlocks(string? clientExe, ILogger? log = null, Func<int, bool>? endDenied = null, TimeSpan? reporterAge = null, IReadOnlyCollection<int>? own = null, Func<int, bool>? ended = null)
     {
         if (!ClientRunning(clientExe)) return false;
-        var asked = Task.Run(() => ClientBlocksAsync(clientExe!, log, endDenied, reporterAge ?? ReporterAge, own));
+        var asked = Task.Run(() => ClientBlocksAsync(clientExe!, log, endDenied, reporterAge ?? ReporterAge, own, ended));
         // the WMI queries (their connecting is not covered by their own timeout) and a held client's grace run on a pool thread: a service that hangs must not freeze the caller. No answer in time: the game blocks, as before this check existed
         if (asked.Wait(ClientBlocksWithin)) return asked.Result;
         log?.LogWarning("The client check had no answer after {Seconds} s: the game is taken as running", (int)ClientBlocksWithin.TotalSeconds);
@@ -94,11 +96,11 @@ public static class GameFiles
     /// <summary><see cref="ClientBlocks"/> for the configured client exe, logging to launcher.log: the launcher's own questions (update now?) ask it too.</summary>
     internal static bool ClientBlocksNow() => ClientBlocks(Settings.Load().ClientExe, LauncherLog.Default.CreateLogger(typeof(GameFiles).FullName!), own: GameOwner.Launcher.Ids);
 
-    static async Task<bool> ClientBlocksAsync(string clientExe, ILogger? log, Func<int, bool>? endDenied, TimeSpan reporterAge, IReadOnlyCollection<int>? own)
+    static async Task<bool> ClientBlocksAsync(string clientExe, ILogger? log, Func<int, bool>? endDenied, TimeSpan reporterAge, IReadOnlyCollection<int>? own, Func<int, bool>? ended)
     {
-        if (await EndHeldByErrorReportingAsync(own ?? [], TimeSpan.FromSeconds(3), log, reporterAge) is { Count: > 0 } ended)
-            log?.LogWarning("The client was held by Windows' error reporting, a crashed game: ended pid {Ended}", string.Join(", ", ended));
-        var left = ClientCopies.Read(clientExe, endDenied: endDenied);
+        if (await EndHeldByErrorReportingAsync(own ?? [], TimeSpan.FromSeconds(3), log, reporterAge) is { Count: > 0 } held)
+            log?.LogWarning("The client was held by Windows' error reporting, a crashed game: ended pid {Ended}", string.Join(", ", held));
+        var left = ClientCopies.Read(clientExe, endDenied: endDenied, ended: ended);
         // #1999: a helper whose game is gone belongs to no game: ended alone and no longer counted. Only when the caller gives its list of own games (own, even an empty one): a question without one is read-only (RefuseStart, #1832) and ends nothing.
         // The wait is short and bounded: the whole check has ClientBlocksWithin, and the end goes on in the background when it takes longer
         if (own is not null && left.Where(c => c.Orphan && !c.ByIdOnly && !c.Exiting && !c.EndDenied).ToArray() is { Length: > 0 } orphans)

@@ -601,13 +601,13 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     /// </summary>
     IReadOnlyList<ClientCopy> OwnLeftovers(IReadOnlyList<ClientCopy> all) => owner.OwnLeftovers(all);
 
-    /// <summary>Whether a copy blocks that is not a leftover of this launcher's own game; true too when the copies cannot be listed and this launcher's own game does not run (nothing is then known to be the launcher's). The own game that runs, and the helpers verified as its leftovers, never count.</summary>
+    /// <summary>Whether a copy blocks that is not a leftover of this launcher's own game; true too when the copies cannot be listed and this launcher's own game does not run (nothing is then known to be the launcher's). The own game that runs, the helpers verified as its leftovers and an own game that is still exiting (#2426: it has its exit code, Windows has not finished ending it) never count.</summary>
     bool ForeignBlocks(string exe)
     {
         if (copies is null) return !owner.Running;
         var all = copies(exe);
         var own = OwnLeftovers(all).Select(c => c.Id).ToHashSet();
-        return all.Any(c => !c.Stuck && !own.Contains(c.Id) && !owner.Owns(c.Id));
+        return all.Any(c => !c.Stuck && !own.Contains(c.Id) && !owner.Owns(c.Id) && !(c.Exiting && owner.Holds(c.Id)));
     }
 
     /// <summary>"pid 41 (no window), pid 42 (window 777)"</summary>

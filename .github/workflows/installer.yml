@@ -1,0 +1,112 @@
+name: installer
+# Builds, signs and publishes the small installer (native/installer, docs/deploy.md, "The small installer") on a tag installer-X.Y.Z. Its own tags and its own releases: a launcher release (v*, release.yml) never rebuilds it, so its file and its hash stay the same.
+on:
+  push:
+    tags: ["installer-*"]
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+concurrency: installer
+jobs:
+  installer:
+    runs-on: windows-latest
+    environment: signing # the signing secrets; the environment must accept installer-* tags (docs/deploy.md, "The small installer")
+    env:
+      TAG: ${{ github.ref_name }}
+      EXE: native\installer\target\release\HunterResurgence-Installer.exe
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # the build and the signing action have no use for the token
+      - name: Version from the tag
+        shell: pwsh
+        run: |
+          if ($env:TAG -notmatch '^installer-(\d+\.\d+\.\d+)$') { throw "tag $env:TAG is not installer-MAJOR.MINOR.PATCH" }
+          "INSTALLER_VERSION=$($Matches[1])" >> $env:GITHUB_ENV
+      - name: Install the Rust toolchain
+        working-directory: native/installer
+        run: rustup toolchain install
+      # never unsigned: an unset variable or a missing secret fails here
+      - name: Open the signing session
+        uses: ./.github/actions/signing-session
+        with:
+          certificate-sha1: ${{ vars.CERTUM_CERTIFICATE_SHA1 }}
+          username: ${{ secrets.CERTUM_USERNAME }}
+          otp-uri: ${{ secrets.CERTUM_OTP_URI }}
+      # whose Setup the program starts: the names on the certificate that signs both (native/installer/src/signature.rs), read from it so that they stand nowhere in the repository
+      - name: The publisher's names
+        shell: pwsh
+        env:
+          SHA1: ${{ vars.CERTUM_CERTIFICATE_SHA1 }}
+        run: |
+          $c = Get-Item "Cert:\CurrentUser\My\$env:SHA1"
+          foreach ($n in @(@("INSTALLER_PUBLISHER", $c.SubjectName, "2.5.4.3"), @("INSTALLER_ISSUER", $c.IssuerName, "2.5.4.10"))) {
+            $v = $n[1].EnumerateRelativeDistinguishedNames() | Where-Object { $_.GetSingleElementType().Value -eq $n[2] } | Select-Object -First 1
+            if (-not $v) { throw "the signing certificate has no name for $($n[0])" }
+            "$($n[0])=$($v.GetSingleElementValue())" >> $env:GITHUB_ENV
+          }
+      - name: Test
+        working-directory: native/installer
+        run: cargo test --locked
+      - name: Build
+        working-directory: native/installer
+        run: cargo build --release --locked
+      - name: Sign and verify
+        shell: pwsh
+        env:
+          SHA1: ${{ vars.CERTUM_CERTIFICATE_SHA1 }}
+        run: |
+          .github\scripts\sign-file.ps1 (Resolve-Path $env:EXE)
+          $s = Get-AuthenticodeSignature $env:EXE
+          if ($s.Status -ne "Valid" -or $s.SignerCertificate.Thumbprint -ne $env:SHA1) { throw "not validly signed: $($s.Status) $($s.StatusMessage)" }
+          # a signature without a timestamp stops verifying when the certificate expires
+          if (-not $s.TimeStamperCertificate) { throw "no timestamp" }
+      # the rule built in above must accept what it will download: the Setup of the latest release
+      - name: Check the latest Setup with this build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --pattern HunterResurgence-win-Setup.exe --dir "$env:RUNNER_TEMP\latest"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          cd native\installer
+          cargo run --release --locked --example local -- check "$env:RUNNER_TEMP\latest\HunterResurgence-win-Setup.exe"
+          if ($LASTEXITCODE -ne 0) { throw "this build refuses the latest release's Setup" }
+      - name: Attest the installer
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ env.EXE }}
+      - name: Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $sha = (Get-FileHash $env:EXE -Algorithm SHA256).Hash.ToLower()
+          # checkout may turn an annotated tag into a lightweight one: fetch the real tag object, then use its message if there is one
+          git fetch --force origin "refs/tags/${env:TAG}:refs/tags/${env:TAG}"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $notes = ""
+          if ((git cat-file -t "refs/tags/$env:TAG") -eq "tag") {
+            $msg = (git tag -l --format='%(contents)' $env:TAG) -join "`n"
+            $notes = "## Changes`n`n$($msg.Trim())`n`n"
+          }
+          $notes + @"
+          The small installer: it downloads the newest launcher's Setup from this repository's latest release, checks that we signed it and starts it. It installs nothing itself, needs no administrator rights and stays the same file over many launcher versions. The launcher's own releases are the ones named v...
+
+          SHA-256 of HunterResurgence-Installer.exe:
+
+          $sha
+
+          Compare it with the downloaded file (PowerShell: Get-FileHash HunterResurgence-Installer.exe).
+          "@ | Set-Content notes.md
+          # a pre-release can never become Latest, which every launcher's update and this program's own download follow; a draft first, because a published release is immutable
+          gh release create $env:TAG --draft --prerelease --latest=false --title "Small installer $env:INSTALLER_VERSION" --notes-file notes.md
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          gh release upload $env:TAG $env:EXE
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          gh release edit $env:TAG --draft=false --prerelease --latest=false
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $latest = gh release view --json tagName --jq .tagName
+          if ($latest -notmatch '^v\d') { throw "the latest release is now $latest`: mark the newest launcher release Latest at once" }

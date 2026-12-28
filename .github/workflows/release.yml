@@ -13,7 +13,7 @@ jobs:
   release:
     runs-on: windows-latest
     # whoever holds CERTUM_USERNAME and CERTUM_OTP_URI signs as the maintainer: never repository secrets, which pull request branches could read
-    environment: signing # the signing secrets: readable by v* tag runs only (docs/deploy.md, "Code signing")
+    environment: signing # the signing secrets: readable by v* and installer-* tag runs only (docs/deploy.md, "Code signing")
     env:
       RestoreLockedMode: "true" # every restore of this job (build, test, publish.cmd) fails with NU1004 when a packages.lock.json does not match its project
       # what payload hr_core.dll accepts, built into it (native/hr_core/build.rs): the Ed25519 public key (64 hex digits) and the lowest payload build version. Repository variables, not secrets: a public key is public.
@@ -118,28 +118,13 @@ jobs:
           vpk download github --repoUrl "https://github.com/${{ github.repository }}" --token $env:GITHUB_TOKEN --outputDir "src\Launcher\bin\Release\net10.0-windows10.0.17763.0\win-x64\releases"
           if ($LASTEXITCODE -ne 0) { Write-Host "no earlier release to download: full package only"; $global:LASTEXITCODE = 0 }
       # Code signing (docs/deploy.md, "Code signing"), only when the repository variable CERTUM_CERTIFICATE_SHA1 is set: without it the release is unsigned and its notes say so.
-      # The certificate's key stays in the certificate authority's cloud: this installs its desktop client and logs in, which puts the certificate in this runner's store for vpk's signtool.
-      # The authority documents only a login by hand; the action uses its client's undocumented /autologin, which a new client version can break (take a newer action then).
       - name: Open the signing session
         if: vars.CERTUM_CERTIFICATE_SHA1 != ''
-        uses: learn-more/certum-signing@598201647c9fb78c2336071955e3beda6a0b98c5 # v1.0.1
+        uses: ./.github/actions/signing-session
         with:
-          stage: setup
-          otp-uri: ${{ secrets.CERTUM_OTP_URI }}
-          username: ${{ secrets.CERTUM_USERNAME }}
           certificate-sha1: ${{ vars.CERTUM_CERTIFICATE_SHA1 }}
-      - name: Signing parameters
-        if: vars.CERTUM_CERTIFICATE_SHA1 != ''
-        shell: pwsh
-        env:
-          SHA1: ${{ vars.CERTUM_CERTIFICATE_SHA1 }}
-        run: |
-          if ($env:SHA1 -notmatch '^[0-9A-Fa-f]{40}$') { throw "repository variable CERTUM_CERTIFICATE_SHA1 must be the certificate's 40 hex digit SHA-1 thumbprint" }
-          # the session step only warns when a secret is missing: a release that should be signed must not go out unsigned
-          if (-not (Test-Path "Cert:\CurrentUser\My\$env:SHA1")) { throw "the signing session is not open: the certificate is not in the store (secrets CERTUM_USERNAME and CERTUM_OTP_URI of the signing environment)" }
-          # the intermediate certificate goes into each signature (/ac), so a PC verifies the chain without fetching it
-          Invoke-WebRequest https://repository.certum.pl/ccsca2021.cer -OutFile "$env:RUNNER_TEMP\certum-intermediate.cer" -TimeoutSec 120
-          "SIGN_PARAMS=/sha1 $env:SHA1 /fd sha256 /tr http://time.certum.pl /td sha256 /ac $env:RUNNER_TEMP\certum-intermediate.cer" >> $env:GITHUB_ENV
+          username: ${{ secrets.CERTUM_USERNAME }}
+          otp-uri: ${{ secrets.CERTUM_OTP_URI }}
       - name: Publish and pack the launcher
         shell: cmd
         run: src\Launcher\publish.cmd "%RUNNER_TEMP%\launcher-settings.json" ${{ env.VERSION }}

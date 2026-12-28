@@ -1256,8 +1256,6 @@
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Weet je zeker dat je deze afbeelding wilt verwijderen? Dit kan niet ongedaan worden gemaakt!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Geschoten door {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Scoreblad</value></data>
-  <data name="Prof.GalleryPosition" xml:space="preserve"><value>Positie op de kaart: {0}, {1}</value></data>
-  <data name="Prof.GalleryShareDetails" xml:space="preserve"><value>Anderen de tijd en kaartpositie van mijn foto’s tonen</value></data>
   <data name="Prof.DogLvl" xml:space="preserve"><value>Niv.:</value></data>
   <data name="Prof.DogSkills" xml:space="preserve"><value>Vaardigheden</value></data>
   <data name="Prof.DogNoSkills" xml:space="preserve"><value>Deze hond heeft nog geen vaardigheden ontgrendeld.</value></data>
@@ -1565,6 +1563,7 @@
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Spelersgids: elke stap en oplossingen voor veelvoorkomende problemen</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Download de launcher</value></data>
   <data name="Download.Newest" xml:space="preserve"><value>Kan de launcher zichzelf niet bijwerken? Sluit hem en {0}installeer de nieuwste versie eroverheen{1}.</value></data>
+  <data name="Download.Full" xml:space="preserve"><value>Kan het installatieprogramma de launcher niet downloaden? {0}Download dan het volledige installatieprogramma{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Stap {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Er hoeft niets te worden ingesteld: de launcher verbindt het spel zelf met de communityserver. Hij biedt aan de Spelen-knop van Steam over te nemen, hoogstens één keer per dag, tot je accepteert of "Niet meer vragen" aanvinkt: kies "Steam sluiten en instellen" (Steam start vanzelf opnieuw). De bestanden van het spel worden nooit veranderd.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Druk in de launcher op "Inloggen met Steam" en meld je aan in de browser die opent, met het Steam-account waarmee je speelt. Kies een reservaat en een startpunt en druk op Spel starten. De eerste keer vraagt Windows Firewall naar het spel: kies Toestaan. Laat de launcher open terwijl je speelt.</value></data>
@@ -1693,7 +1692,6 @@
   <data name="Data.Stored.Title" xml:space="preserve"><value>Wat er wordt opgeslagen</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Je Steam-id, je jagersnaam, je spelgegevens (jachten, scores, berichten, vrienden), je afbeeldingen, de back-up-zips en probleemmeldingen die je verstuurt, en je Discord-id als je die koppelt. Ook verbindingsgegevens: je IP-adres, je land en de browser of pc waarmee je inlogt.</value></data>
   <data name="Data.Stored.Others" xml:space="preserve"><value>Andere ingelogde jagers kunnen je naam, jachten, scores en afbeeldingen zien. Iedereen kan je avatar openen en de afbeeldingen die je via een link deelt. Bijzondere trofeeën worden op onze Discord-server geplaatst; je kunt dit uitzetten in de instellingen van je afschotkaart. In een multiplayerjacht kunnen de spellen van de spelers elkaars IP-adres zien.</value></data>
-  <data name="Data.Stored.Photos" xml:space="preserve"><value>Anderen zien de tijd en kaartpositie van een galerijfoto alleen als je dat in je galerij aanzet. De afschotkaart en het scoreblad tonen iedereen de datum van het geschoten dier, het scoreblad ook tijd en plaats.</value></data>
   <data name="Data.Stored.Report" xml:space="preserve"><value>Een probleemmelding bevat logbestanden en gegevens over je pc. Na een crash kan ze ook een stuk van het geheugen van het spel bevatten, waarin privégegevens kunnen staan, zoals je aanmelding. Je kunt automatische meldingen uitzetten in de launcher. Het spel stuurt ons ook zijn eigen crashmeldingen. De schakelaar voor automatische meldingen houdt die niet tegen. Meldingen worden na 30 dagen verwijderd; zolang een account geblokkeerd is of bewaakt wordt, blijven ze langer bewaard.</value></data>
   <data name="Data.Stored.Archive" xml:space="preserve"><value>We bewaren ook een archief van openbare profielen uit het originele spel, zodat spelers hun oude profiel kunnen claimen.</value></data>
   <data name="Data.Stored.Cookies" xml:space="preserve"><value>Cookies houden je ingelogd en onthouden je instellingen. We gebruiken er geen om je te volgen.</value></data>
@@ -2483,6 +2481,7 @@ Uit: de launcher start het rechtstreeks.</value></data>
   <data name="Card.Fields" xml:space="preserve"><value>Velden en hun volgorde</value></data>
   <data name="Card.Distance" xml:space="preserve"><value>Schotafstand</value></data>
   <data name="Card.Organs" xml:space="preserve"><value>Geraakte organen</value></data>
+  <data name="Card.ReservePosition" xml:space="preserve"><value>met positie</value></data>
   <data name="Card.Up" xml:space="preserve"><value>Omhoog</value></data>
   <data name="Card.Down" xml:space="preserve"><value>Omlaag</value></data>
   <data name="Card.Place" xml:space="preserve"><value>Plaatsing</value></data>

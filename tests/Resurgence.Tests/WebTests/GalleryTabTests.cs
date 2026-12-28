@@ -27,6 +27,7 @@ public sealed class GalleryTabTests : UiPageContext
 
         var tiles = cut.FindAll("ul.grid > li");
         Assert.Equal(24, tiles.Count);
+        Assert.Empty(cut.FindAll("input"));  // no switch of any kind on the page
         Assert.Equal("/profile/Hunter01/gallery/download", cut.Find("p.dl a").GetAttribute("href"));
         Assert.Equal(23, cut.FindAll("button.share").Count); // the other member's trophy shot is his: nobody shares it but him
         Assert.Equal(23, cut.FindAll("button.del").Count);
@@ -84,123 +85,6 @@ public sealed class GalleryTabTests : UiPageContext
     }
 
     [Fact]
-    public void APictureShowsOnlyTheTimeAndPositionTheServerSent()
-    {
-        Profile();
-        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true));
-
-        var tiles = cut.FindAll("ul.grid > li");
-        Assert.Equal(["2026-12-01 14:03", T("Prof.GalleryPosition", 1238, 5678)], tiles[4].QuerySelectorAll("small.by").Select(s => s.TextContent));
-        Assert.Equal(["2026-12-01 14:03"], tiles[0].QuerySelectorAll("small.by").Select(s => s.TextContent));  // no position stored
-        Assert.Empty(tiles[2].QuerySelectorAll("small.by"));
-    }
-
-    [Fact]
-    public void TheViewerLinksTheScoreSheetOfTheHarvestAPictureShows()
-    {
-        var viewer = Viewer("Hunter01", true, 4);
-
-        var link = viewer.Find(".extra a");
-        Assert.Equal("/profile/Hunter01/score/1107254527", link.GetAttribute("href"));
-        viewer.FindAll("button.nav.next")[0].Click();  // the next picture shows no harvest
-        Assert.Empty(viewer.FindAll(".extra a"));
-    }
-
-    [Fact]
-    public void TheArrowKeysKeepTheFocusInTheViewerAndAPictureWithNothingToSayHasNoLine()
-    {
-        var viewer = Viewer("Hunter01", true, 4);
-        var focused = JSInterop.Invocations.Count(i => i.Identifier.EndsWith(".focus", StringComparison.Ordinal));
-
-        viewer.Find(".video").KeyDown("ArrowRight");
-
-        Assert.Equal(focused + 1, JSInterop.Invocations.Count(i => i.Identifier.EndsWith(".focus", StringComparison.Ordinal)));
-        Assert.Empty(viewer.FindAll("p.extra"));
-        Assert.Single(viewer.FindAll("div.extra"));  // its room is kept
-    }
-
-    [Fact]
-    public void TheSwitchOfThePhotoDetailsIsSavedAndOnlyOnTheOwnGallery()
-    {
-        Profile();
-        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true));
-        Assert.False(cut.Find(".share-details input").HasAttribute("checked"));
-
-        cut.Find(".share-details input").Change(true);
-
-        cut.WaitForAssertion(() => Assert.True(cut.Find(".share-details input").HasAttribute("checked")), Wait);
-        Assert.Empty(Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter02")).FindAll(".share-details"));
-    }
-
-    [Fact]
-    public void ASwitchThatCannotBeSavedGoesBackToWhatIsStored()
-    {
-        Profile();
-        var save = new TaskCompletionSource<Result>();
-        spy!.Replace[nameof(IProfileService.SetPhotoDetailsAsync)] = _ => save.Task;
-        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true));
-
-        cut.Find(".share-details input").Change(true);
-        Assert.True(cut.Find(".share-details input").HasAttribute("checked"));  // rendered as clicked, so that going back changes the page too
-        Assert.True(cut.Find(".share-details input").HasAttribute("disabled"));  // no second click while the first is saved
-
-        cut.InvokeAsync(() => save.SetResult(Result.Fail("Mis.Failed")));
-
-        cut.WaitForAssertion(() => Assert.False(cut.Find(".share-details input").HasAttribute("checked")), Wait);
-        Assert.False(cut.Find(".share-details input").HasAttribute("disabled"));
-        Assert.NotNull(Modal.Type);
-    }
-
-    [Fact]
-    public void ASaveThatFailsAfterAPageWasReadShowsWhatThatReadSaid()
-    {
-        Profile();
-        var save = new TaskCompletionSource<Result>();
-        spy!.Replace[nameof(IProfileService.SetPhotoDetailsAsync)] = _ => save.Task;
-        spy.Replace[nameof(IProfileService.GalleryAsync)] = a => Task.FromResult(new Page<Photo>([new(8, "Test Deer", 0, "https://example.test/full8.jpg", "https://example.test/thumb8.jpg", DetailsShared: true)], (int)a[1]!, 2, 2));
-        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true));
-
-        cut.Find(".share-details input").Change(false);
-        cut.Render(p => p.Add(g => g.Sub, "2"));  // the page turned while the save is on its way: the server still says "on"
-        cut.InvokeAsync(() => save.SetResult(Result.Fail("Mis.Failed")));
-
-        cut.WaitForAssertion(() => Assert.False(cut.Find(".share-details input").HasAttribute("disabled")), Wait);
-        Assert.True(cut.Find(".share-details input").HasAttribute("checked"));
-    }
-
-    [Fact]
-    public void ASaveWhoseAnswerIsLostShowsWhatTheNextReadSays()
-    {
-        Profile();
-        var stored = false;
-        spy!.Replace[nameof(IProfileService.SetPhotoDetailsAsync)] = a => { stored = (bool)a[0]!; return Task.FromResult(Result.Fail("Mis.Failed")); };
-        spy.Replace[nameof(IProfileService.GalleryAsync)] = _ => Task.FromResult(new Page<Photo>([new(8, "Test Deer", 0, "https://example.test/full8.jpg", "https://example.test/thumb8.jpg", DetailsShared: stored)], 1, 1, 1));
-        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true));
-
-        cut.Find(".share-details input").Change(true);  // the server stores it, the answer does not arrive
-
-        cut.WaitForAssertion(() => Assert.False(cut.Find(".share-details input").HasAttribute("disabled")), Wait);
-        Assert.True(cut.Find(".share-details input").HasAttribute("checked"));
-        Assert.NotNull(Modal.Type);
-    }
-
-    [Fact]
-    public void ALateReplyOfAnOlderPageReadIsDropped()
-    {
-        Profile();
-        Page<Photo> Of(string animal, int page) => new([new(8, animal, 0, "https://example.test/full8.jpg", "https://example.test/thumb8.jpg")], page, 2, 2);
-        var second = new TaskCompletionSource<Page<Photo>>();
-        spy!.Replace[nameof(IProfileService.GalleryAsync)] = a => (int)a[1]! == 2 ? second.Task : Task.FromResult(Of("Test Deer", 1));
-        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true));
-
-        cut.Render(p => p.Add(g => g.Sub, "2"));
-        cut.Render(p => p.Add(g => g.Sub, "1"));  // turned back before page 2 came
-        cut.InvokeAsync(() => second.SetResult(Of("Test Fox", 2)));
-
-        Assert.Equal("Test Deer", cut.Find("li > span").TextContent.Trim());
-    }
-
-    [Fact]
     public void ShareOpensTheShareDialogWithThePicturesLink()
     {
         Profile();
@@ -240,6 +124,27 @@ public sealed class GalleryTabTests : UiPageContext
         buttons[1].Click();
         cut.WaitForAssertion(() => Assert.Equal(typeof(ShareImageModal), Modal.Type), Wait);
         Assert.Equal("https://example.test/gallery/card-5000000.jpg", Modal.Parameters![nameof(ShareImageModal.CardUrl)]);
+    }
+
+    [Theory]
+    [InlineData("Hunter01", true)]
+    [InlineData("Hunter02", false)]
+    public void TheViewerHasAButtonToTheScoreSheetOfTheHarvestThePictureShows(string handle, bool own)
+    {
+        var cut = Viewer(handle, own, 0);
+        cut.WaitForElement("button.sheet", Wait);
+        Assert.Equal(T("Prof.GalleryScoreSheet"), cut.Find(".bar button.sheet").TextContent);
+
+        cut.Find("button.sheet").Click();
+        Assert.EndsWith($"/profile/{handle}/score/100000060", Services.GetRequiredService<NavigationManager>().Uri);
+        Assert.Null(Modal.Type);
+    }
+
+    [Fact]
+    public void APictureWhoseHarvestHasNoSheetHasNoScoreSheetButton()
+    {
+        var cut = Viewer("Hunter01", true, 0, () => spy!.Replace[nameof(IProfileService.SheetAsync)] = _ => Task.FromResult<ScoreSheet?>(null));
+        cut.WaitForAssertion(() => Assert.Equal([T("Prof.Share")], cut.FindAll(".bar button").Select(b => b.TextContent.Trim())), Wait);
     }
 
     [Fact]

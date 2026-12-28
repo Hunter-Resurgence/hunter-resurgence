@@ -502,7 +502,7 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
     static IEnumerable<string> Processes()
     {
         var all = Process.GetProcesses();
-        try { return all.Select(p => p.ProcessName).ToList(); }
+        try { return all.Where(p => !GameProcess.Ended(p.Id)).Select(p => p.ProcessName).ToList(); }
         finally { foreach (var p in all) p.Dispose(); }
     }
 

@@ -393,6 +393,13 @@ public class LaunchCatalogueTests : StateTestBase
         Assert.Equal(200, (await Post("use_imperial=1&time_zone=Europe%2FParis&date_format=MM%2Fdd%2Fyyyy")).Status);  // all at once
         Assert.Equal("MM/dd/yyyy", await Me());
         Assert.Equal("Europe/Paris", state.Store.TimeZoneOf(ME));
+        // a page loaded before the gallery's switch was removed still sends it: taken and ignored, and it harms no other setting
+        var old = await Post("photo_details=1");
+        Assert.Equal(200, old.Status);
+        Assert.Null(JsonNode.Parse(old.Body)!["photo_details"]);
+        Assert.Equal(200, (await Post("photo_details=1&date_format=dd%2FMM%2Fyyyy")).Status);
+        Assert.Equal(("dd/MM/yyyy", "Europe/Paris"), (await Me(), state.Store.TimeZoneOf(ME)));
+        Assert.Equal(200, (await Post("date_format=MM%2Fdd%2Fyyyy")).Status);
         Assert.Equal(400, (await Post("date_format=dd-MM-yyyy")).Status);  // not one of the three
         Assert.Equal(400, (await Post("date_format=")).Status);
         Assert.Equal(400, (await Post("date_format=yyyy-MM-dd%0A")).Status);
@@ -520,6 +527,7 @@ public class LaunchCatalogueTests : StateTestBase
         Assert.Equal(con.Rows("SELECT id FROM loadouts WHERE account_id = $a ORDER BY id").Select(r => (long)r[0]), loadouts.Select(l => (long)l!["id"]!));
         Assert.NotEmpty(loadouts);
         Assert.All(loadouts, l => Assert.False(string.IsNullOrEmpty((string)l!["name"]!)));
+        Assert.All(loadouts, l => Assert.Empty(l!["items"]!.AsArray()));  // the launcher leaves an empty one out of its list
     }
 
     [Fact]

@@ -79,6 +79,7 @@ public sealed partial class State
         foreach (var (key, xp) in OneSkillPerWeaponType(seeded.Where(r => r.Kind == "weapon").Select(r => (r.Key, r.Xp))))
             con.Exec("INSERT OR IGNORE INTO skills (account_id, kind, key, xp) VALUES ($a, ?, ?, ?)", "weapon", key, xp);
         AddAddonSkills(con);  // the connect sample's lists end before them
+        AddMissingLoadouts(con);  // one per unit of the loadout item
     }
 
     /// <summary>The tracking and spotting rows of the add-ons' species (facts `addons`) at a new player's XP, for the account of <paramref name="con"/> where it has the slot below and not this one:
@@ -1491,9 +1492,9 @@ public sealed partial class State
         LocalAccount = Py.L(G(local, "user_id", 1));
         Boards = new(Store, LocalAccount);
         if (migrate && !Store.AccountExists(LocalAccount))  // `migrate` false (a command that must not write, #1337): the local account is not seeded
-            Store.CreateAccount(LocalAccount, Py.Str(G(local, "handle", "")), (JsonObject)local.DeepClone(), seed: con => Seed(con, connect));
+            Store.CreateAccount(LocalAccount, Py.Str(G(local, "handle", "")), (JsonObject)local.DeepClone(), seed: con => Seed(con, connect), startKit: this.facts.StartVersion());
         // an account whose kit is older than the facts file's (0: from before the start kit, schema 22) gets the start items it lacks, once (not a banned one: it gets them at
-        // its first start after the ban is lifted)
+        // its first start after the ban is lifted). A version of `start.one_more` gives it one more copy of its items instead, and nothing it lacks: a start item used up is not given again
         // `upkeep` false (an admin command, #1199): the passes of the server's start that write (this one, the old refresh tokens above, the hunterscores below, the store's data passes) are left to `serve`, which
         // holds the write lock a player's request waits for only in short transactions; the command opens the database and writes only what it was asked to
         var kit = this.facts.StartVersion();  // the field: the parameter may be null
@@ -1503,15 +1504,7 @@ public sealed partial class State
                 using (var con = Store.Open(id))
                 {
                     con.Begin();
-                    var last = (long)con.Scalar("SELECT COALESCE(MAX(guid), 0) FROM items WHERE account_id = $a")!;
-                    var added = PlayerRows.AddMissingStart(con, StartItems(), con.Rows("SELECT item_id, slot FROM items WHERE account_id = $a").Select(r => (Convert.ToInt64(r[0]), Convert.ToInt64(r[1]))), last);
-                    // after a restore that kept what was got here no kit copy is taken off again (KitCopies): a kit item a later version adds is marked, so it is not taken for one got here
-                    if (added > 0 && con.Scalar("SELECT 1 FROM restore_audit WHERE account_id = $a AND report LIKE ?", $"%{GotHerePutBack}%") is not null)
-                        foreach (var r in con.Rows("SELECT guid, item_id FROM items WHERE account_id = $a AND guid > ?", last))
-                            PlayerRows.MarkRestored(con, (long)r[0], (long)r[1]);
-                    if (added > 0 && SettleEquipped(con) is var moved and > 0)
-                        Console.WriteLine($"start kit of account {id}: {added} item(s) added, {moved} equipped item(s) that did not fit put in the lodge");
-                    con.Exec("UPDATE accounts SET start_kit = ? WHERE id = ?", kit, id);
+                    UpgradeStartKit(con, id);
                     con.Commit();
                 }
         }
@@ -1565,6 +1558,55 @@ public sealed partial class State
     /// <summary>The inventory rows a new account starts with (connect reply shape).</summary>
     public JsonArray StartItems() => start["inventory"]!["items"]!.AsArray();
 
+    /// <summary>Gives the account what the start kit's versions since its own owe it and stores the current version, inside the caller's transaction on the account's Db: the server's start, and a restore of an
+    /// account the start has not reached (a banned one, or before the first start of this version), which would otherwise give it the kit's items and the next start one more. A current account gets nothing.</summary>
+    internal void UpgradeStartKit(Db con, long id)
+    {
+        var kit = facts.StartVersion();
+        var has = (long)con.Scalar("SELECT start_kit FROM accounts WHERE id = ?", id)!;  // read here: a revoke in another process may have reset the account since it was listed
+        if (has >= kit)
+            return;
+        var versions = facts.StartOneMore().Where(v => v.Key > has && v.Key <= kit).ToList();
+        long[] extra = [.. versions.SelectMany(v => v.Value)];
+        var copies = extra.Select(item => StartItems().FirstOrDefault(k => Py.L(k!["item_id"]) == item)).OfType<JsonNode>().ToList();  // of the start items alone: a connect without one gives none of it
+        // a version since the account's that is not one of `one_more` added items to the kit (the one-more items are not among them: it gets those below)
+        if (kit - has > versions.Count)
+        {
+            var last = (long)con.Scalar("SELECT COALESCE(MAX(guid), 0) FROM items WHERE account_id = $a")!;
+            var added = PlayerRows.AddMissingStart(con, StartItems(), con.Rows("SELECT item_id, slot FROM items WHERE account_id = $a").Select(r => (Convert.ToInt64(r[0]), Convert.ToInt64(r[1])))
+                                                   .Concat(extra.Select(item => (item, 0L))), last);
+            // after a restore that kept what was got here no kit copy is taken off again (KitCopies): a kit item a later version adds is marked, so it is not taken for one got here
+            if (added > 0 && con.Scalar("SELECT 1 FROM restore_audit WHERE account_id = $a AND report LIKE ?", $"%{GotHerePutBack}%") is not null)
+                foreach (var r in con.Rows("SELECT guid, item_id FROM items WHERE account_id = $a AND guid > ?", last))
+                    PlayerRows.MarkRestored(con, (long)r[0], (long)r[1]);
+            if (added > 0 && SettleEquipped(con) is var moved and > 0)
+                Console.WriteLine($"start kit of account {id}: {added} item(s) added, {moved} equipped item(s) that did not fit put in the lodge");
+        }
+        if (copies.Count > 0)
+            GiveOneMore(con, copies);
+        con.Exec("UPDATE accounts SET start_kit = ? WHERE id = ?", kit, id);
+    }
+
+    /// <summary>One more copy of each of these start item rows into the lodge, a loadout item with its loadout, inside the caller's transaction. Silent: the next connect carries them. They are recorded as a
+    /// grant (<see cref="GrantSummary"/>, no `purchases` row), so a restore and an archive claim keep them, also those of an older server after a rollback.</summary>
+    void GiveOneMore(Db con, IReadOnlyList<JsonNode> kit)
+    {
+        long[] itemIds = [.. kit.Select(k => Py.L(k["item_id"]))];
+        foreach (var (id, units) in itemIds.Zip(kit.Select(k => k["units"])))
+        {
+            var guid = NextId(con, "items", "guid");
+            PlayerRows.AddItem(con, guid, id, 0, units is null ? null : Py.L(units), []);
+            con.Exec("DELETE FROM purchases WHERE account_id = $a AND guid = ?", guid);  // a guid is reused once its row is gone
+            if (id == LoadoutItem)
+                AddLoadout(con);
+        }
+        con.Exec("INSERT OR IGNORE INTO wallet (account_id, currency, amount) VALUES ($a, 'gm', 0)");  // an account without a gm$ wallet gets one of 0, or there is no row
+        AddCurrency(con, "gm", 0, GrantSummary, itemIds);
+    }
+
+    /// <summary>The version of the start kit a new account gets (`accounts.start_kit`).</summary>
+    public long KitVersion => facts.StartVersion();
+
     /// <summary>A new account with the server's starting data (the neutral start). id is the game's user id; throws when the
     /// id, the handle or the Steam id is taken.</summary>
     public void CreateAccount(long id, string handle, string? steamId64 = null) =>
@@ -1578,9 +1620,9 @@ public sealed partial class State
         var wallet = keepWallet ? con.Rows("SELECT currency, amount FROM wallet WHERE account_id = $a").Select(r => ((string)r[0], Convert.ToDouble(r[1], CultureInfo.InvariantCulture))).ToList() : [];
         PlayerRows.ClearModel(con, keepPrizes: keepWallet);
         con.Exec("INSERT OR REPLACE INTO restore_repairs (account_id, payment, ts, given) VALUES ($a, 0, ?, 0)", Store.Now());  // what was given before this is taken for good (State.RevokedAt)
+        con.Exec("UPDATE accounts SET handle = ?, account = ?, start_kit = ? WHERE id = ?", handle, Py.Dumps(NewAccount(id, handle)), facts.StartVersion(), id);  // before the seed: it names loadouts after the handle
         Seed(con, start);
         foreach (var (currency, amount) in wallet) PlayerRows.SetWallet(con, currency, amount);
-        con.Exec("UPDATE accounts SET handle = ?, account = ?, start_kit = ? WHERE id = ?", handle, Py.Dumps(NewAccount(id, handle)), facts.StartVersion(), id);
     }
 
     /// <summary>The item catalogue a restore reads units by (the Application/application reply); null without one.</summary>
