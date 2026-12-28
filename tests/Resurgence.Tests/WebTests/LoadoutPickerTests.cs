@@ -99,6 +99,21 @@ public sealed class LoadoutPickerTests : UiContext
     }
 
     [Fact]
+    public async Task AnEarlierAnswerCountsWhenTheLaterReadFails()
+    {
+        var cut = Picker(0, new Loadout(1, "Kit"));
+        TaskCompletionSource<IReadOnlyList<Loadout>?> first = new(), second = new();
+        server.Reads = new([first, second]);
+        var reads = new[] { Focus(cut), Focus(cut) };
+
+        second.SetResult(null);
+        first.SetResult([new(1, "Kit"), new(2, "New")]);
+        await Task.WhenAll(reads);
+
+        Assert.Equal(["Last used equipment", "Kit", "New"], Titles(cut));
+    }
+
+    [Fact]
     public async Task ARefreshWhileTheListIsOpenKeepsEveryEntryItsOwnLoadout()
     {
         var cut = Picker(0, new Loadout(1, "Bow"), new Loadout(2, "Rifle"), new Loadout(3, "Shotgun"));

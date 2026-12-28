@@ -17,7 +17,8 @@
     List<Loadout> offered = [];
     IReadOnlyList<string> names = [];
     IReadOnlyList<int> ids = [];
-    int reads;
+    int reads, applied;
+    bool gone;
     IJSObjectReference? module, focus;
     DotNetObjectReference<LoadoutPicker>? self;
 
@@ -27,10 +28,13 @@
     [Parameter] public EventCallback<int> ValueChanged { get; set; }
     [Parameter] public string Id { get; set; } = "loadout";
 
+    /// <summary>Done when the read of the opening is: <see cref="Value"/> is checked against it (a failed read leaves it).</summary>
+    public Task FirstRead { get; private set; } = Task.CompletedTask;
+
     protected override Task OnInitializedAsync()
     {
         Modal.GameRunningChanged += GameChanged;
-        return Read();
+        return FirstRead = Read();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -39,11 +43,11 @@
         try
         {
             module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Resurgence.Ui/shell.js");
-            if (self is null) focus = await module.InvokeAsync<IJSObjectReference>("watchFocus", self = DotNetObjectReference.Create(this));
+            if (!gone) focus = await module.InvokeAsync<IJSObjectReference>("watchFocus", self = DotNetObjectReference.Create(this));
+            if (gone) await Release();  // the picker went while this was being set up
         }
         catch (JSException) { } // no read on focus: a game's end and the next opening of the page still read
         catch (JSDisconnectedException) { }
-        catch (ObjectDisposedException) { } // the picker went while this was being set up
     }
 
     /// <summary>Called by shell.js when the window gets the focus.</summary>
@@ -52,11 +56,12 @@
 
     void GameChanged() => _ = InvokeAsync(() => Modal.GameRunning ? Task.CompletedTask : Read());
 
-    // a failed read keeps the list and the pick; of overlapping reads only the latest counts
+    // a failed read keeps the list and the pick; an answer of an earlier read than the one shown is dropped
     async Task Read()
     {
         var mine = ++reads;
-        if (await Servers.LoadoutsAsync() is not { } answer || mine != reads) return;
+        if (await Servers.LoadoutsAsync() is not { } answer || gone || mine < applied) return;
+        applied = mine;
         offered = [.. answer.Where(l => !l.Empty)];
         names = [L["Launch.LoadoutCurrent"].Value, .. offered.Select(l => l.Name)];
         ids = [0, .. offered.Select(l => l.Id)];
@@ -69,12 +74,19 @@
 
     public async ValueTask DisposeAsync()
     {
-        reads++;
+        gone = true;
         Modal.GameRunningChanged -= GameChanged;
+        await Release();
+    }
+
+    async Task Release()
+    {
+        var (watching, imported) = (focus, module);
+        (focus, module) = (null, null);
         try
         {
-            if (focus is not null) { await focus.InvokeVoidAsync("stop"); await focus.DisposeAsync(); }
-            if (module is not null) await module.DisposeAsync();
+            if (watching is not null) { await watching.InvokeVoidAsync("stop"); await watching.DisposeAsync(); }
+            if (imported is not null) await imported.DisposeAsync();
         }
         catch (JSDisconnectedException) { } // the circuit is already gone
         catch (JSException) { } // launcher: after a reload the JS runtime talks to the new page

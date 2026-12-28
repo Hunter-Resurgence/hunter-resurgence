@@ -34,7 +34,9 @@ public sealed class MultiplayerPagesTests : UiContext
         public IReadOnlyList<Loadout>? Saved = [];
         /// <summary>The loadout of every join, in order.</summary>
         public List<int> JoinLoadouts = [];
-        public Task<IReadOnlyList<Loadout>?> LoadoutsAsync() => Task.FromResult(Saved);
+        /// <summary>When set, the reads of the loadouts, answered by the test.</summary>
+        public Queue<TaskCompletionSource<IReadOnlyList<Loadout>?>>? Reads;
+        public Task<IReadOnlyList<Loadout>?> LoadoutsAsync() => Reads?.Dequeue().Task ?? Task.FromResult(Saved);
         public Task<Result> StartSingleAsync(int reserve, int marker, int minutes, int loadout) => Task.FromResult(Result.Success);
         /// <summary>When set, a create or join waits for it: the launch is "in flight".</summary>
         public TaskCompletionSource<Result>? Pending;
@@ -474,6 +476,22 @@ public sealed class MultiplayerPagesTests : UiContext
         var map = Render<JoinMapModal>(p => p.Add(m => m.Server, Open).Add(m => m.Loadout, 4));
         map.WaitForAssertion(() => Assert.NotEmpty(map.FindAll("button.marker")));
         Click(map, "button.marker");
+
+        map.WaitForAssertion(() => Assert.Equal([0], fake.JoinLoadouts));
+    }
+
+    [Fact]
+    public void AStartClickedBeforeTheLoadoutsAreReadWaitsForThem()
+    {
+        var read = new TaskCompletionSource<IReadOnlyList<Loadout>?>();
+        var fake = new Fake { Games = [Open], Reads = new([read]) };
+        Services.AddSingleton<IServersService>(fake);
+
+        var map = Render<JoinMapModal>(p => p.Add(m => m.Server, Open).Add(m => m.Loadout, 4));
+        map.WaitForAssertion(() => Assert.NotEmpty(map.FindAll("button.marker")));
+        Click(map, "button.marker");
+        Assert.Empty(fake.JoinLoadouts);
+        read.SetResult([new(4, "Emptied", Empty: true)]);
 
         map.WaitForAssertion(() => Assert.Equal([0], fake.JoinLoadouts));
     }
