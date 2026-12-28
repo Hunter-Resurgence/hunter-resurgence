@@ -7,11 +7,11 @@ public sealed record CardColors(string Bg, string Fg, string Accent);
 /// <c>free</c> puts the card at <see cref="X"/> and <see cref="Y"/> (0 to 1 across the room it has inside the picture), a band spans the picture's width and moves up and down only; <see cref="Layout"/> one of <see cref="Layouts"/>; <see cref="Size"/> the text size as a fraction of the picture's width
 /// (<see cref="SizeMin"/> to <see cref="SizeMax"/>); <see cref="Gap"/>, <see cref="Pad"/> and <see cref="Radius"/> are in text sizes (extra spacing between items, the background's padding and corner rounding); <see cref="Shadow"/> a text shadow;
 /// <see cref="Bare"/> the fields shown without their label; <see cref="Accented"/> the fields in the accent colour; <see cref="Opacity"/> the background's (0 to 1); <see cref="Mark"/> whether the server's mark shows.
-/// <see cref="ReservePosition"/> the reserve's line with the shot's place in parentheses, as the score sheet shows it; null (never said, the same as off) is left out of a save, and the server then keeps what it has.
+/// <see cref="ReservePosition"/> the reserve's line with the shot's place in parentheses, as the score sheet shows it; every save says it, off too, so that what the window shows is what is kept.
 /// The lists and ranges repeat the server's <c>HarvestCardSettings</c>; a test keeps them equal.</summary>
 public sealed record HarvestCardSettings(IReadOnlyList<string> Fields, string Place, double X, double Y, string Layout, CardColors Colors, double Opacity, double Size, double Gap, double Pad, double Radius, bool Shadow,
     IReadOnlyList<string> Bare, IReadOnlyList<string> Accented, bool Mark,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] bool? ReservePosition = null)
+    bool ReservePosition = false)
 {
     public static readonly string[] FieldKeys = ["species", "score", "weapon", "distance", "organs", "shooter", "reserve", "date", "weight"];
     public static readonly string[] Places = ["free", "band"];

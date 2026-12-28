@@ -52,7 +52,7 @@ public static partial class HarvestCardLines
             "distance" => sheet.DistanceM > 0 ? imperial ? $"{N(sheet.DistanceM * Fmt.Yards)} yd" : $"{N(sheet.DistanceM)} m" : null,
             "organs" => Organs(l, sheet),
             "shooter" => owner,
-            "reserve" => (card.ReservePosition == true ? NoCoordinates() : Coordinates()).Replace(sheet.ShotLocation, ""),
+            "reserve" => (card.ReservePosition ? NoCoordinates() : Coordinates()).Replace(sheet.ShotLocation, ""),
             "date" => sheet.When > DateTime.UnixEpoch ? Fmt.Date(Fmt.Local(sheet.When, zone), dateFormat) : null,
             _ => sheet.WeightKg > 0 ? imperial ? $"{N(sheet.WeightKg * Fmt.Pounds)} lbs" : $"{N(sheet.WeightKg)} kg" : null,
         };

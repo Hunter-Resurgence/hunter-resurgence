@@ -59,16 +59,26 @@ public class ServerHarvestCardTests
         Assert.Equal(("band", "#ffd24a", 0.7, true), (parsed.GetProperty("place").GetString(), parsed.GetProperty("colors").GetProperty("accent").GetString(), parsed.GetProperty("opacity").GetDouble(), parsed.GetProperty("mark").GetBoolean()));
         Assert.Equal(HarvestCardSettings.Default.Fields, parsed.GetProperty("fields").EnumerateArray().Select(f => f.GetString()));
         // every setting under the name the server reads (its Parse refuses an unknown key and takes a missing optional one as today's card)
-        Assert.Equal(["accented", "bare", "colors", "fields", "gap", "layout", "mark", "opacity", "pad", "place", "radius", "shadow", "size", "x", "y"], parsed.EnumerateObject().Select(p => p.Name).Order());
+        Assert.Equal(["accented", "bare", "colors", "fields", "gap", "layout", "mark", "opacity", "pad", "place", "radius", "reservePosition", "shadow", "size", "x", "y"], parsed.EnumerateObject().Select(p => p.Name).Order());
         Assert.Equal((0.0, 0.0, 0.014, "line"), (parsed.GetProperty("x").GetDouble(), parsed.GetProperty("y").GetDouble(), parsed.GetProperty("size").GetDouble(), parsed.GetProperty("layout").GetString()));
 
         Assert.True((await service.SetHarvestCardAsync(null)).Ok);
         Assert.Equal("reset=1", fake.Seen[1].Body);
+    }
 
-        // the position tick is sent once it was said, off too; never said, it is left out (above) and the server keeps what it has
-        foreach (var position in new[] { true, false })
-            Assert.True((await service.SetHarvestCardAsync(HarvestCardSettings.Default with { ReservePosition = position })).Ok);
-        Assert.Equal(["true", "false"], fake.Seen.Skip(2).Select(s => System.Text.Json.JsonDocument.Parse(System.Net.WebUtility.UrlDecode(s.Body["card=".Length..])).RootElement.GetProperty("reservePosition").GetRawText()));
+    [Fact]
+    public async Task AfterAFailedReadTheNextSaveTurnsAKeptPositionTickOff()
+    {
+        // the account may have the tick on; the window could not read the card and shows the default, the tick off
+        var fake = new Fake(r => Json(r.Method == HttpMethod.Get ? HttpStatusCode.InternalServerError : HttpStatusCode.OK, "{}"));
+        var service = Make(fake);
+        var shown = await service.HarvestCardAsync();
+        Assert.False(shown.ReservePosition);
+
+        Assert.True((await service.SetHarvestCardAsync(shown with { Mark = false })).Ok);
+
+        var sent = System.Net.WebUtility.UrlDecode(fake.Seen[1].Body["card=".Length..]);
+        Assert.False(System.Text.Json.JsonDocument.Parse(sent).RootElement.GetProperty("reservePosition").GetBoolean());
     }
 
     /// <summary>Answers every request, the first one only when <see cref="Release"/> is set; says when a second request arrives while the first is waiting.</summary>

@@ -232,7 +232,7 @@
 
     // the reserve's own tick: it says something of the reserve's line only, so it is greyed out while the card has no reserve
     RenderFragment PositionTick(bool reserve) =>
-        @<label class="position"><input type="checkbox" checked="@(card.ReservePosition == true)" disabled="@(!reserve)" @onchange="e => Change(card with { ReservePosition = (bool)e.Value! })" /> @L["Card.ReservePosition"]</label>;
+        @<label class="position"><input type="checkbox" checked="@card.ReservePosition" disabled="@(!reserve)" @onchange="e => Change(card with { ReservePosition = (bool)e.Value! })" /> @L["Card.ReservePosition"]</label>;
 
     Task Toggle(string key) => Change(card with { Fields = card.Fields.Contains(key) ? [.. card.Fields.Where(k => k != key)] : [.. card.Fields, key] });
 
