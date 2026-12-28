@@ -25,7 +25,7 @@ public static class Steam
         return Directory.EnumerateDirectories(Path.Combine(steamPath, "userdata")).Select(File).Where(System.IO.File.Exists).OrderByDescending(System.IO.File.GetLastWriteTimeUtc).FirstOrDefault();
     }
 
-    public static bool Running() => System.Diagnostics.Process.GetProcessesByName("steam").Length > 0;
+    public static bool Running() => GameFiles.ClientRunning("steam.exe");
 
     /// <summary>Asks Steam to exit (<c>steam.exe -shutdown</c>) and waits for it up to <paramref name="timeout"/>; never kills it. True when Steam is not running.</summary>
     public static bool Shutdown(TimeSpan timeout) => Shutdown(timeout, Running, InstallPath(), TimeSpan.FromMilliseconds(500));
