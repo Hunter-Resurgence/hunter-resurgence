@@ -287,6 +287,23 @@ public sealed class ClientCopiesTests : IDisposable
         Assert.Null(ClientCopies.ExitCodeOf(int.MaxValue)); // not a process
     }
 
+    // #2426: a game that ended and Windows still lists for a moment is no copy of the game: nothing that asks (Play, Game settings, the file check, the cache clearing) is refused for it, and Play does not take it for another's game beside a helper that still runs.
+    // How long Windows lists an ended process is not in a test's hands, so its answer is fed through the seam
+    [Fact]
+    public void AnEndedCopyThatIsStillListedIsNoCopyAndRefusesNothingButARunningOneDoes()
+    {
+        var probe = Probe();
+        using var game = probe.Start();
+        Func<int, bool> gone = id => id == game.Id;
+
+        Assert.True(GameFiles.ClientBlocks(probe.Exe, ended: _ => false));
+        Assert.Empty(ClientCopies.Read(probe.Exe, ended: gone));
+        Assert.False(GameFiles.ClientBlocks(probe.Exe, ended: gone));
+
+        using var helper = probe.Start("--type=gpu-process");
+        Assert.Equal(helper.Id, Assert.Single(ClientCopies.Read(probe.Exe, ended: gone)).Id);
+    }
+
     // the stuck copy of the issue as far as it can be stood in for: a windowless browser helper that the launcher is refused the right to end (access denied), running beside a game that starts.
     // Windows' answer is fed through the seam: what a PC grants depends on its rights (the CI runner's administrator can end anything), the decision must not
     [Fact]
