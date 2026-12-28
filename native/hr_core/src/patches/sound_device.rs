@@ -1,17 +1,18 @@
 use crate::game::{Game, Outcome, check_all, d, h, rel};
 use core::cell::Cell;
 use core::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Mutex, PoisonError};
 
 /// The game opens its sound on the Windows default device at the start and never asks for another one: when a headset goes away during a hunt, the sound library tells the game that the devices changed, the game
 /// ignores it, and the sound is gone until the next start. The game gives the library a routine in a page of its memory to tell it so: the routine notes the message and passes every message on to the game's own
 /// answer. The game's call of the sound's update goes through a second routine, which does nothing more than that call as long as nothing is noted. Else it calls [`step`] before the update, on the thread and
 /// under the lock of the update, where the library allows another device to be opened: half a second after the last message it asks for the current default device. The loaded sounds stay. It asks up to four times,
-/// a second apart, and the last time takes the first device in the list that opens, which need not be the one it played on (a game started in surround sound can only play on a device with as many channels).
+/// a second apart, and the last time takes any device that opens, first the one it played on if that is still there (a game started in surround sound can only play on a device with as many channels).
 /// Then it waits for the next message, so a PC without a device costs nothing.
 ///
 /// When only the default changes, both devices staying, the library sends no message. So a thread of its own ([`crate::sound`]) asks Windows once a second which device is the default (the one for sound, not the one
-/// for calls) and notes another answer in the page; it never touches the library, and the game's thread never asks Windows. The change is taken up like a message, with two differences: it waits longer, so that a message
-/// about the same event still comes in time to make it one opening, and it is let go when the sound already plays on that device. A default that does not open costs one short gap: the device the sound played on is
+/// for calls) and notes another answer in the page; it never touches the library, and the fix asks Windows nothing on the game's thread (the library does, when it opens a device or lists them). The change is taken up like a message, with two differences: it waits longer, so that a message
+/// about the same event still comes in time to make it one opening, and it is let go when the sound plays on that device, also when the player goes back to it during the wait. A default that does not open costs one short gap: the device the sound played on is
 /// opened again at once.
 /// Every place is checked before anything is written; on any other exe or any other value nothing is written.
 /// A game started without any sound device stays silent until the next start.
@@ -38,6 +39,31 @@ pub const NO_ID: Id = [0; 4];
 /// The library's answer for a number past its last device.
 pub const NO_DEVICE: i32 = 37;
 
+/// The default device both threads know of: the one the watching thread saw last, or the one the game's thread opened after that. The lock is held for a copy or a comparison alone.
+#[derive(Debug, Default)]
+pub struct Known(Mutex<Id>);
+
+impl Known {
+    pub const fn new() -> Self {
+        Self(Mutex::new(NO_ID))
+    }
+
+    pub fn get(&self) -> Id {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub fn set(&self, id: Id) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = id;
+    }
+
+    /// Takes Windows' answer; true when it is a new default. No answer is none, but the next one is new then.
+    pub fn answer(&self, now: Option<Id>) -> bool {
+        let now = now.unwrap_or(NO_ID);
+        let mut known = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        core::mem::replace(&mut *known, now) != now && now != NO_ID
+    }
+}
+
 /// What the fix keeps in its page. All but `changed` belong to the thread of the update, on which the library's messages come too.
 #[repr(C)]
 #[derive(Debug)]
@@ -52,6 +78,8 @@ pub struct Notes {
     pub changed: AtomicU32,
     /// The device the sound plays on, or played on until it could not be opened.
     pub playing: Cell<Id>,
+    /// 1 once the watching thread was started.
+    pub watched: Cell<u32>,
 }
 
 /// What [`Notes::step`] asks of Windows and the sound library.
@@ -65,8 +93,10 @@ pub trait Sound {
     fn device(&self, system: u32, device: u32) -> Option<Id>;
     /// Starts the thread that sets `changed` when the default becomes another than `playing`.
     fn watch(&self, changed: &AtomicU32, playing: Id);
-    /// The default that thread saw last.
+    /// The default that thread knows ([`Known`]).
     fn chosen(&self) -> Id;
+    /// Tells that thread which default was opened: it may be another than the one it saw, for a moment only, and then the one it saw is a new one again.
+    fn opened(&self, default: Id);
 }
 
 impl Notes {
@@ -96,19 +126,27 @@ impl Notes {
         if system == 0 {
             return;
         }
-        let chosen = sound.chosen();
-        if chosen == NO_ID {
+        if self.watched.replace(1) == 0 {
             self.playing
                 .set(sound.device(system, 0).unwrap_or_default());
             sound.watch(&self.changed, self.playing.get());
+            return;
+        }
+        let chosen = sound.chosen();
+        let untried = u32::from(SoundDevice::TRIES) + 1;
+        if chosen == NO_ID {
+            // gone again: the next one is noted anew
+        } else if chosen == self.playing.get() && [0, untried].contains(&self.left.get()) {
+            // the sound never left it
+            self.left.set(0);
         } else if self.left.get() > 0 {
             // one opening for this and what is noted already, not before the new default has settled
             let settled = sound.now().wrapping_add(SoundDevice::FIRST);
             if settled.wrapping_sub(self.due.get()) as i32 > 0 {
                 self.due.set(settled);
             }
-        } else if chosen != self.playing.get() {
-            self.left.set(u32::from(SoundDevice::TRIES) + 1);
+        } else {
+            self.left.set(untried);
             self.due
                 .set(sound.now().wrapping_add(SoundDevice::DEFAULT_CHANGED));
         }
@@ -127,7 +165,13 @@ impl Notes {
             result
         };
         match opens(0) {
-            0 => return true,
+            0 => {
+                // not after a fall back: a default that does not open would be a new one for ever
+                if self.playing.get() != NO_ID {
+                    sound.opened(self.playing.get());
+                }
+                return true;
+            }
             NO_DEVICE => return false,
             _ => {}
         }
@@ -190,7 +234,7 @@ impl SoundDevice {
     };
 
     /// How often the default device is asked for after a message.
-    /// With a default that does not fit and the old device gone, the sound is off 3 to 4 s at every device message. The library opens the device inside the game's update, so the whole game stands still
+    /// With a default that does not fit and the old device gone, the sound is off 3 to 4 s, until the last try finds another device. The library opens the device inside the game's update, so the whole game stands still
     /// meanwhile: mostly 11 to 40 ms, longer when openings are slow; a driver that never answers hangs the game, as without the fix.
     pub const TRIES: u8 = 4;
     /// Milliseconds from a message to the first try, and between two tries.
@@ -346,7 +390,7 @@ mod tests {
                  833D{left}00 7509 833D{changed}00 740E FF742404 68{system} E8{step} FF25{update} {} \
                  00000000 00000000 00000000 01000000 {}",
                 "CC".repeat(10),
-                "00".repeat(16)
+                "00".repeat(20)
             );
             let code = KNOWN.code(image, page, STEP);
             assert_eq!(h(&expected), code);
@@ -471,8 +515,8 @@ mod tests {
         devices: Vec<i32>,
         /// The devices' ids; past the end: the library does not know it.
         ids: Vec<u32>,
-        /// The default the watching thread saw last.
-        chosen: u32,
+        /// What the watching thread and the fix share.
+        known: Known,
         /// What it was started with.
         watched: Vec<Id>,
         log: Vec<String>,
@@ -503,11 +547,16 @@ mod tests {
         }
 
         fn watch(&self, _: &AtomicU32, playing: Id) {
+            self.borrow().known.set(playing);
             self.borrow_mut().watched.push(playing);
         }
 
         fn chosen(&self) -> Id {
-            id(self.borrow().chosen)
+            self.borrow().known.get()
+        }
+
+        fn opened(&self, default: Id) {
+            self.borrow().known.set(default);
         }
     }
 
@@ -679,10 +728,12 @@ mod tests {
             });
         }
 
-        /// The watching thread sees a new default.
-        fn chosen(&self, id: u32) {
-            self.set(|w| w.chosen = id);
-            self.page.borrow_mut()[SoundDevice::CHANGED as usize] = 1;
+        /// The watching thread asks Windows, whose default is this one; 0: it names none.
+        fn chosen(&self, default: u32) {
+            let answer = (default != 0).then(|| id(default));
+            if self.world.borrow().known.answer(answer) {
+                self.page.borrow_mut()[SoundDevice::CHANGED as usize] = 1;
+            }
         }
 
         /// The device the fix holds for the one the sound plays on.
@@ -876,6 +927,8 @@ mod tests {
         assert_eq!(opens(NONE), run.at(60_000));
         // neither opens: as after a message, in the end any other
         run.set(|w| w.devices = vec![60, 0, 60]);
+        run.chosen(1);
+        assert_eq!(opens(NONE), run.at(65_000));
         run.chosen(3);
         run.at(70_000);
         for now in [71_500, 72_500, 73_500, 74_500] {
@@ -904,6 +957,7 @@ mod tests {
     fn a_device_that_was_lost_is_opened_again_when_it_is_the_default_again() {
         let run = started();
         run.devices(&[]);
+        run.chosen(0);
         run.message(1, 10_000);
         for now in [10_500, 11_500, 12_500, 13_500] {
             assert_eq!(opens([0]), run.at(now));
@@ -913,5 +967,77 @@ mod tests {
         assert_eq!(opens(NONE), run.at(20_000));
         assert_eq!(opens([0]), run.at(21_500));
         assert_eq!(1, run.playing());
+    }
+
+    /// The defaults of Windows over time as (from when, which), asked for once a second by the thread, with 30 updates a second. Returns the times of the openings.
+    fn defaults(run: &Run, others: &[u32], over_time: &[(u32, u32)], asked_at: u32) -> Vec<u32> {
+        let mut openings = vec![];
+        for now in (10_000..30_000).step_by(33) {
+            let default = over_time.iter().rfind(|d| d.0 <= now).map_or(1, |d| d.1);
+            let mut ids = vec![default];
+            ids.extend(others.iter().copied().filter(|n| *n != default));
+            run.devices(&ids);
+            if now % 1000 / 33 == asked_at / 33 {
+                run.chosen(default);
+            }
+            openings.extend(run.at(now).iter().map(|_| now));
+        }
+        openings
+    }
+
+    #[test]
+    fn a_default_that_is_another_for_a_moment_while_it_is_opened_ends_on_the_last() {
+        // 2, then for less than a second 3 or 1 again, then 2: wherever the moment falls, and whenever the thread asks
+        for moment in [3, 1] {
+            let mut fell_into_the_opening = 0;
+            for asked_at in (0..1000).step_by(90) {
+                for from in (10_100..14_000).step_by(70) {
+                    let run = started();
+                    let over_time = [(10_050, 2), (from, moment), (from + 600, 2)];
+                    let openings = defaults(&run, &[1, 2, 3], &over_time, asked_at);
+                    assert_eq!(
+                        2,
+                        run.playing(),
+                        "{moment} from {from}, asked at {asked_at}"
+                    );
+                    fell_into_the_opening +=
+                        u32::from((from..from + 600).contains(&openings[0]) && openings.len() > 1);
+                }
+            }
+            assert!(fell_into_the_opening > 0);
+        }
+    }
+
+    #[test]
+    fn going_back_to_the_device_it_plays_on_during_the_wait_opens_nothing() {
+        let run = started();
+        run.chosen(2);
+        assert_eq!(opens(NONE), run.at(10_000));
+        run.chosen(1);
+        for now in (11_000..20_000).step_by(100) {
+            assert_eq!(opens(NONE), run.at(now));
+        }
+        // with a message in between the sound may be gone: it is opened
+        run.chosen(2);
+        assert_eq!(opens(NONE), run.at(20_000));
+        run.message(0, 20_500);
+        run.chosen(1);
+        assert_eq!(opens(NONE), run.at(20_600));
+        assert_eq!(opens([0]), run.at(21_100));
+    }
+
+    #[test]
+    fn a_default_that_does_not_open_is_not_a_new_one_again_and_again() {
+        let run = started();
+        run.devices(&[3, 1]);
+        run.set(|w| w.devices[0] = 60);
+        let mut all = vec![];
+        for now in (10_000..60_000).step_by(100) {
+            if now % 1000 == 0 {
+                run.chosen(3);
+            }
+            all.extend(run.at(now));
+        }
+        assert_eq!(opens([0, 1]), all);
     }
 }

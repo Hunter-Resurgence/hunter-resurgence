@@ -1,12 +1,11 @@
 //! What the sound device fix ([`crate::patches::sound_device`]) asks of Windows and the game's sound library.
 //!
-//! Two threads, with nothing in common but an id and a flag: the game's own opens devices through the library and never asks Windows; the watching thread asks Windows and never touches the library.
+//! Two threads, with nothing in common but an id and a flag: the game's own opens devices through the library, which asks Windows for them; the watching thread asks Windows itself and never touches the library.
 
-use crate::patches::sound_device::{Id, NO_DEVICE, NO_ID, Sound};
+use crate::patches::sound_device::{Id, Known, NO_DEVICE, NO_ID, Sound};
 use core::ffi::{CStr, c_void};
 use core::ptr::{null, null_mut};
 use core::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 use windows_sys::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, CLSIDFromString, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
@@ -19,8 +18,7 @@ use windows_sys::core::GUID;
 /// The real Windows and library.
 pub struct Real;
 
-/// The default device the watching thread saw last. The lock is held for the copy alone.
-static CHOSEN: Mutex<Id> = Mutex::new(NO_ID);
+static KNOWN: Known = Known::new();
 
 type Handle = *mut c_void;
 /// A function before its own form is given to it.
@@ -95,15 +93,20 @@ impl Sound for Real {
     fn watch(&self, changed: &AtomicU32, playing: Id) {
         // SAFETY: it lies in the fix's page, which is never freed.
         let changed: &'static AtomicU32 = unsafe { &*core::ptr::from_ref(changed) };
+        KNOWN.set(playing);
         // without the thread the fix still moves the sound when a device goes away
         let _ = std::thread::Builder::new()
             .name("default sound device".into())
             .stack_size(1 << 18)
-            .spawn(move || watch(changed, playing));
+            .spawn(move || watch(changed));
     }
 
     fn chosen(&self) -> Id {
-        *CHOSEN.lock().unwrap_or_else(PoisonError::into_inner)
+        KNOWN.get()
+    }
+
+    fn opened(&self, default: Id) {
+        KNOWN.set(default);
     }
 }
 
@@ -111,24 +114,19 @@ impl Sound for Real {
 const EVERY: Duration = Duration::from_secs(1);
 
 /// The watching thread: until the game ends.
-fn watch(changed: &AtomicU32, playing: Id) {
+fn watch(changed: &AtomicU32) {
     // SAFETY: this thread's own; it never ends, so nothing is given back.
     if unsafe { CoInitializeEx(null(), COINIT_MULTITHREADED as u32) } < 0 {
         return;
     }
     // unknown, as in a game started without a device: the default of now is no new one
-    let mut last = if playing == NO_ID {
-        default_device().unwrap_or(NO_ID)
-    } else {
-        playing
-    };
+    if KNOWN.get() == NO_ID {
+        KNOWN.answer(default_device());
+    }
     loop {
-        // no device at all is no new default: the library tells of its loss
-        if let Some(now) = default_device()
-            && now != last
-        {
-            last = now;
-            *CHOSEN.lock().unwrap_or_else(PoisonError::into_inner) = now;
+        // asked before the lock is taken
+        let now = default_device();
+        if KNOWN.answer(now) {
             changed.store(1, Ordering::Release);
         }
         std::thread::sleep(EVERY);
