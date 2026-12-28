@@ -97,7 +97,8 @@ jobs:
           VERSION: ${{ matrix.windows }}
         run: |
           mkdir -p shared storage
-          printf 'xcopy /e /i /y C:\\OEM C:\\installer-test\r\nC:\\installer-test\\pwsh\\pwsh.exe -ExecutionPolicy Bypass -File C:\\installer-test\\scripts\\vm.ps1 first > \\\\host.lan\\Data\\first.log 2>&1\r\n' > oem/install.bat
+          # an unpatched Windows 10 on a newer AMD processor: PowerShell 7 ends at once with "doesn't fully support CET"
+          printf 'xcopy /e /i /y C:\\OEM C:\\installer-test\r\nreg add "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\pwsh.exe" /v MitigationOptions /t REG_BINARY /d 00000000000000000000002000000000 /f\r\nC:\\installer-test\\pwsh\\pwsh.exe -ExecutionPolicy Bypass -File C:\\installer-test\\scripts\\vm.ps1 first > \\\\host.lan\\Data\\first.log 2>&1\r\n' > oem/install.bat
           docker run -d --name windows --device /dev/kvm --device /dev/net/tun --cap-add NET_ADMIN --stop-timeout 5 \
             -e VERSION="$VERSION" -e RAM_SIZE=8G -e CPU_CORES=4 -e DISK_SIZE=40G \
             -v "$PWD/storage:/storage" -v "$PWD/shared:/shared" -v "$PWD/oem:/oem" \
