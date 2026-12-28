@@ -21,7 +21,7 @@ A launch made while the service is down is not told to it later. The routes the 
 
 ## What is stored
 
-A hunt's mark (shown, shadowed or held) is on the hunt's own record, which names the account. Solo-only limits, decisions on brought harvests and the times of deleted accounts name a player by keyed hash only. A brought harvest names the player who brought it, and that player's hunt, by hash, and the shooter by account id, with the kill and the shooter's hunt. Decisions are stored in `observe` and `enforce` and stay when the mode is `off` again, whatever happens to the service's own storage. How long records stay and what deleting an account leaves: [Anti-cheat decisions](../server.md#anti-cheat-decisions).
+A hunt's mark (shown, shadowed or held) is on the hunt's own record, which names the account. Solo-only limits, decisions on brought harvests and the times of deleted accounts name a player by keyed hash only. A brought harvest names the player who brought it, and that player's hunt, by hash, and the shooter by account id, with the kill and the shooter's hunt. A fingerprint of the key file the hashes are made with (`state.db.jwtkey`) is stored with them, so that the server notices another key at its start. Decisions are stored in `observe` and `enforce` and stay when the mode is `off` again, whatever happens to the service's own storage. How long records stay and what deleting an account leaves: [Anti-cheat decisions](../server.md#anti-cheat-decisions).
 
 ## What a decision does
 

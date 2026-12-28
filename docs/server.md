@@ -38,7 +38,7 @@ The other `*_host` keys are optional; one left out is a placeholder no client as
 
 **Keep these yourself.** `backup` copies only `state.db`, not:
 
-- `state.db.jwtkey`: it is part of every stored photo's file name and seals the stored Discord tokens. Without it the photos' addresses are lost and the tokens cannot be read.
+- `state.db.jwtkey`: it is part of every stored photo's file name and seals the stored Discord tokens. Without it the photos' addresses are lost and the tokens cannot be read, and a server whose database holds anti-cheat decisions does not start.
 - `named_animals.json` (with `spawn_named_animals`, [named animals](#named-animals)): population ids given out again could make a stored harvest count for another animal.
 - `evidence/`: what is kept when a held or banned account is deleted.
 - `photos/`, the players' pictures;
@@ -880,7 +880,7 @@ Linking a Discord account pays 5000 gm$ and 250 em$ once ever, per hunter and pe
 - The role-connection metadata is registered once outside the server (`key: "hunterscore"`, `type: 2`): do not rename that key, and do not use that application's bot token.
 - Discord shows the Verification URL only because a server role ("Linked") requires the connection; without it the profile box does not show.
 - "Verified hunter" and "Veteran" are normal roles given by a second application, the role bot (no gateway intents), because bots cannot give linked roles. Its token is the only bot token the server holds, so it also works the bug forum. A role removed by hand returns within 10 minutes.
-- Tokens are sealed with `<db>.jwtkey`, which `backup` does not copy. Keep it with the database, or tokens and the record of paid rewards are lost.
+- Tokens are sealed with `<db>.jwtkey`, which `backup` does not copy. Keep it with the database, or tokens and the record of paid rewards are lost. A server whose database holds anti-cheat decisions does not start without that same file.
 
 ## Bug bounty
 
