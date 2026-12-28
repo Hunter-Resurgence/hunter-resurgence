@@ -80,6 +80,7 @@ pub mod species_kin;
 pub mod species_slots;
 pub mod stand_pickup;
 pub mod stuck_death;
+pub mod tent_lodge_access;
 pub mod track_fade;
 pub mod track_jam;
 pub mod track_pick;
@@ -211,6 +212,10 @@ pub fn apply_all(
     fix!("remote_kill", remote_kill::RemoteKill::KNOWN.apply(game),);
     fix!("stuck_death", stuck_death::StuckDeath::KNOWN.apply(game),);
     fix!("spawn_fuel", spawn_fuel::SpawnFuel::KNOWN.apply(game),);
+    fix!(
+        "tent_lodge_access",
+        tent_lodge_access::TentLodgeAccess::KNOWN.apply(game),
+    );
     fix!("lost_track", lost_track::LostTrack::KNOWN.apply(game),);
     fix!("track_jam", track_jam::TrackJam::KNOWN.apply(game),);
     fix!("track_pick", track_pick::TrackPick::KNOWN.apply(game),);
@@ -470,6 +475,7 @@ mod tests {
             spawn_fuel::SpawnFuel,
             stand_pickup::StandPickup,
             stuck_death::StuckDeath,
+            tent_lodge_access::TentLodgeAccess,
             track_fade::TrackFade,
             track_jam::TrackJam,
             track_pick::TrackPick,
@@ -524,7 +530,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 73);
+        assert_eq!(fixes.len(), 74);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
