@@ -558,6 +558,32 @@ public class PictureReadLimitsServerTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task APlaceAmongTheEightIsFreeOnceItsFileIsMadeAndTheAccountsOwnOnlyOnceItIsSent()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await Start(PhotoReadLimits.Default with { Timeout = TimeSpan.FromMinutes(2) });
+        var file = Photo().Split('/')[^1];
+        bucket.Seed($"photos/{Owner}/{file}", new byte[32 << 20]);  // more than the sockets' buffers take while nobody reads
+        state.CreateAccount(9, "third");
+        for (var other = 1; other < State.ZipsAtOnce; other++)
+            Assert.True(state.EnterZip(1000 + other));  // one place left
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "http://web.test/account/gallery/zip");
+        request.Headers.Add("Cookie", "hr_session=" + state.Store.CreateWebSession(Owner, TimeSpan.FromDays(1)));
+        var unread = await server!.Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).WaitAsync(HeldBucket.Patience, ct);
+        using (var another = await Zip(9, ct))  // answered, so made: its place is another's
+            Assert.Equal(HttpStatusCode.OK, another.StatusCode);
+        if (!OperatingSystem.IsWindows())  // Windows takes a whole send into its buffers: there the file counts as sent
+        {
+            using var second = await Zip(Owner, ct);
+            Assert.Equal(HttpStatusCode.TooManyRequests, second.StatusCode);
+        }
+        unread.Dispose();
+
+        await ZipPlaceFree(Owner);
+    }
+
+    [Fact]
     public async Task AGivenUpZipReadsNoMorePictures()
     {
         var ct = TestContext.Current.CancellationToken;
