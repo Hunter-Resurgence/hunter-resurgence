@@ -4,7 +4,7 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// When the in-game pages add items (the ammunition boxes copied from the lodge's stack), the game appends them to its own list and tells nobody, so everything added later has another position in the other games: their games crash when such an item is placed or fired, and clothes put on are not shown.
 /// The one call of the function that adds them is pointed at a routine in a page of the game's memory: it counts the own items, makes the call, and when items were appended and another player stays in the hunt, sends them with the message the game sends after a purchase (reliable and in order, so that a slot change cannot overtake it).
 /// The items are sent from the old count, so skipped (unknown) ids shift nothing and the order is that of the own list; when nothing was appended, nothing is sent.
-/// The item list is asked from the game's own getter, the way the game reads it.
+/// The item list comes from the game's own getter.
 /// The receivers need no change. Every place is checked before anything is written; on any other exe or any other value nothing is written.
 /// Not covered: a purchase and a box announcement at once on a bad connection can arrive swapped, and a player joining at the moment of a box save misses it, as he does a purchase.
 #[derive(Debug, Clone, Copy)]
@@ -307,6 +307,8 @@ mod tests {
             put(seen_list, &[0; 12]);
             run();
             assert_eq!(expected, (get(seen_list), get(seen_start), get(seen_added)));
+            // the game's own add ran, also without a manager
+            assert_eq!(image + list + 5 * 224, get(returned + 0xAC));
         }
         // SAFETY: the block allocated above; nothing runs in it any more.
         unsafe { VirtualFree(base.cast(), 0, MEM_RELEASE) };
