@@ -40,14 +40,14 @@ public class ClientAgentsTests
     public void AFailedRenderNamesTheBrowserOnceForItsCircuit()
     {
         var agents = new ClientAgents { Out = new Lines() };
-        agents.Add("c1", new ClientAgents.Client { Agent = "Mozilla/5.0 (X11) Firefox/120.0", Route = "/profile/{Name}" });
+        agents.Add("c1", new ClientAgents.Client { Agent = "Mozilla/5.0 (X11) Firefox/120.0", Route = "/profile/{Handle}" });
         var (watch, output) = (agents.CreateLogger(CircuitHost), (Lines)agents.Out!);
 
         Entry(watch, "c1", BrowserFailure());
         Entry(watch, "c1", BrowserFailure("Error: No element is currently associated with component 1"));  // the follow-up of the same page
 
         var line = Assert.Single(output.Written);
-        Assert.Equal("Warning: The browser of circuit 'c1' reported a failed render on page /profile/{Name} (TypeError: Cannot read properties of null (reading 'insertBefore')); its user agent: Mozilla/5.0 (X11) Firefox/120.0", line);
+        Assert.Equal("Warning: The browser of circuit 'c1' reported a failed render on page /profile/{Handle} (TypeError: Cannot read properties of null (reading 'insertBefore')); its user agent: Mozilla/5.0 (X11) Firefox/120.0", line);
     }
 
     [Fact]
