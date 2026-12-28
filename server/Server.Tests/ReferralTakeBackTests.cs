@@ -33,6 +33,7 @@ public partial class ReferralTests
     void Age(long account)
     {
         Run(account, "UPDATE wallet_log SET ts = ts - 100 WHERE account_id = $a");
+        Run(account, "UPDATE referrals SET paid_ts = paid_ts - 100 WHERE recruiter_id = $a");
         Run(account, "UPDATE referral_payouts SET paid_ts = paid_ts - 100 WHERE recruiter_id = $a");
         Run(account, "UPDATE purchases SET ts = ts - 100 WHERE account_id = $a");
     }
@@ -58,7 +59,7 @@ public partial class ReferralTests
 
         var (refused, dry) = state.TakeBackReferrals(a, [r[1], r[2]], false);
         Assert.Null(refused);
-        Assert.Contains("  tier 1: 100 gm$, 1 x Test Loose: kept", dry);
+        Assert.Contains("  tier 1: 100 gm$, 1 x Test Loose: kept (no recruit cancelled now had counted when it was paid)", dry);
         Assert.Contains("  tier 2: 20 em$, 1 x Test Refill: goes", dry);
         Assert.Contains("  tier 3: 300 gm$, 1 x Test Hidden: goes", dry);
         Assert.Equal((gm, em, refill, hidden, told), (Gm(a), Em(a), Owned(a, 2), Owned(a, 9), Notices(a).Length));  // a dry run writes nothing
@@ -201,8 +202,10 @@ public partial class ReferralTests
         }
     }
 
-    [Fact]
-    public void AStepPaidTogetherWithHisWelcomeRewardIsLetGo()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4)]  // the mark is a few seconds off the payment's row
+    public void AStepPaidTogetherWithHisWelcomeRewardIsLetGo(int off)
     {
         RealClock();
         Referral("""{"recruit_reward": {"gm": 7}, "tiers": [{"recruits": 1, "reward": {"gm": 100}}]}""");
@@ -212,17 +215,18 @@ public partial class ReferralTests
         Recruit(recruit, a);
         Qualify(recruit);
         Status(a);
+        Run(a, "UPDATE referrals SET welcome_ts = welcome_ts - ? WHERE recruit_id = $a", off);
         var gm = Gm(a);
 
         var (_, report) = state.TakeBackReferrals(a, [recruit], true);
         Assert.Equal(gm, Gm(a));
-        Assert.Contains(report, l => l.Contains("paid in one go with his own welcome reward", StringComparison.Ordinal));
+        Assert.Contains(report, l => l.Contains("paid in one go with what may be his own welcome reward", StringComparison.Ordinal));
     }
 
     [Theory]
     [InlineData("bought", "he also bought it")]
     [InlineData("given", "something else gave it to him too")]
-    [InlineData("restored", "a restored backup may have brought it")]
+    [InlineData("restored", "a restored backup brought him one")]
     [InlineData("unrecorded", "he holds more of it than these rewards gave")]
     public void ARewardItemAnythingElseCouldHaveGivenHimStays(string source, string why)
     {
@@ -236,7 +240,10 @@ public partial class ReferralTests
             Buy(a, 3);
         }
         else if (source == "restored")
-            Run(a, "INSERT INTO restore_audit (account_id, ts, zip_sha256, mode, report) VALUES ($a, 1, '', 'merge', '')");
+        {
+            Run(a, "INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, 9999, 3, 0, '{}', NULL)");
+            Run(a, "INSERT INTO purchases (account_id, guid, item_id, currency, paid, ts, restored) VALUES ($a, 9999, 3, 'gm', 0, 1, 1)");
+        }
         else
         {
             if (source == "given") Assert.True(state.GrantItems(a, 3));
@@ -267,37 +274,166 @@ public partial class ReferralTests
         Assert.NotEmpty(JsonNode.Parse(record)!["takenRows"]!.AsArray());
     }
 
-    /// <summary>Tiers 1, 3 and 5 with five counted recruits, four cancelled: in any commands, with or without their rewards left to him (`k`), never more goes than in one command.</summary>
+    /// <summary>Tiers 1, 3 and 5 (10, 30, 50 gm$) with five counted recruits, all but the first cancelled, in one command or several, with or without their rewards left to him (`k`). Several never take more than one.
+    /// Split up, a step can stay that one command takes (the recruits there are still reached it when the first of its supporters was cancelled).</summary>
     [Theory]
-    [InlineData("4")]
-    [InlineData("2,2")]
-    [InlineData("1,3")]
-    [InlineData("3,1")]
-    [InlineData("1,1,1,1")]
-    [InlineData("1,2,1")]
-    [InlineData("2k,2")]
-    [InlineData("1k,1,2")]
-    [InlineData("1,1k,2")]
-    [InlineData("2,2k")]
-    public void SeveralCommandsNeverTakeMoreThanOne(string commands)
+    [InlineData("4", 80)]
+    [InlineData("3,1", 80)]
+    [InlineData("1,3", 80)]
+    [InlineData("1,2,1", 80)]
+    [InlineData("2,2", 50)]
+    [InlineData("1,1,1,1", 50)]
+    [InlineData("2k,2", 0)]
+    [InlineData("1k,1,2", 0)]
+    [InlineData("1,1k,2", 50)]
+    [InlineData("2,2k", 50)]
+    [InlineData("4k,1", 0)]  // the first recruit too: what he was told he keeps stays
+    public void SeveralCommandsNeverTakeMoreThanOne(string commands, int taken)
     {
         RealClock();
         Referral("""{"weekly_cap": 100, "tiers": [{"recruits": 1, "reward": {"gm": 10}}, {"recruits": 3, "reward": {"gm": 30}}, {"recruits": 5, "reward": {"gm": 50}}]}""");
         var a = Account("alice");
         var r = CountedRecruits(a, 5);
+        long[] order = [.. r[1..], r[0]];
         var gm = Gm(a);
 
-        var next = 1;
+        var next = 0;
         foreach (var command in commands.Split(','))
         {
             var count = command[0] - '0';
-            Assert.Null(state.TakeBackReferrals(a, r[next..(next + count)], true, keepRewards: command.EndsWith('k')).Refused);
+            Assert.Null(state.TakeBackReferrals(a, order[next..(next + count)], true, keepRewards: command.EndsWith('k')).Refused);
             next += count;
         }
-        // one command: tiers 3 and 5 go (80 gm$), tier 1 stays
-        if (commands.Contains('k')) Assert.InRange(gm - Gm(a), 0, 80);
-        else Assert.Equal(80, gm - Gm(a));
-        Assert.True((bool)Status(a)["tiers"]![0]!["reached"]!);
+        Assert.Equal(taken, gm - Gm(a));
+    }
+
+    [Fact]
+    public void RecruitsCountedAfterAStepWasPaidDoNotCountAgainstIt()
+    {
+        RealClock();
+        Referral(Steps);
+        var a = Account("alice");
+        var real = CountedRecruits(a, 3);
+        state.Store.DeleteAccount(real[0]);
+        state.Store.DeleteAccount(real[1]);
+        long[] later = [Account("late1"), Account("late2")];
+        foreach (var recruit in later) Counted(recruit, a);
+        var gm = Gm(a);
+
+        var (_, report) = state.TakeBackReferrals(a, later, true);
+        Assert.Equal(gm, Gm(a));
+        Assert.Contains(report, l => l.StartsWith("  tier 3: ", StringComparison.Ordinal) && l.EndsWith(": kept (no recruit cancelled now had counted when it was paid)", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void DiscordMilestonesAreJudgedByTheLinkedRecruitsAlone()
+    {
+        RealClock();
+        Referral("""
+            {"weekly_cap": 100, "tiers": [{"recruits": 1, "reward": {"gm": 10}}, {"recruits": 3, "reward": {"gm": 30}}],
+             "discord_milestones": [{"recruits": 1, "reward": {"em": 5}}, {"recruits": 2, "reward": {"em": 20}}]}
+            """);
+        var a = Account("alice");
+        long[] r = [Account("recruit1"), Account("recruit2"), Account("recruit3")];
+        foreach (var recruit in r)
+        {
+            Recruit(recruit, a);
+            if (recruit != r[0]) Link(recruit);
+            Qualify(recruit);
+            Status(a);
+            Age(a);
+        }
+        var (gm, em) = (Gm(a), Em(a));
+
+        Assert.Null(state.TakeBackReferrals(a, [r[2]], true).Refused);
+        Assert.Equal((gm - 30, em - 20), (Gm(a), Em(a)));
+    }
+
+    [Fact]
+    public void WithKeptRewardsAStepThatPaidNothingLeavesTheRecord()
+    {
+        RealClock();
+        Referral("""{"tiers": [{"recruits": 1, "reward": null}, {"recruits": 2, "reward": null}]}""");
+        var a = Account("alice");
+        var r = CountedRecruits(a, 2);
+
+        Assert.Null(state.TakeBackReferrals(a, [r[1]], true, keepRewards: true).Refused);
+        using var con = state.Store.Open(a);
+        Assert.Equal((1L, 1L), (con.Scalar("SELECT COUNT(*) FROM referral_payouts WHERE recruiter_id = $a"), con.Scalar("SELECT MAX(recruits) FROM referral_payouts WHERE recruiter_id = $a")));
+    }
+
+    /// <summary>A purchase made after the first gm$ payment and before the first em$ one is older than every em$ reward.</summary>
+    [Fact]
+    public void EachCurrencyCountsPurchasesFromItsOwnFirstPayment()
+    {
+        RealClock();
+        Referral("""{"tiers": [{"recruits": 1, "reward": {"gm": 100}}, {"recruits": 2, "reward": {"em": 20}}]}""");
+        var a = Account("alice");
+        Money(a, "em", 10);
+        var r = CountedRecruits(a, 1);
+        Buy(a, 16);  // 10 em$ of his own
+        Age(a);
+        var second = Account("second");
+        Counted(second, a);
+        Money(a, "em", 0);
+
+        Assert.Null(state.TakeBackReferrals(a, [r[0], second], true).Refused);
+        Assert.Equal(1, Owned(a, 16));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALockedRecruiterIsLeftAlone(bool keepRewards)
+    {
+        RealClock();
+        Referral(Steps);
+        var a = Account("alice");
+        var r = CountedRecruits(a, 1);
+        Assert.Equal(200, Locks.LockAccount(state, "alice", "a dispute").Status);
+        var told = Notices(a).Length;
+
+        Assert.Contains("  he is locked or being deleted: --apply is refused", state.TakeBackReferrals(a, r, false, keepRewards).Lines);
+        Assert.Contains("is locked or being deleted", state.TakeBackReferrals(a, r, true, keepRewards).Refused);
+        Assert.Equal((told, false), (Notices(a).Length, (bool)Status(r[0])["stopped"]!));
+    }
+
+    /// <summary>A timed licence, the loadout item and an item the start kit gives too stay.</summary>
+    [Theory]
+    [InlineData(9, "used up, in use, or not found")]
+    [InlineData(811, "used up, in use, or not found")]
+    [InlineData(512, "the start kit gives it too")]
+    public void SomeRewardItemsStay(int item, string why)
+    {
+        var catalogue = (JsonObject)JsonNode.Parse(Catalogue)!;
+        catalogue["items"]!.AsArray().Add((JsonNode)O("""{"id": 811, "name": "Test Loadout", "price": 5, "inventory": {}, "fit": {}}"""));
+        state = Open(catalogue: catalogue);
+        RealClock();
+        Referral("""{"tiers": [{"recruits": 1, "reward": {"items": [{"id": ITEM, "count": 1}]}}]}""".Replace("ITEM", item.ToString()));
+        var a = Account("alice");
+        var r = CountedRecruits(a, 1);
+        if (item == 9) Run(a, "UPDATE items SET metadata = '{\"expires\": 2000000000}' WHERE account_id = $a AND item_id = 9");
+        var held = Owned(a, item);
+
+        var (_, report) = state.TakeBackReferrals(a, r, true);
+        Assert.Equal(held, Owned(a, item));
+        Assert.Contains(report, l => l.Contains(why, StringComparison.Ordinal));
+    }
+
+    /// <summary>A restore that kept the wallet leaves the reward money in it, and a restore alone (its copies are marked in `purchases`) protects no item.</summary>
+    [Fact]
+    public void ARestoreThatBroughtNothingOfTheRewardProtectsNothing()
+    {
+        RealClock();
+        Referral("""{"tiers": [{"recruits": 1, "reward": {"gm": 100, "items": [{"id": 9, "count": 1}]}}]}""");
+        var a = Account("alice");
+        var r = CountedRecruits(a, 1);
+        Run(a, "INSERT INTO restore_audit (account_id, ts, zip_sha256, mode, report) VALUES ($a, 1, '', 'merge', '')");
+        Run(a, "INSERT INTO restore_audit (account_id, ts, zip_sha256, mode, report) VALUES ($a, ?, '', 'full', 'account: profile replaced\nnot in the zip: wallet\nitems won or given here, put back: 1')", (long)Py.Now() + 1);
+        var gm = Gm(a);
+
+        Assert.Null(state.TakeBackReferrals(a, r, true).Refused);
+        Assert.Equal((gm - 100, 0), (Gm(a), Owned(a, 9)));
     }
 
     [Fact]
@@ -336,7 +472,7 @@ public partial class ReferralTests
 
         var (_, report) = state.TakeBackReferrals(a, [r[1]], true);
         Assert.Equal((gm - 7, em - 3), (Gm(a), Em(a)));
-        Assert.Contains(report, l => l.StartsWith("  tier 1 and discord 1", StringComparison.Ordinal) && l.EndsWith(": kept", StringComparison.Ordinal));
+        Assert.Contains(report, l => l.StartsWith("  tier 1 and discord 1", StringComparison.Ordinal) && l.Contains(": kept (", StringComparison.Ordinal));
     }
 
     [Fact]

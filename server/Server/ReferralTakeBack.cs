@@ -33,6 +33,7 @@ public sealed partial class State
             .Select(r => new RewardRow((long)r[0], (long)r[1], (string)r[2], (long)Math.Round(Convert.ToDouble(r[3])), JsonNode.Parse((string)r[4]) is JsonArray ids ? [.. ids.Select(Py.L)] : []))
             .Where(r => !closed.Contains(r.N)).ToList();
         // his own welcome reward, paid as he entered a code (or by `pay-welcome` later), has the same reason
+        // when that was is on record only to a few seconds (not at all for some old entries), so a payment near it may be it
         var welcomed = con.Scalar("SELECT COALESCE(welcome_ts, entered_ts) FROM referrals WHERE recruit_id = ?", con.Account) as long?;
         var steps = payouts.Where(p => p.Paid).OrderBy(p => p.Ts).ToList();
         var result = new List<PaidTogether>();
@@ -40,7 +41,7 @@ public sealed partial class State
         {
             for (end = first + 1; end < steps.Count && steps[end].Ts - steps[end - 1].Ts <= 2; end++) { }
             var (from, to) = (steps[first].Ts, steps[end - 1].Ts + 2);
-            result.Add(new(steps.GetRange(first, end - first), [.. rows.Where(r => r.Ts >= from && r.Ts <= to)], welcomed >= from - 1 && welcomed <= to));
+            result.Add(new(steps.GetRange(first, end - first), [.. rows.Where(r => r.Ts >= from && r.Ts <= to)], rows.Any(r => r.Ts >= from && r.Ts <= to && r.Ts >= welcomed - 5 && r.Ts <= welcomed + 5)));
         }
         return result;
     }
@@ -90,17 +91,19 @@ public sealed partial class State
             lines.Add("nothing to do");
             return (null, lines);
         }
-        // with the rewards left to him nothing of his is touched: a hunt or a lock is no reason to wait
+        // the inbox of a locked account and of one being deleted is frozen, and a message is written with every --apply
+        if (con.Scalar($"SELECT 1 FROM accounts a WHERE a.id = ? AND (a.banned = {AccountDeletes.Flag} OR {Locks.Of()})", recruiter) is not null)
+        {
+            if (apply) return ($"account {recruiter} is locked or being deleted: nothing was changed", []);
+            lines.Add("  he is locked or being deleted: --apply is refused");
+        }
+        // with the rewards left to him nothing of his is taken: a hunt is no reason to wait
         if (!keepRewards)
         {
             var hunting = HuntAlive(con);
-            if (apply && con.Scalar($"SELECT 1 FROM accounts a WHERE a.id = ? AND (a.banned = {AccountDeletes.Flag} OR {Locks.Of()})", recruiter) is not null)
-                return ($"account {recruiter} is locked or being deleted: nothing was changed", []);
             if (apply && hunting)
                 return ($"account {recruiter} is in a hunt: nothing was changed; run it again when the hunt has ended", []);
             if (hunting) lines.Add("  he is in a hunt now: --apply is refused until it ends");
-            if (!apply && con.Scalar($"SELECT 1 FROM accounts a WHERE a.id = ? AND (a.banned = {AccountDeletes.Flag} OR {Locks.Of()})", recruiter) is not null)
-                lines.Add("  he is locked or being deleted: --apply is refused");
         }
 
         var (counted, linked) = ReferralCounts(con, recruiter);
@@ -115,26 +118,34 @@ public sealed partial class State
         var payouts = con.Rows("SELECT kind, recruits, paid_ts, paid FROM referral_payouts WHERE recruiter_id = ?", recruiter)
             .Select(r => new PayoutRow((string)r[0], (long)r[1], (long)r[2], (long)r[3] == 1))
             .OrderByDescending(p => Ladder(p.Kind) == "tier").ThenBy(p => p.Recruits).ToList();
-        var records = con.Rows("SELECT ts, record FROM referral_takebacks WHERE account_id = ?", recruiter).Select(r => (Ts: (long)r[0], Record: JsonNode.Parse((string)r[1])!)).ToList();
-        // the highest position that stays: what the remaining recruits reach, and never less than any step ever recorded minus the recruits cancelled since it was (by this command and by earlier ones, which may have left
-        // him his rewards), so a count that anything else lowered takes nothing and two commands never take more than one with all their recruits
-        long Keeps(string ladder, long left, long cancelled)
+        var records = con.Rows("SELECT record FROM referral_takebacks WHERE account_id = ?", recruiter).Select(r => JsonNode.Parse((string)r[0])!).ToList();
+        // the steps he was told he keeps (--keep-rewards) are his for good
+        var his = records.SelectMany(r => r["kept"]!.AsArray()).Select(p => ((string)p!["kind"]!, (long)p["recruits"]!, (long)p["paidTs"]!)).ToHashSet();
+        var everCounted = con.Rows("SELECT r.recruit_id, r.paid_ts, d.linked_ts FROM referrals r LEFT JOIN discord_links d ON d.account_id = r.recruit_id WHERE r.recruiter_id = ? AND r.paid_ts IS NOT NULL", recruiter)
+            .Select(r => (Id: (long)r[0], PaidTs: (long)r[1], LinkedTs: r[2] as long?)).ToList();
+        var (leftTiers, leftDiscord) = (counted - drop + next.Count, linked - dropLinked + next.Count(Linked));
+        // why a step stays, null when it goes. It goes only when a recruit cancelled now had counted when it was paid and the others do not reach it (so too few of them had counted then, too).
+        // A recruit who deleted his account since is in no row: a step paid late (`pay-qualified`) with more counted than its position can go although he supported it
+        string? Stays(PayoutRow p)
         {
-            var everPaid = payouts.Concat(records.SelectMany(r => r.Record["payouts"]!.AsArray().Select(p => new PayoutRow((string)p!["kind"]!, (long)p["recruits"]!, (long)p["paidTs"]!, (bool)p["paid"]!))));
-            long Since(long ts) => records.Where(r => r.Ts >= ts).Sum(r => r.Record["recruits"]!.AsArray().LongCount(x => x!["paidTs"] is not null && (ladder == "tier" || (bool)x["linked"]!)));
-            return Math.Max(left, everPaid.Where(p => Ladder(p.Kind) == ladder).Select(p => p.Recruits - cancelled - Since(p.Ts)).DefaultIfEmpty().Max());
+            if (his.Contains((p.Kind, p.Recruits, p.Ts))) return "his to keep since --keep-rewards";
+            if (keepRewards && p.Paid) return "he keeps it";
+            var tier = Ladder(p.Kind) == "tier";
+            var then = everCounted.Where(r => r.PaidTs <= p.Ts && (tier || r.LinkedTs <= p.Ts)).ToList();
+            return !then.Any(r => fresh.Any(f => f.Id == r.Id)) ? "no recruit cancelled now had counted when it was paid"
+                : p.Recruits <= (tier ? leftTiers : leftDiscord) ? "the other recruits reach it"
+                : null;
         }
-        var keepTiers = Keeps("tier", counted - drop + next.Count, drop);
-        var keepDiscord = Keeps("discord", linked - dropLinked + next.Count(Linked), dropLinked);
-        bool Goes(PayoutRow p) => !(keepRewards && p.Paid) && p.Recruits > (Ladder(p.Kind) == "tier" ? keepTiers : keepDiscord);
+        bool Goes(PayoutRow p) => Stays(p) is null;
         lines.Add($"  counted recruits: {counted} -> {counted - drop}, with Discord linked: {linked} -> {linked - dropLinked}{(next.Count > 0 ? $"; {next.Count} more qualified, counted at the next check" : "")}");
 
-        var closed = records.SelectMany(r => r.Record["walletRows"]!.AsArray().Select(n => (long)n!)).ToHashSet();
+        var closed = records.SelectMany(r => r["walletRows"]!.AsArray().Select(n => (long)n!)).ToHashSet();
         var recordsFrom = RecordsFrom(con);
         // a restore that replaced the wallet, or an operator's revoke, took the earlier money with it: what is there now is from elsewhere
         var walletFrom = Math.Max(RevokedAt(con), (long)con.Scalar("SELECT COALESCE(MAX(ts), 0) FROM restore_audit WHERE account_id = $a AND report LIKE '%account: profile replaced%' AND report NOT LIKE '%not in the zip: wallet%'")!);
 
-        long owedEm = 0, owedGm = 0, firstTs = long.MaxValue, firstRow = long.MaxValue;
+        // per currency: what is owed, and the time and row of the first of those payments in it
+        var owedMoney = new Dictionary<string, (long Amount, long Ts, long Row)>();
         var owedItems = new SortedDictionary<long, int>();
         var dealt = new List<long>();  // the wallet rows of the steps that go, told apart or not: no later take-back reads them again
         var goneItems = new List<long>();
@@ -142,19 +153,19 @@ public sealed partial class State
         string Paid(List<RewardRow> rows) => rows.Count == 0 ? "no payment on record" : string.Join(", ", rows.Where(r => r.Amount > 0).Select(r => $"{r.Amount} {r.Currency}$")
             .Concat(rows.SelectMany(r => r.Items).GroupBy(i => i).Select(g => $"{g.Count()} x {ItemName(g.Key)}")));
         foreach (var p in payouts.Where(p => !p.Paid))
-            lines.Add($"  {Named2(p)}: nothing paid: {(Goes(p) ? "goes" : "kept")}");
+            lines.Add($"  {Named2(p)}: nothing paid: {(Stays(p) is { } why ? $"kept ({why})" : "goes")}");
         foreach (var group in PaidSteps(con, payouts, closed))
         {
             var going = group.Steps.Where(Goes).ToList();
             var name = string.Join(" and ", group.Steps.Select(Named2));
             if (going.Count == 0)
             {
-                lines.Add($"  {name}: {Paid(group.Rows)}: kept");
+                lines.Add($"  {name}: {Paid(group.Rows)}: kept ({string.Join("; ", group.Steps.Select(p => Stays(p)!).Distinct())})");
                 continue;
             }
             dealt.AddRange(group.Rows.Select(r => r.N));
             var stays = group.Steps.Where(p => !Goes(p)).Select(Named2).ToList();
-            if (group.Welcome) stays.Add("his own welcome reward");
+            if (group.Welcome) stays.Add("what may be his own welcome reward");
             if (stays.Count > 0 && group.Rows.Count > 0)
             {
                 lines.Add($"  {name}: {Paid(group.Rows)}: {string.Join(" and ", going.Select(Named2))} goes, but what was paid is let go: paid in one go with {string.Join(" and ", stays)}, so it cannot be told apart");
@@ -167,8 +178,8 @@ public sealed partial class State
                 if (row.Amount > 0 && row.Ts <= walletFrom) lines.Add($"    a restore or a revoke replaced the wallet since: {row.Amount} {row.Currency}$ let go");
                 else if (row.Amount > 0)
                 {
-                    (owedEm, owedGm) = row.Currency == "em" ? (owedEm + row.Amount, owedGm) : (owedEm, owedGm + row.Amount);
-                    (firstTs, firstRow) = (Math.Min(firstTs, row.Ts), Math.Min(firstRow, row.N));
+                    var had = owedMoney.GetValueOrDefault(row.Currency, (Amount: 0, Ts: long.MaxValue, Row: long.MaxValue));
+                    owedMoney[row.Currency] = (had.Amount + row.Amount, Math.Min(had.Ts, row.Ts), Math.Min(had.Row, row.N));
                 }
                 if (row.Ts > recordsFrom)
                     foreach (var id in row.Items) owedItems[id] = owedItems.GetValueOrDefault(id) + 1;
@@ -181,18 +192,18 @@ public sealed partial class State
         if (owedItems.Count > 0)
         {
             var given = GivenHere(con, 0);
-            var takenBefore = records.SelectMany(r => r.Record["items"]!.AsArray()).Where(i => i!["purchase"] is null).GroupBy(i => (long)i!["item"]!).ToDictionary(g => g.Key, g => (long)g.Count());
-            var restored = con.Scalar("SELECT 1 FROM restore_audit WHERE account_id = $a") is not null;
+            var takenBefore = records.SelectMany(r => r["items"]!.AsArray()).Where(i => i!["purchase"] is null).GroupBy(i => (long)i!["item"]!).ToDictionary(g => g.Key, g => (long)g.Count());
             foreach (var (item, count) in owedItems)
             {
                 var held = con.Rows("SELECT guid, slot, metadata, units FROM items WHERE account_id = $a AND item_id = ?", item)
                     .Select(r => (Guid: (long)r[0], Slot: (long)r[1], Metadata: (string)r[2], Units: r[3]))
                     .Where(c => !c.Metadata.Contains(CLONE, StringComparison.Ordinal)).ToList();
-                // nothing records which copy a reward made: one goes only when nothing else can have given him any copy of the item
+                // nothing records which copy a reward made: one goes only when nothing else on record can have given him a copy of the item (a restored copy is marked in `purchases`).
+                // Known limit: an operator's gift from before gifts were recorded is on no record
                 var why = StartItems().Any(k => Py.L(k!["item_id"]) == item) ? "the start kit gives it too"
+                    : con.Scalar("SELECT 1 FROM purchases WHERE account_id = $a AND item_id = ? AND restored = 1", item) is not null ? "a restored backup brought him one"
                     : con.Scalar("SELECT 1 FROM purchases WHERE account_id = $a AND item_id = ?1 UNION ALL SELECT 1 FROM wallet_log w, json_each(w.item_ids) j WHERE w.account_id = $a AND w.summary = ?2 AND j.value = ?1", item, PAYMENT) is not null ? "he also bought it"
                     : given.GetValueOrDefault(item) - takenBefore.GetValueOrDefault(item) > count ? "something else gave it to him too"
-                    : restored ? "a restored backup may have brought it"
                     : held.Count > count ? "he holds more of it than these rewards gave"
                     : null;
                 if (why is not null)
@@ -213,9 +224,8 @@ public sealed partial class State
         }
 
         long em = 0, gm = 0;
-        foreach (var (currency, owed) in new[] { ("em", owedEm), ("gm", owedGm) })
+        foreach (var (currency, (owed, firstTs, firstRow)) in owedMoney.OrderBy(o => o.Key, StringComparer.Ordinal))
         {
-            if (owed <= 0) continue;
             var balance = (long)Math.Floor(Convert.ToDouble(con.Scalar("SELECT amount FROM wallet WHERE account_id = $a AND currency = ?", currency) ?? 0));
             // never below the lowest balance since just before the first of those payments: that part was his all along. What earlier take-backs took is left out of the history, so it does not look like his spending
             double? low = null;
@@ -316,6 +326,7 @@ public sealed partial class State
         con.Exec("INSERT INTO referral_takebacks (account_id, ts, record) VALUES (?, ?, ?)", recruiter, now, new JsonObject
         {
             ["keepRewards"] = keepRewards,
+            ["kept"] = new JsonArray([.. payouts.Where(p => keepRewards && p.Paid).Select(p => (JsonNode?)new JsonObject { ["kind"] = p.Kind, ["recruits"] = p.Recruits, ["paidTs"] = p.Ts })]),
             ["recruits"] = new JsonArray([.. fresh.Select(f => (JsonNode?)new JsonObject { ["recruit"] = f.Id, ["paidTs"] = f.PaidTs, ["revoked"] = f.Revoked, ["linked"] = Linked(f.Id) })]),
             ["steam"] = steam,
             ["payouts"] = new JsonArray([.. gone.Select(p => (JsonNode?)new JsonObject { ["kind"] = p.Kind, ["recruits"] = p.Recruits, ["paidTs"] = p.Ts, ["paid"] = p.Paid })]),
