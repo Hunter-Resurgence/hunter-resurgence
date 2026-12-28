@@ -64,6 +64,11 @@ public class ServerHarvestCardTests
 
         Assert.True((await service.SetHarvestCardAsync(null)).Ok);
         Assert.Equal("reset=1", fake.Seen[1].Body);
+
+        // the position tick is sent once it was said, off too; never said, it is left out (above) and the server keeps what it has
+        foreach (var position in new[] { true, false })
+            Assert.True((await service.SetHarvestCardAsync(HarvestCardSettings.Default with { ReservePosition = position })).Ok);
+        Assert.Equal(["true", "false"], fake.Seen.Skip(2).Select(s => System.Text.Json.JsonDocument.Parse(System.Net.WebUtility.UrlDecode(s.Body["card=".Length..])).RootElement.GetProperty("reservePosition").GetRawText()));
     }
 
     /// <summary>Answers every request, the first one only when <see cref="Release"/> is set; says when a second request arrives while the first is waiting.</summary>

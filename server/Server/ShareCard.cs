@@ -206,6 +206,10 @@ public sealed partial class State
     [GeneratedRegex(@"\s*\([^()]*\)\s*$")]
     private static partial Regex ShotCoordinates();
 
+    // a sheet with no position ends in an empty pair: it names the reserve alone, the position asked for or not
+    [GeneratedRegex(@"\s*\(\s*,\s*\)\s*$")]
+    private static partial Regex NoShotCoordinates();
+
     /// <summary>The lines of a kill's sheet (<see cref="PublicSheet"/>), in the order of the settings' fields, in the owner's language and units: the website's `HarvestCardLines` (the viewer's card, #1961) with the same labels and value formats. A field the kill has
     /// nothing for (no score, no organ hit) is left out. The species and the labels are the website's texts in the language, the weapon, the ammunition and the reserve the sheet's English.</summary>
     internal List<CardLine> CardLines(JsonObject sheet, CardInputs inputs, string lang)
@@ -234,7 +238,7 @@ public sealed partial class State
                 case "shooter":
                     return inputs.Handle;
                 case "reserve":
-                    return ShotCoordinates().Replace(Text("shotLocation"), "");  // "<reserve> (<x>, <z>)"
+                    return (settings.ReservePosition ? NoShotCoordinates() : ShotCoordinates()).Replace(Text("shotLocation"), "");  // "<reserve> (<x>, <z>)"
                 case "date":
                     return Real("when") > 0 ? CardDate((long)Real("when"), inputs.TimeZone).ToString(inputs.DateFormat, CultureInfo.InvariantCulture) : null;
                 case "weight":

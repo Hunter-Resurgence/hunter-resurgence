@@ -579,7 +579,7 @@ A running server picks it up at the next heartbeat. Players in a hunt get an in-
 
 The gallery holds camera photos, trophy shots and restored pictures; other pictures the game sends are stored but never listed. Links cannot be guessed.
 
-<a id="photo-details"></a>**Time and map position.** The website's gallery can say when a picture was taken and where on the map (the hunter's position at the harvest, from the stored harvest; an imported picture has only the date of its file). Nothing is guessed: a picture without a stored value shows none, and restored pictures have neither. The owner sees them; anyone else only after the owner switched it on in the gallery (off by default), and otherwise the server leaves them out of its answers. The exception: the harvest card and the score sheet show the harvest's date to everyone, and the score sheet also its time and shot location. The picture file is not changed.
+<a id="photo-details"></a>**Time and map position.** The website's gallery can say when a picture was taken and where on the map (the hunter's position at the harvest, from the stored harvest; an imported picture has only the date of its file). Nothing is guessed: a picture without a stored value shows none, and restored pictures have neither. The owner sees them; anyone else only after the owner switched it on in the gallery (off by default), and otherwise the server leaves them out of its answers. The exception: the harvest card and the score sheet show the harvest's date to everyone, and the score sheet also its time and shot location; a card with "with position" ticked shows the shot location too. The picture file is not changed.
 
 <a id="where-the-pictures-are-stored"></a>**Where the pictures are stored.** On the data volume under `photos/`, or in a private R2 bucket with the `photo_store` setting ([Run it](#run-it)); see [picture commands](#picture-admin-commands) and [deploy.md](deploy.md#picture-storage-r2). Limits and promises:
 
@@ -595,7 +595,7 @@ The gallery holds camera photos, trophy shots and restored pictures; other pictu
 
 <a id="gallery-share-card"></a>**Share link with the harvest card.** A trophy shot with a kill here has a public link with the owner's card drawn on it (SkiaSharp). `admin card-copies [--account <id or handle>]` drops the cached copies ([deploy.md](deploy.md#rollback)).
 
-<a id="harvest-card"></a>The **harvest card** the viewers draw over a trophy shot is an account setting ([website.md](website.md#harvest-card), `HarvestCard.cs`).
+<a id="harvest-card"></a>The **harvest card** the viewers draw over a trophy shot is an account setting ([website.md](website.md#harvest-card), `HarvestCard.cs`). A save without `reservePosition` (an older app) keeps the saved one.
 
 <a id="trophy-feed"></a>**Trophy feed.** With the setting `trophy_feed` (a Discord webhook), notable trophy shots (a rare coat or a top place this season) are posted with the owner's card. Players can turn their posts off; deleting the picture or account deletes its post.
 

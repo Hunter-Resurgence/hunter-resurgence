@@ -47,13 +47,17 @@
                     {
                         <li @key="key">
                             <label><input type="checkbox" checked @onchange="() => Toggle(key)" /> @HarvestCardLines.Label(L, key)</label>
+                            @if (key == "reserve") { @PositionTick(true) }
                             <button type="button" class="move up" aria-label="@(L["Card.Up"] + ": " + HarvestCardLines.Label(L, key))" disabled="@(at == 0)" @onclick="() => Move(at, -1)"><Icon Name="chevron-down" /></button>
                             <button type="button" class="move" aria-label="@(L["Card.Down"] + ": " + HarvestCardLines.Label(L, key))" disabled="@(at == card.Fields.Count - 1)" @onclick="() => Move(at, 1)"><Icon Name="chevron-down" /></button>
                         </li>
                     }
                     @foreach (var key in HarvestCardSettings.FieldKeys.Except(card.Fields))
                     {
-                        <li @key="key"><label><input type="checkbox" @onchange="() => Toggle(key)" /> @HarvestCardLines.Label(L, key)</label></li>
+                        <li @key="key">
+                            <label><input type="checkbox" @onchange="() => Toggle(key)" /> @HarvestCardLines.Label(L, key)</label>
+                            @if (key == "reserve") { @PositionTick(false) }
+                        </li>
                     }
                 </ul>
                 <div class="pills labels" role="group" aria-label="@L["Card.Labels"]">
@@ -227,6 +231,10 @@
     // a range of the editor over one number of the card: the preview follows at once, the change is kept when the control is let go
     RenderFragment Slider(string text, double value, double min, double max, Func<HarvestCardSettings, double, HarvestCardSettings> set, bool disabled = false) =>
         @<label class="row">@text<input type="range" min="@Num(min)" max="@Num(max)" step="0.05" value="@Num(value)" disabled="@disabled" @oninput="e => Preview(set(card, Parse(e.Value)))" @onchange="Save" /></label>;
+
+    // the reserve's own tick: it says something of the reserve's line only, so it is greyed out while the card has no reserve
+    RenderFragment PositionTick(bool reserve) =>
+        @<label class="position"><input type="checkbox" checked="@(card.ReservePosition == true)" disabled="@(!reserve)" @onchange="e => Change(card with { ReservePosition = (bool)e.Value! })" /> @L["Card.ReservePosition"]</label>;
 
     Task Toggle(string key) => Change(card with { Fields = card.Fields.Contains(key) ? [.. card.Fields.Where(k => k != key)] : [.. card.Fields, key] });
 

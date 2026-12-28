@@ -60,7 +60,7 @@ Profiles, hunt pages, score sheets, leaderboards and the hunting statistics show
 - A player can taxidermize their own harvest for a limited time after it (72 hours; harvests made before the day taxidermy went live on this server share one window, which ends 72 hours after that day). The dialog points to the trophy lodge in the game, because the website has no lodge editor.
 - The player can rename themselves; the first change has no waiting period, later ones do, and the old name stays reserved for a while ([server.md](server.md#a-players-own-rename)). A rename is refused while a hunt is open, while a claim or an uploaded backup waits for the operator, and for a banned account.
 
-<a id="harvest-card"></a>**Harvest card.** The viewer of a trophy shot can draw a card with the kill's facts over the picture; the stored file never changes. A player sets up their card once and it follows the account. They can also turn off posting their shots to Discord ([server.md](server.md#trophy-feed)).
+<a id="harvest-card"></a>**Harvest card.** The viewer of a trophy shot can draw a card with the kill's facts over the picture; the stored file never changes. A player sets up their card once and it follows the account. Beside the reserve a tick "with position", off by default, puts the shot's place after the reserve's name as the score sheet shows it. They can also turn off posting their shots to Discord ([server.md](server.md#trophy-feed)).
 
 ## Hunting statistics
 

@@ -16,6 +16,10 @@ public static partial class HarvestCardLines
     [GeneratedRegex(@"\s*\([^()]*\)\s*$")]
     private static partial Regex Coordinates();
 
+    // a sheet with no position ends in an empty pair: it names the reserve alone, the position asked for or not
+    [GeneratedRegex(@"\s*\(\s*,\s*\)\s*$")]
+    private static partial Regex NoCoordinates();
+
     /// <summary>The name of a field in the viewer's language: the card's label and the editor's row.</summary>
     public static string Label(IStringLocalizer l, string key) => key switch
     {
@@ -36,7 +40,7 @@ public static partial class HarvestCardLines
     static string Bare(string label) => label.TrimEnd(':', '\uFF1A', ' ', '\u00A0');
 
     /// <summary>The lines of <paramref name="card"/> for the kill of <paramref name="sheet"/>, owned by <paramref name="owner"/> (the kill's hunter, also when another player took the picture): the species with its gender, the score,
-    /// the weapon and its ammunition, the distance and the weight in the viewer's units, the organs hit (the body part is left out: hunts with older launchers report it as unknown in most non-English games), the reserve and the day in the viewer's zone and date format.</summary>
+    /// the weapon and its ammunition, the distance and the weight in the viewer's units, the organs hit (the body part is left out: hunts with older launchers report it as unknown in most non-English games), the reserve (with the shot's place as the score sheet shows it, if the card asks for it) and the day in the viewer's zone and date format.</summary>
     // No medal line: the score sheet, the card's only source, carries no medal.
     public static List<CardLine> Lines(IStringLocalizer l, ScoreSheet sheet, string owner, HarvestCardSettings card, bool imperial, TimeZoneInfo? zone, string? dateFormat)
     {
@@ -48,7 +52,7 @@ public static partial class HarvestCardLines
             "distance" => sheet.DistanceM > 0 ? imperial ? $"{N(sheet.DistanceM * Fmt.Yards)} yd" : $"{N(sheet.DistanceM)} m" : null,
             "organs" => Organs(l, sheet),
             "shooter" => owner,
-            "reserve" => Coordinates().Replace(sheet.ShotLocation, ""),
+            "reserve" => (card.ReservePosition == true ? NoCoordinates() : Coordinates()).Replace(sheet.ShotLocation, ""),
             "date" => sheet.When > DateTime.UnixEpoch ? Fmt.Date(Fmt.Local(sheet.When, zone), dateFormat) : null,
             _ => sheet.WeightKg > 0 ? imperial ? $"{N(sheet.WeightKg * Fmt.Pounds)} lbs" : $"{N(sheet.WeightKg)} kg" : null,
         };
