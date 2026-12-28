@@ -4,5 +4,5 @@ namespace Resurgence.Ui;
 static class PageDates
 {
     public static readonly DateOnly YourData = new(2026, 12, 28);
-    public static readonly DateOnly TermsOfUse = new(2026, 12, 27);
+    public static readonly DateOnly TermsOfUse = new(2026, 12, 28);
 }
