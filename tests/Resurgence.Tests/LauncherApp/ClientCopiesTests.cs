@@ -281,9 +281,11 @@ public sealed class ClientCopiesTests : IDisposable
     {
         using var p = Probe().Start();
         Assert.Equal(259u, ClientCopies.ExitCodeOf(p.Id)); // still active
+        Assert.False(GameProcess.Ended(p.Id));
         p.Kill();
         p.WaitForExit(5000);
         Assert.NotEqual(259u, ClientCopies.ExitCodeOf(p.Id)); // the handle this test holds keeps the ended process readable
+        Assert.True(GameProcess.Ended(p.Id));
         Assert.Null(ClientCopies.ExitCodeOf(int.MaxValue)); // not a process
     }
 
@@ -302,6 +304,13 @@ public sealed class ClientCopiesTests : IDisposable
 
         using var helper = probe.Start("--type=gpu-process");
         Assert.Equal(helper.Id, Assert.Single(ClientCopies.Read(probe.Exe, ended: gone)).Id);
+
+        // Play, with the helper still running beside the ended game
+        var started = new List<ProcessStartInfo>();
+        var b = new LauncherBridge(() => new(Path.GetDirectoryName(probe.Exe)!, probe.Exe), new MockLauncherBridge(NullLogger<MockLauncherBridge>.Instance), GameFiles.ClientRunning, i => { started.Add(i); return LauncherFakes.Alive(); }, LauncherFakes.Signed, null,
+            processes: GameFiles.ClientProcesses, blocks: e => GameFiles.ClientBlocks(e, ended: gone), copies: e => ClientCopies.Read(e, ended: gone), poll: TimeSpan.FromMilliseconds(1), leftOverWithin: TimeSpan.FromSeconds(30));
+        Assert.True(b.StartGame("srv://x").Ok);
+        Assert.Single(started);
     }
 
     // the stuck copy of the issue as far as it can be stood in for: a windowless browser helper that the launcher is refused the right to end (access denied), running beside a game that starts.

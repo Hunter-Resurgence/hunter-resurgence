@@ -61,7 +61,7 @@ public static class GameFiles
     }
 
     /// <summary>The processes named like the client exe (without extension), without the ones that have ended: Windows still lists a process for a moment after it has ended (<see cref="GameProcess.Ended"/>). The caller disposes them.
-    /// Every look for a program by its name goes through here.</summary>
+    /// The launcher's looks by name for the game and for Steam go through here.</summary>
     /// <param name="ended">Whether the process of an id has ended; null: asks Windows (<see cref="GameProcess.Ended"/>). A test feeds the answer: how long Windows lists an ended process is not in its hands.</param>
     internal static Process[] Named(string clientExe, Func<int, bool>? ended = null) =>
         [.. Process.GetProcessesByName(Path.GetFileNameWithoutExtension(clientExe)).Where(p =>

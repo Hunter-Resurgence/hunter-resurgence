@@ -99,6 +99,12 @@ public sealed class GameOwner
     /// <summary>Whether <paramref name="id"/> is the process of the own game that runs.</summary>
     public bool Owns(int id) => Game is { } g && g.Id != 0 && g.Id == id;
 
+    /// <summary>Whether <paramref name="id"/> is the process of a game this launcher started and still holds the handle of, running or not: the id cannot have gone to another process.</summary>
+    public bool Holds(int id)
+    {
+        lock (gate) return entries.Any(g => g.Id == id && !g.Disposed.IsCancellationRequested);
+    }
+
     /// <summary>The ids of the own game that runs: the ones the crash clean-up (<see cref="GameFiles.ClientBlocks"/>) may end.</summary>
     public IReadOnlyCollection<int> Ids => Game is { Id: not 0 } g ? [g.Id] : [];
 }
