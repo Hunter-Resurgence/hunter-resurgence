@@ -19,15 +19,19 @@ public sealed partial class State
                                                                             + " OR EXISTS (SELECT 1 FROM brought_harvests WHERE account_id = $a AND hidden = 1)") is not null;
 
     /// <summary>The statistics of the account of <paramref name="con"/> as others see them, the shadowed hunts and the left-out brought harvests not counted; null when they are its own statistics.</summary>
-    JsonObject? PublicStatistics(Db con, long account)
+    /// <remarks>`pending`: hunt statistics not stored yet, counted as if they were (the reading half of the hunterscore).</remarks>
+    JsonObject? PublicStatistics(Db con, long account, IReadOnlyDictionary<long, string>? pending = null)
     {
         if (!Withholds(con)) return null;
         // "" leaves a hunt out whole; a hunt with a left-out brought harvest is counted again without it
-        var instead = con.Rows("SELECT id FROM expeditions WHERE account_id = $a AND shadowed = 1").ToDictionary(r => (long)r[0], _ => "");
-        foreach (var e in con.Rows("SELECT id, start_ts, end_ts, first_event, distance, (SELECT MIN(n.first_event) FROM expeditions n WHERE n.account_id = $a AND n.id > e.id) FROM expeditions e"
-                                   + " WHERE account_id = $a AND stats IS NOT NULL AND shadowed IS NOT 1 AND id IN (SELECT json_extract(h.body, '$.expedition_id') FROM brought_harvests b"
+        var instead = pending?.ToDictionary() ?? [];
+        foreach (var r in con.Rows("SELECT id FROM expeditions WHERE account_id = $a AND shadowed = 1"))
+            instead[(long)r[0]] = "";
+        foreach (var e in con.Rows("SELECT id, start_ts, end_ts, first_event, distance, (SELECT MIN(n.first_event) FROM expeditions n WHERE n.account_id = $a AND n.id > e.id), stats IS NULL FROM expeditions e"
+                                   + " WHERE account_id = $a AND shadowed IS NOT 1 AND id IN (SELECT json_extract(h.body, '$.expedition_id') FROM brought_harvests b"
                                    + " JOIN harvests h ON h.account_id = $a AND h.kill_id = b.kill_id WHERE b.account_id = $a AND b.hidden = 1)"))
-            instead[(long)e[0]] = Py.Dumps(HuntStatsOf(con, account, e, others: true));
+            if ((long)e[6] == 0 || pending?.ContainsKey((long)e[0]) == true)  // one with no statistics yet and none pending counts nothing
+                instead[(long)e[0]] = Py.Dumps(HuntStatsOf(con, account, e, others: true));
         return StoredStats(con, account, recounted: instead);
     }
 
@@ -35,12 +39,16 @@ public sealed partial class State
     JsonNode StatisticsSeen(Db con, long account, bool own) => (own ? null : PublicStatistics(con, account)) ?? RestoredReads.StatisticsTotal(con);
 
     /// <summary>`accounts.shown_hunterscore`: the hunterscore others see, NULL when it is the account's own.</summary>
-    void ICampaignCount.StoreShownScore(Db con)
+    void ICampaignCount.StoreShownScore(Db con) => StoreShown(con, ShownScore(con));
+
+    /// <summary>The hunterscore others are shown of the account of <paramref name="con"/>; null: its own.</summary>
+    long? ShownScore(Db con, IReadOnlyDictionary<long, string>? pending = null)
     {
         var account = con.Account!.Value;
-        long? shown = Online && account != LocalAccount && PublicStatistics(con, account) is { } stats ? Score(facts, (JsonObject)stats["data"]!, ArchivedRanks(con, account)) : null;
-        con.Exec("UPDATE accounts SET shown_hunterscore = ? WHERE id = ?", shown, account);
+        return Online && account != LocalAccount && PublicStatistics(con, account, pending) is { } stats ? Score(facts, (JsonObject)stats["data"]!, ArchivedRanks(con, account)) : null;
     }
+
+    static void StoreShown(Db con, long? shown) => con.Exec("UPDATE accounts SET shown_hunterscore = ? WHERE id = ?", shown, con.Account!.Value);
 
     /// <summary>The hunterscore of <paramref name="me"/> (the account's `Me/me`) as its owner or as another player sees it.</summary>
     JsonNode? ScoreSeen(Db con, long account, JsonObject me, bool own) =>

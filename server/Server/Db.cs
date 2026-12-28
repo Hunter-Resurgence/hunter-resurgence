@@ -1,5 +1,6 @@
 // One sqlite connection, scoped to one account. `$a` in SQL is the account id; SQL that touches a per-player table
 // without it is refused, so a missed filter fails in the tests instead of leaking another player's rows.
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -29,6 +30,14 @@ public sealed class Db : IDisposable
     long lockedAt;  // when Begin took the write lock (Stopwatch ticks)
     string? lockedBy, lockedFile;  // who took the write lock (the method, its source file); lockedBy is null in a read transaction
 
+    // by database file: how many of this process's connections are asking for the write lock now (YieldToWriters)
+    static readonly ConcurrentDictionary<string, StrongBox<int>> Askers = new();
+
+    readonly StrongBox<int> asking;
+
+    /// <summary>The queries made since <see cref="Note"/> began, each with what it returned; null: none are noted.</summary>
+    List<(string Sql, object?[] Args, List<object[]> Rows)>? noted;
+
     /// <summary>A write transaction that holds the lock longer than this is logged (#1159): the heartbeats and harvests queue behind it.</summary>
     const double LongWriteMs = 500;
 
@@ -55,6 +64,7 @@ public sealed class Db : IDisposable
         this.account = account;
         con = new SqliteConnection(connectionString);
         con.Open();
+        asking = Askers.GetOrAdd(con.DataSource, _ => new());
         try
         {
             // per connection, unlike journal_mode=WAL, which is set once with the schema
@@ -72,6 +82,7 @@ public sealed class Db : IDisposable
         con = shared;
         this.account = account;
         owns = false;
+        asking = Askers.GetOrAdd(con.DataSource, _ => new());
     }
 
     /// <summary>This connection, and the transaction it is in, as another account's: `$a` is `other` in what is run through the result, which is the one way a change spans two accounts in one transaction.
@@ -129,10 +140,50 @@ public sealed class Db : IDisposable
     public void Begin([CallerMemberName] string? by = null, [CallerFilePath] string? file = null)
     {
         if (!owns) throw new InvalidOperationException("a shared view takes part in its owner's transaction");
-        Script("BEGIN IMMEDIATE");
+        Interlocked.Increment(ref asking.Value);
+        try { Script("BEGIN IMMEDIATE"); }
+        finally { Interlocked.Decrement(ref asking.Value); }
         inTx = true;
         lockedAt = Stopwatch.GetTimestamp();
         (lockedBy, lockedFile) = (by, file);
+    }
+
+    /// <summary>Other connections of this process that are in <see cref="Begin(string?, string?)"/> on this database now.</summary>
+    internal int WritersWaiting => Volatile.Read(ref asking.Value);
+
+    /// <summary>For a pass that takes the write lock in a loop, before it takes it again: those waiting for it go first. SQLite's busy wait is no queue: a waiter looks again only after a sleep of up to 100 ms, so
+    /// a loop that asks again at once keeps winning (#2080). At most half a second, so that steady traffic does not stop the pass.</summary>
+    internal void YieldToWriters()
+    {
+        var since = Stopwatch.GetTimestamp();
+        while (WritersWaiting > 0 && Stopwatch.GetElapsedTime(since).TotalMilliseconds < 500)
+            Thread.Sleep(1);
+    }
+
+    /// <summary>Runs <paramref name="read"/> and returns every query it made here with its rows, for <see cref="Unchanged"/>. It must read only, and through this connection.</summary>
+    internal List<(string Sql, object?[] Args, List<object[]> Rows)> Note(Action read)
+    {
+        var made = noted = [];
+        try { read(); }
+        finally { noted = null; }
+        return made;
+    }
+
+    /// <summary>Whether every noted query still returns the rows it returned: what was worked out from them is what would be worked out now.</summary>
+    internal bool Unchanged(List<(string Sql, object?[] Args, List<object[]> Rows)> reads)
+    {
+        static bool Same(object a, object b) => a is byte[] x ? b is byte[] y && x.AsSpan().SequenceEqual(y) : a.Equals(b);
+        foreach (var (sql, args, rows) in reads)
+        {
+            var now = Rows(sql, args);
+            if (now.Count != rows.Count)
+                return false;
+            for (var i = 0; i < now.Count; i++)
+                for (var j = 0; j < now[i].Length; j++)
+                    if (!Same(now[i][j], rows[i][j]))
+                        return false;
+        }
+        return true;
     }
 
     public void Commit()
@@ -208,11 +259,14 @@ public sealed class Db : IDisposable
             r.GetValues(row);
             rows.Add(row);
         }
+        noted?.Add((sql, args, rows));
         return rows;
     }
 
     public object? Scalar(string sql, params object?[] args)
     {
+        if (noted is not null)
+            return Rows(sql, args) is [var first, ..] ? first[0] : null;
         using var c = Cmd(sql, args);
         return c.ExecuteScalar();
     }
