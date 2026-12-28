@@ -91,6 +91,8 @@
         loadout = Loadout;
         if (!Server.Refused && !Server.Password) await Load(null);
         loadouts = await Servers.LoadoutsAsync();
+        // the preview's pick may be emptied or gone since: the window would name Last used equipment and still start the empty one
+        if (loadout != 0 && !loadouts.Any(l => l.Id == loadout && !l.Empty)) await PickLoadout(0);
         reserve = (await Servers.ReservesAsync()).FirstOrDefault(r => r.Id == Server.Reserve)?.Name ?? "";
         loading = false;
     }

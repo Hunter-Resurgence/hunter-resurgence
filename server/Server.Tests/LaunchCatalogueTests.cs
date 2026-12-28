@@ -527,6 +527,7 @@ public class LaunchCatalogueTests : StateTestBase
         Assert.Equal(con.Rows("SELECT id FROM loadouts WHERE account_id = $a ORDER BY id").Select(r => (long)r[0]), loadouts.Select(l => (long)l!["id"]!));
         Assert.NotEmpty(loadouts);
         Assert.All(loadouts, l => Assert.False(string.IsNullOrEmpty((string)l!["name"]!)));
+        Assert.All(loadouts, l => Assert.Empty(l!["items"]!.AsArray()));  // the launcher leaves an empty one out of its list
     }
 
     [Fact]

@@ -1,14 +1,16 @@
-@* "Starting Loadout" of the launch map, the server preview and the join map: nothing without saved loadouts, otherwise the last used equipment (id 0) first *@
-@if (Loadouts.Count > 0)
+@* "Starting Loadout" of the launch map, the server preview and the join map: empty loadouts are left out, nothing when none holds an item, otherwise the last used equipment (id 0) first *@
+@if (offered.Count > 0)
 {
+    var chosen = offered.FindIndex(l => l.Id == Value) + 1;
     <div class="loadout">
         <label class="label" for="@Id">@L["Launch.Loadout"]</label>
-        <Select Id="@Id" Width="282" Options="names" Value="@names[Loadouts.ToList().FindIndex(l => l.Id == Value) + 1]" ValueChanged="Pick" />
+        <Select Id="@Id" Width="282" Options="names" Value="@names[chosen]" Chosen="chosen" IndexChosen="Pick" />
     </div>
 }
 
 @code {
-    IReadOnlyList<string> names => [L["Launch.LoadoutCurrent"].Value, .. Loadouts.Select(l => l.Name)];
+    List<Loadout> offered = [];
+    IReadOnlyList<string> names = [];
 
     [Parameter, EditorRequired] public IReadOnlyList<Loadout> Loadouts { get; set; } = [];
     /// <summary>Id of the chosen loadout; 0 is the last used equipment.</summary>
@@ -16,5 +18,12 @@
     [Parameter] public EventCallback<int> ValueChanged { get; set; }
     [Parameter] public string Id { get; set; } = "loadout";
 
-    Task Pick(string name) => ValueChanged.InvokeAsync(Loadouts.FirstOrDefault(l => l.Name == name)?.Id ?? 0);
+    protected override void OnParametersSet()
+    {
+        offered = [.. Loadouts.Where(l => !l.Empty)];
+        names = [L["Launch.LoadoutCurrent"].Value, .. offered.Select(l => l.Name)];
+    }
+
+    // by position: two loadouts may have the same name
+    Task Pick(int index) => ValueChanged.InvokeAsync(index == 0 ? 0 : offered[index - 1].Id);
 }
