@@ -91,19 +91,19 @@ Case 'Keyboard only' 'Esc during the download cancels' {
     $p = Start-Installer; $w = Get-Window $p.Id; [void](Wait-Text $w '[12] of 4 MB'); [void][Native]::SetForegroundWindow($w); Start-Sleep -Milliseconds 300
     [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); $code = Wait-End $p 5; Assert ($code -eq 1) "exit code $code"; Assert-Clean; 'ended, nothing left'
 }
-Case 'Screen reader' 'Every text, button and picture has a name (what Narrator and NVDA read through UI Automation)' {
+Case 'Screen reader' 'Every text, button and picture has a name and buttons are buttons (what Narrator and NVDA read through UI Automation)' {
     Set-Plan @{ file = "$Work\good.exe"; rate = 400000 }
     $p = Start-Installer; $w = Get-Window $p.Id; [void](Wait-Text $w '[12] of 4 MB')
-    $list = @(Get-Elements $w | Where-Object { $_.type -in 'Text', 'Button', 'ProgressBar', 'Image' })
-    # Windows' own bar: a pane without a name for this reader; the amount is in the text
-    $bar = Get-Elements $w | Where-Object id -EQ ProgressBar | Select-Object -First 1
-    $title = $A::FromHandle($w).Current.Name
+    # read by Windows PowerShell: the reader of PowerShell 7 calls every classic control a pane
+    $read = 'Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes; $A = [Windows.Automation.AutomationElement]; $A::FromHandle([IntPtr]WINDOW).FindAll("Descendants", [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $c = $_.Current; "$($c.ControlType.ProgrammaticName -replace ".*\.")|$($c.AutomationId)|$($c.Name -replace "\s+", " ")" }'.Replace('WINDOW', "$w")
+    $list = @(powershell.exe -NoProfile -EncodedCommand ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($read))) | ForEach-Object { $type, $id, $name = $_ -split '\|', 3; [pscustomobject]@{ type = $type; id = $id; name = $name } })
     Push-Button $w '^Cancel$'; [void](Wait-End $p 10)
-    $nameless = $list | Where-Object { -not $_.name.Trim() -and $_.type -ne 'Text' }
-    Assert (-not $nameless -and $bar -and $list.name -match '[12] of 4 MB') "without a name: $($nameless | ForEach-Object { "$($_.type) $($_.id)" })"
-    $kinds = @($list | Where-Object type -EQ Button | ForEach-Object kind | Select-Object -Unique)
-    Assert ($kinds -eq 'Button') "a button is announced as: $kinds"
-    "window '$title'; $(($list | Where-Object { $_.name.Trim() } | ForEach-Object { "$($_.type) '$($_.name -replace "`n", ' ')'" }) -join ', '); progress bar: $($bar.type) '$($bar.name)'"
+    $seen = ($list | ForEach-Object { "$($_.type) '$($_.name)'" }) -join ', '
+    $button = $list | Where-Object id -EQ 'CommandButton_2'
+    Assert ($button.type -eq 'Button' -and $button.name -eq 'Cancel') "Cancel is read as $($button.type) '$($button.name)'; all: $seen"
+    Assert ($list.name -match '[12] of 4 MB') "the amount is not read: $seen"
+    $nameless = $list | Where-Object { $_.type -in 'Text', 'Button', 'Image' -and -not $_.name.Trim() }; Assert (-not $nameless) "without a name: $($nameless.id); all: $seen"
+    $seen
 }
 Case 'Buttons' '"Open the download page" opens it in the browser' {
     Set-Plan @{ file = "$Work\good.exe"; always = @{ status = 404 } }

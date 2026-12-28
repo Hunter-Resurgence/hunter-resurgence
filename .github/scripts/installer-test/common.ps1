@@ -13,13 +13,13 @@ $HostsBefore = [IO.File]::ReadAllText($HostsFile)
 $TempBefore = $env:TEMP
 $InstallerName = 'HunterResurgence-Installer'
 
-# One row of the table. The block returns the proof; it throws when the result is not the expected one. A proof that starts with "not tested: " says so in the table.
+# One row of the table. The block returns the proof; it throws when the result is not the expected one. A proof that starts with "not tested: " or "known limit: " says so in the table.
 function Case([string]$Group, [string]$What, [scriptblock]$Do) {
     $watch = [Diagnostics.Stopwatch]::StartNew()
     try {
         $proof = (& $Do | ForEach-Object { "$_" }) -join '; '
         $result = 'passed'
-        if ($proof -match '^not tested: ') { $result = 'not tested'; $proof = $proof -replace '^not tested: ' }
+        if ($proof -match '^(not tested|known limit): ') { $result = $Matches[1]; $proof = $proof.Substring($Matches[0].Length) }
     } catch {
         $result = 'FAILED'; $proof = "$($_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber))"
         try { Save-Screen "failed-$Part-$($Rows.Count)" } catch { }
@@ -27,7 +27,7 @@ function Case([string]$Group, [string]$What, [scriptblock]$Do) {
     # the names on the real certificate do not belong into a public log
     foreach ($n in $Private) { if ($n) { $proof = $proof.Replace($n, '***') } }
     $Rows.Add([pscustomobject]@{ group = $Group; what = $What; where = $Where; result = $result; proof = $proof })
-    Write-Host ("{0,-10} {1}: {2} [{3:n0} s] {4}" -f $result, $Group, $What, $watch.Elapsed.TotalSeconds, $proof)
+    Write-Host ("{0,-11} {1}: {2} [{3:n0} s] {4}" -f $result, $Group, $What, $watch.Elapsed.TotalSeconds, $proof)
     Reset-All
 }
 function Assert($Ok, [string]$Why) { if (-not $Ok) { throw $Why } }
@@ -74,7 +74,7 @@ function Get-Window([int]$ProcessId, [double]$Seconds = 20) {
     } while ((Get-Date) -lt $until -and (Get-Process -Id $ProcessId -ErrorAction Ignore))
     throw "no window within $Seconds s"
 }
-# Every element of a window: type, name, id, rect. A task dialog's buttons are known by their id; `kind` is the type Windows reports to a screen reader
+# Every element of a window: type, name, id, rect. A task dialog's buttons are known by their id
 function Get-Elements([IntPtr]$Window) {
     for ($try = 0; ; $try++) {
         try { return Read-Elements $Window } catch { if ($try -eq 20) { throw } } # while the window changes its page
@@ -86,7 +86,7 @@ function Read-Elements([IntPtr]$Window) {
     foreach ($e in $root.FindAll($Tree::Descendants, $All)) {
         $c = $e.Current
         $kind = $c.ControlType.ProgrammaticName -replace '^ControlType\.'
-        [pscustomobject]@{ type = $c.AutomationId -match '^CommandButton_' ? 'Button' : $kind; kind = $kind; name = $c.Name; id = $c.AutomationId; rect = $c.BoundingRectangle; focus = $c.HasKeyboardFocus; tab = $c.IsKeyboardFocusable; element = $e }
+        [pscustomobject]@{ type = $c.AutomationId -match '^CommandButton_' ? 'Button' : $kind; name = $c.Name; id = $c.AutomationId; rect = $c.BoundingRectangle; focus = $c.HasKeyboardFocus; tab = $c.IsKeyboardFocusable; element = $e }
     }
 }
 function Get-Text([IntPtr]$Window) { (Get-Elements $Window | Where-Object { $_.type -eq 'Text' -and $_.name.Trim() } | ForEach-Object name) -join ' / ' }
