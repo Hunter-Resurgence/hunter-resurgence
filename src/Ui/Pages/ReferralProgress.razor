@@ -17,7 +17,8 @@ else if (signedIn)
             @if (FormFirst) { @Join }
             <DailyRewards />
             @if (!FormFirst) { @Join }
-            @if (data is not null) { @Recruit(data) }
+            @if (data is { Stopped: true }) { <p class="now-row">@L["Referral.Stopped"]</p> }
+            else if (data is not null) { @Recruit(data) }
             else if (loaded)
             {
                 <div class="now-row">
@@ -28,7 +29,7 @@ else if (signedIn)
         </div>
     </section>
 
-    @if (data is not null)
+    @if (data is { Stopped: false })
     {
         @if (data.Tiers.Length > 0 || data.Discord.Milestones.Length > 0) { <ReferralLevels Data="data" /> }
 

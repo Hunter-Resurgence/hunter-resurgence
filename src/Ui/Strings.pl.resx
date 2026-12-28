@@ -2104,6 +2104,8 @@ Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>Kod został już wpisany.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Czas na wpisanie kodu minął.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Tego kodu nie można użyć.</value></data>
+  <data name="Referral.Error.closed" xml:space="preserve"><value>Tego kodu nie można już użyć.</value></data>
+  <data name="Referral.Stopped" xml:space="preserve"><value>Twojego kodu polecającego nie można już użyć i nie dostajesz nagród za polecanie.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Serwer nie odpowiedział. Spróbuj ponownie później.</value></data>
   <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Zbyt wiele prób. Spróbuj ponownie później.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Chata trofeów</value></data>

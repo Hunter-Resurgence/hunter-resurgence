@@ -2104,6 +2104,8 @@ Désactivé : le launcher le démarre directement.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>Vous avez déjà saisi un code.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Le délai pour saisir un code est dépassé.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Ce code ne peut pas être utilisé.</value></data>
+  <data name="Referral.Error.closed" xml:space="preserve"><value>Ce code ne peut plus être utilisé.</value></data>
+  <data name="Referral.Stopped" xml:space="preserve"><value>Votre code de parrainage ne peut plus être utilisé et vous ne recevez aucune récompense de parrainage.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Le serveur n'a pas répondu. Réessayez plus tard.</value></data>
   <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Trop de tentatives. Patientez un moment, puis réessayez.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Pavillon de trophées</value></data>
