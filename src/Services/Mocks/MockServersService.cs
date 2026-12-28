@@ -79,8 +79,8 @@ public sealed class MockServersService(ILogger<MockServersService> log, ILaunche
     public Task<IReadOnlyList<GameServer>> ServersAsync() => Task.FromResult<IReadOnlyList<GameServer>>(mock switch { "servers:none" => [], "servers:nodots" => [.. Servers.Select(s => s with { Distance = null })], _ => Servers });
     public Task<IReadOnlyList<Tutorial>> TutorialsAsync() => Task.FromResult<IReadOnlyList<Tutorial>>(Tutorials);
 
-    public Task<IReadOnlyList<Loadout>> LoadoutsAsync() =>
-        Task.FromResult<IReadOnlyList<Loadout>>(mock == "loadouts:empty"
+    public Task<IReadOnlyList<Loadout>?> LoadoutsAsync() =>
+        Task.FromResult<IReadOnlyList<Loadout>?>(mock == "loadouts:empty"
             ? [new(1, "Loadout 1"), new(2, "Loadout 2", Empty: true), new(3, "Loadout 3"), new(4, "Loadout 1")]
             : [.. Enumerable.Range(1, mock switch { "loadouts" => 3, "loadouts:many" => 30, _ => 0 }).Select(i => new Loadout(i, $"Loadout {i}"))]);
 

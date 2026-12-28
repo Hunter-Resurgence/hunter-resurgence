@@ -13,7 +13,7 @@ public sealed class MultiplayerPagesTests : UiContext
 {
     static readonly TimeSpan Slow = TimeSpan.FromSeconds(30);
 
-    sealed class Fake : IServersService
+    internal sealed class Fake : IServersService
     {
         public IReadOnlyList<GameServer> Games = [];
         public Func<string?, Result> Join = _ => Result.Success;
@@ -30,10 +30,11 @@ public sealed class MultiplayerPagesTests : UiContext
         public Task<IReadOnlyList<MapMarker>> MarkersAsync(int reserve) => Task.FromResult<IReadOnlyList<MapMarker>>([new(101, MarkerKind.Lodge, "Lodge 1", 10, 80), new(102, MarkerKind.Lodge, "Lodge 2", 90, 20)]);
         public Task<IReadOnlyList<GameServer>> ServersAsync() => Task.FromResult(Games);
         public Task<IReadOnlyList<Tutorial>> TutorialsAsync() => Task.FromResult<IReadOnlyList<Tutorial>>([]);
-        public IReadOnlyList<Loadout> Saved = [];
+        /// <summary>null: the server does not answer.</summary>
+        public IReadOnlyList<Loadout>? Saved = [];
         /// <summary>The loadout of every join, in order.</summary>
         public List<int> JoinLoadouts = [];
-        public Task<IReadOnlyList<Loadout>> LoadoutsAsync() => Task.FromResult(Saved);
+        public Task<IReadOnlyList<Loadout>?> LoadoutsAsync() => Task.FromResult(Saved);
         public Task<Result> StartSingleAsync(int reserve, int marker, int minutes, int loadout) => Task.FromResult(Result.Success);
         /// <summary>When set, a create or join waits for it: the launch is "in flight".</summary>
         public TaskCompletionSource<Result>? Pending;
@@ -475,6 +476,21 @@ public sealed class MultiplayerPagesTests : UiContext
         Click(map, "button.marker");
 
         map.WaitForAssertion(() => Assert.Equal([0], fake.JoinLoadouts));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AJoinWindowKeepsThePickWhenTheReadFails(bool fails)
+    {
+        var fake = new Fake { Games = [Open], Saved = fails ? null : [new(4, "Kit")] };
+        Services.AddSingleton<IServersService>(fake);
+
+        var map = Render<JoinMapModal>(p => p.Add(m => m.Server, Open).Add(m => m.Loadout, 4));
+        map.WaitForAssertion(() => Assert.NotEmpty(map.FindAll("button.marker")));
+        Click(map, "button.marker");
+
+        map.WaitForAssertion(() => Assert.Equal([4], fake.JoinLoadouts));
     }
 
     [Fact]

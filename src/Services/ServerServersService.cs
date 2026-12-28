@@ -99,7 +99,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
 
     public async Task<IReadOnlyList<Tutorial>> TutorialsAsync() => [.. (await LoadAsync()).Tutorials.Select(t => new Tutorial(t.Id, t.Name, "", t.Reserve))];
 
-    public async Task<IReadOnlyList<Loadout>> LoadoutsAsync()
+    public async Task<IReadOnlyList<Loadout>?> LoadoutsAsync()
     {
         if (cookie.Value is null) return [];
         try
@@ -114,7 +114,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         {
             log.LogWarning("The server did not answer {Path} ({Reason}): no loadouts", ServerAccountApi.Loadouts, e.Message);
         }
-        return [];
+        return null;
     }
 
     /// <summary>The player's own placed items (<see cref="ServerAccountApi.Placed"/>) with the reserve of each; none when signed out or when the server does not answer.</summary>

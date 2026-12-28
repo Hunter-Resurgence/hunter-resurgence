@@ -37,7 +37,7 @@
             @* Join.EventHost names no cause on purpose: event_differs is true both when the player's own setting differs and when the event's window is closed for him *@
             <p class="event">@(Server.Event is null ? L["Join.EventWithout"].Value : L["Join.EventWith"].Value)@if (Server.EventDiffers) { <small>@L["Join.EventHost"]</small> }</p>
         }
-        <LoadoutPicker Loadouts="loadouts" Value="loadout" ValueChanged="PickLoadout" Id="join-loadout" />
+        <LoadoutPicker Value="loadout" ValueChanged="PickLoadout" Id="join-loadout" />
         <h5 class="players-title">@L["Servers.PlayerList", Server.Players, Server.Max]</h5>
         @foreach (var (p, i) in Server.Roster.Select((p, i) => (p, i)))
         {
@@ -68,7 +68,6 @@
     string? error;
     bool loading = true, checking;
     bool AsksPassword => !loading && markers is null && Server.Password && !Server.Refused;
-    IReadOnlyList<Loadout> loadouts = [];
     int loadout;
 
     /// <summary>The game to join; set by the dashboard's Quick Join and the server list's Join Game.</summary>
@@ -90,9 +89,6 @@
     {
         loadout = Loadout;
         if (!Server.Refused && !Server.Password) await Load(null);
-        loadouts = await Servers.LoadoutsAsync();
-        // the preview's pick may be emptied or gone since: the window would name Last used equipment and still start the empty one
-        if (loadout != 0 && !loadouts.Any(l => l.Id == loadout && !l.Empty)) await PickLoadout(0);
         reserve = (await Servers.ReservesAsync()).FirstOrDefault(r => r.Id == Server.Reserve)?.Name ?? "";
         loading = false;
     }

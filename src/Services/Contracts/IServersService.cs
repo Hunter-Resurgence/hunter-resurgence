@@ -73,8 +73,8 @@ public interface IServersService
     Task<JoinMap> JoinMarkersAsync(long server, int reserve, string? password);
     Task<IReadOnlyList<GameServer>> ServersAsync();
     Task<IReadOnlyList<Tutorial>> TutorialsAsync();
-    /// <summary>The player's saved loadouts; the pickers only show with at least one.</summary>
-    Task<IReadOnlyList<Loadout>> LoadoutsAsync();
+    /// <summary>The player's saved loadouts, none when signed out; null when the server gave no answer.</summary>
+    Task<IReadOnlyList<Loadout>?> LoadoutsAsync();
     Task<Result> StartSingleAsync(int reserve, int marker, int minutes, int loadout);
     Task<Result> CreateAsync(NewGame game, int reserve, int marker, int minutes, int loadout);
     /// <summary>Joins at a start of the game's reserve, or at a tent of the host (a join map's tent marker). A refusal (wrong password, full, not allowed, host not ready) fails with its message key.</summary>
