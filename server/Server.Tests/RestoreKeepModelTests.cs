@@ -286,6 +286,7 @@ public partial class RestoreKeepTests
             var zip = Backup();
             var wallet = random.Next(2) == 0;
             Trace.Add($"restore{(wallet ? " own" : " public")} [{string.Join(",", zip)}]");
+
             var before = Tracked.ToDictionary(i => i, i => (Bought: Count(i, From.Bought), Given: Count(i, From.Grant, From.Present), Doubt: Count(i, From.BoughtUnrecorded, From.GrantMarkedRestored, From.PresentMarkedRestored)));
             var trophies = Prizes();
             var mine = own.Count > 0 && held.Values.Any(c => c.Item == Limited && c.From != From.BoughtUnrecorded);  // that one is among the losses below
@@ -311,7 +312,8 @@ public partial class RestoreKeepTests
                 if (rows.Count > due + doubt) Fail($"item {item}: {rows.Count} copies, at most {due + doubt} (backup {z}, bought {b}, given {g}, in doubt {doubt})");
                 if (rows.Count < due) Fail($"item {item}: {rows.Count} copies, at least {due} (backup {z}, bought {b}, given {g}, in doubt {doubt})");
             }
-            repaired = [];
+            // a kept copy stays under its number (#2673): one the repair gave is still the repair's
+            repaired = repaired.Where(r => held.TryGetValue(r.Key, out var c) && c.Item == r.Value.Item && c.From != From.Backup).ToDictionary();
             Covered();
         }
 

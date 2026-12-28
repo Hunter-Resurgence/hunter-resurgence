@@ -24,6 +24,27 @@ sealed class TestZip
         return this;
     }
 
+    /// <summary>A backup the account makes here now: its copies under their numbers, its wallet and saved loadouts, as the server answers them. The lodges this server made are left out: a zip that names one is refused.</summary>
+    public static TestZip Here(State state, long account)
+    {
+        using var con = state.Store.Open(account);
+        double Money(string currency) => Convert.ToDouble(con.Scalar("SELECT amount FROM wallet WHERE account_id = $a AND currency = ?", currency) ?? 0);
+        var zip = Own(FormattableString.Invariant($"\"ems\":{Money("em")},\"gms\":{Money("gm")}"));
+        var inventory = new JsonObject();
+        foreach (var r in con.Rows("SELECT item_id, guid, slot, units, metadata FROM items WHERE account_id = $a ORDER BY guid"))
+        {
+            var item = ((long)r[0]).ToString();
+            if (inventory[item] is not JsonArray rows) inventory[item] = rows = [];
+            rows.Add(new JsonObject { ["id"] = (long)r[1], ["slot"] = (long)r[2], ["units"] = r[3] is DBNull ? null : Convert.ToInt64(r[3]), ["metadata"] = JsonNode.Parse((string)r[4]), ["location"] = null });
+        }
+        var lodges = con.Rows("SELECT node FROM lodges WHERE account_id = $a AND source = ? AND CAST(id AS INTEGER) < ?", State.LodgeList, State.ServerLodgeBase).Select(r => JsonNode.Parse((string)r[0]));
+        var loadouts = con.Rows("SELECT id, name, color, entries FROM loadouts WHERE account_id = $a ORDER BY id")
+            .Select(r => new JsonObject { ["id"] = (long)r[0], ["name"] = (string)r[1], ["color"] = (long)r[2], ["items"] = JsonNode.Parse((string)r[3]) });
+        return zip.Replace("Inventory_dict.json", inventory.ToJsonString())
+            .Replace($"game_user_{zip.Uid}_lodges.json", new JsonArray([.. lodges]).ToJsonString())
+            .Reply("game_user_loadout.json", "/game/user/loadout", new JsonArray([.. loadouts]).ToJsonString());
+    }
+
     /// <summary>Another body for a reply already added (by its path).</summary>
     public TestZip Replace(string path, string json)
     {

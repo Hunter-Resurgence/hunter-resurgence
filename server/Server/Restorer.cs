@@ -499,7 +499,10 @@ public static class Restorer
         var (ownEm, ownGm) = (Own("em"), Own("gm"));
         var archived = sha.StartsWith("archive:", StringComparison.Ordinal);
         var claim = archived && filled is null;  // a plain archive claim keeps the account's missions (#2199), and the items and trophies won or given here (#2206)
-        var bought = filled is null ? state.BoughtBefore(con) : null;
+        var inZip = m.Items.Select(i => ((long)i.Guid, (long)i.ItemId)).ToHashSet();
+        var bought = filled is null ? state.BoughtBefore(con, inZip) : null;
+        // a zip holding copies the account holds is a backup made here (#2673): the saved loadouts it lacks go to the loadout items that come back beside it
+        var ownLoadouts = filled is null && con.Rows("SELECT guid, item_id FROM items WHERE account_id = $a").Any(r => inZip.Contains(((long)r[0], (long)r[1]))) ? State.SavedLoadouts(con) : [];
         var wonTrophies = filled is null ? state.WonTrophies(con) : [];
         var ownSkills = filled is null ? State.SkillRows(con) : [];
         State.KeptLodges? keptLodges = null;
@@ -641,6 +644,7 @@ public static class Restorer
         if (onlyReserve) State.TickOnlyReserve(con);
         con.Exec(Store.RestoredChallenges);  // the saved completed challenges too (a challenge the account has stays)
         var loadouts = filled is null || (filled.Contains("game_user_loadout.json") && empty.Contains("loadouts")) ? con.Exec(Store.RestoredLoadouts) : 0;  // the saved loadouts, now under this server's ids
+        State.PutBackLoadouts(con, ownLoadouts);
         var loadoutsAdded = State.AddMissingLoadouts(con);  // a zip with fewer loadouts than units of the loadout item, a public restore or an archive claim (no loadouts at all) still gets one empty loadout per unit
 
         lines.Add($"{(filled is null ? "stored" : "offered, stored only where the account had no row")}: items {m.Items.Count}, wallet 2, skills {skills}, profile 1, statistics {(m.Stats is null ? 0 : 1)}, achievements {m.Achievements.Count}, "
