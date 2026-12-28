@@ -20,31 +20,35 @@ public sealed partial class State
     /// (ids from <see cref="ServerLodgeBase"/>) when one of the copies is a lodge item.</summary>
     internal sealed record BoughtHere(List<Bought> Copies, List<(string Source, string Id, string Node)> Lodges)
     {
+        /// <summary>The copies the restored backup is proven to share with the account, by number and item: empty for any other zip.</summary>
+        public IReadOnlySet<(long Guid, long Item)> InBackup { get; init; } = new HashSet<(long, long)>();
+
         /// <summary>The items of the copies without a row that are not put back, one entry per copy, for the report.</summary>
         public List<long> Left { get; init; } = [];
     }
 
-    /// <summary>The copies the account bought or got here, or null when it has none. Read before <see cref="PlayerRows.ClearModel"/>, inside the restore's transaction.
+    /// <summary>The copies the account bought or got here, or null when it has none. Read before <see cref="PlayerRows.ClearModel"/>, inside the restore's transaction;
+    /// <paramref name="backup"/>: see <see cref="BoughtHere.InBackup"/>.
     /// A lodge with an id below 10,000,000 (granted before #1337) is never kept: the lodge pass after the restore makes the lodge of a kept item again, new and empty.</summary>
-    internal BoughtHere? BoughtBefore(Db con)
+    internal BoughtHere? BoughtBefore(Db con, IReadOnlySet<(long Guid, long Item)> backup)
     {
         List<Bought> copies = [.. con.Rows("SELECT i.guid, i.item_id, i.metadata, i.units, p.currency, p.paid, p.ts FROM items i JOIN purchases p ON p.guid = i.guid AND p.item_id = i.item_id"
                                            + " WHERE i.account_id = $a AND p.account_id = $a AND p.restored = 0 ORDER BY i.guid")
             .Select(r => new Bought((long)r[0], (long)r[1], (string)r[2], r[3], (string)r[4], (long)r[5], (long)r[6]))];
         List<long> left = [];
-        copies.AddRange(GotHere(con, left));  // after the bought ones: over an item's limit a purchase is kept first
+        copies.AddRange(GotHere(con, left, backup));  // after the bought ones: over an item's limit a purchase is kept first
         copies.AddRange(Swapped(con, copies));
         if (copies.Count == 0 && left.Count == 0) return null;
         return new(copies, copies.Any(c => facts.LodgeOfItem(c.ItemId) is not null)
             ? [.. LodgeRows(con).Where(r => ExactId(r.Id) >= ServerLodgeBase).Select(r => (r.Source, r.Id, r.Node))] : [])
-        { Left = left };
+        { Left = left, InBackup = backup };
     }
 
     /// <summary>The copies the account holds that it got here without buying them (rewards of missions, presents, referrals, the bug bounty and daily links, admin grants): those no `purchases` row names (a bought copy and one a restore brought have one).
-    /// Of an item the server makes copies of by itself or that is used up (<see cref="Counted"/>) at most as many as its records say it gave (<see cref="GivenHere"/>), the fullest first and then the newest, never a hunt's copy (<see cref="CLONE"/>);
+    /// Of an item the server makes copies of by itself or that is used up (<see cref="Counted"/>) at most as many as its records say it gave (<see cref="GivenHere"/>), those the backup lacks first (the others come back with it anyway), then the fullest and the newest, never a hunt's copy (<see cref="CLONE"/>);
     /// so too of an item whose copies of an old restore may have no row (<see cref="Unmarked"/>), counted by the records since that restore. Of every other item all of them, but the start kit's (<see cref="KitCopies"/>).
     /// Only the records a held copy can come from count (<see cref="RecordsFrom"/>).</summary>
-    IEnumerable<Bought> GotHere(Db con, List<long> left)
+    IEnumerable<Bought> GotHere(Db con, List<long> left, IReadOnlySet<(long Guid, long Item)> backup)
     {
         var from = RecordsFrom(con);
         var given = GivenHere(con, from);
@@ -55,9 +59,9 @@ public sealed partial class State
         foreach (var g in Rowless(con))
         {
             var doubt = old is { } u && u.Items.Contains(g.Key);
-            List<Bought> mine = doubt || Counted(g.Key) ? [.. g.Where(c => !c.Metadata.Contains(CLONE, StringComparison.Ordinal))] : [.. g.SkipLast(kit(g.Key, g.Count()))];
+            List<Bought> mine = doubt || Counted(g.Key) ? [.. g.Where(c => !c.Metadata.Contains(CLONE, StringComparison.Ordinal)).OrderBy(c => backup.Contains((c.Guid, c.ItemId)))] : [.. g.SkipLast(kit(g.Key, g.Count()))];
             var keep = doubt || Counted(g.Key) ? (int)Math.Min(mine.Count, (doubt ? since : recorded).GetValueOrDefault(g.Key)) : mine.Count;
-            left.AddRange(Enumerable.Repeat(g.Key, mine.Count - keep));
+            left.AddRange(Enumerable.Repeat(g.Key, mine.Skip(keep).Count(c => !backup.Contains((c.Guid, c.ItemId)))));
             foreach (var c in mine.Take(keep)) yield return c;
         }
     }
@@ -217,24 +221,43 @@ public sealed partial class State
         public int GotHere { get; init; }
     }
 
-    /// <summary>The copies of <paramref name="held"/> (bought or got here) are put back next to the restored items, inside the restore's transaction, after the restored items and the wallet are written (<see cref="Restorer"/>). In their order, a copy is kept (slot 0, a
-    /// stack's units as they were, a new guid) unless it would put the account over its item's limit (<see cref="OverOwnLimit"/>; never an ammunition, a license or a fuel: <see cref="Unlimited"/>), or is a lodge item of a type the restore brings
+    /// <summary>The copies of <paramref name="held"/> (bought or got here) are put back next to the restored items, inside the restore's transaction, after the restored items and the wallet are written (<see cref="Restorer"/>). A copy the backup holds too is not added again
+    /// (<see cref="TakeOver"/>). Of the others, in their order, a copy is kept (slot 0, a
+    /// stack's units as they were, its number unless a restored item has it) unless it would put the account over its item's limit (<see cref="OverOwnLimit"/>; never an ammunition, a license or a fuel: <see cref="Unlimited"/>), or is a lodge item of a type the restore brings
     /// a lodge of (<paramref name="restoredLodgeTypes"/>). Such a copy is refunded (its price paid back in the currency paid, a wallet row naming the item) only when the restore keeps the account's wallet (<paramref name="refund"/>: a claim,
     /// a public zip); a restore that replaces the wallet with the zip's drops it with no refund, as the money of the wallet it replaces is lost too. Which lodges stay with the copies of a lodge item is decided later (<see cref="KeepLodges"/>).</summary>
     internal KeptLodges KeepBought(Db con, BoughtHere held, IEnumerable<long?> restoredLodgeTypes, bool refund, List<string> lines)
     {
         var restored = restoredLodgeTypes.OfType<long>().GroupBy(t => t).ToDictionary(g => g.Key, g => g.Count());
-        var (kept, dropped, got, em, gm) = (0, 0, 0, 0L, 0L);
+        var (kept, dropped, got, there, em, gm) = (0, 0, 0, 0, 0L, 0L);
         var result = new KeptLodges(held.Lodges, []);
+        var written = con.Rows("SELECT guid, item_id, metadata FROM items WHERE account_id = $a").ToDictionary(r => (long)r[0], r => (Item: (long)r[1], Metadata: (string)r[2]));
+        var taken = written.Keys.ToHashSet();
+        var next = Math.Max(NextId(con, "items", "guid"), held.Copies.Select(c => c.Guid + 1).DefaultIfEmpty().Max());  // no new number takes one a later copy keeps
         foreach (var g in held.Copies.GroupBy(c => c.ItemId).OrderBy(g => g.Key))
         {
             var (lodge, put) = (facts.LodgeOfItem(g.Key), 0);
             // the restored lodges of a type stand for as many of the account's (a backup's copy of the item for one taken over from a backup's copy too): the last ones give way, those bought stay first
             var stands = lodge is null ? 0 : restored.GetValueOrDefault(g.Key);
             var items = lodge is null ? 0 : Math.Max(stands, (int)(long)con.Scalar("SELECT COUNT(*) FROM items WHERE account_id = $a AND item_id = ?", g.Key)!);
-            foreach (var (c, at) in g.Select((c, at) => (c, at)))
+            var others = new List<Bought>();
+            foreach (var c in g)
             {
-                if (lodge is not null && at >= g.Count() - (c.Swapped ? items : stands) || !Unlimited(c.ItemId) && OverOwnLimit(con, c.ItemId, 1))
+                if (!held.InBackup.Contains((c.Guid, c.ItemId)) || !written.TryGetValue(c.Guid, out var row) || row.Item != c.ItemId)
+                {
+                    others.Add(c);
+                    continue;
+                }
+                TakeOver(con, c, row.Metadata);
+                if (!c.Swapped) there++;
+                // a restored lodge stands for this copy and no other; without one it keeps one of the account's
+                if (stands > 0) stands--;
+                else put++;
+                items = Math.Max(0, items - 1);
+            }
+            foreach (var (c, at) in others.Select((c, at) => (c, at)))
+            {
+                if (lodge is not null && at >= others.Count - (c.Swapped ? items : stands) || !Unlimited(c.ItemId) && OverOwnLimit(con, c.ItemId, 1))
                 {
                     if (c.Currency is not null) dropped++;
                     if (!c.Swapped) held.Left.Add(c.ItemId);
@@ -242,12 +265,9 @@ public sealed partial class State
                         (em, gm) = money == "em" ? (em + c.Paid, gm) : (em, gm + c.Paid);
                     continue;
                 }
-                var metadata = JsonNode.Parse(c.Metadata) as JsonObject ?? [];
-                foreach (var key in new[] { POSITION, DIRECTION, RESERVE, CLONE })  // the restored placements win: a copy comes back to the lodge
-                    metadata.Remove(key);
-                var guid = NextId(con, "items", "guid");
+                var guid = c.Guid > 0 && taken.Add(c.Guid) ? c.Guid : next++;  // under the same number a later backup holding it is the same copy
                 // a kept stack stays its own row: merged into the restored one, the game would lose units, as it reads no stack larger than the item's box
-                PlayerRows.AddItem(con, guid, c.ItemId, 0, c.Units is DBNull ? null : c.Units, metadata);  // the units as stored (a whole number or a fraction)
+                PlayerRows.AddItem(con, guid, c.ItemId, 0, c.Units is DBNull ? null : c.Units, Unplaced(c.Metadata));  // the units as stored (a whole number or a fraction)
                 if (c.Currency is { } currency)
                 {
                     kept++;
@@ -259,10 +279,34 @@ public sealed partial class State
             if (lodge is { } type) result.Types[g.Key] = (put, type.Name);
         }
         lines.Add($"bought here, put back: {kept} kept, {dropped} {(refund ? $"refunded ({em} em, {gm} gm)" : "dropped, not refunded (the zip's wallet replaced the account's)")}");
+        if (there > 0) lines.Add($"already in the backup, not added again: {there}");
         // the line also names the free starting ammunition, which no record names: the game gives it again, so it is no loss
         if (held.Left.Count > 0)
             lines.Add("left out: " + string.Join(", ", held.Left.GroupBy(i => i).OrderBy(g => g.Key).Select(g => $"{ItemName(g.Key)} x{g.Count()}")));
         return result with { GotHere = got };
+    }
+
+    /// <summary>A copy's data without what says where it is: the restored placements win, a copy put back comes to the lodge.</summary>
+    static JsonObject Unplaced(string metadata)
+    {
+        var data = JsonNode.Parse(metadata) as JsonObject ?? [];
+        foreach (var key in new[] { POSITION, DIRECTION, RESERVE, CLONE })
+            data.Remove(key);
+        return data;
+    }
+
+    /// <summary>A copy the account holds that the restored backup holds too (the same number and item) is one copy: the account's units and data stay, in the place the backup has it (<paramref name="restored"/>, that row's data).
+    /// A bought one keeps its price and one got here has no `purchases` row, so a restore of an older backup keeps them too; a stand-in for one (<see cref="Swapped"/>) stays marked restored.</summary>
+    static void TakeOver(Db con, Bought c, string restored)
+    {
+        var data = Unplaced(c.Metadata);
+        var placed = JsonNode.Parse(restored) as JsonObject;
+        foreach (var key in new[] { POSITION, DIRECTION, RESERVE })
+            if (placed?[key] is { } value)
+                data[key] = value.DeepClone();
+        con.Exec("UPDATE items SET metadata = ?, units = ? WHERE account_id = $a AND guid = ?", Py.Dumps(data), c.Units is DBNull ? null : c.Units, c.Guid);
+        if (c.Currency is { } currency) PlayerRows.MarkBought(con, c.Guid, c.ItemId, currency, c.Paid, c.Ts);
+        else if (!c.Swapped) con.Exec("DELETE FROM purchases WHERE account_id = $a AND guid = ?", c.Guid);
     }
 
     /// <summary>The server-made lodges come back, after the restore's own lodges, items and trophies are written. First every slot that no longer holds anything of the account is emptied. A rack slot (`weapon_id`, an item type id)

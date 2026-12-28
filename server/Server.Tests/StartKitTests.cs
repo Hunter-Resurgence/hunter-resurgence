@@ -170,6 +170,32 @@ public class StartKitTests : StateTestBase
         }
     }
 
+    // #2673: the gift of the start, or a new account's kit copy, is in a backup made here and is not added a second time
+    [Theory]
+    [InlineData(true)]  // an account from before: the gift beside the loadout it had
+    [InlineData(false)]  // a new account
+    public void ABackupMadeHereWithTheStartLoadoutDoublesNothing(bool older)
+    {
+        state = older ? Open(KitV4) : OpenV5();
+        state.CreateAccount(A, "alpha");
+        if (older)
+        {
+            Assert.True(state.GrantItems(A, 811));
+            state = OpenV5();
+        }
+        var copies = Count(A, 811);
+        var loadouts = LoadoutRows(A);
+        Sql(A, "INSERT INTO expeditions (account_id, start_ts, end_ts) VALUES ($a, 1800000000, 1800000600)");
+        var zip = TestZip.Here(state, A).Write(tmp, "here.zip");
+
+        Restorer.Import(state, zip, A, tmp);
+        Restorer.Import(state, zip, A, tmp);
+        Restorer.Import(state, TestZip.Here(state, A).Write(tmp, "again.zip"), A, tmp);
+
+        Assert.Equal(copies, Count(A, 811));
+        Assert.Equal(loadouts, LoadoutRows(A));
+    }
+
     [Fact]
     public void ARestoreKeepsTheLoadoutsOfAnOldBundleBesideTheGivenOne()
     {

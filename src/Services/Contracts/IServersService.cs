@@ -32,8 +32,8 @@ public sealed record MapMarker(int Id, MarkerKind Kind, string Name, double X, d
 public sealed record JoinMap(IReadOnlyList<MapMarker>? Markers, string? Error = null);
 /// <summary>A hunter in a game; X and Y are percent of the reserve map from the left and the top, where the join map and the server list's preview draw the hunter (not drawn without them).</summary>
 public sealed record GamePlayer(string Handle, int HunterScore, double? X = 50, double? Y = 50, string Avatar = Avatars.Default);
-/// <summary>A saved equipment set the player can start with. The choice "last used equipment" (id 0) is not listed.</summary>
-public sealed record Loadout(int Id, string Name);
+/// <summary>A saved equipment set of the player. The choice "last used equipment" (id 0) is not listed. An <c>Empty</c> one holds no item and is not offered for a start (a start with it puts all equipment into the lodge).</summary>
+public sealed record Loadout(int Id, string Name, bool Empty = false);
 public enum Distance { Short, Medium, Long }
 /// <param name="Why">The server's reason this player cannot join: <c>own</c>, <c>friends</c>, <c>hunterscore</c>, <c>starting</c>, <c>password</c>, <c>full</c>; null when nothing stops the player.</param>
 /// <param name="Distance">How far the host is from the player; null when the server does not say (a community server without an IP database, and an older one, do not: no dots, no legend).</param>
@@ -73,8 +73,8 @@ public interface IServersService
     Task<JoinMap> JoinMarkersAsync(long server, int reserve, string? password);
     Task<IReadOnlyList<GameServer>> ServersAsync();
     Task<IReadOnlyList<Tutorial>> TutorialsAsync();
-    /// <summary>The player's saved loadouts; the pickers only show with at least one.</summary>
-    Task<IReadOnlyList<Loadout>> LoadoutsAsync();
+    /// <summary>The player's saved loadouts, none when signed out; null when the server gave no answer.</summary>
+    Task<IReadOnlyList<Loadout>?> LoadoutsAsync();
     Task<Result> StartSingleAsync(int reserve, int marker, int minutes, int loadout);
     Task<Result> CreateAsync(NewGame game, int reserve, int marker, int minutes, int loadout);
     /// <summary>Joins at a start of the game's reserve, or at a tent of the host (a join map's tent marker). A refusal (wrong password, full, not allowed, host not ready) fails with its message key.</summary>

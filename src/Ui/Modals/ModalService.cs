@@ -207,6 +207,9 @@ public sealed class ModalService(RunningGame? game = null, ILegacyCleanupService
     /// <summary>True from a start until its game has closed (the watch of the latest start has ended; <see cref="RunningGame"/>, which outlives this page).</summary>
     public bool GameRunning => game.Running;
 
+    /// <summary>Raised when <see cref="GameRunning"/> changes (any thread).</summary>
+    public event Action? GameRunningChanged { add => game.Changed += value; remove => game.Changed -= value; }
+
     /// <summary><see cref="GameStarted(ILauncherBridge, bool)"/> for the given watch of the start's game; the start and the dialog of an exit are serialized, so an older start's exit never shows after a newer start.</summary>
     public void GameStarted(Task<GameExit?> exits, bool tutorial = false)
     {

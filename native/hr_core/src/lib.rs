@@ -4,6 +4,8 @@ pub mod block;
 pub mod game;
 pub mod patches;
 pub mod payload;
+#[cfg(windows)]
+pub mod sound;
 pub mod tag;
 
 #[cfg(test)]
