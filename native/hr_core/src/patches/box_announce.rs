@@ -218,6 +218,101 @@ mod tests {
     /// The routine run as code: the getter answers with another list than the game's stored reference holds.
     #[cfg(all(windows, target_arch = "x86"))]
     #[test]
+    fn the_list_the_getter_returns_is_the_one_counted_and_announced() {
+        use windows_sys::Win32::System::Memory::{
+            MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_EXECUTE_READWRITE, VirtualAlloc, VirtualFree,
+        };
+
+        /// Room for the image up to its globals, then the objects of the test.
+        const DATA: u32 = 17_000_000;
+        const SPAN: usize = DATA as usize + 65536;
+
+        // SAFETY: a new readable, writable and executable block, zeroed, freed below.
+        let base = unsafe {
+            VirtualAlloc(
+                core::ptr::null(),
+                SPAN,
+                MEM_COMMIT | MEM_RESERVE,
+                PAGE_EXECUTE_READWRITE,
+            )
+        }
+        .cast::<u8>();
+        assert!(!base.is_null());
+        let image = base as u32;
+        // SAFETY (of both): every offset used here is inside the block.
+        let put = |at: u32, bytes: &[u8]| unsafe {
+            core::ptr::copy_nonoverlapping(bytes.as_ptr(), base.add(at as usize), bytes.len());
+        };
+        let get = |at: u32| unsafe { base.add(at as usize).cast::<u32>().read_volatile() };
+        let address = |at: u32| d(image + at);
+
+        let (stored, returned, list) = (DATA, DATA + 0x100, DATA + 0x1000);
+        let (characters, players, player, network) =
+            (DATA + 0x200, DATA + 0x300, DATA + 0x2000, DATA + 0x400);
+        // what the stubs saw: the serializer's list and start, the announced number
+        let (seen_list, seen_start, seen_added) = (DATA + 0x500, DATA + 0x504, DATA + 0x508);
+        // two players who stay, the network
+        put(16311816, &address(characters));
+        put(characters + 0x58, &address(players));
+        put(characters + 0x5C, &address(players + 16));
+        put(players, &address(player));
+        put(players + 8, &address(player));
+        put(16310268, &address(network));
+        put(network + 0x20, &d(1));
+        // the game's functions
+        let add = [
+            &h("81 05")[..],
+            &address(returned + 0xAC),
+            &d(2 * 224),
+            &h("C3"),
+        ]
+        .concat();
+        put(KNOWN.add_items, &add);
+        put(KNOWN.stream_new, &h("C3"));
+        let write = [
+            &h("8B442404 8B400C A3")[..],
+            &address(seen_added),
+            &h("C20800"),
+        ]
+        .concat();
+        put(KNOWN.stream_write, &write);
+        let serialize = [
+            &h("893D")[..],
+            &address(seen_list),
+            &h("890D"),
+            &address(seen_start),
+            &h("C20400"),
+        ]
+        .concat();
+        put(KNOWN.serialize, &serialize);
+        put(KNOWN.broadcast, &h("C20C00"));
+        put(KNOWN.stream_drop, &h("C3"));
+        // the page, after the objects
+        let page = DATA + 0x8000;
+        put(page, &KNOWN.code(image, image + page));
+        // SAFETY: the routine takes nothing and keeps the registers a C function keeps.
+        let run: extern "C" fn() = unsafe { std::mem::transmute(base.add(page as usize)) };
+
+        // the stored reference: a list of 7 items; the getter's: one of 3, to which 2 are added
+        put(16311796, &address(stored));
+        put(stored + 0xA8, &address(list));
+        put(stored + 0xAC, &address(list + 7 * 224));
+        for (answer, expected) in [(image + returned, (image + returned, 3, 2)), (0, (0, 0, 0))] {
+            put(
+                KNOWN.items_get,
+                &[&h("B8")[..], &d(answer), &h("C3")].concat(),
+            );
+            put(returned + 0xA8, &address(list));
+            put(returned + 0xAC, &address(list + 3 * 224));
+            put(seen_list, &[0; 12]);
+            run();
+            assert_eq!(expected, (get(seen_list), get(seen_start), get(seen_added)));
+        }
+        // SAFETY: the block allocated above; nothing runs in it any more.
+        unsafe { VirtualFree(base.cast(), 0, MEM_RELEASE) };
+    }
+
+    #[test]
     fn the_replaced_bytes_are_the_games_call_of_the_add_function() {
         let (at, expected) = KNOWN.checks[0];
         let bytes = h(expected);
