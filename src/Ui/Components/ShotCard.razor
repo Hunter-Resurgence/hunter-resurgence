@@ -43,20 +43,18 @@
             <fieldset>
                 <legend>@L["Card.Fields"]</legend>
                 <ul class="fields">
-                    @foreach (var (key, at) in card.Fields.Select((k, i) => (k, i)))
+                    @* the shown fields in their order, then the others, in one loop: a row that moves between two loops loses its scoped style *@
+                    @foreach (var (key, at) in card.Fields.Concat(HarvestCardSettings.FieldKeys.Except(card.Fields)).Select((k, i) => (k, i)))
                     {
+                        var shown = at < card.Fields.Count;
                         <li @key="key">
-                            <label><input type="checkbox" checked @onchange="() => Toggle(key)" /> @HarvestCardLines.Label(L, key)</label>
-                            @if (key == "reserve") { @PositionTick(true) }
-                            <button type="button" class="move up" aria-label="@(L["Card.Up"] + ": " + HarvestCardLines.Label(L, key))" disabled="@(at == 0)" @onclick="() => Move(at, -1)"><Icon Name="chevron-down" /></button>
-                            <button type="button" class="move" aria-label="@(L["Card.Down"] + ": " + HarvestCardLines.Label(L, key))" disabled="@(at == card.Fields.Count - 1)" @onclick="() => Move(at, 1)"><Icon Name="chevron-down" /></button>
-                        </li>
-                    }
-                    @foreach (var key in HarvestCardSettings.FieldKeys.Except(card.Fields))
-                    {
-                        <li @key="key">
-                            <label><input type="checkbox" @onchange="() => Toggle(key)" /> @HarvestCardLines.Label(L, key)</label>
-                            @if (key == "reserve") { @PositionTick(false) }
+                            <label><input type="checkbox" checked="@shown" @onchange="() => Toggle(key)" /> @HarvestCardLines.Label(L, key)</label>
+                            @if (key == "reserve") { @PositionTick(shown) }
+                            @if (shown)
+                            {
+                                <button type="button" class="move up" aria-label="@(L["Card.Up"] + ": " + HarvestCardLines.Label(L, key))" disabled="@(at == 0)" @onclick="() => Move(at, -1)"><Icon Name="chevron-down" /></button>
+                                <button type="button" class="move" aria-label="@(L["Card.Down"] + ": " + HarvestCardLines.Label(L, key))" disabled="@(at == card.Fields.Count - 1)" @onclick="() => Move(at, 1)"><Icon Name="chevron-down" /></button>
+                            }
                         </li>
                     }
                 </ul>
