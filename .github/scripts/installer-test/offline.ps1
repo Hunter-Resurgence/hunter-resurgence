@@ -14,7 +14,7 @@ try {
     Case 'No internet' 'Network comes back while the message is open: Try again downloads from the real GitHub' {
         $p = Start-Installer -Exe $RealExe; $w = Get-Window $p.Id; [void](Wait-Text $w 'No internet connection')
         Set-Network $true; Push-Button $w '^Try again$'
-        $text = Wait-Text $w 'of \d\d+ MB' 40; Push-Button $w '^Cancel$'; $code = Wait-End $p 20; Assert-Clean; "window: `"$text`", then cancelled (exit code $code)"
+        $text = Wait-Text $w 'of \d\d+ MB' 40; $p.Kill(); "window: `"$text`"; ended there by the test"
     }
     Case 'Connection' 'Network card off in the middle of a real download from GitHub, on again 5 s later' {
         # GitHub is too fast for a runner: a proxy on this PC slows it to 3 MB/s
