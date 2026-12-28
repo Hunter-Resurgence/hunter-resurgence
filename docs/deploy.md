@@ -1380,13 +1380,62 @@ In the browser's network tab a WebSocket to `/_blazor` (101) stays open while yo
 
 ## Discord threads at release
 
-A workflow tells the Discord threads that a fix or idea reached players, after a successful `release` (launcher side) and a successful `deploy` (server side). Closing an issue changes nothing on Discord.
+A workflow answers on Discord when a fix or idea reached players, after a successful `release` (launcher side) and a successful `deploy` (server side). Closing an issue changes nothing on Discord.
 
-**Your step:** put the thread's link (`https://discord.com/channels/<guild id>/<thread id>`) in the body of the pull request or of the issue it closes, in the forum `bug-reports` or `ideas`. Only bodies of the owner, a member or a collaborator count. The files the pull request changes decide the side: `server/`, `src/Web/`, `src/Shared/`, `deploy/` are the server; `src/Launcher/`, `tools/backup/` the launcher; `src/Ui/`, `src/Services/`, `src/Restore/` both; anything else (also `native/`) is skipped: for a change only there, answer and tag by hand. The thread is resolved and archived when every side is out; `Won't fix` and `Not planned` are set by hand. A prerelease resolves nothing.
+**Your step:** put the Discord link of the post or message in the body of the pull request, or of the issue it closes. Only bodies opened by a maintainer count (the list `MAINTAINERS` in `.github/scripts/discord-release-threads.mjs`); comments are not read. A pull request that only says "part of" an issue does not close it: write the link into the pull request's own body.
 
-Once: the repository secrets `DISCORD_BOT_TOKEN` and `DISCORD_GUILD_ID` (without them the run ends with a notice); the bot needs view, read history, send messages in posts and manage threads on both forums, whose names (`bug-reports`, `ideas`) and status tags (`Open`, `In progress`, `Resolved`, `Won't fix`; `Idea`, `Planned`, `Done`, `Not planned`) must stay.
+### Prepared replies
 
-To run it again or catch up: Actions → discord-release-threads → Run workflow with the `vX.Y.Z` or `server-X.Y.Z` tag, optionally `from`. It does not post a reply the thread already holds (it reads the newest 100 messages). The run fails on an API error or a mistyped tag, not on a skipped link. With one run working and one waiting, a third cancels the waiting one: run it by hand.
+Without one, a post in `bug-reports` or `ideas` gets a fixed sentence and every other link gets nothing. To say something else, or to answer a message in another channel or a post that is already `Resolved` or `Done`, write under the first line of the issue or pull request (only a text you have approved; drafts stay out):
+
+```
+Discord reply: https://discord.com/channels/<server>/<post>
+> The text the player will read.
+>
+> A second paragraph.
+
+Discord reply (stays open): https://discord.com/channels/<server>/<channel>/<message>
+> Can you try again and tell us?
+```
+
+- The text starts on the line right under `Discord reply:`, every line with `>`; an empty line inside it is a lone `>`; an empty line ends it. Blank space at the start and end of the text is dropped.
+- One block per link, at most 2000 characters. For a message outside a forum, copy the message's own link; a link to a thread there is refused.
+- One text per link: different ones (in an issue and its pull request, or in two issues for one post) are not posted and the run fails. Take one block out or make them the same, then run the workflow again.
+- `(stays open)`: the player still has to confirm, so the post keeps its tags and is not archived by the bot, also when Discord had archived it before. A locked post stays locked.
+- A block written wrongly: nothing from that issue or pull request is posted and the run fails.
+- The bot replies to the message and notifies its author only, whatever the text mentions. For a post link that is the post's first message; if it was deleted, the text is posted in the post and nobody is notified. An author who left the server is not notified either.
+- A post with a prepared reply gets no fixed sentence. A post already `Resolved` or `Done` keeps its tag. An archived or locked post is left archived or locked, except an archived one that gets a `(stays open)` reply.
+
+### What is posted when
+
+The files the pull request changes decide. Server: `server/`, `src/Web/`, `src/Shared/`, `deploy/`. Launcher: `src/Launcher/`, `native/`, `tools/backup/`. Shared pages, both: `src/Ui/`, `src/Services/`, `src/Restore/`. Anything else: nothing. A line `Ships with: launcher` in the pull request's body counts it as launcher only (for shared pages the website does not show).
+
+| Changed | After the deploy | After the release |
+|---|---|---|
+| server or website only | "✅ Fixed, it's live now. Nothing to install." | nothing |
+| launcher only | nothing | "✅ Fixed in the launcher (vX.Y.Z). It updates itself the next time you open it." |
+| launcher and server | "✅ Fixed. It comes with the next launcher version." | "✅ Fixed in the launcher (vX.Y.Z). …" |
+| shared pages | "✅ Fixed. It's on the website now, and in the launcher with its next version." | "✅ Fixed in the launcher (vX.Y.Z). …" |
+
+`ideas` says "Done" for "Fixed". If the launcher part is already released at the deploy, the first sentence is posted. A sentence a post already holds is not posted again before the next launcher release. A prepared reply is posted once, when every side is out; only then is the post tagged and archived. `Won't fix` and `Not planned` are set by hand. A prerelease posts nothing.
+
+### Before a release
+
+On your PC, in an up-to-date checkout, with `gh` signed in (it only reads GitHub and needs no Discord token):
+
+```
+node .github/scripts/discord-release-threads.mjs check launcher     # or: check server, check v0.83.0..v0.84.0
+```
+
+For every change not out yet it lists the links without a prepared reply, the replies in full, malformed blocks, pull requests that close no issue, open issues and issues whose first line would miss the [bug bounty](server.md#bug-bounty). Its output holds Discord links: do not paste it in public. With `DISCORD_GUILD_ID` set it also flags links to another server.
+
+### After the run
+
+The log ends with a summary: one line per link or post (answered, resolved, left open, skipped and why, failed), by issue or pull request. A deleted post or message is a warning. So is a prepared reply that was never posted and no longer counts as waiting (send it by hand if it is still due), and a link or reply block in a body whose author is not in `MAINTAINERS`. The run fails when a player could not be answered (a permission, a rate limit, a Discord or GitHub error, a malformed block); the others are still answered.
+
+To run it again or catch up: Actions → discord-release-threads → Run workflow with the `vX.Y.Z` or `server-X.Y.Z` tag, optionally `from`. It posts nothing that its earlier messages there already say. A text you changed after it was posted is not sent again: the run says so, and you correct the message by hand. A new text for a later change is posted. With one run working and one waiting, a third cancels the waiting one: run it by hand.
+
+Once: the repository secrets `DISCORD_BOT_TOKEN` and `DISCORD_GUILD_ID` (without them the run ends with a notice). The bot needs, on both forums and on every channel a reply goes to, view, read history and send messages (also in threads and posts), plus manage threads for tags and archived or locked posts. Both forums, `bug-reports` and `ideas` (an emoji before the name is fine), and their status tags (`Open`, `In progress`, `Resolved`, `Won't fix`; `Idea`, `Planned`, `Done`, `Not planned`) must stay: without one of the forums the run fails and posts nothing.
 
 ## Code signing
 
