@@ -163,6 +163,36 @@ public static class Fixtures
 
     public static Dictionary<long, string> TEXTURES => new() { [2] = "albino", [4] = "tset13_evergreen", [6] = "tset6_blonde" };
 
+    static readonly Lazy<string> shippedFacts = new(() => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json")));
+
+    public static Facts FactsNotJudgingAmmo(string json)  // synthetic facts for a test of something else: `no_rule` for every species they have no row for, else its kills are refused for that gap
+    {
+        var root = JsonNode.Parse(json)!.AsObject();
+        if (root["species_rules"] is not JsonObject rows)
+            root["species_rules"] = rows = new JsonObject();
+        foreach (var species in Facts.Default.SpeciesAmmo.Keys)
+            if (!rows.ContainsKey(species.ToString()))
+                rows[species.ToString()] = new JsonObject { ["no_rule"] = "test" };
+        return Facts.Parse(root.ToJsonString());
+    }
+
+    /// <summary>The shipped facts, or <paramref name="json"/>, with the permitted ammunition of <paramref name="connect"/>'s `ethical`, for a test that judges by lists of its own (a server takes none from the
+    /// sample, #2247): a list per species id, an empty one no rule; an event creature the lists lack keeps the file's row.</summary>
+    public static Facts FactsWithLists(JsonObject connect, string? json = null)
+    {
+        var root = JsonNode.Parse(json ?? shippedFacts.Value)!.AsObject();
+        if (root["species_rules"] is not JsonObject rows)
+            root["species_rules"] = rows = new JsonObject();
+        var lists = connect["ethical"] as JsonArray ?? [];
+        var species = Math.Max(lists.Count, (root["animals"] as JsonArray)?.Count ?? 0);
+        for (var i = 0; i < species; i++)
+            if (i < lists.Count && lists[i] is JsonArray { Count: > 0 } list)
+                rows[i.ToString()] = new JsonObject { ["ammo"] = list.DeepClone() };
+            else if (i is not (50 or 58) && Facts.Default.HasSpecies(i, []))  // the event creatures and the add-on animals keep the file's rows
+                rows[i.ToString()] = new JsonObject { ["no_rule"] = "test" };
+        return Facts.Parse(root.ToJsonString());
+    }
+
     public static JsonObject CONNECT
     {
         get

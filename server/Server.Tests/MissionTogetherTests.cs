@@ -153,11 +153,12 @@ public class MissionTogetherMpTests : MissionTestBase
         Assert.StartsWith("would reopen 0 objectives", state.RollbackMissions(apply: false, only: HOST).Last());
     }
 
-    /// <summary>The shipped facts with a client-side species 62 of the test deer.</summary>
+    /// <summary>The shipped facts with a client-side species 62 of the test deer, which permits ammunition 52.</summary>
     static Facts VariantFacts()
     {
         var root = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json")))!.AsObject();
         root["client_species"] = O("""{"62": {"base": 1, "type": "community_62", "event": "christmas"}}""");
+        root["species_rules"]!["1"] = O("""{"ammo": [52]}""");
         return Facts.Parse(root.ToJsonString());
     }
 
@@ -166,7 +167,7 @@ public class MissionTogetherMpTests : MissionTestBase
     [InlineData(true)]
     public void TestAHarvestOfAnAnimalTheShooterShotAsTheVariantIsJudgedOnTheShootersHitsAsAPlainOneIs(bool variant)
     {
-        state = New($"tg-variant-{variant}.db", Catalogue(["Harvest a Test Deer using permitted ammunition"], ", \"species\": [1], \"reserves\": [2]"), permitted: [52], facts: VariantFacts());
+        state = New($"tg-variant-{variant}.db", Catalogue(["Harvest a Test Deer using permitted ammunition"], ", \"species\": [1], \"reserves\": [2]"), facts: VariantFacts());
         foreach (var (id, handle) in new[] { (HOST, "host"), (GUEST, "guest") })
             state.CreateAccount(id, handle);
         state.HostGame(HOST, "host-session", Encoding.UTF8.GetBytes($"{Start}&name=Camp&max_players=2"));

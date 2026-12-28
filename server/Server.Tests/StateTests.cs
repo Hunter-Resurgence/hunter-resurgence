@@ -61,7 +61,7 @@ public class InventoryTests : StateTestBase
 {
     public InventoryTests()
     {
-        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES);
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, facts: FactsWithLists(CONNECT));
     }
 
     [Fact]
@@ -340,6 +340,10 @@ public class InventoryTests : StateTestBase
                  })
             Assert.Contains(cell, score);
         Assert.Null(state.ScorePageReply(ME, 2));
+
+        // the score page's hits name the hunter's `hostname`: his current handle in lower case (#2434)
+        Assert.Null(state.Store.Rename(ME, "Second_Name", apply: true, self: false, 0, days: 30).Refusal);
+        Assert.Contains("\"hostname\":\"second_name\"", Encoding.UTF8.GetString(state.ScorePageReply(ME, 1)!));
     }
 
     static JsonObject MuleAntler(int beam, int[] h, int[] g)  // event 22 antler: main beam (type 0) and points G-1..G-4, mm
@@ -472,7 +476,7 @@ public class InventoryTests : StateTestBase
     {
         string? Type(int hitState, bool hit)
         {
-            var s = new State(Path.Combine(tmp, $"bird{hitState}{hit}.db"), Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES);
+            var s = new State(Path.Combine(tmp, $"bird{hitState}{hit}.db"), Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, facts: FactsWithLists(CONNECT));
             JsonNode[] events = [O("""{"event": 7, "individual": 500, "species": 15, "gender": 0, "weight_grams": 1000, "feature": 1000000}""")];
             if (hit) events = [.. events, O($$"""{"event": 1, "individual": 500, "weapon_id": 5, "ammunition_id": 10, "animal_state": {{hitState}}}""")];
             HbOf2(s, [.. events, O("""{"event": 3, "individual": 500, "extended_species": 15}""")]);
@@ -1104,7 +1108,7 @@ public class EventCreatureTests : StateTestBase
 {
     public EventCreatureTests()
     {
-        var connect = CONNECT;  // its `ethical` lists no ammo for the event creatures, like a recording from before the event; the facts file's rules apply
+        var connect = CONNECT;  // its `ethical` lists no ammo for the event creatures, like a recording from before the event
         connect["species"] = new JsonArray(Enumerable.Range(0, 59).Select(i => (JsonNode?)new JsonObject { ["scale_factor"] = 1.0, ["variant_id"] = i }).ToArray());
         state = new State(Db, Py.DumpBytes(connect), BASE, ICON, APP, LOCALE, TEXTURES);
         Scoring.Load(O("""{"game_web_host": "static.test"}"""));
@@ -1136,22 +1140,6 @@ public class EventCreatureTests : StateTestBase
         var wendigo = Kill(601, 58, 130000, 1142);
         Eq("[1, 286.6009, 48.3]", T(wendigo["trophy_shot"], wendigo["score"], wendigo["css"]));
         Eq("118.0", Reply(state.ConnectReply(ME))["wallet"]!["gm"]);  // 33 + 37 + 48
-    }
-
-    [Fact]
-    public void TestARecordedListForTheEventCreaturesWinsOverTheFactsFile()
-    {
-        var connect = CONNECT;
-        connect["species"] = new JsonArray(Enumerable.Range(0, 59).Select(i => (JsonNode?)new JsonObject { ["scale_factor"] = 1.0, ["variant_id"] = i }).ToArray());
-        var ethical = (JsonArray)connect["ethical"]!;
-        while (ethical.Count < 50) ethical.Add(new JsonArray());
-        ethical.Add(new JsonArray(10));  // the recording's list for 50
-        var own = new State(Path.Combine(tmp, "own.db"), Py.DumpBytes(connect), BASE, ICON, APP, LOCALE, TEXTURES);
-        own.NoteLaunch(ME, "start=100&reserve=2"u8.ToArray());
-        var u = Reply(own.HeartbeatReply(ME, Events(O("""{"event": 7, "individual": 604, "species": 50, "gender": 0, "weight_grams": 120000}"""),
-            O("""{"event": 1, "individual": 604, "ammunition_id": 10, "weapon_id": 5}"""), O("""{"event": 3, "individual": 604, "extended_species": 50}"""))))["updates"]!.AsArray();
-        Assert.Contains(u, x => Py.Eq(x!["update"], 15));  // ammo 10 is permitted by the recording, and the kill pays
-        Eq("[10]", Reply(own.ConnectReply(ME))["ethical"]![50]);
     }
 
     [Fact]

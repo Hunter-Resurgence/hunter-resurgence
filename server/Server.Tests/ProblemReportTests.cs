@@ -179,6 +179,7 @@ public class ProblemReportTests : StateTestBase, IAsyncLifetime
         var reply = await server.SendAsync("POST", "web.test", "/account/delete",
             [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "x"), ("Cookie", "hr_session=" + cookie)], "confirm=delete"u8.ToArray());
         Assert.Equal(200, reply.Status);
+        await server.FinishDeletes(state);
         Assert.False(Directory.Exists(Dir(player)));
         Assert.Null(reports.PathOf(fresh));
     }
@@ -297,5 +298,32 @@ public class ProblemReportTests : StateTestBase, IAsyncLifetime
         Assert.False(state.Store.AccountExists(player));
         var log = AdminMessages.SentLog(state.Store, 1001).Single();
         Assert.Equal((1001L, "hello"), (log.Account, log.Text));
+    }
+
+    // run by UploadLogConsoleTests: the line is the server's, written on its own threads
+    internal async Task TestARefusedUploadsLogLineShowsNoControlCharacterOfTheZip()
+    {
+        var (old, output) = (Console.Out, new StringWriter());
+        Console.SetOut(output);
+        try
+        {
+            await server.SendAsync("POST", "web.test", "/account/restore",
+                [("Content-Type", "application/zip"), ("X-Requested-With", "x"), ("Cookie", "hr_session=" + cookie)], Zip("../a\u001b\u202eb"));
+        }
+        finally { Console.SetOut(old); }
+        Assert.Contains("unsafe entry name: ../a??b", Assert.Single(output.ToString().Split('\n'), l => l.StartsWith("upload of account ")));
+    }
+}
+
+/// <summary>The upload test that reads the console, run alone as <see cref="DirectHostConsoleTests"/> is.</summary>
+[Collection("ProcessState")]
+public class UploadLogConsoleTests
+{
+    [Fact]
+    public async Task TestARefusedUploadsLogLineShowsNoControlCharacterOfTheZip()
+    {
+        await using var upload = new ProblemReportTests();
+        await upload.InitializeAsync();
+        await upload.TestARefusedUploadsLogLineShowsNoControlCharacterOfTheZip();
     }
 }

@@ -2,12 +2,13 @@
 // (hours played here and hunterscore gained since the code was entered) and by a Discord milestone as they link Discord. Every reward is a setting, empty until the operator fills it in.
 using System.Globalization;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Nodes;
 
 namespace Resurgence.Server;
 
-/// <summary>What a referral pays: gm$, em$ and items (the catalogue's ids, each `Count` copies). All zero and no items: nothing, which the settings read as no reward. `Bundles` (store bundle ids, as the settings list them) is expanded into `Items` when the settings are read (<see cref="State.ExpandBundles"/>) and is null after; `Shares` is the gm$ a unit of such an item pays when it is not given. `Instead` is set only on what <see cref="State.PayReferral"/> paid: the items the account could not own more of, paid in gm$ (their store price; the gm$ of it is already in `Gm`).</summary>
-public sealed record Reward(long Gm, long Em, (long Id, long Count)[] Items, (long Id, long Count, long Gm)[]? Instead = null, long[]? Bundles = null, (long Id, long Gm)[]? Shares = null)
+/// <summary>What a referral pays: gm$, em$ and items (the catalogue's ids, each `Count` copies). All zero and no items: nothing, which the settings read as no reward. `Bundles` (store bundle ids, as the settings list them) is expanded into `Items` when the settings are read (<see cref="State.ExpandBundles"/>) and is null after; `FromBundles` names the bundle each such item came from. `Instead` is set only on what <see cref="State.PayReferral"/> paid: the items the account could not own more of, paid in gm$ (their store price; the gm$ of it is already in `Gm`).</summary>
+public sealed record Reward(long Gm, long Em, (long Id, long Count)[] Items, (long Id, long Count, long Gm)[]? Instead = null, long[]? Bundles = null, (long Id, long Bundle)[]? FromBundles = null)
 {
     const long MaxMoney = 1_000_000_000;
 
@@ -48,6 +49,10 @@ public sealed record Reward(long Gm, long Em, (long Id, long Count)[] Items, (lo
 public sealed record ReferralTier(long Recruits, Reward? Reward);
 
 /// <summary>settings.json `referral` (docs/server.md#referrals), read again when the file changes. Absent: the defaults, no reward anywhere.</summary>
+// Setting the amounts: second accounts are cheap (one account per Steam id is the only gate), and `weekly_cap` is the only brake on extra payments, whose number has no upper limit.
+// Prefer gm$ and em$ for `extra_*`: an item with an own limit is given once, after that its gm$ price is paid.
+// A Discord invite is on purpose not a referral: Discord gives only a use counter per invite, so naming the inviter needs a permanently connected bot comparing counters (guesswork for joins at once; the server uses REST only),
+// most joins use the one shared invite, and a minutes-old Discord account passes every gate, so a reward per join would pay for fake accounts. The proof of a player is a linked game account: Discord is rewarded by `discord_milestones`.
 public sealed record ReferralConfig(double QualifyHours, long QualifyScore, long WeeklyCap, double EnterHours, long ExistingDays, Reward? RecruitReward, ReferralTier[] Tiers, ReferralTier[] DiscordMilestones, Reward? ExtraRecruitReward = null, Reward? ExtraDiscordReward = null)
 {
     static readonly string[] Keys = ["qualify_hours", "qualify_score", "weekly_cap", "enter_hours", "existing_days", "recruit_reward", "tiers", "discord_milestones", "extra_recruit_reward", "extra_discord_reward"];
@@ -68,9 +73,17 @@ public sealed record ReferralConfig(double QualifyHours, long QualifyScore, long
         };
     }
 
-    public IEnumerable<Reward> Rewards() => new[] { RecruitReward, ExtraRecruitReward, ExtraDiscordReward }.Concat(Tiers.Select(t => t.Reward)).Concat(DiscordMilestones.Select(t => t.Reward)).OfType<Reward>();
+    public IEnumerable<Reward> Rewards() => Named().Select(x => x.Reward);
+
+    /// <summary>Each reward with where it is in the block.</summary>
+    public IEnumerable<(string Name, Reward Reward)> Named() =>
+        new[] { ("recruit_reward", RecruitReward), ("extra_recruit_reward", ExtraRecruitReward), ("extra_discord_reward", ExtraDiscordReward) }
+            .Concat(Tiers.Select(t => ($"tiers, {t.Recruits} recruits", t.Reward)))
+            .Concat(DiscordMilestones.Select(t => ($"discord_milestones, {t.Recruits} recruits", t.Reward)))
+            .Where(x => x.Item2 is not null).Select(x => (x.Item1, x.Item2!));
 
     /// <summary>The block as it is in the file; InvalidDataException says what is wrong. Item ids are checked against the catalogue by <see cref="State.LoadReferral"/>.</summary>
+    // Unknown keys are refused, not ignored: a mistyped key would silently pay nothing.
     public static ReferralConfig Parse(JsonNode? node)
     {
         if (node is null) return Default;
@@ -140,19 +153,18 @@ public sealed partial class State
     }
 
     /// <summary>The reward with its `bundles` expanded into plain items, one of each item the bundle lists (as buying the bundle gives), so everything that pays a reward sees items only. An item that came from a bundle and is not given pays its share of the bundle's gm$ list price
-    /// instead (<see cref="Reward.Shares"/>): the bundle's gm$ price is <see cref="GmPerEm"/> x its em$ list price, never a sale price (as the store works it out), and the item's share is its own em$ list price over the sum of those of all the bundle's items (Bundles in
-    /// docs/server.md), rounded up to a whole gm$. InvalidDataException: an unknown bundle, an item the catalogue lacks, a license, ammunition, fuel or service in a bundle, or an item listed twice (in `items` and a bundle, or in two bundles).</summary>
+    /// instead (<see cref="Reward.Shares"/>): the bundle's gm$ price is <see cref="GmPerEm"/> x its em$ list price, never a sale price (as the store works it out), and the item's share is its own em$ list price over the sum of those of all the bundle's items,
+    /// rounded up to a whole gm$. InvalidDataException: an unknown bundle, an item the catalogue lacks, a license, ammunition, fuel or service in a bundle, or an item listed twice (in `items` and a bundle, or in two bundles).</summary>
     internal Reward ExpandBundles(Reward reward, string where)
     {
         if (reward.Bundles is not { Length: > 0 } bundles) return reward;
         List<(long Id, long Count)> list = [.. reward.Items];
-        List<(long Id, long Gm)> shares = [];
+        List<(long Id, long Bundle)> from = [];
         HashSet<long> listed = [.. reward.Items.Select(i => i.Id)];
         foreach (var id in bundles)
         {
             var bundle = Arr(G(application, "bundles", null)).FirstOrDefault(x => Py.Eq(x!["id"], id)) ?? throw new InvalidDataException($"{where}.bundles: bundle {id} is not in the catalogue");
             var copies = new Dictionary<long, long>();  // an item a bundle lists several times (a consumable) is that many copies, as buying the bundle gives
-            long total = 0;
             foreach (var item in Arr(bundle["items"]).Select(x => Py.L(x)))
             {
                 var def = items.GetValueOrDefault(item) ?? throw new InvalidDataException($"{where}.bundles: bundle {id} lists item {item}, which is not in the catalogue");
@@ -160,18 +172,33 @@ public sealed partial class State
                     throw new InvalidDataException($"{where}.bundles: bundle {id} lists item {item}, a license, ammunition, fuel or service, which a reward cannot give");
                 if (listed.Contains(item)) throw new InvalidDataException($"{where}.bundles: item {item} of bundle {id} is also listed in items or in another bundle of this reward");
                 copies[item] = copies.GetValueOrDefault(item) + 1;
-                total += Whole(def["price"]);
             }
-            long gmList = BundleGmList(bundle);
             foreach (var (item, n) in copies)
             {
                 listed.Add(item);
                 list.Add((item, n));
-                shares.Add((item, total > 0 ? (gmList * Whole(items[item]["price"]) + total - 1) / total : 0));  // one copy's share; every listed copy is in the total
+                from.Add((item, id));
             }
         }
-        return reward with { Items = [.. list], Bundles = null, Shares = [.. shares] };
+        return reward with { Items = [.. list], Bundles = null, FromBundles = [.. from] };
     }
+
+    /// <summary>The gm$ one copy of an item of a bundle stands for: its share of the bundle's gm$ list price in force, by the prices in force and by the catalogue's, the smaller of the two.</summary>
+    long BundleShare(long bundleId, long item)
+    {
+        var bundle = Bundle(Shop, bundleId);
+        var (listed, gm) = (Arr(bundle["items"]).Select(x => Py.L(x)).ToArray(), BundleGmList(bundle));
+        long Share(Dictionary<long, JsonObject> of)
+        {
+            var total = listed.Sum(x => Whole(of[x]["price"]));  // every listed copy is in the total
+            return total > 0 ? (gm * Whole(of[item]["price"]) + total - 1) / total : 0;
+        }
+        return Math.Min(Share(items), Share(catalogueShelf.Items));
+    }
+
+    /// <summary>The gm$ one copy of a reward's item pays when it is not given, by the regular prices in force: its share of the bundle it came from (<see cref="BundleShare"/>), else its gm$ price (<see cref="ReferralPrice"/>).</summary>
+    internal long RewardValue(Reward reward, long id) =>
+        reward.FromBundles?.Where(x => x.Id == id).Select(x => (long?)BundleShare(x.Bundle, id)).FirstOrDefault() ?? ReferralPrice(id);
 
     /// <summary>A code as typed: letters and digits only, upper case (spaces and dashes are ignored).</summary>
     public static string NormalizeCode(string? raw) => new((raw ?? "").Where(char.IsAsciiLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
@@ -181,8 +208,13 @@ public sealed partial class State
 
     static bool IsBanned(Db con, long account) => con.Scalar($"SELECT 1 FROM accounts a WHERE a.id = ? AND {BannedAccount}", account) is not null;
 
-    /// <summary>Banned or locked: nothing is paid to it (a lock freezes the wallet and the inbox; the steps it reaches during the lock are paid after the unlock only by `admin referral pay-qualified --apply`, a recruit's skipped welcome reward only by `admin referral pay-welcome --apply`, not by a later settlement).</summary>
-    internal static bool PaysNothing(Db con, long account) => con.Scalar($"SELECT 1 FROM accounts a WHERE a.id = ? AND ({Locks.Of()} OR {BannedAccount})", account) is not null;
+    /// <summary>Banned, locked or being deleted: nothing is paid to it (a lock freezes the wallet and the inbox; the steps it reaches during the lock are paid after the unlock only by `admin referral pay-qualified --apply`, a recruit's skipped welcome reward only by `admin referral pay-welcome --apply`, not by a later settlement).</summary>
+    internal static bool PaysNothing(Db con, long account) => con.Scalar($"SELECT 1 FROM accounts a WHERE a.id = ? AND (a.banned = {AccountDeletes.Flag} OR {Locks.Of()} OR {BannedAccount})", account) is not null;
+
+    /// <summary>Do the two accounts share a device key (`devices`, the launcher's: the same PC and Windows user), each used within the <see cref="DeviceKeys.DeviceDays"/> days of the two-accounts alert? Such a recruit is never counted (#1954): the answer at his qualification is stored (`referrals.same_device`), since the keys are purged.</summary>
+    // A recruit with no device row (an older launcher, or website only) counts: the rule cannot judge him without a key.
+    static bool SameDevice(Db con, long recruit, long recruiter, long now) =>
+        (long)con.Scalar($"SELECT {Store.SharedDevice("?1", "?2", "?3")}", recruit, recruiter, now - DeviceKeys.DeviceDays * 86400L)! == 1;
 
     internal static double ScoreOf(Db con, long account) => Convert.ToDouble(con.Scalar("SELECT COALESCE(json_extract(account, '$.hunterscore'), 0) FROM accounts WHERE id = ?", account) ?? 0);
 
@@ -207,16 +239,89 @@ public sealed partial class State
     }
 
     /// <summary>The player enters a code (POST /account/referral/code): `ok` with the recruiter's handle and the reward paid at once (null: none is set), or why not: `already`, `expired`, `unknown`, `own`
-    /// or `banned` (the code's owner); a refusal is written to the log. His hunterscore and server playtime now are the start of what the qualification counts.</summary>
-    public (string Status, string? Recruiter, Reward? Reward) EnterReferralCode(long account, string? raw, string? website = null)
+    /// or `banned` (the code's owner); a refusal is written to the log. His hunterscore and server playtime now are the start of what the qualification counts.
+    /// Two players may recruit each other: only his own code is refused as `own`.
+    /// After <see cref="CodeRefusalsPerHour"/> refusals in the last hour of the account, or <see cref="AddressCodeRefusalsPerHour"/> of `address` (an IPv6 one as its /64): `wait`, the code is not looked at and nothing is written, a log line says which of the two is at the limit (one an hour per account) and the review channel is alerted (#1786).</summary>
+    public (string Status, string? Recruiter, Reward? Reward) EnterReferralCode(long account, string? raw, string? website = null, string? address = null)
     {
-        var result = Enter(account, raw, website);
+        var now = Clock();
+        var keys = CodeKeys(account, address);
+        if (CountCodeAttempt(keys, now) is { } limited)
+        {
+            var hit = $"{limited.Whose}: {limited.Limit} refused codes an hour";
+            if (Guard.Once("referral limit " + account, 3600)) Guard.Log($"referral code limit: account {account}: limited by {hit}");  // the record when the alert limiter drops the alert
+            Guard.Raise(account, "\U0001F6A8", "Referral code limit hit", fields: [("limit", hit)]);
+            return ("wait", null, null);
+        }
+        (string Status, string? Recruiter, Reward? Reward) result = default;
+        try { result = Enter(account, raw, website); }
+        finally
+        {
+            if (result.Status is null or "ok")  // only a refusal stays counted
+                lock (codeRefusals)
+                    foreach (var (key, _) in keys) codeRefusals.GetValueOrDefault(key)?.Remove(now);
+        }
         if (result.Status != "ok") Console.WriteLine($"referral code refused: account {account}: {result.Status}, entered \"{Printable(raw)}\"");
         return result;
     }
 
-    /// <summary>The code as entered, for the log: control and line-break characters dropped, at most `max` (32) characters (it is user input).</summary>
-    internal static string Printable(string? raw, int max = 32) => new((raw ?? "").Where(c => !char.IsControl(c) && char.GetUnicodeCategory(c) is not (UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator)).Take(max).ToArray());
+    /// <summary>The refused codes an account may have in an hour, and an address: more for an address, which several players of one home share.</summary>
+    public const int CodeRefusalsPerHour = 5, AddressCodeRefusalsPerHour = 20;
+
+    // ponytail: in memory, so a restart forgets the refusals
+    readonly Dictionary<string, List<double>> codeRefusals = [];
+
+    static (string Key, int Limit)[] CodeKeys(long account, string? address) =>
+        IpRange.Parse(address) is { } range ? [($"account {account}", CodeRefusalsPerHour), ($"address {range}", AddressCodeRefusalsPerHour)]  // an IPv6 address is its /64, as the IP bans take it
+            : [($"account {account}", CodeRefusalsPerHour)];
+
+    /// <summary>Counts an attempt under every key before the code is looked at, so parallel guesses cannot pass a limit (an accepted one is given back); null when counted, else nothing is counted and the answer says whose limit is reached (`account` or `address`) and the limit.</summary>
+    (string Whose, int Limit)? CountCodeAttempt((string Key, int Limit)[] keys, double now)
+    {
+        lock (codeRefusals)
+        {
+            if (codeRefusals.Count > 10_000)
+                foreach (var (key, times) in codeRefusals.ToList())
+                    if (times.All(t => now - t >= 3600)) codeRefusals.Remove(key);
+            foreach (var (key, limit) in keys)
+                if (codeRefusals.TryGetValue(key, out var times) && times.RemoveAll(t => now - t >= 3600) >= 0 && times.Count >= limit) return (key[..key.IndexOf(' ')], limit);
+            foreach (var (key, _) in keys)
+            {
+                if (!codeRefusals.TryGetValue(key, out var times)) codeRefusals[key] = times = [];
+                times.Add(now);
+            }
+            return null;
+        }
+    }
+
+    /// <summary>The seconds until the account can try a code again from this address (the `Retry-After` of the 429).</summary>
+    public int ReferralCodeRetryAfter(long account, string? address)
+    {
+        var (now, wait) = (Clock(), 1.0);
+        lock (codeRefusals)
+            foreach (var (key, limit) in CodeKeys(account, address))
+                if (codeRefusals.TryGetValue(key, out var times) && times.Count >= limit) wait = Math.Max(wait, times.Min() + 3600 - now);
+        return (int)Math.Ceiling(wait);
+    }
+
+    /// <summary>Text from a player or a client as a log or console line shows it: control, format (right-to-left marks) and line-break characters are dropped, or each becomes <paramref name="instead"/>;
+    /// at most <paramref name="max"/> characters. Where they are marked, the joiners of emoji and of Persian words (U+200C, U+200D) stay.</summary>
+    internal static string Printable(string? raw, int max = 32, char? instead = null)
+    {
+        var shown = new StringBuilder();
+        Span<char> units = stackalloc char[2];
+        // runes, not UTF-16 units: the invisible tag characters lie above U+FFFF
+        foreach (var rune in (raw ?? "").EnumerateRunes())
+        {
+            var hidden = Rune.GetUnicodeCategory(rune) is UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator
+                && !(instead is not null && rune.Value is '\u200C' or '\u200D');
+            if (hidden && instead is null) continue;
+            var length = hidden ? 1 : rune.EncodeToUtf16(units);
+            if (shown.Length + length > max) break;
+            if (hidden) shown.Append(instead!.Value); else shown.Append(units[..length]);
+        }
+        return shown.ToString();
+    }
 
     (string Status, string? Recruiter, Reward? Reward) Enter(long account, string? raw, string? website)
     {
@@ -225,8 +330,9 @@ public sealed partial class State
         if (con.Scalar("SELECT 1 FROM referrals WHERE recruit_id = ?", account) is not null || EnteredBySteam(con, account)) return ("already", null, null);
         if (Clock() > ReferralEnterUntil(con, account)) return ("expired", null, null);
         if (con.Scalar("SELECT account_id FROM referral_codes WHERE code = ?", NormalizeCode(raw)) is not long owner) return ("unknown", null, null);
+        // Only the own code is refused: two players may recruit each other, each entry qualifies, pays and is revoked on its own.
         if (owner == account) return ("own", null, null);
-        if (con.Scalar($"SELECT 1 FROM accounts a WHERE a.id = ? AND {Locks.Of()}", owner) is not null) return ("unknown", null, null);  // a locked owner's code is no code, as its handle is no player
+        if (con.Scalar($"SELECT 1 FROM accounts a WHERE a.id = ? AND (a.banned = {AccountDeletes.Flag} OR {Locks.Of()})", owner) is not null) return ("unknown", null, null);  // a locked or deleted owner's code is no code, as its handle is no player
         if (IsBanned(con, owner)) return ("banned", null, null);
         var reward = referral.RecruitReward;
         con.Exec("INSERT INTO referrals (recruit_id, recruiter_id, entered_ts, score_at_entry, seconds_at_entry, welcome_ts) VALUES (?, ?, ?, ?, ?, ?)",
@@ -242,7 +348,7 @@ public sealed partial class State
     /// not given them and pays nothing for them.</summary>
     bool FreeForAll(long id) => IsUnlimitedFuel(id) || items.GetValueOrDefault(id) is { } item && (AllLicenses && IsLicense(item) || IsUnlimitedAmmo(item));
 
-    /// <summary>The gm$ a unit of the item pays when it is not given: the catalogue's gm$ price, else 17 x its em$ price, whether or not the store sells it (a `notbuyable` item has its price), never a sale price; 0 for a service and an item with no price.</summary>
+    /// <summary>The gm$ a unit of the item is worth: its gm$ price in force, else 17 x its em$ price, whether or not the store sells it (a `notbuyable` item has its price), never a sale price; 0 for a service and an item with no price.</summary>
     long ReferralPrice(long id) =>
         items.GetValueOrDefault(id) is not { } item || Is(G(item, "type", null), SERVICE) ? 0 : Whole(G(item, "silver_price", null)) is >= 1 and var gm ? gm : GmPerEm * Math.Max(0, Whole(G(item, "price", null)));
 
@@ -260,7 +366,7 @@ public sealed partial class State
             var n = Math.Min(count, Math.Max(0, room));
             if (n > 0) { given.Add((id, n)); if (planned is not null) planned[id] = planned.GetValueOrDefault(id) + n; }
             if (n == count) continue;
-            if ((reward.Shares?.Where(x => x.Id == id).Select(x => (long?)x.Gm).FirstOrDefault() ?? ReferralPrice(id)) is > 0 and var price) instead.Add((id, count - n, (count - n) * price));
+            if (RewardValue(reward, id) is > 0 and var price) instead.Add((id, count - n, (count - n) * price));
             else unpaid.Add((id, count - n));
         }
         return (new Reward(reward.Gm + instead.Sum(i => i.Gm), reward.Em, [.. given], instead.Count > 0 ? [.. instead] : null), [.. unpaid]);
@@ -329,7 +435,7 @@ public sealed partial class State
          (long)con.Scalar("SELECT COUNT(*) FROM referrals r WHERE r.recruiter_id = ? AND r.paid_ts IS NOT NULL AND EXISTS (SELECT 1 FROM discord_links l WHERE l.account_id = r.recruit_id)", recruiter)!);
 
     /// <summary>Brings a recruiter's recruits up to date, inside the caller's transaction: an unpaid recruit who is banned is dropped; one who now has the hours and the score qualifies; a qualified one is paid (counted)
-    /// while fewer than `weekly_cap` were in the last 7 days; then each tier and Discord milestone the counts reach is written down and its reward, when one is set, paid. Only a step above what the recruiter had **before this
+    /// while fewer than `weekly_cap` were in the last 7 days, he is not held and he did not share the recruiter's device when he qualified (<see cref="SameDevice"/>, judged once and stored with the qualification); then, unless the recruiter is banned, locked or held, each tier and Discord milestone the counts reach is written down and its reward, when one is set, paid. Only a step above what the recruiter had **before this
     /// check** is paid (the highest step on record or the count before the check, whichever is higher): a step the settings put within reach later (a reward set after the recruits were counted, a tier listed or an extra reward
     /// started later, a last tier lowered or raised) is written down unpaid and left to `admin referral pay-qualified`, whose dry run the operator reads first. `linkedNow`: the recruit whose new Discord link this check follows
     /// (he counts as not linked before it).</summary>
@@ -340,9 +446,10 @@ public sealed partial class State
         var (countedBefore, linkedBefore) = ReferralCounts(con, recruiter);
         if (linkedNow is { } fresh && con.Scalar("SELECT 1 FROM referrals WHERE recruit_id = ? AND recruiter_id = ? AND paid_ts IS NOT NULL", fresh, recruiter) is not null) linkedBefore--;
         var paidThisWeek = (long)con.Scalar("SELECT COUNT(*) FROM referrals WHERE recruiter_id = ? AND paid_ts > ?", recruiter, now - 7 * 86400)!;
-        foreach (var r in con.Rows("SELECT recruit_id, score_at_entry, seconds_at_entry, qualified_ts FROM referrals WHERE recruiter_id = ? AND revoked = 0 AND paid_ts IS NULL ORDER BY COALESCE(qualified_ts, 1 << 62), recruit_id", recruiter))
+        foreach (var r in con.Rows("SELECT recruit_id, score_at_entry, seconds_at_entry, qualified_ts, same_device FROM referrals WHERE recruiter_id = ? AND revoked = 0 AND paid_ts IS NULL ORDER BY COALESCE(qualified_ts, 1 << 62), recruit_id", recruiter))
         {
             var recruit = (long)r[0];
+            if (con.DeletePending(recruit)) continue;  // its row goes with it
             if (IsBanned(con, recruit)) { con.Exec("UPDATE referrals SET revoked = 1 WHERE recruit_id = ?", recruit); continue; }
             if (r[3] is DBNull)
             {
@@ -350,11 +457,14 @@ public sealed partial class State
                 if (hours < cfg.QualifyHours || score < cfg.QualifyScore) continue;
                 con.Exec("UPDATE referrals SET qualified_ts = ? WHERE recruit_id = ?", now, recruit);
             }
-            if (paidThisWeek >= cfg.WeeklyCap) continue;
+            var shared = r[4] as long?;
+            if (shared is null)  // at the qualification; also one an older image qualified after a rollback (those from before the column were judged when it was added, Store)
+                con.Exec("UPDATE referrals SET same_device = ? WHERE recruit_id = ?", shared = SameDevice(con, recruit, recruiter, now) ? 1 : 0, recruit);
+            if (shared == 1 || paidThisWeek >= cfg.WeeklyCap || con.AccountHeld(recruit)) continue;  // qualified and uncounted: the same device for good, the cap and a hold looked at again at the next check
             con.Exec("UPDATE referrals SET paid_ts = ? WHERE recruit_id = ?", now, recruit);
             paidThisWeek++;
         }
-        if (PaysNothing(con, recruiter)) return;  // a banned or locked recruiter is paid nothing (his recruits are still brought up to date above)
+        if (PaysNothing(con, recruiter) || con.AccountHeld(recruiter)) return;  // a banned, locked or held recruiter is paid nothing (his recruits are still brought up to date above)
         var (counted, linked) = ReferralCounts(con, recruiter);
         var before = new Dictionary<string, long> { ["tier"] = countedBefore, ["discord"] = linkedBefore };
         var onRecord = new Dictionary<string, long>();
@@ -390,7 +500,7 @@ public sealed partial class State
     public JsonNode? RewardJson(Reward? reward)
     {
         if (reward is null) return null;
-        string Name(long id) => ItemInfo(id) is { } info ? Py.Str(info["name"]) : $"Item {id}";
+        string Name(long id) => ItemInfo(id) is { } info ? ItemTexts.Shown("i", id, "name", Py.Str(info["name"])) : $"Item {id}";
         var json = new JsonObject
         {
             ["gm"] = reward.Gm, ["em"] = reward.Em,
@@ -415,13 +525,13 @@ public sealed partial class State
             con.Commit();
         }
         // a locked recruiter's handle and code are not shown (nor his entry's: a code is still entered, so none can be entered again)
-        var entry = con.Rows($"SELECT CASE WHEN {Locks.Of()} THEN NULL ELSE a.handle END, CASE WHEN {Locks.Of()} THEN NULL ELSE c.code END"
+        var entry = con.Rows($"SELECT CASE WHEN a.banned = {AccountDeletes.Flag} OR {Locks.Of()} THEN NULL ELSE a.handle END, CASE WHEN a.banned = {AccountDeletes.Flag} OR {Locks.Of()} THEN NULL ELSE c.code END"
                              + " FROM referrals r JOIN accounts a ON a.id = r.recruiter_id LEFT JOIN referral_codes c ON c.account_id = r.recruiter_id WHERE r.recruit_id = ?", account).FirstOrDefault();
         var until = ReferralEnterUntil(con, account);
         var canEnter = entry is null && !EnteredBySteam(con, account) && Clock() <= until;
         double Ratio(double have, double need) => need <= 0 ? 1 : Math.Min(have / need, 1);
         var recruits = con.Rows("SELECT r.recruit_id, a.handle, r.score_at_entry, r.seconds_at_entry, r.qualified_ts, r.paid_ts, EXISTS (SELECT 1 FROM discord_links l WHERE l.account_id = r.recruit_id)"
-                                + $" FROM referrals r JOIN accounts a ON a.id = r.recruit_id WHERE r.recruiter_id = ? AND r.revoked = 0 AND NOT {Locks.Of()}", account)  // a locked recruit is not listed; the counts still count him
+                                + $" FROM referrals r JOIN accounts a ON a.id = r.recruit_id WHERE r.recruiter_id = ? AND r.revoked = 0 AND a.banned <> {AccountDeletes.Flag} AND NOT {Locks.Of()}", account)  // a locked or deleted recruit is not listed; the counts still count him
             .Select(r =>
             {
                 var (hours, score) = ReferralProgress(con, (long)r[0], Convert.ToDouble(r[2]), Convert.ToDouble(r[3]));
@@ -467,7 +577,7 @@ public sealed partial class State
     }
 
     /// <summary>`admin referral list`: for the recruiters (or the one account, as recruiter and as recruit) a line with the code and the counts, a line per recruit with his progress and state (`waiting`, `qualified` over the weekly cap
-    /// and not yet counted, `paid` counted, `dropped`), and the milestones reached with whether their reward was paid.</summary>
+    /// and not yet counted, `qualified (not counted yet)` the cap not reached: the next check counts him, `qualified (same device)` never counted, `qualified (same device, not stored yet)` what the next check will store for one an older image qualified after a rollback, `qualified (held)` not counted while held, `paid` counted, `dropped`), and the milestones reached with whether their reward was paid. A held recruiter's line says so.</summary>
     public List<string> ReferralReport(long? only)
     {
         var cfg = referral;
@@ -479,11 +589,14 @@ public sealed partial class State
         foreach (var recruiter in con.Rows("SELECT DISTINCT recruiter_id FROM referrals WHERE ?1 IS NULL OR recruiter_id = ?1 ORDER BY recruiter_id", only).Select(r => (long)r[0]))
         {
             var (counted, linked) = ReferralCounts(con, recruiter);
-            lines.Add($"{Name(recruiter)}: code {con.Scalar("SELECT code FROM referral_codes WHERE account_id = ?", recruiter)}, {counted} counted, {linked} with Discord linked");
-            foreach (var r in con.Rows("SELECT recruit_id, score_at_entry, seconds_at_entry, qualified_ts, paid_ts, revoked, welcome_ts FROM referrals WHERE recruiter_id = ? ORDER BY entered_ts, recruit_id", recruiter))
+            var capped = (long)con.Scalar("SELECT COUNT(*) FROM referrals WHERE recruiter_id = ? AND paid_ts > ?", recruiter, (long)Clock() - 7 * 86400)! >= cfg.WeeklyCap;
+            lines.Add($"{Name(recruiter)}: code {con.Scalar("SELECT code FROM referral_codes WHERE account_id = ?", recruiter)}, {counted} counted, {linked} with Discord linked{(con.AccountHeld(recruiter) ? "; held: paid nothing" : "")}");
+            foreach (var r in con.Rows("SELECT recruit_id, score_at_entry, seconds_at_entry, qualified_ts, paid_ts, revoked, welcome_ts, same_device FROM referrals WHERE recruiter_id = ? ORDER BY entered_ts, recruit_id", recruiter))
             {
                 var (hours, score) = ReferralProgress(con, (long)r[0], Convert.ToDouble(r[1]), Convert.ToDouble(r[2]));
-                var state = (long)r[5] == 1 ? "dropped" : r[4] is not DBNull ? "paid" : r[3] is not DBNull ? "qualified (over the weekly cap)" : "waiting";
+                var state = (long)r[5] == 1 ? "dropped" : r[4] is not DBNull ? "paid" : r[3] is DBNull ? "waiting"
+                    : r[7] is 1L ? "qualified (same device)" : r[7] is DBNull && SameDevice(con, (long)r[0], recruiter, (long)Clock()) ? "qualified (same device, not stored yet)"
+                    : con.AccountHeld((long)r[0]) ? "qualified (held)" : capped ? "qualified (over the weekly cap)" : "qualified (not counted yet)";
                 lines.Add($"  {Name((long)r[0])}: {hours.ToString("0.##", CultureInfo.InvariantCulture)} of {cfg.QualifyHours.ToString(CultureInfo.InvariantCulture)} h, score +{score.ToString("0.##", CultureInfo.InvariantCulture)} of {cfg.QualifyScore}: {state}; welcome reward {Welcome(r[6])}");
             }
             foreach (var p in con.Rows("SELECT kind, recruits, paid FROM referral_payouts WHERE recruiter_id = ? ORDER BY kind DESC, recruits", recruiter))
@@ -519,7 +632,7 @@ public sealed partial class State
         {
             using var con = Con(recruiter);
             con.Begin(apply);  // a dry run only reads: it never holds the write lock (#1199)
-            if (PaysNothing(con, recruiter)) continue;  // a banned or locked recruiter is paid nothing
+            if (PaysNothing(con, recruiter) || con.AccountHeld(recruiter)) continue;  // a banned, locked or held recruiter is paid nothing
             var (counted, linked) = ReferralCounts(con, recruiter);
             Dictionary<long, long>? planned = apply ? null : [];  // a dry run plans each step after the ones before it, as apply gives them
             foreach (var (kind, recruits, reward) in ReachedSteps(cfg, counted, linked, _ => 0).Where(s => s.Reward is not null))
@@ -580,7 +693,7 @@ public sealed partial class State
     static string Welcome(object? paidTs) => paidTs is DBNull or null ? "not paid" : "paid";
 
     /// <summary>`admin referral pay-welcome`: pays the welcome reward that is set now (`recruit_reward`) to every recruit whose entry paid none (<c>welcome_ts</c> empty: he entered a code while it was unset), once, and marks him;
-    /// an entry the operator dropped and a banned account are skipped. A line per recruit with what is paid and the items left out for the own limit. Without `apply` only says what it would pay and writes nothing.</summary>
+    /// an entry the operator dropped, and a banned or locked account, are skipped. A line per recruit with what is paid (items he may not own more of as gm$). Without `apply` only says what it would pay and writes nothing.</summary>
     public List<string> PayWelcomeRewards(bool apply)
     {
         var reward = referral.RecruitReward;

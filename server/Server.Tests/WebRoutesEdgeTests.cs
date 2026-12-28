@@ -36,6 +36,32 @@ public class WebRoutesEdgeTests : StateTestBase, IAsyncLifetime
     static JsonNode Json(Reply r) => JsonNode.Parse(r.Body)!;
 
     [Fact]
+    public async Task TheViewsOverTimeAreForSignedInPlayersAndReadAsTheContract()
+    {
+        foreach (var path in new[] { "/stats/hunting/daily", "/stats/hunting/now", "/stats/hunting/more" })
+        {
+            var signedOut = await Send("GET", path);
+            Assert.Equal((401, "signed_out"), (signedOut.Status, (string)Json(signedOut)["status"]!));
+        }
+        async Task<T> Read<T>(string path)
+        {
+            var reply = await Send("GET", path, session: cookie);
+            Assert.Equal(200, reply.Status);
+            return System.Text.Json.JsonSerializer.Deserialize<T>(reply.Body, System.Text.Json.JsonSerializerOptions.Web)!;
+        }
+        var daily = await Read<Resurgence.Services.HuntingDaily>("/stats/hunting/daily?from=2000-01-01&species=1&reserve=0");
+        Assert.Equal(daily.Since, daily.From);
+        Assert.All(daily.Days, d => Assert.True(d.Hidden));
+        Assert.Equal(daily.To.DayNumber - daily.From.DayNumber + 1, daily.Days.Count);
+        var week = await Read<Resurgence.Services.HuntingNow>("/stats/hunting/now");
+        Assert.Equal((0, "", true, 30), (week.Server.Id, week.Server.Name, week.Server.Hidden, week.Server.Line.Count));
+        var more = await Read<Resurgence.Services.HuntingMore>("/stats/hunting/more");
+        Assert.Equal((168, 168, 30), (more.HoursByWeekHour.Count, more.HiddenWeekHours.Count, more.Hunters.Count));
+        var wrong = await Send("GET", "/stats/hunting/daily?from=today", session: cookie);
+        Assert.Equal((400, "bad_request"), (wrong.Status, (string)Json(wrong)["status"]!));
+    }
+
+    [Fact]
     public async Task TheHuntingStatisticsAreForSignedInPlayersAndNeverCached()
     {
         var signedOut = await Send("GET", "/stats/hunting");

@@ -13,6 +13,7 @@ public sealed partial class State
     public const string ImportedAvatar = "avatar.jpg";
 
     /// <summary>The game's look-at-self picture (F2, Space, use key): its `photo_type`. Its 242 x 242 thumbnail becomes the player's avatar (<see cref="AdoptGamePicture"/>); the picture itself (256 x 341) is stored and never listed.</summary>
+    // Client limit: the game saves this picture only while post effects are on in its graphics settings, and only on foot; otherwise no upload reaches the server.
     const long LookAtSelf = 9;
 
     /// <summary>The in-game picture, `avatar-game-&lt;photo id&gt;.jpg` in the account's photo folder: the photo's id is in the name so that a new picture is a new link, which no browser or CDN has kept (the imported avatar's link is kept 4 hours).</summary>
@@ -107,6 +108,8 @@ public sealed partial class State
 
     /// <summary>The website's base, `https://<web_host>` (a community server; null: the connect reply keeps the stored link). The game sends its own `avatar_url` to the other players of a hunt and their Teams page draws
     /// the picture from it: a player on the hosts file sends a link on the game's host, which a viewer on direct mode cannot reach, so the connect reply names the website's copy, which every PC reaches (<see cref="AvatarUrl"/>).</summary>
+    // Trade-off: the website's static copy of a listed avatar takes no operator override (`avatar-<id>.png` in `images_dir` is not read there), has no default picture for an id without a
+    // file and is cached `immutable` for a year, while the game host's copy is read at each request. So another player may still see the old picture.
     public string? AvatarSite { get; init; }
 
     string AvatarFetchUrl(string uid) => $"{AvatarUploads ?? avatarBase}/uploads/thumb/242x242/{uid}.jpg";
@@ -126,6 +129,7 @@ public sealed partial class State
         UploadedAvatarLink(read) is { } link && hashes.Entries.ContainsKey(PictureLinks.EntryName(link));
 
     /// <summary>The `avatar_url` an account has after a restore: the zip's address for an avatar of the game's list, the imported picture's link when the zip holds it or it was fetched (`fetched`), else the default avatar.</summary>
+    // A restored profile that names a store avatar keeps it, whether or not the account owns the store item (a promise to restored players).
     internal string RestoredAvatarUrl(Restored read, long account, bool fetched = false) =>
         new ItemCatalogue(items, avatars).AvatarId(read.Model.Profile.AvatarUrl) is { } id ? ListedAvatarUrl(id)
         : fetched || ImportedAvatarOf(read) is not null ? PhotoUrl(account, ImportedAvatar) : ListedAvatarUrl(DefaultAvatar);
@@ -183,8 +187,8 @@ public sealed partial class State
     /// It writes what a restore does: `avatar_url`, `face` (always a 3D face), `avatar` and `avatar_id` (the head's picture for a picture) where the account has them. Under <see cref="PhotoLock"/>: the picture it names is not deleted while it is made the avatar.</summary>
     public bool SetAvatar(long account, long? id, bool game = false)
     {
-        lock (PhotoLock(account))
-            return SetAvatarTo(account, id, game ? GameAvatar(account)?.Name : HasImportedAvatar(account) ? ImportedAvatar : null);
+        using var pictures = PlayerHold(account, PhotoLock(account)) ?? throw new AccountBusyException();
+        return SetAvatarTo(account, id, game ? GameAvatar(account)?.Name : HasImportedAvatar(account) ? ImportedAvatar : null);
     }
 
     /// <summary>The avatar of <see cref="SetAvatar"/> with the account's own picture `own` already known (null: it has none), which a caller that wrote or found it names without asking the store again.</summary>
@@ -201,6 +205,8 @@ public sealed partial class State
     /// <summary>The game uploaded the 242 x 242 thumbnail of a look-at-self picture (<see cref="UploadReply"/>): it becomes the account's in-game picture and its avatar (#1782), as choosing it does (<see cref="SetAvatar"/>: `face` and `gender` stay).
     /// Nothing happens for another size, for a photo that is no look-at-self picture, for the picture the avatar is made of already (the game's retry) or an older one (a late thumbnail), and within <see cref="GameAvatarEvery"/> of the last change, counted from its file's write time (a restart keeps it).
     /// The older picture's file is removed. Returns whether the avatar changed. The check and the adoption are one step under <see cref="PhotoLock"/>: two adoptions of one account never both pass the check, and a late one for an older picture finds the newer one.</summary>
+    // Known limit: any 242 x 242 JPEG is taken and nobody looks at what it shows, so a changed client can put any picture on the boards and the profile. The answer is moderation:
+    // `admin avatar reset`, and a ban for repeated abuse.
     bool AdoptGamePicture(long account, long photo, byte[] thumbnail)
     {
         if (ShotJpeg.Size(thumbnail) is not (242, 242)) return false;
@@ -275,6 +281,11 @@ public sealed partial class State
                 }
             }
             if (picture is null) continue;
+            if (OperatorCommand.StopHere())
+            {
+                lines.Add($"stopped: the server is stopping; the accounts from {account} on were not looked at: run it again");
+                break;
+            }
             took++;
             lock (PhotoLock(account))  // the check and the write are one step with this process's other writers of the account's pictures
             {
@@ -318,9 +329,11 @@ public sealed partial class State
     long? FaceOfAccount(long account) => Store.FindAccountJson(account)?["face"] is { } f && Py.IsNum(f) ? Py.L(f) : null;
 
     /// <summary>The game's 3D faces: the 18 heads of the first series and the store's own head.</summary>
+    // The game builds the player's body (arms, hands) only from these ids: a `face` of the other avatar series (1001xxx, 1002xxx: the same 18 heads) gives a body that is not proper.
     static bool IsHead(long face) => face is >= DefaultAvatar and < DefaultAvatar + 18 or 1000024;
 
     /// <summary>Is `face` a 3D head of the body's `gender` (a head the list gives no gender fits any)? Then it is the player's choice and stays.</summary>
+    // Choosing an own picture never changes the head: to change the 3D head and keep an own picture, choose a listed avatar with that head, then the own picture again.
     bool KeepsHead(long face, long gender) => IsHead(face) && (AvatarGender(face) ?? gender) == gender;
 
     /// <summary>The 3D face of a listed picture: the first series' head with the same number (`1002007` is `1000007`), the same head and gender.</summary>
@@ -341,14 +354,15 @@ public sealed partial class State
     /// gets that picture as its imported avatar. Its other values stay, so the game and the website show the picture as after a restore.</summary>
     public void MigrateAvatars()
     {
+        var list = new ItemCatalogue(items, avatars);
         foreach (var (account, url) in Store.AvatarUrls())
-            if (!IsListedAvatar(url) && OwnPictureName(account, url) is null && ImportedAvatarEnd(url) is { } end  // this server's own pictures are no original-site links: no store call for them
+            if (OwnPictureName(account, url) is null && list.AvatarId(url) is null && ImportedAvatarEnd(url) is { } end  // this server's own pictures are no original-site links: no store call for them
                 && Photos.List(account, "images_").FirstOrDefault(p => p.Name.EndsWith(Importer.CleanName(end), StringComparison.Ordinal)) is { } file
                 && Photos.Read(account, file.Name) is { } bytes)
                 lock (PhotoLock(account))
                 {
                     Photos.Write(account, ImportedAvatar, bytes);
-                    Store.SetAvatar(account, PhotoUrl(account, ImportedAvatar), null);
+                    if (StillThere(account, ImportedAvatar)) Store.SetAvatar(account, PhotoUrl(account, ImportedAvatar), null);
                 }
     }
 
@@ -356,16 +370,19 @@ public sealed partial class State
     /// (<see cref="ListedAvatarUrl"/>) in its `avatar_url` and its restored profile's `avatar`. Its other values stay. Idempotent: a second run finds none.</summary>
     public void MigrateListedAvatarUrls()
     {
+        var list = new ItemCatalogue(items, avatars);
         foreach (var (account, url) in Store.AvatarUrls())
-            if (new ItemCatalogue(items, avatars).AvatarId(url) is { } id && ListedAvatarUrl(id) is var ours && url != ours)
+            if (list.AvatarId(url) is { } id && ListedAvatarUrl(id) is var ours && url != ours)
                 Store.SetAvatar(account, ours, null);
     }
 
     /// <summary>Once, at start: an account that never restored anything and whose `gender` disagrees with its listed avatar gets the avatar's gender. Idempotent: a second run finds none.</summary>
+    // Restored accounts are left out: `admin faces` is what brings them in step.
     public void MigrateAvatarGenders()
     {
-        foreach (var (account, url) in Store.AvatarUrls())
-            if (new ItemCatalogue(items, avatars).AvatarId(url) is { } id && AvatarGender(id) is { } gender)
+        var list = new ItemCatalogue(items, avatars);
+        foreach (var (account, url, _, now) in Store.FacesAndGenders())
+            if (list.AvatarId(url) is { } id && AvatarGender(id) is { } gender && gender != now)  // an account that agrees costs no query of its own
                 Store.FixGenderUnlessRestored(account, gender);
     }
 
@@ -373,6 +390,7 @@ public sealed partial class State
     /// and the female default head. It gets the male body and head, unless the player chose since: a listed avatar other than the default (it carries its own gender) or another head than the restore's (a listed avatar chosen, then the own picture again, as #656 allowed).
     /// The picture address stays. `apply` false: nothing changes. Returns the counts line. Idempotent: a fixed account has gender 1, so a second run finds none.
     /// ponytail: a player who chose exactly the restore's female head and then his own picture cannot be told from an untouched restore; he picks the body again in the settings.</summary>
+    // A command and not a step at the start (as `admin faces`): it overwrites a body players may have kept, so the operator reads the dry run's count first.
     public string FixArchiveBodies(bool apply)
     {
         int fixes = 0;
@@ -390,6 +408,7 @@ public sealed partial class State
     /// <summary>`admin faces`: every account's `face` is a 3D face of its body's gender. An account whose `avatar_url` is a listed picture takes that picture's head (<see cref="FaceOf"/>) and gender (the face when the address is the default one every account starts with, or none: a restore without a picture writes it with its gender's face);
     /// any other account (its own picture: the old default face was a server fill-in, never a choice) keeps its gender and keeps its face when that is a 3D face of this gender (the store's head too),
     /// else gets the default face of the gender. `apply` false: nothing changes. Returns the counts line. Idempotent: the writes keep face and gender in step, so a second run finds none.</summary>
+    // The picture fields (`avatar`, `avatar_id`, `avatar_url`) are not touched: a woman with the default address still shows picture 1000000 on the pages.
     public string FixFaces(bool apply)
     {
         int genders = 0, faces = 0;
@@ -419,6 +438,13 @@ public sealed partial class State
     /// <summary>`admin avatars`: for each account (or `only`) whose avatar is the default or a dead upload link, find the uploaded avatar its restored data names (the default avatar, which a restore writes, is no choice and never names one; with no other avatar in it, the archived
     /// user id of its claim), download it (<see cref="PictureLinks"/>) and set it as after a restore. A stored picture, a stock avatar other than the default and an account `admin avatar reset` was run for are never touched.
     /// One line per account: id, handle, result. `dry`: nothing is fetched or changed; the line says what would be tried.</summary>
+    // a stop ends the wait and keeps the report of what was done
+    static async Task<ReadOnlyMemory<byte>?> Fetched(PictureLinks links, string url)
+    {
+        try { return await links.Download(url).WaitAsync(OperatorCommand.Stop); }
+        catch (OperationCanceledException) when (OperatorCommand.Stop.IsCancellationRequested) { return null; }
+    }
+
     public async Task<List<string>> SweepAvatars(PictureLinks links, long? only, bool dry)
     {
         var lines = new List<string>();
@@ -433,11 +459,16 @@ public sealed partial class State
             if (saved.Any(IsListedAvatar)) { }  // the player chose another stock avatar: no fetch
             else if (saved.Select(UploadUid).FirstOrDefault(u => u is not null) is { } named) uid = named;
             else if (saved.Count == 0) uid = Store.ArchivedUid(account)?.ToString();
+            if (OperatorCommand.StopHere())
+            {
+                lines.Add($"stopped: the server is stopping; the accounts from {account} on were not looked at: run it again");
+                break;
+            }
             var handle = (string)Store.AccountJson(account)["handle"]!;
             string result;
             if (uid is null) result = "no uploaded avatar";
             else if (dry) result = $"would fetch the avatar of user {uid}";
-            else if (await links.Download(AvatarFetchUrl(uid)) is not { } bytes) result = "fetch failed";
+            else if (await Fetched(links, AvatarFetchUrl(uid)) is not { } bytes) result = OperatorCommand.StopHere() ? "not fetched: the server is stopping, run it again" : "fetch failed";
             else
                 lock (PhotoLock(account))  // after the download: no await under the lock
                 {

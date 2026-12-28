@@ -194,9 +194,32 @@
     --neutral-solid-hover: #707070; /* white 5.0:1 */
     --neutral-solid-edge: #8c8c8c;  /* its edge against the inset row surface (#333): 3.6:1 */
     --danger-solid: #8a1c1c;       /* an error line: white 9.3:1 */
+
+    /* the hunting statistics' charts (/statistics): a line that carries meaning is 3:1 or more on --bg-block, text on it 4.5:1 */
+    --dim: #999;
+    --chart-line: #A9D1FF;
+    --chart-quiet: #808080;        /* a steady row's small line */
+    --chart-track: #262626;
+    --chart-grid: #3a3a3a;
+    --chart-axis: #777;
+    --chart-hatch: #666;           /* days or hours under the floor */
+    --chart-band: #2b2b2b;         /* a bonus period; a stronger one (x2 and more): white on it 8:1 */
+    --chart-band-strong: #505050;
+    --chart-cold: #222830;         /* the hour map's fewest hours */
 }
 
 html { overflow-y: scroll; overflow-x: auto; }
+
+/* what a jump link, an address with #... and keyboard focus scroll to stays below the fixed bar (#2367). The height is the one after scrolling, also while the page is still at its top: the launcher's menu joins the bar then (two lines in a narrow window, in the longer languages) */
+html { scroll-padding-top: var(--h-covered, 0px); }
+html:has(header.bar.web, header.public) { --h-covered: var(--h-statusbar); }
+/* launcher: --h-scrolled is the bar with its menu, also for what sticks below it */
+html:has(header.bar:not(.web)) { --h-scrolled: calc(var(--h-statusbar) + 55px); --h-covered: var(--h-scrolled); }
+@media (max-width: 1099px) { html:has(header.bar:not(.web)) { --h-scrolled: calc(var(--h-statusbar) + 100px); } }
+/* website: DiscordPill hangs under the bar */
+@media (min-width: 900px) { html:has(header.bar.web):has(.discord-pill) { --h-covered: calc(var(--h-statusbar) + 19px); } }
+/* phones: the website's bar scrolls away with the page; only the signed-out visitor's stays */
+@media (max-width: 899px) { html:has(header.bar.web) { --h-covered: 0px; } }
 
 body {
     margin: 0;
@@ -254,7 +277,6 @@ a { transition: color var(--t-fast) var(--ease); }
 .hover-tint { position: relative; }
 .hover-tint::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: transparent; pointer-events: none; transition: background-color var(--t-fast) var(--ease); }
 .hover-tint:hover::after { background: var(--tint-2); }
-
 /* data table: one row line, a hover tint; cells are left aligned, .tbl-c centres every column but the first. Callers set widths and margins.
    :where keeps these rules weaker than any scoped override (theme.css loads after the scoped bundle, so equal specificity would win here). */
 .tbl { width: 100%; border-collapse: collapse; font-size: var(--fs-btn); color: var(--text-2); }
@@ -266,11 +288,16 @@ a { transition: color var(--t-fast) var(--ease); }
 :where(.tbl-c) th, :where(.tbl-c) td { text-align: center; }
 :where(.tbl-c) :is(th, td):first-child { text-align: left; }
 
-/* popover menus: the browser gives top layer, Esc and click-outside dismissal. .pop opens under the button that invokes it (implicit anchor) */
+/* popover menus: the browser gives top layer, Esc and click-outside dismissal. .pop opens under its button: the button's anchor-name and the list's position-anchor, one name per instance, both set inline (popovertarget's implicit anchor only starts with Chromium 133).
+   A list is never taller than a little under half the window, so it fits under its button or, flipped, above it, and scrolls (#2366); --pop-max is a list's own lower limit */
 [popover] { color: inherit; opacity: 0; transform: translateY(-4px); transition: opacity var(--t-base) var(--ease), transform var(--t-base) var(--ease), overlay var(--t-base) allow-discrete, display var(--t-base) allow-discrete; }
 [popover]:popover-open { opacity: 1; transform: none; }
 @starting-style { [popover]:popover-open { opacity: 0; transform: translateY(-4px); } }
-.pop { position: fixed; position-anchor: auto; inset: auto; top: anchor(bottom); left: anchor(left); min-width: max(158px, anchor-size(width)); margin: 4px 0 0; padding: 6px 0; border: 0; border-radius: var(--r-2); background: var(--surface-3); overflow: auto; }
+.pop { position: fixed; min-width: 158px; max-height: min(var(--pop-max, 100vh), 50dvh - 44px); padding: 6px 0; border: 0; border-radius: var(--r-2); background: var(--surface-3); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
+/* position-try-options is the property's name before Chromium 128 */
+@supports (top: anchor(bottom)) { .pop { inset: auto; top: anchor(bottom); left: anchor(left); min-width: max(158px, anchor-size(width)); margin: 4px 0 0; position-try-options: flip-block, flip-inline, flip-block flip-inline; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline; } }
+/* no anchor positioning (Chromium before 125): the list keeps the browser's own popover place, the middle of the window, and scrolls inside it */
+@supports not (top: anchor(bottom)) { .pop { max-height: min(var(--pop-max, 100vh), 100% - 32px); box-shadow: var(--shadow-dropdown); } }
 .pop li { margin: 0; padding: 0; list-style: none; }
 .pop li button { display: block; box-sizing: border-box; width: 100%; padding: 3px 20px; border: 0; background: none; color: var(--fg-muted); font: inherit; line-height: 20px; text-align: left; cursor: pointer; transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
 .pop li button:hover, .pop li button:focus-visible { background: var(--accent); color: #fff; outline: 0; }
@@ -308,12 +335,12 @@ a { transition: color var(--t-fast) var(--ease); }
     .dialog-card { animation-name: dialog-fade; }
 }
 
-/* #1171: while a game the launcher started runs (shell.js gameRunning), nothing animates: the page is drawn on the GPU the game uses, and an endless animation (the online dot,
+/* #1171: while a game the launcher started runs (shell.js gameRunning), no animation runs (transitions stay): the page is drawn on the GPU the game uses, and an endless animation (the online dot,
    a spinner) has it draw and copy a frame 60 times a second. Elements show their end state at once */
 .game-running *, .game-running ::before, .game-running ::after { animation: none !important; }
 
 /* h2.page-title of the old pages */
-.page-title { margin: 0 0 22px; font-size: var(--fs-page-title); line-height: 40px; letter-spacing: 1px; }
+.page-title { margin: 0 0 22px; font-size: var(--fs-page-title); line-height: 40px; letter-spacing: 1px; overflow-wrap: anywhere; hyphens: auto; }  /* a long title (German "Nutzungsbedingungen") breaks instead of being cut on a phone */
 
 /* spinner of the old .loading boxes */
 .loading { width: 44px; height: 44px; margin: 40px auto; border-radius: 50%; background: repeating-conic-gradient(#ddd 0 16deg, transparent 16deg 45deg); -webkit-mask: radial-gradient(circle, transparent 14px, #000 15px, #000 21px, transparent 22px); mask: radial-gradient(circle, transparent 14px, #000 15px, #000 21px, transparent 22px); animation: loading-spin .8s steps(8) infinite; }
@@ -343,9 +370,10 @@ a { transition: color var(--t-fast) var(--ease); }
 /* the operator's picture in its slot (docs/images.md): contain never crops a picture of another shape */
 .asset-slot.has-image { border: 0; background: none; object-fit: contain; }
 
-/* scroll lock while a modal is open (old: html.openModal); the gutter keeps the room of the page's scrollbar, so the page behind does not widen and shift (#1661); the signup pages never have one */
+/* scroll lock while a modal is open (old: html.openModal); the gutter keeps the room of the page's scrollbar, so the page behind does not widen and shift (#1661); the signup pages never have one,
+   and the event window covers the whole width */
 html:has(dialog.modal[open]) { overflow: hidden; }
-html:has(dialog.modal[open]):not(:has(.su)) { scrollbar-gutter: stable; }
+html:has(dialog.modal[open]):not(:has(.su, .event.dialog-card)) { scrollbar-gutter: stable; }
 
 /* tooltip below the element: <a data-tip="text"> */
 [data-tip] { position: relative; }
@@ -471,3 +499,12 @@ html:has(.su) { overflow: hidden; }
 .su-dialog.tutorial select { justify-self: start; font-size: 12px; }
 .su-dialog.tutorial input[type=checkbox] { justify-self: start; margin: 0; }
 .su-dialog.tutorial .su-actions { margin-top: 14px; }
+
+/* a wide table on a phone (#1794): <div class="tbl-scroll"><table class="tbl">…</table></div>. The box scrolls sideways, the page never does, and each cell keeps one line, so the column cut at the edge shows there is more. From 900 px up the box does nothing. A table with fixed columns gives itself a min-width there */
+@media (max-width: 899px) {
+    .web .tbl-scroll { overflow-x: auto; }
+    /* :where: the website's class adds no weight, so a table's own style sheet can wrap its headers (the hunting board) */
+    :where(.web) .tbl-scroll th, :where(.web) .tbl-scroll td { white-space: nowrap; }
+    .web .tabs.main li { padding-block: 0; }
+    .web .tabs.main a { line-height: 44px; }
+}

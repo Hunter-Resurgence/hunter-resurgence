@@ -7,6 +7,8 @@ namespace Resurgence.Server;
 
 public static partial class ItemTextsTool
 {
+    // What a translator keeps as it is: brand and model names, calibres and bullet designations, numbers, units and the figures of the `Characteristics` lines; translate the generic words
+    // and the labels. The tool checks only part of this.
     public const string Usage = """
         Usage (repo root): dotnet run --project server/Server -- item-texts <folder> build <english catalogue.json> <folder of app-<locale>.json> [install folder]
                            dotnet run --project server/Server -- item-texts <folder> todo
@@ -65,10 +67,10 @@ public static partial class ItemTextsTool
     }
 
     // a species', reserve's or place's name: translated by the original only, never asked for
-    static bool NameOnly(string key) => ItemTexts.NamedSections.Any(s => key.StartsWith(s.Kind, StringComparison.Ordinal));
+    static bool NameOnly(string key) => key.EndsWith(".name", StringComparison.Ordinal) && ItemTexts.NamedSections.Any(s => key.StartsWith(s.Kind, StringComparison.Ordinal));
 
     /// <summary>The catalogue's texts by key, in the order of the catalogue: `i&lt;id&gt;.name`, `.variant`, `.desc` of each item, then `b&lt;id&gt;.name` and `.desc` of each bundle, then the `.name` of each
-    /// species (`s&lt;id&gt;`), reserve (`r&lt;id&gt;`) and place (`l&lt;id&gt;`). A text that is empty is left out.</summary>
+    /// species (`s&lt;id&gt;`), reserve (`r&lt;id&gt;`) and place (`l&lt;id&gt;`), and each place's `.desc`. A text that is empty is left out.</summary>
     public static List<KeyValuePair<string, string>> CatalogueTexts(JsonObject catalogue)
     {
         List<KeyValuePair<string, string>> texts = [];
@@ -83,9 +85,9 @@ public static partial class ItemTextsTool
             Add("i", i, [("name", "name"), ("variationname", "variant"), ("description", "desc")]);
         foreach (var b in catalogue["bundles"] as JsonArray ?? [])
             Add("b", b, [("name", "name"), ("description", "desc")]);
-        foreach (var (section, kind) in ItemTexts.NamedSections)
+        foreach (var (section, kind, fields) in ItemTexts.NamedSections)
             foreach (var entry in catalogue[section] as JsonArray ?? [])
-                Add(kind, entry, [("name", "name")]);
+                Add(kind, entry, fields);
         return texts;
     }
 
@@ -139,6 +141,16 @@ public static partial class ItemTextsTool
     {
         var english = MissionTexts.ReadFile(Path.Combine(dir, MissionTextsTool.English));
         List<string> problems = [];
+        try
+        {
+            foreach (var (key, text) in MissionTextsTool.ReadOrEmpty(Path.Combine(dir, "en.fix.json")))
+                if (!english.ContainsKey(key)) problems.Add($"en.fix {key}: no such text");
+                else if (MissionTextsTool.Blank(text)) problems.Add($"en.fix {key}: empty");
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            problems.Add($"en.fix: {e.Message}");  // the server would keep the catalogue's texts
+        }
         foreach (var lang in MissionTexts.Languages)
         {
             Dictionary<string, string> ours;

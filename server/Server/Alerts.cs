@@ -12,10 +12,19 @@ public static class Alerts
 
     /// <summary>Post `{"content": text}` to the review webhook on a background task. No setting: nothing. A bad URL or a failed post is logged, never thrown.
     /// With error tracking on (`sentry_dsn`) the alert is also an event there (<see cref="Event"/>), webhook or not. `http` is for tests.</summary>
+    // Only `serve` starts the error tracking SDK: a one-shot command's alerts (the backup job's) go to the channel only and are never events there.
     public static void Review(JsonObject cfg, string text, HttpClient? http = null)
     {
         Send(cfg, "review_webhook", text, http);
         if (SentrySdk.IsEnabled) SentrySdk.CaptureEvent(Event(text));
+    }
+
+    /// <summary><see cref="Review"/> that waits for the channel's answer: null when it took the text, or when no webhook is set (nothing to post); else why not, for a caller that tries again. The error tracking's event is made once, with that null.</summary>
+    public static async Task<string?> ReviewAccepted(JsonObject cfg, string text)
+    {
+        var why = (string?)cfg["review_webhook"] is { Length: > 0 } ? await Post(cfg, "review_webhook", new { content = text }) : null;
+        if (why is null && SentrySdk.IsEnabled) SentrySdk.CaptureEvent(Event(text));
+        return why;
     }
 
     /// <summary>The same for the sign-up webhook (setting signup_webhook): new accounts and claims restored at once.</summary>

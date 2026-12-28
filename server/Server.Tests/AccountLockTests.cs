@@ -101,7 +101,7 @@ public class AccountLockTests : SeasonTestBase
         Assert.Equal(HttpStatusCode.NotFound, (await Admin($"/admin/lock?who={Unknown}")).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await Admin("/admin/lock?who=no_steam")).StatusCode);
         var locked = await Admin("/admin/lock?who=locked_one&reason=a%20dispute");
-        Assert.Equal($$"""{"steam":"{{SteamLocked}}","account":{{Target}}}""", await locked.Content.ReadAsStringAsync());
+        Assert.Equal($$"""{"steam":"{{SteamLocked}}","account":{{Target}},"opened":false}""", await locked.Content.ReadAsStringAsync());
         Assert.True(state.Store.AccountLocked(Target));
         var list = JsonNode.Parse(await server.Http.GetStringAsync("http://localhost/admin/lock"))!.AsArray();
         var row = Assert.Single(list)!;
@@ -693,7 +693,7 @@ public class AccountLockCommandTests : IDisposable
     {
         var (code, output, err) = host.Run(words);
         Assert.True(code == 0, $"exit {code}: {err}{output}");
-        return [.. output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r')).Where(l => !l.StartsWith("bests: ") && !l.StartsWith("event_counts: ") && !l.StartsWith("daily missions: "))];
+        return [.. output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r')).Where(l => !l.StartsWith("read ahead: ") && !l.StartsWith("bests: ") && !l.StartsWith("event_counts: ") && !l.StartsWith("daily missions: "))];
     }
 
     string Fails(params string[] words)

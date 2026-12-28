@@ -11,7 +11,6 @@
   <data name="NotFound.Title" xml:space="preserve"><value>Sayfa bulunamadı</value></data>
   <data name="NotFound.Lead" xml:space="preserve"><value>Bu sayfa mevcut değil.</value></data>
   <data name="SignIn.Required" xml:space="preserve"><value>Bu sayfayı görmek için giriş yapın</value></data>
-  <data name="SignIn.Required.Why" xml:space="preserve"><value>Oyuncu verileri, mağaza, görevler ve yarışmalar yalnızca giriş yapmış avcılar içindir.</value></data>
   <data name="Menu.HuntNow" xml:space="preserve"><value>AVA ÇIK</value></data>
   <data name="Online.Player" xml:space="preserve"><value>{0} oyuncu</value></data>
   <data name="Online.Players" xml:space="preserve"><value>{0} oyuncu</value></data>
@@ -29,7 +28,9 @@
   <data name="Menu.GetEms" xml:space="preserve"><value>EM$ AL</value></data>
   <data name="Menu.News" xml:space="preserve"><value>HABERLER</value></data>
   <data name="Menu.Competitions" xml:space="preserve"><value>YARIŞMALAR</value></data>
-  <data name="Menu.Leaderboards" xml:space="preserve"><value>SIRALAMALAR</value></data>
+  <data name="Menu.Rankings" xml:space="preserve"><value>SIRALAMALAR</value></data>
+  <data name="Menu.Leaderboards" xml:space="preserve"><value>TÜM SIRALAMALAR</value></data>
+  <data name="Menu.Statistics" xml:space="preserve"><value>İSTATİSTİKLER</value></data>
   <data name="Menu.Missions" xml:space="preserve"><value>GÖREVLER</value></data>
   <data name="Feed.LatestNews" xml:space="preserve"><value>SON HABERLER</value></data>
   <data name="Feed.News" xml:space="preserve"><value>HABERLER</value></data>
@@ -60,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Sat</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>{0} mağazaya {1} {2} karşılığında geri satılsın mı? Eşya envanterinizden kaldırılır. Bu geri alınamaz.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Eşya geri satılamadı. Tekrar deneyin.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Fiyat değişti. Yeni tutarı kontrol edip tekrar satın.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Bir avdasınız: oyun envanterinizi tuttuğu için avdan çıkana kadar hiçbir şey geri satılamaz. Avdan çıkın ve sayfayı yeniden yükleyin.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Oturumu Kapat</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>HunterScore'unuz</value></data>
@@ -102,7 +104,6 @@
   <data name="Settings.SeasonalEvents" xml:space="preserve"><value>Sezonluk etkinlikler</value></data>
   <data name="Events.Info" xml:space="preserve"><value>Sezonluk bir etkinlik sürerken topluluk sunucusu hayvanlarını oyuna ekler ve başlatıcı görsellerini gösterir. Etkinlik olmadan oynamak için bunu kapatın. Değişiklik oyunu bir sonraki başlatışınızda geçerli olur.</value></data>
   <data name="Events.Play" xml:space="preserve"><value>Sezonluk etkinlikleri oyna</value></data>
-  <data name="Events.Off" xml:space="preserve"><value>Etkinlik sizin için kapalı: avlarınızda içeriğinden hiçbir şey yok. Katılmak için "Sezonluk etkinlikleri oyna" seçeneğini açın; bir sonraki avdan itibaren geçerli olur.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Ayar kaydedilemedi. Tekrar deneyin.</value></data>
   <data name="Addons.Title" xml:space="preserve"><value>Eklentiler</value></data>
   <data name="Addons.NextStart" xml:space="preserve"><value>Değişiklik, oyunun bir sonraki başlatılışından itibaren geçerli olur.</value></data>
@@ -114,46 +115,13 @@
   <data name="Events.Locked" xml:space="preserve"><value>Bu etkinlik kapatılamaz.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>{0} etkinliğini aç</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Aç</value></data>
-  <data name="Events.Until" xml:space="preserve"><value>{0} tarihine kadar</value></data>
-  <data name="Events.halloween.Rule" xml:space="preserve"><value>Halloween Feral Hogs'u herhangi bir av sahasında, tek başınıza ya da arkadaşlarınızla avlayın. Her domuz tüm topluluk için sayılır. Etkinlik bittiğinde verilecek topluluk ödüllerine hak kazanmak için {0} domuza ulaşın.</value></data>
-  <data name="Events.CommunityTitle" xml:space="preserve"><value>Topluluk hedefi</value></data>
-  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Topluluk: {0} domuz · sonraki seviyeye {1} kaldı</value></data>
-  <data name="Events.AllReached" xml:space="preserve"><value>Tüm ödüllere ulaşıldı! Etkinlik sonunda verilecek.</value></data>
-  <data name="Events.halloween.TierTip" xml:space="preserve"><value>{0}. seviye ödülü: {1} domuz, {2} em$, fener</value></data>
-  <data name="Events.TierReached" xml:space="preserve"><value>ulaşıldı</value></data>
-  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Skorunuz: {0} domuz · hak kazanmak için {1} kaldı</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Topluluk ödüllerine hak kazandınız!</value></data>
-  <data name="Events.Board" xml:space="preserve"><value>Sıralama</value></data>
-  <data name="Events.YourRank" xml:space="preserve"><value>Sıranız: {0}</value></data>
-  <data name="Events.NoRank" xml:space="preserve"><value>Henüz sıralamada değilsiniz.</value></data>
   <data name="Events.Competitions" xml:space="preserve"><value>Yarışmalar</value></data>
   <data name="Events.CompEnds" xml:space="preserve"><value>Bitiş: {0}</value></data>
-  <data name="Events.CompStarts" xml:space="preserve"><value>Başlangıç: {0}</value></data>
-  <data name="Events.CompOwn" xml:space="preserve"><value>Sıranız: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Görevler</value></data>
-  <data name="Events.halloween.Count" xml:space="preserve"><value>{0} domuz</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Etkinliğin hayvanlarını sahalarının herhangi birinde, tek başınıza ya da arkadaşlarınızla avlayın. Her av tüm topluluk için sayılır. Etkinlik bittiğinde verilecek topluluk ödüllerine hak kazanmak için {0} ava ulaşın.</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Topluluk: {0} av · sonraki seviyeye {1} kaldı</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Skorunuz: {0} av · hak kazanmak için {1} kaldı</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>{0}. seviye ödülü: {1} av, {2} em$, kupa</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>ödül verilmez: daha yüksek bir seviyeye ulaşıldı</value></data>
-  <data name="Events.Count" xml:space="preserve"><value>{0} av</value></data>
-  <data name="Events.PresentsTitle" xml:space="preserve"><value>Hediyeleri bulun!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Her haritada hediyeler duruyor. Birini alın, rengine göre hemen ödeme yapar.</value></data>
-  <data name="Events.PresentsLine" xml:space="preserve"><value>Topluluk: {0} hediye bulundu · sonraki hediyeye {1} kaldı</value></data>
-  <data name="Events.PresentsAll" xml:space="preserve"><value>Tüm hediyeler açıldı!</value></data>
-  <data name="Events.PresentsOwn" xml:space="preserve"><value>Hediyeleriniz: {0} / {1} · hediyelerden pay almak için {2} tane daha</value></data>
-  <data name="Events.PresentsQualified" xml:space="preserve"><value>Hediyeleriniz: {0} · topluluğun açtığı her hediyeden pay alırsınız!</value></data>
-  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Açılan hediyeler avlanırken envanterinize eklenir; biri geldiğinde oyun bir mesaj gösterir.</value></data>
-  <data name="Events.GiftLocked" xml:space="preserve"><value>Kilitli</value></data>
-  <data name="Events.GiftNext" xml:space="preserve"><value>Sıradaki</value></data>
-  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Açıldı</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>Etkinliğin av alanlarında gümüş dışındaki bir mühimmatla tek bir isabet bile avı etik dışı (diskalifiye) yapar; küçük avda da, gümüş işini bitirse de. Kır kurdu ve kara kuyruklu geyik dahil tüm ele geçirilmiş hayvanlar yalnızca kalbe veya kafaya, ya da iki akciğerden geçen gümüşle ölür. Başka bir isabette uzun süre yaralı halde hayatta kalabilirler; ağır yaralanan hayvan durup bekler: onu kalbe veya kafaya bir atışla bitirin.</value></data>
   <data name="Events.GiftReceived" xml:space="preserve"><value>Alındı</value></data>
-  <data name="Events.PresentsGifts" xml:space="preserve"><value>{0} kendi hediyesi olan her avcı, topluluğun açtığı her hediyeyi alır.</value></data>
   <data name="Events.Left" xml:space="preserve"><value>{0} kaldı</value></data>
-  <data name="Events.LastDay" xml:space="preserve"><value>Son gün: {0} sona eriyor</value></data>
-  <data name="Events.Where" xml:space="preserve"><value>Nerede: {0}</value></data>
-  <data name="Events.AnimalsTitle" xml:space="preserve"><value>Noel hayvanları</value></data>
   <data name="Events.Animal.reindeer" xml:space="preserve"><value>Noel Ren Geyiği</value></data>
   <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
   <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Noel Tilkisi: Şömine</value></data>
@@ -164,13 +132,11 @@
   <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Noel Musu: Kırağı</value></data>
   <data name="Events.Animal.roe" xml:space="preserve"><value>Noel Karacası</value></data>
   <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Noel Karacası: Karlı ladin</value></data>
-  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Yaklaşık %{0} dişi ren geyiği</value></data>
-  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Yaklaşık %{0} kızıl tilki</value></data>
-  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Yaklaşık %{0} vaşak</value></data>
-  <data name="Events.Rarity.moose" xml:space="preserve"><value>Yaklaşık %{0} mus</value></data>
-  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Yaklaşık %{0} erkek karaca</value></data>
-  <data name="Events.When" xml:space="preserve"><value>Av {0} ile {1} arasında başlayabilir.</value></data>
-  <data name="Events.WhenAt" xml:space="preserve"><value>Avlar şu saatlerde başlar: {0}.</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>%{0} dişi ren geyiği</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>%{0} kızıl tilki</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>%{0} vaşak</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>%{0} mus</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>%{0} erkek karaca</value></data>
   <data name="Events.christmas.Dailies" xml:space="preserve"><value>Her gün yeni bir günlük görev. Noel sürerken her günlük görev bir Noel görevidir: Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Etkinlik sırasında 10 farklı günde günlük görevi tamamlayın ve “Christmas 2026 Daily” kupasını kazanın.</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Kırmızı</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Yeşil</value></data>
@@ -178,13 +144,6 @@
   <data name="Events.Colour.Silver" xml:space="preserve"><value>Gümüş</value></data>
   <data name="Events.Colour.Purple" xml:space="preserve"><value>Mor</value></data>
   <data name="Events.Colour.Golden" xml:space="preserve"><value>Altın</value></data>
-  <data name="Events.christmas.Rule" xml:space="preserve"><value>Hemmeldal'da Christmas Reindeer'ları tek başınıza ya da arkadaşlarınızla avlayın. Her ren geyiği tüm topluluk için sayılır. Etkinlik bittiğinde verilecek topluluk ödüllerine hak kazanmak için {0} ren geyiğine ulaşın.</value></data>
-  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Topluluk: {0} ren geyiği · sonraki seviyeye {1} kaldı</value></data>
-  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Skorunuz: {0} ren geyiği · hak kazanmak için {1} kaldı</value></data>
-  <data name="Events.christmas.TierTip" xml:space="preserve"><value>{0}. seviye ödülü: {1} ren geyiği, {2} em$, kupa</value></data>
-  <data name="Events.christmas.Count" xml:space="preserve"><value>{0} ren geyiği</value></data>
-  <data name="Events.Items" xml:space="preserve"><value>Etkinliğin mağaza ürünleri</value></data>
-  <data name="Events.AmmoOff" xml:space="preserve"><value>Normal hayvanları bir sonraki avınızdan itibaren avlamak için "Sezonluk etkinlikleri oyna" seçeneğini kapatın. Çok oyunculu modda ev sahibinin ayarı geçerlidir.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Etkinlik sürüyor: {0}, şurada: {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>tüm av alanları</value></data>
   <data name="Event.Mark" xml:space="preserve"><value>Sezonluk etkinlik</value></data>
@@ -208,7 +167,15 @@
   <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Önce oyunu kapatın, ardından önbelleğini temizleyin.</value></data>
   <data name="Settings.CacheFailed" xml:space="preserve"><value>Bazı dosyalar silinemedi. Daha sonra tekrar deneyin.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Arkadaşlar ({0})</value></data>
-  <data name="Friends.Search" xml:space="preserve"><value>Diğer avcıları bulun...</value></data>
+  <data name="Friends.Requests" xml:space="preserve"><value>Arkadaşlık istekleri ({0})</value></data>
+  <data name="Friends.Filter" xml:space="preserve"><value>Arkadaşları süz, avcı bul...</value></data>
+  <data name="Friends.Online" xml:space="preserve"><value>Çevrimiçi ({0})</value></data>
+  <data name="Friends.Offline" xml:space="preserve"><value>Çevrimdışı ({0})</value></data>
+  <data name="Friends.Yours" xml:space="preserve"><value>Arkadaşlarınız ({0})</value></data>
+  <data name="Friends.Others" xml:space="preserve"><value>Diğer avcılar ({0})</value></data>
+  <data name="Friends.SendMessageTo" xml:space="preserve"><value>Mesaj gönder: {0}</value></data>
+  <data name="Friends.More" xml:space="preserve"><value>Diğer işlemler: {0}</value></data>
+  <data name="Friends.ViewProfile" xml:space="preserve"><value>Profili görüntüle</value></data>
   <data name="Friends.SendMessage" xml:space="preserve"><value>Mesaj gönder</value></data>
   <data name="Friends.Remove" xml:space="preserve"><value>Kaldır</value></data>
   <data name="Friends.RemoveConfirm" xml:space="preserve"><value>{0} adlı kişiyi arkadaş listenizden kaldırmak istediğinizden emin misiniz?</value></data>
@@ -218,12 +185,8 @@
   <data name="Friends.SearchLimit" xml:space="preserve"><value>Çok sık arama yaptınız. Bir saat sonra tekrar deneyin.</value></data>
   <data name="Friends.SendRequest" xml:space="preserve"><value>Arkadaşlık isteği gönder</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Arkadaşlık isteği gönderildi</value></data>
-  <data name="Friends.Request" xml:space="preserve"><value>Arkadaşlık isteği {0} / {1}</value></data>
-  <data name="Friends.WantsToBe" xml:space="preserve"><value>{0} sizinle arkadaş olmak istiyor!</value></data>
   <data name="Friends.Accept" xml:space="preserve"><value>Kabul et</value></data>
   <data name="Friends.Decline" xml:space="preserve"><value>Reddet</value></data>
-  <data name="Friends.Previous" xml:space="preserve"><value>Önceki istek</value></data>
-  <data name="Friends.Next" xml:space="preserve"><value>Sonraki istek</value></data>
   <data name="Language.Title" xml:space="preserve"><value>Dilinizi seçin</value></data>
   <data name="Language.English" xml:space="preserve"><value>İngilizce</value></data>
   <data name="Language.French" xml:space="preserve"><value>Fransızca</value></data>
@@ -282,7 +245,15 @@
   <data name="Launch.Patching" xml:space="preserve"><value>Yamalanıyor</value></data>
   <data name="Launch.Lodges" xml:space="preserve"><value>Kulübeler:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Çadırlar:</value></data>
+  <data name="Launch.Group.TripodRest" xml:space="preserve"><value>Tüfek destekleri ({0})</value></data>
+  <data name="Launch.Group.Target" xml:space="preserve"><value>Hedefler ({0})</value></data>
+  <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Atış matları ({0})</value></data>
+  <data name="Launch.Group.Flag" xml:space="preserve"><value>İşaret bayrakları ({0})</value></data>
+  <data name="Launch.Group.PowerLine" xml:space="preserve"><value>Elektrik hatları ({0})</value></data>
+  <data name="Launch.Group.WindTurbine" xml:space="preserve"><value>Rüzgar türbinleri ({0})</value></data>
+  <data name="Launch.Group.Archaeology" xml:space="preserve"><value>Arkeolojik alanlar ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Bu rezervde hiç çadırınız yok. Bir rezerve kurduğunuz çadırlar taşınabilir doğuş noktası ve envanter erişim noktası görevi görür. Çadırlarınızı {0}mağazadan{1} edinin.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Hayvanlar:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Yakınlaştır</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Uzaklaştır</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Harita: taşımak için sürükleyin, yakınlaştırmak için fare tekerleği veya + / − kullanın, ok tuşları haritayı kaydırır</value></data>
@@ -305,6 +276,8 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Starting Loadout</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Last used equipment</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Oyun oturumunuz oluşturulurken bir sorun oluştu. Lütfen sunucu listesini yeniden yükleyin ve başka bir oyuna katılmayı deneyin.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>Bir avınız ya da ev sahibi olduğunuz bir oyun hâlâ devam ediyor. O oyunu kapatıp tekrar deneyin. Zaten kapattıysanız en fazla 10 dakika bekleyin.</value></data>
+  <data name="Launch.NoRange" xml:space="preserve"><value>Sunucu şu anda atış poligonunu sunmuyor.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Oyun zaten çalışıyor.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Oyunun bir kopyası pencere olmadan arka planda hâlâ çalışıyor, muhtemelen bir çökmeden sonra. Kapatın ve yeniden başlatın.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>Bu başlatıcının başlatmadığı bir oyun kopyası çalışıyor (başka bir başlatıcı, Steam, bir kısayol veya yeniden başlatılmadan önceki bu başlatıcı) ya da başka bir başlatıcı şu anda oyunu başlatıyor. O oyunu kendiniz kapatın veya biraz bekleyin, ardından yeniden başlatın.</value></data>
@@ -317,7 +290,13 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Oyun yönetici haklarıyla çalışıyor. Görev Yöneticisi'nden kapatın veya başlatıcıyı yönetici olarak çalıştırın.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Oyun kapatılıyor…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Önceki oyun kapatılıyor…</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Oyun içeriği indiriliyor… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Oyun içeriği indiriliyor… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentFirst" xml:space="preserve"><value>Topluluk içeriği henüz indirilmedi. Bu içerik olmadan etkinlik hayvanları ve diğer eklemeler olmadan oynarsınız ve bunları kullanan avlara katılamazsınız.</value></data>
+  <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Onsuz oyna</value></data>
+  <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Şimdi oyna, sonra indir</value></data>
+  <data name="Content.Title" xml:space="preserve"><value>Yeni oyun içeriği</value></data>
+  <data name="Content.Paused" xml:space="preserve"><value>Oyun çalışırken duraklatıldı.</value></data>
+  <data name="Launch.ContentCheck" xml:space="preserve"><value>Oyun içeriği denetleniyor…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Oyun bulunamadı. Klasörünü ayarlardan kontrol edin.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Oyun başlatılamadı.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Oyun başlatılamadı: Windows bunun için yönetici hakları istiyor. Oyunun program dosyasının Özellikler penceresini, Uyumluluk sekmesini açın, "Bu programı yönetici olarak çalıştır" seçeneğinin işaretini kaldırın (ayrıca "Tüm kullanıcılar için ayarları değiştir" altında) ve yeniden başlatın.</value></data>
@@ -334,6 +313,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Yenile</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Sadece katılmaya izinli olduğum oyunları göster</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Gösterilen oyun: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Gizlenen oyun: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Oyun adı</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Rezerv</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Oyuncular</value></data>
@@ -392,6 +372,9 @@
   <data name="Tut.Intro" xml:space="preserve"><value>İlk rezervde ilk gerçek avınıza başlamadan önce temel eğitimleri oynamanız önerilir. Bu eğitimlerde o rezervin yerleşik bekçisiyle tanışacaksınız. Size temel bilgileri gösterecek ve başarılı bir avcı olmak için bilmeniz gerekenleri öğretecek.</value></data>
   <data name="Tut.Start" xml:space="preserve"><value>Eğitimi başlat</value></data>
   <data name="Tut.Location" xml:space="preserve"><value>Konum: {0}</value></data>
+  <data name="Range.Title" xml:space="preserve"><value>Atış poligonu</value></data>
+  <data name="Range.Text" xml:space="preserve"><value>Satın almadan önce mağazadaki silahları, nişangahları ve cephaneyi deneyin. Bunlar size bu ziyaret için ödünç verilir: bir atış matının üzerine çıkın ve almak için envanteri açın. Hiçbir şey sayılmaz ve hiçbir şey tükenmez. Ayrılmak için oyunu kapatın.</value></data>
+  <data name="Range.Start" xml:space="preserve"><value>Atış poligonuna git</value></data>
   <data name="GameSettings.Title" xml:space="preserve"><value>Oyun ayarları</value></data>
   <data name="GameSettings.Initial" xml:space="preserve"><value>Başlangıç ayarları</value></data>
   <data name="GameSettings.Save" xml:space="preserve"><value>Kaydet</value></data>
@@ -403,6 +386,7 @@
   <data name="GameSettings.Windowed" xml:space="preserve"><value>Pencereli</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Dikey Senkronizasyon</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Ekran Çözünürlüğü</value></data>
+  <data name="GameSettings.PageSize" xml:space="preserve"><value>Oyun içi sayfa boyutu</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Çevre Karmaşıklığı</value></data>
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Ne kadar uzağı görebileceğinizi (Düşük 220 m, Orta 270 m, Yüksek ve Çok Yüksek 320 m) ve bitki örtüsünün ne kadar sık olduğunu belirler.</value></data>
@@ -699,18 +683,17 @@
   <data name="Mis.Objectives" xml:space="preserve"><value>Hedefler</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Geçerli silahlar:</value></data>
   <data name="Mis.Placed" xml:space="preserve"><value>Bu görevin hayvanı {0} rezervinde. Görev etkinken orada bir av başladığında ortaya çıkar.</value></data>
+  <data name="Mis.Solo" xml:space="preserve"><value>Bu görev yalnızca tek oyunculu avlarda sayılır.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>{0} görevinin kilidini açmak için şu görevleri tamamlamalısınız:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Rezervler</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Ödüller</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Etkin değil</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Tamamlandı</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Etkin</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Son bozulan serinizi devam ettirir.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Bozulan serinizi devam ettirir.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Sahip olduğunuz: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Sürdürülecek bir şey yok</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>ETKİNLEŞTİR</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Seriniz bozuldu. Yeni bir seri başlatmak için ETKİNLEŞTİR düğmesine basın ya da son serinize devam etmek için Seriyi Sürdür öğesinde SATIN AL/KULLAN düğmesine basın.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Günlük Görevler, bir seriyi etkinleştirmeyi veya sürdürmeyi seçene kadar etkin olmaz.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Seriniz bozuldu ve yeni bir seri sürüyor. Eski seriyi {0} gününün sonuna kadar (UTC) sürdürebilirsiniz.</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Etkinleştirme tamamlandı!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Hizmetin keyfini çıkarın!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Tümünü etkinleştir</value></data>
@@ -893,6 +876,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Satın alma tamamlandı!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Keyfini çıkarın: {0}</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Eyvah.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Fiyat değişti. Yeni fiyatı kontrol edip tekrar satın alın.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Bu eşya artık satılmıyor.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Kapat</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Tasarrufunuz</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Cüzdanım</value></data>
@@ -1000,6 +985,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Bu oyuncuyu engellediniz: size gönderdiği mesajlar iletilmez.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Bildir</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Bildirildi. Bu sunucunun operatörü mesajı okuyacak.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Bu mesaj bildirilsin mi?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Neden (isteğe bağlı)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Belirtilmedi</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Spam veya reklam</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Hakaret veya taciz</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Tehdit</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Diğer</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Sunucudan gelen bildirimlere buradan yanıt verilemez.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Hesap ayarları</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>
@@ -1129,7 +1121,7 @@
   <data name="Stat.Ammo" xml:space="preserve"><value>Cephane</value></data>
   <data name="Stat.Shots" xml:space="preserve"><value>Atışlar</value></data>
   <data name="Stat.Accuracy" xml:space="preserve"><value>İsabet yüzdesi</value></data>
-  <data name="Stat.PerHit" xml:space="preserve"><value>İsabet başına öldürme</value></data>
+  <data name="Stat.PerHit" xml:space="preserve"><value>Vuruş başına av</value></data>
   <data name="Stat.Longest" xml:space="preserve"><value>En uzak atış</value></data>
   <data name="Stat.Species" xml:space="preserve"><value>Türler</value></data>
   <data name="Stat.Spotted" xml:space="preserve"><value>Tespit Edildi</value></data>
@@ -1259,9 +1251,13 @@
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Galeriyi İndir</value></data>
   <data name="Prof.GalleryGenerating" xml:space="preserve"><value>İndirilecek galeri oluşturuluyor</value></data>
   <data name="Prof.GalleryReady" xml:space="preserve"><value>Galeriniz indirmeye hazır!</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Galeri indirmeniz hâlâ hazırlanıyor veya sunucu meşgul. Bir dakika sonra tekrar deneyin.</value></data>
   <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Lütfen pencereyi kapatmayın</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Bu görseli silmek istediğinizden emin misiniz? Bu işlem geri alınamaz!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Avlayan: {0}</value></data>
+  <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Skor kartı</value></data>
+  <data name="Prof.GalleryPosition" xml:space="preserve"><value>Harita konumu: {0}, {1}</value></data>
+  <data name="Prof.GalleryShareDetails" xml:space="preserve"><value>Fotoğraflarımın zamanını ve harita konumunu başkalarına göster</value></data>
   <data name="Prof.DogLvl" xml:space="preserve"><value>Sev.:</value></data>
   <data name="Prof.DogSkills" xml:space="preserve"><value>Beceriler</value></data>
   <data name="Prof.DogNoSkills" xml:space="preserve"><value>Bu köpek henüz hiçbir beceri açmadı.</value></data>
@@ -1473,7 +1469,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Topluluk sunucusunu gönüllüler işletiyor. Resmî destek ve bilet sistemi yok: oyuncular ve sunucuyu işletenler, imkânları olduğunda yanıt verir.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Nereden yardım alabilirsiniz</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: #🆘-help kanalında sorun veya #bug-reports forumunda bir gönderiyle hatayı bildirin.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>Başlatıcıda {0} bölümünü, ardından {1} seçeneğini açın. Oyunun günlüklerinden ve ayarlarından, ayrıca bilgisayarınız hakkındaki birkaç bilgiden bir zip oluşturur. Günlüklerden parolalar ve belirteçler çıkarılır; Windows bir çökme dökümü oluşturduysa olduğu gibi eklenir. Zip hemen topluluk sunucusuna gönderilir ve size alıntılayabileceğiniz bir referans verilir; bir kopyasını İndirilenler'e de kaydedebilirsiniz.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>Başlatıcıda {0} bölümünü, ardından {1} seçeneğini açın. Oyunun günlüklerinden ve ayarlarından, ayrıca bilgisayarınız hakkındaki birkaç bilgiden bir zip oluşturur. Günlüklerden parolalar ve belirteçler çıkarılır; Windows bir çökme dökümü oluşturduysa olduğu gibi eklenir. Oyun donduysa, belleğinin küçük bir kaydı da eklenir. Zip hemen topluluk sunucusuna gönderilir ve size alıntılayabileceğiniz bir referans verilir; bir kopyasını İndirilenler'e de kaydedebilirsiniz.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: bir hatayı veya fikri projenin issue takipçisinde de bildirebilirsiniz. Bir destek masası değildir.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Yedeğiniz veya hesabınız hakkında sorunuz mu var? Discord'da sorun</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1501,7 +1497,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Her gün her oyuncu tamamlaması için yeni bir Günlük Görev alır. Farklı oyuncular farklı Günlük Görevler alır.</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Bir Günlük Görevi tamamlamak Günlük Görev serinizi 1 artırır. {0}Seri{1}, art arda tamamlanan Günlük Görevlerin oluşturduğu dizi olarak tanımlanır.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Bir Günlük Görevi atlamak veya tamamlayamamak “serinizi bozar” ve sizi birinci güne geri döndürür.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Serinizi bozarsanız, Günlük Görevler siz onları yeni bir seri başlatmak için Etkinleştirene veya son serinizi sürdürene kadar etkin olmaz. Bozulan bir seri, son tamamladığınız Günlük Görevden devam etmek için Mağazadaki {0}Seriyi Sürdür{1} hizmetiyle kurtarılabilir.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Serinizi bozarsanız yenisi kendiliğinden başlar. Bozulan seriyi 14 gün boyunca Mağazadaki {0}Seriyi Sürdür{1} hizmetiyle geri alabilirsiniz: son tamamladığınız Günlük Görevden devam eder ve yeni serinin günleri ona eklenir.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Seri koruması</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>14 günde bir, kaçırılan tek bir Günlük Görev serinizi bozmaz: o gün korumalı sayılır, ödül vermez ve tamamlanmış olarak sayılmaz; serisiniz bir sonraki günle devam eder. Art arda iki kaçırılan gün ya da korumalı bir günden sonraki 14 gün içinde ikinci bir kaçırılan gün, yukarıda anlatıldığı gibi serinizi bozar. Günlük Görevler sayfası korumanızın hazır olup olmadığını, değilse hangi tarihten itibaren hazır olacağını gösterir.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Zorluk Seviyeleri</value></data>
@@ -1554,20 +1550,21 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Eşsiz kupa ({0} Zor Günlük Görev)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Eşsiz kupa (1 yıl)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Adından da anlaşılacağı gibi bu hizmet, bir Günlük Görev serisini sürdürmenizi sağlar. Örneğin uzun bir tamamlanmış Günlük Görev serisine sahipsiniz ve ardından bir Günlük Görevi kaçırdınız veya tamamlayamadınız; bu hizmeti kullanarak serinizi sürdürebilir ve son tamamladığınız Günlük Görevden devam edebilirsiniz.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>İyi tarafı, serinizi bozduğunuzdan beri ne kadar zaman geçtiğinin önemi yoktur; serinizi her zaman sürdürebilirsiniz - örneğin bir yıl önce bozmuş olsanız bile.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Yeni serinin başladığı günden itibaren, o gün dahil, 14 gününüz vardır; sonrasında bozulan seri kaybolur. Bu süre içinde yeni seri de bozulursa, bozulan iki seriden uzun olanını sürdürebilirsiniz.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Bu hizmet önceden satın alınıp gerektiğinde etkinleştirilebilir. Satın alabileceğiniz veya sahip olabileceğiniz bu kartların sayısında sınır yoktur.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Bu hizmeti doğrudan Günlük Görev sayfasından satın alabilirsiniz: serinizi bozduğunuz anda “1. gün” Günlük Görevinizin soluna, onu satın almanızı (veya en az bir tanesine zaten sahipseniz kullanmanızı) isteyen bir düğme gelir.</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Bu hizmeti doğrudan Günlük Görev sayfasından satın alabilirsiniz: sıradaki ilk Günlük Görevin solundaki düğme onu satın almanızı (veya en az bir tanesine zaten sahipseniz kullanmanızı) ister.</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Alternatif olarak {0}Mağaza{1} üzerinden de satın alabilirsiniz.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Satın aldıktan sonra bu hizmeti doğrudan Günlük Görev sayfasında kullanabilirsiniz:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Hunter Resurgence ile nasıl oynanır</value></data>
   <data name="Download.Need.Title" xml:space="preserve"><value>Neye ihtiyacınız var</value></data>
-  <data name="Download.Need.Text" xml:space="preserve"><value>Windows 10 veya 11 yüklü bir PC, Steam ve Steam kütüphanenizden kurulmuş kendi oyun kopyanız. Hunter Resurgence oyun dosyası içermez: launcher'ı kopyanızı topluluk sunucusuna bağlar.</value></data>
+  <data name="Download.Need.Text" xml:space="preserve"><value>Windows 10 veya 11 yüklü bir PC, Steam ve Steam kütüphanenizden kurulmuş kendi oyun kopyanız. Hunter Resurgence launcher'ı kopyanızı topluluk sunucusuna bağlar.</value></data>
   <data name="Download.Installed" xml:space="preserve"><value>Zaten yüklü mü? Hunter Resurgence'ı Başlat menüsünden açın.</value></data>
   <data name="Download.Step1.Text" xml:space="preserve"><value>Hunter Resurgence başlatıcısını indirin ve çalıştırın. Yalnızca sizin kullanıcınız için kurulur (yönetici sorusu yok), bir kısayol ekler ve kendini günceller.</value></data>
   <data name="Download.Restore.Title" xml:space="preserve"><value>Daha önce oynadınız mı? Profilinizi geri alın</value></data>
   <data name="Download.Restore.Text" xml:space="preserve"><value>Bu sitede giriş yapın ve {0}Yedeği geri yükle{1} sayfasını açın. Yedek zip dosyanız var mı? Onu oraya yükleyin: operatör elle kontrol eder, sonra geri yükler. Yedek zip dosyanız yok mu? Orada eski avcı adınızla “Eski profilinizi geri alın” seçeneğini kullanın.</value></data>
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Oyuncu rehberi: her adım ve sık görülen sorunların çözümleri</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Başlatıcıyı indir</value></data>
+  <data name="Download.Newest" xml:space="preserve"><value>Başlatıcı kendini güncelleyemiyor mu? Kapatın ve {0}en yeni sürümü üzerine kurun{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Adım {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Ayarlanacak bir şey yok: başlatıcı oyunu topluluk sunucusuna kendisi bağlar. Steam'in Oyna düğmesini devralmayı önerir, en fazla günde bir kez, siz kabul edene ya da “Bir daha sorma” kutusunu işaretleyene kadar: “Steam'i kapat ve ayarla” seçeneğini seçin (Steam kendiliğinden yeniden başlar). Oyunun dosyaları asla değiştirilmez.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Başlatıcıda “Steam ile oturum aç” düğmesine basın ve açılan tarayıcıda oynadığınız Steam hesabıyla giriş yapın. Bir av alanı ve başlangıç noktası seçin, sonra Oyunu Başlat'a basın. İlk seferde Windows Güvenlik Duvarı oyunu sorar: İzin ver'i seçin. Oynarken başlatıcıyı açık tutun.</value></data>
@@ -1575,8 +1572,8 @@
   <data name="Settings.Restore" xml:space="preserve"><value>Yedeği geri yükle</value></data>
   <data name="Footer.YourData" xml:space="preserve"><value>Verileriniz</value></data>
   <data name="Restore.Title" xml:space="preserve"><value>Yedeği geri yükle</value></data>
-  <data name="Restore.Intro" xml:space="preserve"><value>Yedekleme aracının oluşturduğu zip dosyasını yükleyin. Bir operatör dosyayı elle kontrol eder ve her şey yolundaysa envanterinizi, cüzdanınızı, becerilerinizi, istatistiklerinizi, başarılarınızı, ödüllerinizi, kayıtlı ekipman setlerinizi ve görevlerinizi bu sunucuda geri yükler.</value></data>
-  <data name="Restore.Hint" xml:space="preserve"><value>Bir yedek yüklemek bu sunucudaki profilinizi değiştirir: eşyalar, cüzdan, beceriler, istatistikler, başarılar, ödüller, kulübeler, kayıtlı ekipman setleri ve görevler. Burada oynadığınız avlar kalır, burada mağazadan satın aldığınız eşyalar da.</value></data>
+  <data name="Restore.Intro" xml:space="preserve"><value>Yedekleme aracının oluşturduğu zip dosyasını yükleyin. Bir operatör dosyayı elle kontrol eder ve her şey yolundaysa envanterinizi, cüzdanınızı, becerilerinizi, istatistiklerinizi, başarılarınızı, kupalarınızı, kayıtlı ekipman setlerinizi ve görevlerinizi bu sunucuda geri yükler.</value></data>
+  <data name="Restore.Hint" xml:space="preserve"><value>Bir yedek yüklemek bu sunucudaki profilinizi değiştirir: eşyalar, cüzdan, istatistikler, başarılar, kupalar, kulübeler, kayıtlı ekipman setleri ve görevler. Burada oynadığınız avlar kalır; burada satın aldığınız, kazandığınız veya size verilen eşyalar ile burada kazandığınız kupalar da kalır. Hiçbir beceri düşmez: her birinde buradaki değerinizle yedekteki değerden yüksek olanı kalır.</value></data>
   <data name="Restore.Rule1" xml:space="preserve"><value>“My account” modunda alınmış bir yedek kullanın. Operatöre, yedeğin oturum açtığınız Steam hesabı için alınıp alınmadığı gösterilir; bu bir ipucudur, kanıt değildir.</value></data>
   <data name="Restore.Rule2" xml:space="preserve"><value>Bir yedek yalnızca bir kez geri yüklenebilir. Bu sunucuda henüz oynamadıysanız hesabınız yedeğin kullanıcı id'sini ve adını alır.</value></data>
   <data name="Restore.Rule3" xml:space="preserve"><value>Her zip dosyası, bir operatörün elle kontrol etmesi için saklanır. Hiçbir şey otomatik geri yüklenmez, bu yüzden biraz zaman alabilir.</value></data>
@@ -1663,11 +1660,13 @@
   <data name="Restore.Next.claimRejected" xml:space="preserve"><value>Yalnızca bir profil talep edebilirsiniz. Yedek zip'iniz varsa onu yükleyin.</value></data>
   <data name="Restore.Next.empty" xml:space="preserve"><value>Yedek zip'inizi seçin ve yükleyin.</value></data>
   <data name="Restore.Delete.Title" xml:space="preserve"><value>Verilerimi sil</value></data>
-  <data name="Restore.Delete.Text" xml:space="preserve"><value>Bu işlem bu sunucudaki hesabınızı ve onunla saklanan her şeyi siler: adınızı, oyun verilerinizi, saklanan yedek zip dosyalarını ve fotoğraflarınızı. Yalnızca Steam id'niz ve silme zamanı 24 saat kalır; böylece yeni bir hesap eski bir profili hemen sahiplenemez. Operatör Steam id'niz hakkında bir güvenlik kaydı tutuyorsa (yasak, izleme veya kilitleme) bu kayıt da kalır. Oturumunuz kapatılır ve başlatıcıdaki oturum açma çalışmaz. Geri alınamaz.</value></data>
-  <data name="Restore.Delete.Discord" xml:space="preserve"><value>Discord'u bağladıysanız bir şey daha kalır: Discord kimliğinizin anahtarlı özeti; hesap, ad veya tarih içermez, böylece bağlama ödülü asla iki kez ödenmez. Discord kimliğiniz ve belirteçleriniz silinir.</value></data>
-  <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Anlıyorum, her şeyi sil</value></data>
+  <data name="Restore.Delete.Text" xml:space="preserve"><value>Bu işlem bu sunucudaki hesabınızı siler: adınız, oyun verileriniz, yedek zip dosyalarınız ve görselleriniz.</value></data>
+  <data name="Restore.Delete.SignedOut" xml:space="preserve"><value>Oturumunuz kapatılır. Geri alınamaz.</value></data>
+  <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Anlıyorum, verilerimi sil</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Verilerimi sil</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Veriler silinemedi. Tekrar deneyin.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Hesabınız kapatıldı</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Verileriniz siliniyor. Bu tamamlanınca yeniden kaydolabilirsiniz.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Hesabınız ve bu sunucuda yaptığınız her şey (avlar, kupalar, kulübeler, para, fotoğraflar) sonsuza dek silinir.&#10;Bu geri alınamaz.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Eski profilinizi geri alın</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Eski avcı adınız</value></data>
@@ -1681,27 +1680,39 @@
   <data name="Claim.Yes" xml:space="preserve"><value>evet</value></data>
   <data name="Claim.No" xml:space="preserve"><value>hayır</value></data>
   <data name="Claim.UseName" xml:space="preserve"><value>Eski adımı kullan</value></data>
-  <data name="Claim.Warning" xml:space="preserve"><value>Bu, bu sunucudaki eşyalarınızı, becerilerinizi, başarımlarınızı, kupalarınızı, kulübelerinizi ve kayıtlı ekipman setlerinizi eski profille değiştirir. Burada yaptığınız görevler kalır. Eski profilde kayıtlı ekipman seti ve görev yoktur: eskileri yalnızca kendi yedek zip'inizden gelir. Burada mağazadan satın aldığınız eşyalar ile burada kazandığınız eşyalar ve kupalar kalır. Kendi yedeğinizi zaten geri yüklediyseniz, ondan hiçbir şey değiştirilmez: talep yalnızca yedekte eksik olanı ekler. Burada yaptığınız avlar, vurduklarınız ve fotoğraflar kalır. Yalnızca bir profil geri alabilirsiniz.</value></data>
+  <data name="Claim.Warning" xml:space="preserve"><value>Bu, bu sunucudaki eşyalarınızı, başarımlarınızı, kupalarınızı, kulübelerinizi ve kayıtlı ekipman setlerinizi eski profille değiştirir. Cüzdanınız ve burada yaptığınız görevler kalır. Eski profilde kayıtlı ekipman seti ve görev yoktur: eskileri yalnızca kendi yedek zip'inizden gelir. Burada satın aldığınız, kazandığınız veya size verilen eşyalar ile burada kazandığınız kupalar kalır. Hiçbir beceri düşmez: her birinde buradaki değerinizle eski profildeki değerden yüksek olanı kalır. Kendi yedeğinizi zaten geri yüklediyseniz, ondan hiçbir şey değiştirilmez: talep yalnızca yedekte eksik olanı ekler. Burada yaptığınız avlar, vurduklarınız ve fotoğraflar kalır. Yalnızca bir profil geri alabilirsiniz.</value></data>
   <data name="Claim.Button" xml:space="preserve"><value>Bu profili geri al</value></data>
   <data name="Claim.State.waiting" xml:space="preserve"><value>{0} için talebiniz ({1} tarihli) bir operatörü bekliyor.</value></data>
   <data name="Claim.State.restored" xml:space="preserve"><value>Eski profiliniz {0} geri yüklendi ({1}).</value></data>
   <data name="Claim.State.rejected" xml:space="preserve"><value>{0} için talebiniz ({1} tarihli) reddedildi.</value></data>
   <data name="Claim.Result.restored" xml:space="preserve"><value>Eski profiliniz geri yüklendi.</value></data>
   <data name="Claim.Result.review" xml:space="preserve"><value>Bir operatör talebi inceleyecek; gelen kutunuza mesaj gelecek.</value></data>
+  <data name="Page.Updated" xml:space="preserve"><value>Son güncelleme: {0}</value></data>
   <data name="Data.Title" xml:space="preserve"><value>Verileriniz</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>Bu sunucunun sizin hakkınızda neleri sakladığı ve bunlardan nasıl kurtulacağınız.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Neler saklanır</value></data>
-  <data name="Data.Stored.Text" xml:space="preserve"><value>Hesabınız ve oyun verileriniz (avlar, puanlar, mesajlar), görselleriniz (ve paylaşım bağlantıları için av kartınızla yapılan kopyaları, görselle birlikte depolamamızdan silinir; diğer sitelerin önbelleğe aldığı önizlemeler orada kendiliğinden sona erer), gönderdiğiniz yedek zip’leri ve sorun raporları, bağlarsanız Discord kimliğiniz ve bağlantı verileri. Diğer avcılar takma adınızı, avlarınızı, puanlarınızı ve görsellerinizi görebilir.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>Steam id'niz, avcı adınız, oyun verileriniz (avlar, puanlar, mesajlar, arkadaşlar), görselleriniz, gönderdiğiniz yedek zip'leri ve sorun raporları ile bağlarsanız Discord kimliğiniz. Ayrıca bağlantı verileri: IP adresiniz, ülkeniz ve oturum açtığınız tarayıcı veya bilgisayar.</value></data>
+  <data name="Data.Stored.Others" xml:space="preserve"><value>Oturum açmış diğer avcılar adınızı, avlarınızı, puanlarınızı ve görsellerinizi görebilir. Avatarınızı ve bağlantıyla paylaştığınız görselleri herkes açabilir. Özel trofeler Discord sunucumuzda paylaşılır; bunu av kartı ayarlarınızdan kapatabilirsiniz. Çok oyunculu bir avda oyuncuların oyunları birbirlerinin IP adreslerini görebilir.</value></data>
+  <data name="Data.Stored.Photos" xml:space="preserve"><value>Başkaları bir galeri fotoğrafının zamanını ve harita konumunu yalnızca bunu galerinizde açarsanız görür. Av kartı ve skor kartı avın tarihini herkese gösterir; skor kartı saati ve yeri de gösterir.</value></data>
+  <data name="Data.Stored.Report" xml:space="preserve"><value>Sorun raporu, günlükleri ve bilgisayarınızla ilgili ayrıntıları içerir. Bir çökmeden sonra oyunun belleğinin bir bölümünü de içerebilir; bunda oturum açma bilginiz gibi özel veriler bulunabilir. Otomatik raporları başlatıcıdan kapatabilirsiniz. Oyun bize kendi çökme raporlarını da gönderir. Otomatik raporların anahtarı bunları durdurmaz. Raporlar 30 gün sonra silinir; bir hesap yasaklı ya da izlemedeyken daha uzun saklanır.</value></data>
+  <data name="Data.Stored.Archive" xml:space="preserve"><value>Oyuncular eski profillerini sahiplenebilsin diye orijinal oyunun herkese açık profillerinin bir arşivini de saklıyoruz.</value></data>
+  <data name="Data.Stored.Cookies" xml:space="preserve"><value>Çerezler oturumunuzu açık tutar ve ayarlarınızı hatırlar. Hiçbirini takip için kullanmıyoruz.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Verilerinizi silme</value></data>
-  <data name="Data.Delete.Text" xml:space="preserve"><value>Oturum açın, “Yedeği geri yükle” sayfasını açın ve “Verilerimi sil” düğmesini kullanın. Bu, hesabınızı, oyun verilerinizi, görsellerinizi ve zip’lerinizi siler ve oturumunuzu kapatır. Birkaç kayıt kısa süre veya güvenlik için (örneğin bir yasak) kalır; verileriniz eski yedekler silindikçe yedeklerimizden çıkar.</value></data>
+  <data name="Data.Delete.Text" xml:space="preserve"><value>Oturum açın, “Yedeği geri yükle” sayfasını açın ve “Verilerimi sil” düğmesini kullanın.</value></data>
+  <data name="Data.Delete.Records" xml:space="preserve"><value>Bazı kayıtlar kalır: Steam id'niz 24 saat, ya da bir davet kodu girdiyseniz kalıcı olarak; hiçbir ödül iki kez verilmesin diye adınız olmadan tutulan işaretler; güvenlik kayıtları; adınızı içeren sunucu günlükleri, en fazla 30 gün boyunca; ve operatör silene kadar Discord'daki, adınızı ve Steam id'nizi içeren uyarılar. Başka bir oyuncunun hayvanından çektiğiniz görsel, adınız olmadan o oyuncuda kalır. Yasaklı ya da izlenen bir hesabın verileri, yalnızca operatör için delil olarak saklanabilir. Yedekler ve test kopyaları, yenileriyle değiştirilene veya silinene kadar verilerinizi içermeye devam eder.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Kullanım Koşulları</value></data>
   <data name="Terms.Intro" xml:space="preserve"><value>Hunter Resurgence ücretsiz, resmî olmayan bir hayran projesidir. Oyunun yayıncısıyla bağlantısı yoktur.</value></data>
   <data name="Terms.AsIs" xml:space="preserve"><value>Hizmet olduğu gibi sunulur; çalışacağı, erişilebilir kalacağı veya verilerinizi saklayacağı garanti edilmez.</value></data>
-  <data name="Terms.Change" xml:space="preserve"><value>Hizmet ve hesapları herhangi bir zamanda değişebilir veya sona erebilir.</value></data>
+  <data name="Terms.Change" xml:space="preserve"><value>Hizmet, hesapları ve bu koşullar her an değişebilir veya sona erebilir. Bu sayfadaki tarih, en son ne zaman değiştiklerini gösterir.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Davranış kuralları</value></data>
   <data name="Terms.Conduct.Text" xml:space="preserve"><value>Diğer avcılara taciz veya hakaret etmeyin, başkasının hesabını kullanmayın ve kendi hesabınızı başkasının kullanmasına izin vermeyin (buna oturum açma bilgilerinizi, çerezlerinizi veya belirteçlerinizi paylaşmak da dahildir), size ait olmayan arşivlenmiş bir profili talep etmeyin veya size ait olmayan bir yedek yüklemeyin, hizmete saldırmayın veya onu aşırı yüklemeyin.</value></data>
-  <data name="Terms.Cheats" xml:space="preserve"><value>Hile, bellek düzenleme veya değiştirilmiş oyun dosyaları kullanmayın.</value></data>
-  <data name="Terms.Suspend" xml:space="preserve"><value>Operatör, bu kurallar ihlal edildiğinde ilgili tüm hesapları askıya alabilir veya yasaklayabilir.</value></data>
+  <data name="Terms.Cheats" xml:space="preserve"><value>Hile, bellek düzenleme veya değiştirilmiş oyun dosyaları kullanmayın. Kendi başlatıcımızın yaptığı değişikliklere izin verilir.</value></data>
+  <data name="Terms.Suspend" xml:space="preserve"><value>Operatör, bu kurallar ihlal edildiğinde ilgili tüm hesapları askıya alabilir veya yasaklayabilir. Bunun bir hata olduğunu düşünüyorsanız Discord'dan ya da iletişim adresinden bize yazın.</value></data>
+  <data name="Terms.Trade" xml:space="preserve"><value>Hesap veya oyun içi para satmayın ya da satın almayın.</value></data>
+  <data name="Terms.Abuse" xml:space="preserve"><value>Hataları veya davet ödüllerini kötüye kullanmayın. Bunun yerine hataları bildirin.</value></data>
+  <data name="Terms.Offensive" xml:space="preserve"><value>Rahatsız edici adlar veya görseller kullanmayın.</value></data>
+  <data name="Terms.Money" xml:space="preserve"><value>Em$ ve gm$ oyun parasıdır. Gerçek bir değerleri yoktur ve nakde çevrilemezler. Bağışla hiçbir şey satın alınmaz.</value></data>
+  <data name="Terms.Uploads" xml:space="preserve"><value>Yüklediğiniz adlar ve görseller size ait kalır. Onları web sitesinde, başlatıcıda, oyunda ve Discord sunucumuzda gösterebiliriz.</value></data>
   <data name="Terms.Game" xml:space="preserve"><value>Oyunun kendisi kendi lisansı altında kalır; bu koşullar onu değiştirmez.</value></data>
   <data name="Terms.Data" xml:space="preserve"><value>Verilerinizin nasıl işlendiği {0} sayfasında açıklanır.</value></data>
   <data name="Data.Who.Title" xml:space="preserve"><value>Bu hizmeti kim yürütüyor</value></data>
@@ -1709,12 +1720,9 @@
   <data name="Data.Why.Title" xml:space="preserve"><value>Neden saklanır</value></data>
   <data name="Data.Why.Text" xml:space="preserve"><value>Oyun sunucusunu ve siteyi çalıştırmak ve güvende tutmak için. Hiçbir şey satılmaz veya reklam için kullanılmaz.</value></data>
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Bize kim yardım ediyor</value></data>
-  <data name="Data.Helpers.Text" xml:space="preserve"><value>Barındırma, ağ, depolama ve hata izleme sağlayıcılarımız. Verileri yalnızca bizim için işlerler.</value></data>
+  <data name="Data.Helpers.Text" xml:space="preserve"><value>Barındırma, ağ, depolama ve hata izleme sağlayıcılarımız. Oturumunuzu Steam açar. Discord, orada paylaşılan trofeleri ve operatöre gönderilen uyarıları alır. Discord'u bağlarsanız avcı adınızı, HunterScore'unuzu ve rollerinizi de alır.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Ne kadar süre saklanır</value></data>
-  <data name="Data.Keep.Text" xml:space="preserve"><value>Siz silene kadar. Bağlantı, güvenlik ve hata verileri birkaç hafta sonra, en geç üç ay içinde otomatik silinir, güvenlik nedeniyle saklanmadıkça (örneğin bir yasak).</value></data>
-  <data name="Data.Keep.Holds" xml:space="preserve"><value>Operatör bir Steam id hakkında güvenlik kaydı tutabilir: bir yasak ya da bir hesabı yasaklamadan kötüye kullanım için izlemeye yarayan bir izleme (hold). İzleme kaydı Steam id, zaman ve operatörün gerekçesidir; operatör kaldırana kadar saklanır ve hesap silinse de kalır. İzlenen bir hesap için operatörün özel uyarı kanalına her giriş, oyun başlatma ve profil aramasında hesap, zaman ve IP adresiyle bir satır gelir; bu mesajlar 14 ya da 30 gün sonra temizlenmez, operatör silene kadar kalır.</value></data>
-  <data name="Data.Keep.Bounty" xml:space="preserve"><value>Hata raporlarınızdan biri ödüllendirildiyse, o raporun karıştırılmış bir işaretini saklarız; böylece rapor iki kez ödüllendirilemez. İşaret hesap, ad veya tutar içermez ve sunucunun gizli anahtarı olmadan tekrar rapora dönüştürülemez.</value></data>
-  <data name="Data.Keep.Terms" xml:space="preserve"><value>Kullanım Koşulları’nın ihlalini ele almak için gereken veriler, silme işleminden sonra yalnızca operatör için saklanabilir.</value></data>
+  <data name="Data.Keep.Text" xml:space="preserve"><value>Siz silene kadar. IP adresleri, oturum açma verileri ve hata verileri, güvenlik için saklanmadıkça (örneğin bir yasak), son kullanımlarından en geç üç ay sonra otomatik olarak silinir. Uyarıları operatör elle siler.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Tarayıcınız açık. Orada Steam ile oturum açın.</value></data>
   <data name="Signin.LinkCopy" xml:space="preserve"><value>Tarayıcı açılmadı mı? Bu adresi tarayıcınıza kopyalayın.</value></data>
   <data name="Signin.LinkNotOpened" xml:space="preserve"><value>Tarayıcınız açılamadı: bu adresi tarayıcınıza kopyalayın.</value></data>
@@ -1800,11 +1808,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Bu Steam hesabı yasaklandı ve oturum açamaz.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Bu form bu sunucudan gelmiyor.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Bu oturum açma zaten onaylandı.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Hesabınız siliniyor. Bu tamamlanınca yeniden kaydolabilirsiniz. Daha sonra tekrar deneyin.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Bu hesap kilitlendi. Bize Discord üzerinden ulaşın.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Bağlandı</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Discord hesabınız avcınıza bağlandı ve 5000 gm$ ve 250 em$ aldınız. Discord sunucusundaki rolleriniz HunterScore'unuza göre verilir.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Discord hesabınız avcınıza bağlandı. Bağlama için 5000 gm$ ve 250 em$ ödülünü zaten aldınız, bu yüzden yeni bir ödül yok. Discord sunucusundaki rolleriniz HunterScore'unuza göre verilir.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Bu Discord hesabı başka bir avcıya bağlı. Bir Discord hesabı yalnızca bir avcıya bağlanabilir.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Bu Discord hesabı hâlâ silinmekte olan bir hesaba bağlı. Daha sonra tekrar deneyin.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Avcınız zaten başka bir Discord hesabına bağlı. Bir avcı yalnızca bir Discord hesabına bağlanabilir.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Bağlama işe yaramadı. Discord'a dönün ve tekrar deneyin.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Discord'daki rolünüz: {0}</value></data>
@@ -1818,7 +1828,8 @@
   <data name="WebView.NotLoaded" xml:space="preserve"><value>Launcher'ın penceresi 20 saniye sonra da görünmedi. Launcher'ı donanım hızlandırması olmadan yeniden başlatmak istiyor musunuz? Launcher bu seçimi hatırlar. Evet, yeniden başlatır; Hayır, beklemeye devam eder.</value></data>
   <data name="WebView.Last" xml:space="preserve"><value>Launcher'ın penceresi donanım hızlandırması olmadan da görünmedi. Ekran kartı sürücüsünü ve Microsoft Edge WebView2'yi güncelleyin, sonra launcher'ı yeniden başlatın. Olanlar %APPDATA%\hunter-resurgence klasöründeki launcher.log dosyasında yazılıdır.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Sorun bildir</value></data>
-  <data name="Report.Info" xml:space="preserve"><value>Oyunun ve başlatıcının günlüklerini ve çökme olaylarını (WebView2 dahil) yardım edebilmemiz için topluluk sunucusuna gönderir. 30 gün saklanır.</value></data>
+  <data name="Report.Info" xml:space="preserve"><value>Oyunun ve başlatıcının günlüklerini ve çökme olaylarını (WebView2 dahil) yardım edebilmemiz için topluluk sunucusuna gönderir. Oyun donduysa, belleğinin küçük bir kaydı da gönderilir. 30 gün saklanır; bir hesap yasaklı veya izlemede (hold) iken daha uzun.</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Donma kaydı da gönderilsin mi? Hayır'ı seçerseniz rapor onsuz gönderilir.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Dosyalar toplanıyor…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Rapor şu dosyaları içerir:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Bunlar okunamadı ve dışarıda bırakıldı:</value></data>
@@ -1834,10 +1845,16 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Sorun raporu gönderilemedi: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Bir şeyler mi ters gitti? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Sorun raporları gönderilsin mi?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Oyun başlamazsa başlatıcı, sorunu çözebilmemiz için kendi günlüğünü, oyunun günlüklerini, oyun, başlatıcı ve WebView2 için Windows çökme olaylarını ve oyunun son çökme dökümünü bize gönderebilir.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Oyun başlamazsa başlatıcı, sorunu çözebilmemiz için kendi günlüğünü, oyunun günlüklerini, oyun, başlatıcı ve WebView2 için Windows çökme olaylarını ve oyunun son çökme dökümünü bize gönderebilir. Oyun donduysa, oyunun belleğinin küçük bir kaydını da gönderebilir.</value></data>
+  <data name="Report.Dump" xml:space="preserve"><value>Çökme dökümü, oturum açma bilginiz gibi özel veriler içerebilir.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Dosyaları göster</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Otomatik gönder</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Her seferinde sor</value></data>
+  <data name="Report.NoticeTitle" xml:space="preserve"><value>Otomatik sorun raporlarında yenilik</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Başlatıcının sorun raporlarını kendiliğinden göndermesine izin veriyorsunuz. Yeni: oyun donduysa böyle bir rapor artık oyunun küçük bir bellek dökümünü de içeriyor. Başka şeylerin yanında oyunun hangi bölümlerinin çalıştığını ve içine yüklenen program dosyalarının adlarını gösterir. Metinlerinizi, adlarınızı ve parolalarınızı dışarıda bırakacak şekilde yapılmıştır. Raporların ne kadar süre saklandığı “{0}” sayfasında yazar.</value></data>
+  <data name="Report.NoticeWith" xml:space="preserve"><value>Onu da gönder</value></data>
+  <data name="Report.NoticeWithout" xml:space="preserve"><value>Raporları onsuz gönder</value></data>
+  <data name="Report.NoticeOff" xml:space="preserve"><value>Otomatik raporları durdur</value></data>
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Oturum açmadınız. Yeniden oturum açıp bir kez daha deneyin.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Topluluk sunucusu raporu kabul etmedi.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Rapor göndermek için çok büyük. Bunun yerine kaydedin.</value></data>
@@ -1963,6 +1980,7 @@ Normal işleyiciden daha fazla video belleği kullanır. Görüntü bozuksa veya
 Tam Ekran: ekran yalnızca oyuna aittir. Başka pencereye geçmek daha uzun sürer.
 Pencereli: oyun normal bir pencerede çalışır.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Oyunun kaç piksel çizdiği ve ekranın saniyede kaç kez yenilendiği. Düşük çözünürlük daha hızlı çalışır ama daha az net görünür.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Oyunun kendi sayfalarını büyütür: envanter, görevler, harita, seçenekler, trofe kulübesi, skor kartları ve yükleme ekranı. Av görüntüsü ve ekrandaki göstergeler değişmez. Küçük bir oyun penceresinde sayfalar ancak tamamı sığacak kadar büyür. Oyunun bir sonraki açılışından itibaren geçerlidir.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Çevre karmaşıklığını, doku kalitesini ve gölge kalitesini birlikte ayarlar. Düşük daha hızlı çalışır, yüksek daha iyi görünür.
 Özel: üçü gelişmiş ayarlarda tek tek ayarlanmıştır.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Oyundaki, başlatıcıdaki ve sitedeki mesafe ve ağırlıklar: metre ve kilogram ya da yarda ve libre.</value></data>
@@ -1988,6 +2006,7 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Henüz ulaşılamıyor</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Bu oyuna katılamazsınız: ev sahibinin bağlantısı desteklenmiyor (oyun IPv6 üzerinden bağlanamıyor). Ev sahibinden başlatıcıyı güncellemesini ve oyunu yeniden başlatmasını isteyin.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>Bu av, başlatıcınızın henüz indirmediği içeriği kullanıyor. İçeriği almak için başlatıcıyı yeniden başlatın.</value></data>
+  <data name="Launch.SignedOut" xml:space="preserve"><value>Oturumunuz sona erdi. Yeniden giriş yapın.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Harita ve ev sahibinin ekipmanı yalnızca bu oyuna katılabilecek oyunculara gösterilir.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>normal oranla gm$, bonuslar hariç.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bu dönemdeki bonus etkinlikleri:</value></data>
@@ -1995,6 +2014,7 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Bu oyun sezonluk etkinlik olmadan oynanır.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>Çok oyunculu modda oyun, kendi ayarınızdan veya etkinliğin tarihlerinden bağımsız olarak ev sahibinin avını takip eder.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Ev sahibi tarafından yasaklandı</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Katılınamıyor</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Bu oyuna katılamazsınız: ev sahibi sizi oyunlarından yasakladı.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Oyun içi oyuncular sayfasındaki Yasakla düğmesiyle yasakladığınız oyuncular, yasağı kaldırana kadar çok oyunculu oyunlarınıza katılamaz.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>Hiçbir oyuncuyu yasaklamadınız.</value></data>
@@ -2050,8 +2070,6 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Bağlantıyı bir arkadaşınıza gönderin. Kaydolup kodunuzu girdiğinde, ilerlemesini burada görürsünüz.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Kodunuzu arkadaşlarınızla paylaşın, başka oyuncuların oyunlarında değil.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Davet ettiklerinizin ilerlemesini görün</value></data>
-  <data name="Referral.Summary" xml:space="preserve"><value>Koşulu sağlayan davetliler: {0} · sonraki ödül seviyesi: {1}</value></data>
-  <data name="Referral.SummaryAll" xml:space="preserve"><value>Koşulu sağlayan davetliler: {0} · tüm ödül seviyelerine ulaşıldı</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Koşulu sağlayan davetliler: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Bir arkadaşınızın kodu var mı?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Davet kodu</value></data>
@@ -2077,7 +2095,7 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Referral.OfScore" xml:space="preserve"><value>{0} / {1}</value></data>
   <data name="Referral.Rewards" xml:space="preserve"><value>Ödül seviyeleri</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Tüm seviyelere ulaşıldı.</value></data>
-  <data name="Referral.TierHead" xml:space="preserve"><value>Koşulu sağlayan davetliler</value></data>
+  <data name="Referral.TierHead" xml:space="preserve"><value>Davetliler</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Ulaşıldı</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Ödül daha sonra duyurulacak</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Her ek davetli için: {0}</value></data>
@@ -2089,6 +2107,7 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Kod girme süresi doldu.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Bu kod kullanılamaz.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Sunucu yanıt vermedi. Daha sonra tekrar deneyin.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Çok fazla deneme yapıldı. Biraz bekleyip tekrar deneyin.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Ganimet Kulübesi</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Yem Noktaları</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Ganimet Kulübesi Seçimi</value></data>
@@ -2109,6 +2128,7 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>{0} em$ karşılığında doldur +{1} (satın al: {2} {3}, {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>{0} gm$ karşılığında doldur +{1} (satın al: {2} {3}, {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Yemlik doldurulamadı. Tekrar deneyin.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Fiyat değişti. Yeni fiyatı kontrol edip tekrar doldurun.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Aktif</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Pasif</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Ceza</value></data>
@@ -2402,6 +2422,9 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Bu görevler için gerekli</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Eşyalarınız ve görev ilerlemeniz bu sayfa açıkken güncellenir.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>En iyi sonraki alım: {0} ({1} gm$ kazandırır, {2} gm$ tutar)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Puan: {0} – {1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>{0} puandan itibaren doldurmaya değer</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>Yalnızca bir öneri: en düşük puandan en yükseğe giden yolun %90'ı; oyunun bir kuralı değildir.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Eski bağlantı kurulumunu kaldır</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Eski bağlantı kurulumu kaldırılıyor</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>Başlatıcının artık eski bağlantı kurulumuna ihtiyacı yok (Windows hosts dosyasındaki satırlar ve “Hunter Resurgence local CA” sertifikası). Şimdi bunları kaldırıyor. Windows onay isterse Evet’i seçin.</value></data>
@@ -2436,12 +2459,12 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Referral.Linked" xml:space="preserve"><value>Bağlı</value></data>
   <data name="Referral.NotLinked" xml:space="preserve"><value>Bağlı değil</value></data>
   <data name="Referral.NotQualified" xml:space="preserve"><value>Henüz koşulu sağlamadı</value></data>
+  <data name="Referral.NotCounted" xml:space="preserve"><value>Koşulu sağladı, ancak sayılmıyor</value></data>
   <data name="Referral.Money" xml:space="preserve"><value>Para</value></data>
   <data name="Referral.Gear" xml:space="preserve"><value>Ekipman</value></data>
   <data name="Referral.Further" xml:space="preserve"><value>Her ek davetli için</value></data>
   <data name="Referral.WithDiscord" xml:space="preserve"><value>Discord'u bağlı davetli</value></data>
-  <data name="Referral.DiscordCount" xml:space="preserve"><value>Discord'u bağlı davetliler: {0}</value></data>
-  <data name="Referral.OfRecruits" xml:space="preserve"><value>Koşulu sağlayan davetliler: {0} / {1}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Davetliler: {0} / {1}</value></data>
   <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>{0} alındı</value></data>
   <data name="Referral.MoreTo.One" xml:space="preserve"><value>{1}. seviye için {0} davetli daha</value></data>
   <data name="Referral.MoreTo.Two" xml:space="preserve"><value>{1}. seviye için {0} davetli daha</value></data>
@@ -2493,51 +2516,337 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Card.Shadow" xml:space="preserve"><value>Metin gölgesi</value></data>
   <data name="Card.Drag" xml:space="preserve"><value>Kartı resmin üzerinde sürükleyin veya ok tuşlarıyla taşıyın.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Kart kaydedilemedi veya indirilemedi. Lütfen tekrar deneyin.</value></data>
-  <data name="Events.AllChances" xml:space="preserve"><value>Tüm şanslar</value></data>
-  <data name="Events.AllComps" xml:space="preserve"><value>Tüm {0} yarışma</value></data>
   <data name="Events.AllMaps" xml:space="preserve"><value>Tüm haritalar</value></data>
-  <data name="Events.AllObjectives" xml:space="preserve"><value>Tüm {0} hedef</value></data>
-  <data name="Events.AnimalsLede" xml:space="preserve"><value>Etkinliğin haritalarında özel hayvanlar yaşar. Şans, o türdeki hayvanlar için geçerlidir.</value></data>
-  <data name="Events.CompWhole" xml:space="preserve"><value>Tüm etkinlik</value></data>
-  <data name="Events.GiftAt" xml:space="preserve"><value>{0} hediyede ayrıca bir topluluk hediyesi</value></data>
-  <data name="Events.GiftsTitle" xml:space="preserve"><value>Topluluk hediyeleri</value></data>
-  <data name="Events.HideDone" xml:space="preserve"><value>{0} hedef tamam · gizle</value></data>
-  <data name="Events.ShowDone" xml:space="preserve"><value>{0} hedef tamam · göster</value></data>
-  <data name="Events.HighestOnly" xml:space="preserve"><value>Yalnızca ulaşılan en yüksek kademe ödenir, kademelerin toplamı değil.</value></data>
-  <data name="Events.LiveComps" xml:space="preserve"><value>Süren yarışmalar</value></data>
-  <data name="Events.MissionNo" xml:space="preserve"><value>Görev {0}</value></data>
-  <data name="Events.MyCampaign" xml:space="preserve"><value>Kampanya</value></data>
-  <data name="Events.MyEvent" xml:space="preserve"><value>Etkinliğim</value></data>
-  <data name="Events.MyNone" xml:space="preserve"><value>henüz yok</value></data>
-  <data name="Events.christmas.MyCount" xml:space="preserve"><value>Ren geyiği</value></data>
-  <data name="Events.halloween.MyCount" xml:space="preserve"><value>Domuz</value></data>
-  <data name="Events.MyCount" xml:space="preserve"><value>Av</value></data>
   <data name="Events.DailyDays" xml:space="preserve"><value>{0}/{1} gün</value></data>
-  <data name="Events.MyQualified" xml:space="preserve"><value>elendi</value></data>
   <data name="Events.CompEndsIn" xml:space="preserve"><value>{0} sonra biter</value></data>
-  <data name="Events.CoatChance" xml:space="preserve"><value>En nadir – {0}: {1} %</value></data>
-  <data name="Events.TopThree" xml:space="preserve"><value>İlk 3</value></data>
-  <data name="Events.MyPresents" xml:space="preserve"><value>Hediyeler</value></data>
-  <data name="Events.MyReward" xml:space="preserve"><value>Şimdiki ödül</value></data>
+  <data name="Events.NavPresents" xml:space="preserve"><value>Hediyeler</value></data>
   <data name="Events.Of" xml:space="preserve"><value>{0} / {1}</value></data>
+  <data name="Events.HuntNow" xml:space="preserve"><value>Hemen avlan</value></data>
+  <data name="Events.NavCampaign" xml:space="preserve"><value>Sefer</value></data>
+  <data name="Events.BestPlace" xml:space="preserve"><value>en iyi sıra: {0}.</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: {1} - {2} arasında başlayın</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: {1} vaktinde başlayın</value></data>
+  <data name="Events.Settings" xml:space="preserve"><value>Etkinlik ayarları</value></data>
+  <data name="Events.OffHint" xml:space="preserve"><value>Bir sonraki avınızdan itibaren normal hayvanları avlamak için kapatın. Çok oyunculu oyunda ev sahibinin ayarı geçerlidir.</value></data>
+  <data name="Events.OffShort" xml:space="preserve"><value>Etkinlik sizin için kapalı.</value></data>
+  <data name="Events.CampaignLede" xml:space="preserve"><value>Tek başınıza ya da arkadaşlarınızla.</value></data>
+  <data name="Events.YourHunt" xml:space="preserve"><value>Avınız</value></data>
+  <data name="Events.Won" xml:space="preserve"><value>{0} kazandınız</value></data>
+  <data name="Events.Win" xml:space="preserve"><value>{0} kazanacaksınız</value></data>
+  <data name="Events.PaidAtEnd" xml:space="preserve"><value>Etkinlik bitince ödenir</value></data>
+  <data name="Events.TopHunters" xml:space="preserve"><value>En iyi avcılar</value></data>
+  <data name="Events.AllTiers" xml:space="preserve"><value>Tüm kademelere ulaşıldı</value></data>
+  <data name="Events.SoFar" xml:space="preserve"><value>şimdiye kadar {0}</value></data>
+  <data name="Events.Reached" xml:space="preserve"><value>Ulaşıldı</value></data>
+  <data name="Events.PickUp" xml:space="preserve"><value>Her haritada hediye kutuları toplayın</value></data>
+  <data name="Events.PickUpOn" xml:space="preserve"><value>Hediye kutularını şurada toplayın: {0}</value></data>
+  <data name="Events.PaysAtOnce" xml:space="preserve"><value>Her biri anında ödeme yapar.</value></data>
+  <data name="Events.YourPresents" xml:space="preserve"><value>Hediyeleriniz</value></data>
+  <data name="Events.ColourPays" xml:space="preserve"><value>Her rengin ödülü</value></data>
+  <data name="Events.CommunityPresents" xml:space="preserve"><value>Topluluk hediyeleri</value></data>
+  <data name="Events.GetEvery" xml:space="preserve"><value>Tüm topluluk armağanlarını alacaksınız</value></data>
+  <data name="Events.GotEvery" xml:space="preserve"><value>Tüm topluluk armağanlarını aldınız</value></data>
+  <data name="Events.GiftsArrive" xml:space="preserve"><value>Armağanlar siz avlanırken envanterinize gelir.</value></data>
+  <data name="Events.MissionsTitle" xml:space="preserve"><value>Görevleri tamamlayın</value></data>
+  <data name="Events.MissionsDone" xml:space="preserve"><value>Görevleri tamamladınız</value></data>
+  <data name="Events.Next" xml:space="preserve"><value>Sıradaki</value></data>
+  <data name="Events.AlsoGet" xml:space="preserve"><value>Ayrıca alacaklarınız</value></data>
+  <data name="Events.AlsoGot" xml:space="preserve"><value>Ayrıca aldıklarınız</value></data>
+  <data name="Events.MissionTrophy" xml:space="preserve"><value>Görev kupası</value></data>
+  <data name="Events.DaysLabel" xml:space="preserve"><value>Günlük görev yapılan günler</value></data>
+  <data name="Events.Today" xml:space="preserve"><value>Bugün: {0}, {1}, {2}</value></data>
+  <data name="Events.RewardPerDay" xml:space="preserve"><value>Günlük ödül (gm$)</value></data>
+  <data name="Events.OpenDaily" xml:space="preserve"><value>Günlük görevleri aç</value></data>
+  <data name="Events.CompTitle" xml:space="preserve"><value>Üçüncüyü geçin, ödül kazanın</value></data>
+  <data name="Events.CompLede" xml:space="preserve"><value>Kurallara uyan her av sayılır.</value></data>
+  <data name="Events.CompRunning" xml:space="preserve"><value>Şu an sürenler</value></data>
+  <data name="Events.CompLater" xml:space="preserve"><value>Yaklaşan ve bitenler</value></data>
+  <data name="Events.ColCompetition" xml:space="preserve"><value>Yarışma</value></data>
+  <data name="Events.ColThird" xml:space="preserve"><value>Üçüncülük</value></data>
+  <data name="Events.ColPrizeEm" xml:space="preserve"><value>1 / 2 / 3. ödülü (em$)</value></data>
+  <data name="Events.ColPrize" xml:space="preserve"><value>1 / 2 / 3. ödülü</value></data>
+  <data name="Events.ColEnds" xml:space="preserve"><value>Kalan süre</value></data>
+  <data name="Events.ColWhat" xml:space="preserve"><value>Ne sayılır</value></data>
+  <data name="Events.ColDate" xml:space="preserve"><value>Tarih</value></data>
+  <data name="Events.ColResult" xml:space="preserve"><value>Ödül veya sonuç</value></data>
+  <data name="Events.EndsInAfter" xml:space="preserve"><value>{0} sonra biter</value></data>
+  <data name="Events.StartsOn" xml:space="preserve"><value>başlangıç: {0}</value></data>
+  <data name="Events.EndedOn" xml:space="preserve"><value>bitiş: {0}</value></data>
+  <data name="Events.Pair" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="Events.PlaceValue" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="Events.YouCame" xml:space="preserve"><value>{0} oldunuz: {1}</value></data>
+  <data name="Events.YouCameOnly" xml:space="preserve"><value>{0} oldunuz</value></data>
+  <data name="Events.PickMap" xml:space="preserve"><value>Hayvanlarını görmek için harita seçin</value></data>
+  <data name="Events.MapsLabel" xml:space="preserve"><value>Harita</value></data>
+  <data name="Events.Chances" xml:space="preserve"><value>Olasılıklar</value></data>
+  <data name="Events.ChanceNote" xml:space="preserve"><value>Olasılık, o hayvanın kendi haritalarındaki payıdır.</value></data>
+  <data name="Events.Classic" xml:space="preserve"><value>Klasik</value></data>
+  <data name="Events.Every.moose" xml:space="preserve"><value>her mus</value></data>
+  <data name="Events.Every.roe" xml:space="preserve"><value>her karaca</value></data>
+  <data name="Events.StoreNote" xml:space="preserve"><value>Etkinlik süresince satışta.</value></data>
+  <data name="Events.AlsoMission" xml:space="preserve"><value>Aynı zamanda görev ödülü</value></data>
+  <data name="Events.AndGift" xml:space="preserve"><value>ve topluluk armağanı</value></data>
+  <data name="Events.AlsoGift" xml:space="preserve"><value>Aynı zamanda topluluk armağanı</value></data>
+  <data name="Events.Ordinal.One" xml:space="preserve"><value>{0}.</value></data>
+  <data name="Events.Ordinal.Two" xml:space="preserve"><value>{0}.</value></data>
+  <data name="Events.Ordinal.Few" xml:space="preserve"><value>{0}.</value></data>
+  <data name="Events.Ordinal.Other" xml:space="preserve"><value>{0}.</value></data>
+  <data name="Events.CampaignTitle" xml:space="preserve"><value>Etkinlik hayvanlarını avlayın: {0}</value></data>
+  <data name="Events.CampaignTitleAnywhere" xml:space="preserve"><value>Etkinlik hayvanlarını avlayın</value></data>
+  <data name="Events.christmas.CampaignTitle" xml:space="preserve"><value>Noel ren geyiği avlayın: {0}</value></data>
+  <data name="Events.christmas.CampaignTitleAnywhere" xml:space="preserve"><value>Noel ren geyiği avlayın</value></data>
+  <data name="Events.halloween.CampaignTitle" xml:space="preserve"><value>Cadılar Bayramı domuzu avlayın: {0}</value></data>
+  <data name="Events.halloween.CampaignTitleAnywhere" xml:space="preserve"><value>Cadılar Bayramı domuzu avlayın</value></data>
+  <data name="Events.CommunityLabel" xml:space="preserve"><value>Topluluğun hayvanları</value></data>
+  <data name="Events.christmas.CommunityLabel" xml:space="preserve"><value>Topluluğun ren geyikleri</value></data>
+  <data name="Events.YourLabel" xml:space="preserve"><value>Hayvanlarınız</value></data>
+  <data name="Events.christmas.YourLabel" xml:space="preserve"><value>Ren geyikleriniz</value></data>
+  <data name="Events.StoreTitle" xml:space="preserve"><value>Etkinlik eşyalarını satın alın</value></data>
+  <data name="Events.christmas.StoreTitle" xml:space="preserve"><value>Noel eşyalarını satın alın</value></data>
+  <data name="Events.halloween.StoreTitle" xml:space="preserve"><value>Cadılar Bayramı eşyalarını satın alın</value></data>
+  <data name="Events.TrophyWon" xml:space="preserve"><value>Kupayı kazandınız</value></data>
+  <data name="Events.christmas.TrophyWon" xml:space="preserve"><value>Tilki kupasını kazandınız</value></data>
+  <data name="Events.Animals.One" xml:space="preserve"><value>{0} hayvan</value></data>
+  <data name="Events.Animals.Two" xml:space="preserve"><value>{0} hayvan</value></data>
+  <data name="Events.Animals.Few" xml:space="preserve"><value>{0} hayvan</value></data>
+  <data name="Events.Animals.Many" xml:space="preserve"><value>{0} hayvan</value></data>
+  <data name="Events.Animals.Other" xml:space="preserve"><value>{0} hayvan</value></data>
+  <data name="Events.christmas.Animals.One" xml:space="preserve"><value>{0} ren geyiği</value></data>
+  <data name="Events.christmas.Animals.Two" xml:space="preserve"><value>{0} ren geyiği</value></data>
+  <data name="Events.christmas.Animals.Few" xml:space="preserve"><value>{0} ren geyiği</value></data>
+  <data name="Events.christmas.Animals.Many" xml:space="preserve"><value>{0} ren geyiği</value></data>
+  <data name="Events.christmas.Animals.Other" xml:space="preserve"><value>{0} ren geyiği</value></data>
+  <data name="Events.ToWin.One" xml:space="preserve"><value>{1} için {0} hayvan daha</value></data>
+  <data name="Events.ToWin.Two" xml:space="preserve"><value>{1} için {0} hayvan daha</value></data>
+  <data name="Events.ToWin.Few" xml:space="preserve"><value>{1} için {0} hayvan daha</value></data>
+  <data name="Events.ToWin.Many" xml:space="preserve"><value>{1} için {0} hayvan daha</value></data>
+  <data name="Events.ToWin.Other" xml:space="preserve"><value>{1} için {0} hayvan daha</value></data>
+  <data name="Events.christmas.ToWin.One" xml:space="preserve"><value>{1} için {0} ren geyiği daha</value></data>
+  <data name="Events.christmas.ToWin.Two" xml:space="preserve"><value>{1} için {0} ren geyiği daha</value></data>
+  <data name="Events.christmas.ToWin.Few" xml:space="preserve"><value>{1} için {0} ren geyiği daha</value></data>
+  <data name="Events.christmas.ToWin.Many" xml:space="preserve"><value>{1} için {0} ren geyiği daha</value></data>
+  <data name="Events.christmas.ToWin.Other" xml:space="preserve"><value>{1} için {0} ren geyiği daha</value></data>
+  <data name="Events.ToQualify.One" xml:space="preserve"><value>Hak kazanmak için {0} hayvan daha</value></data>
+  <data name="Events.ToQualify.Two" xml:space="preserve"><value>Hak kazanmak için {0} hayvan daha</value></data>
+  <data name="Events.ToQualify.Few" xml:space="preserve"><value>Hak kazanmak için {0} hayvan daha</value></data>
+  <data name="Events.ToQualify.Many" xml:space="preserve"><value>Hak kazanmak için {0} hayvan daha</value></data>
+  <data name="Events.ToQualify.Other" xml:space="preserve"><value>Hak kazanmak için {0} hayvan daha</value></data>
+  <data name="Events.christmas.ToQualify.One" xml:space="preserve"><value>Hak kazanmak için {0} ren geyiği daha</value></data>
+  <data name="Events.christmas.ToQualify.Two" xml:space="preserve"><value>Hak kazanmak için {0} ren geyiği daha</value></data>
+  <data name="Events.christmas.ToQualify.Few" xml:space="preserve"><value>Hak kazanmak için {0} ren geyiği daha</value></data>
+  <data name="Events.christmas.ToQualify.Many" xml:space="preserve"><value>Hak kazanmak için {0} ren geyiği daha</value></data>
+  <data name="Events.christmas.ToQualify.Other" xml:space="preserve"><value>Hak kazanmak için {0} ren geyiği daha</value></data>
+  <data name="Events.Raise.One" xml:space="preserve"><value>{0} hayvan daha ödülü {1} yapar</value></data>
+  <data name="Events.Raise.Two" xml:space="preserve"><value>{0} hayvan daha ödülü {1} yapar</value></data>
+  <data name="Events.Raise.Few" xml:space="preserve"><value>{0} hayvan daha ödülü {1} yapar</value></data>
+  <data name="Events.Raise.Many" xml:space="preserve"><value>{0} hayvan daha ödülü {1} yapar</value></data>
+  <data name="Events.Raise.Other" xml:space="preserve"><value>{0} hayvan daha ödülü {1} yapar</value></data>
+  <data name="Events.christmas.Raise.One" xml:space="preserve"><value>{0} ren geyiği daha ödülü {1} yapar</value></data>
+  <data name="Events.christmas.Raise.Two" xml:space="preserve"><value>{0} ren geyiği daha ödülü {1} yapar</value></data>
+  <data name="Events.christmas.Raise.Few" xml:space="preserve"><value>{0} ren geyiği daha ödülü {1} yapar</value></data>
+  <data name="Events.christmas.Raise.Many" xml:space="preserve"><value>{0} ren geyiği daha ödülü {1} yapar</value></data>
+  <data name="Events.christmas.Raise.Other" xml:space="preserve"><value>{0} ren geyiği daha ödülü {1} yapar</value></data>
+  <data name="Events.OfCount.One" xml:space="preserve"><value>{0}/{1} hayvan</value></data>
+  <data name="Events.OfCount.Two" xml:space="preserve"><value>{0}/{1} hayvan</value></data>
+  <data name="Events.OfCount.Few" xml:space="preserve"><value>{0}/{1} hayvan</value></data>
+  <data name="Events.OfCount.Many" xml:space="preserve"><value>{0}/{1} hayvan</value></data>
+  <data name="Events.OfCount.Other" xml:space="preserve"><value>{0}/{1} hayvan</value></data>
+  <data name="Events.christmas.OfCount.One" xml:space="preserve"><value>{0}/{1} ren geyiği</value></data>
+  <data name="Events.christmas.OfCount.Two" xml:space="preserve"><value>{0}/{1} ren geyiği</value></data>
+  <data name="Events.christmas.OfCount.Few" xml:space="preserve"><value>{0}/{1} ren geyiği</value></data>
+  <data name="Events.christmas.OfCount.Many" xml:space="preserve"><value>{0}/{1} ren geyiği</value></data>
+  <data name="Events.christmas.OfCount.Other" xml:space="preserve"><value>{0}/{1} ren geyiği</value></data>
+  <data name="Events.Needed.One" xml:space="preserve"><value>{0}, {1} gerekiyordu</value></data>
+  <data name="Events.Needed.Two" xml:space="preserve"><value>{0}, {1} gerekiyordu</value></data>
+  <data name="Events.Needed.Few" xml:space="preserve"><value>{0}, {1} gerekiyordu</value></data>
+  <data name="Events.Needed.Many" xml:space="preserve"><value>{0}, {1} gerekiyordu</value></data>
+  <data name="Events.Needed.Other" xml:space="preserve"><value>{0}, {1} gerekiyordu</value></data>
+  <data name="Events.PresentsCount.One" xml:space="preserve"><value>{0} hediye</value></data>
+  <data name="Events.PresentsCount.Two" xml:space="preserve"><value>{0} hediye</value></data>
+  <data name="Events.PresentsCount.Few" xml:space="preserve"><value>{0} hediye</value></data>
+  <data name="Events.PresentsCount.Many" xml:space="preserve"><value>{0} hediye</value></data>
+  <data name="Events.PresentsCount.Other" xml:space="preserve"><value>{0} hediye</value></data>
+  <data name="Events.PresentsOf.One" xml:space="preserve"><value>{0}/{1} hediye</value></data>
+  <data name="Events.PresentsOf.Two" xml:space="preserve"><value>{0}/{1} hediye</value></data>
+  <data name="Events.PresentsOf.Few" xml:space="preserve"><value>{0}/{1} hediye</value></data>
+  <data name="Events.PresentsOf.Many" xml:space="preserve"><value>{0}/{1} hediye</value></data>
+  <data name="Events.PresentsOf.Other" xml:space="preserve"><value>{0}/{1} hediye</value></data>
+  <data name="Events.PresentsToGet.One" xml:space="preserve"><value>Tüm topluluk armağanları için {0} hediye daha</value></data>
+  <data name="Events.PresentsToGet.Two" xml:space="preserve"><value>Tüm topluluk armağanları için {0} hediye daha</value></data>
+  <data name="Events.PresentsToGet.Few" xml:space="preserve"><value>Tüm topluluk armağanları için {0} hediye daha</value></data>
+  <data name="Events.PresentsToGet.Many" xml:space="preserve"><value>Tüm topluluk armağanları için {0} hediye daha</value></data>
+  <data name="Events.PresentsToGet.Other" xml:space="preserve"><value>Tüm topluluk armağanları için {0} hediye daha</value></data>
+  <data name="Events.PresentsUnlock.One" xml:space="preserve"><value>{0} hediye daha şunu açar: {1}</value></data>
+  <data name="Events.PresentsUnlock.Two" xml:space="preserve"><value>{0} hediye daha şunu açar: {1}</value></data>
+  <data name="Events.PresentsUnlock.Few" xml:space="preserve"><value>{0} hediye daha şunu açar: {1}</value></data>
+  <data name="Events.PresentsUnlock.Many" xml:space="preserve"><value>{0} hediye daha şunu açar: {1}</value></data>
+  <data name="Events.PresentsUnlock.Other" xml:space="preserve"><value>{0} hediye daha şunu açar: {1}</value></data>
+  <data name="Events.ObjectivesToWin.One" xml:space="preserve"><value>{1} için {0} hedef daha</value></data>
+  <data name="Events.ObjectivesToWin.Two" xml:space="preserve"><value>{1} için {0} hedef daha</value></data>
+  <data name="Events.ObjectivesToWin.Few" xml:space="preserve"><value>{1} için {0} hedef daha</value></data>
+  <data name="Events.ObjectivesToWin.Many" xml:space="preserve"><value>{1} için {0} hedef daha</value></data>
+  <data name="Events.ObjectivesToWin.Other" xml:space="preserve"><value>{1} için {0} hedef daha</value></data>
+  <data name="Events.ObjectivesToFinish.One" xml:space="preserve"><value>Görevi tamamlamak için {0} hedef daha</value></data>
+  <data name="Events.ObjectivesToFinish.Two" xml:space="preserve"><value>Görevi tamamlamak için {0} hedef daha</value></data>
+  <data name="Events.ObjectivesToFinish.Few" xml:space="preserve"><value>Görevi tamamlamak için {0} hedef daha</value></data>
+  <data name="Events.ObjectivesToFinish.Many" xml:space="preserve"><value>Görevi tamamlamak için {0} hedef daha</value></data>
+  <data name="Events.ObjectivesToFinish.Other" xml:space="preserve"><value>Görevi tamamlamak için {0} hedef daha</value></data>
+  <data name="Events.ObjectivesOf.One" xml:space="preserve"><value>{0}/{1} hedef</value></data>
+  <data name="Events.ObjectivesOf.Two" xml:space="preserve"><value>{0}/{1} hedef</value></data>
+  <data name="Events.ObjectivesOf.Few" xml:space="preserve"><value>{0}/{1} hedef</value></data>
+  <data name="Events.ObjectivesOf.Many" xml:space="preserve"><value>{0}/{1} hedef</value></data>
+  <data name="Events.ObjectivesOf.Other" xml:space="preserve"><value>{0}/{1} hedef</value></data>
+  <data name="Events.AnimalsIn.One" xml:space="preserve"><value>{1}: {0} hayvan</value></data>
+  <data name="Events.AnimalsIn.Two" xml:space="preserve"><value>{1}: {0} hayvan</value></data>
+  <data name="Events.AnimalsIn.Few" xml:space="preserve"><value>{1}: {0} hayvan</value></data>
+  <data name="Events.AnimalsIn.Many" xml:space="preserve"><value>{1}: {0} hayvan</value></data>
+  <data name="Events.AnimalsIn.Other" xml:space="preserve"><value>{1}: {0} hayvan</value></data>
+  <data name="Events.DaysToTrophy.One" xml:space="preserve"><value>Kupa için {0} gün daha</value></data>
+  <data name="Events.DaysToTrophy.Two" xml:space="preserve"><value>Kupa için {0} gün daha</value></data>
+  <data name="Events.DaysToTrophy.Few" xml:space="preserve"><value>Kupa için {0} gün daha</value></data>
+  <data name="Events.DaysToTrophy.Many" xml:space="preserve"><value>Kupa için {0} gün daha</value></data>
+  <data name="Events.DaysToTrophy.Other" xml:space="preserve"><value>Kupa için {0} gün daha</value></data>
+  <data name="Events.christmas.DaysToTrophy.One" xml:space="preserve"><value>Tilki kupası için {0} gün daha</value></data>
+  <data name="Events.christmas.DaysToTrophy.Two" xml:space="preserve"><value>Tilki kupası için {0} gün daha</value></data>
+  <data name="Events.christmas.DaysToTrophy.Few" xml:space="preserve"><value>Tilki kupası için {0} gün daha</value></data>
+  <data name="Events.christmas.DaysToTrophy.Many" xml:space="preserve"><value>Tilki kupası için {0} gün daha</value></data>
+  <data name="Events.christmas.DaysToTrophy.Other" xml:space="preserve"><value>Tilki kupası için {0} gün daha</value></data>
+  <data name="Events.TrophyNeeds.One" xml:space="preserve"><value>Kupa için {0} gün gerekir</value></data>
+  <data name="Events.TrophyNeeds.Two" xml:space="preserve"><value>Kupa için {0} gün gerekir</value></data>
+  <data name="Events.TrophyNeeds.Few" xml:space="preserve"><value>Kupa için {0} gün gerekir</value></data>
+  <data name="Events.TrophyNeeds.Many" xml:space="preserve"><value>Kupa için {0} gün gerekir</value></data>
+  <data name="Events.TrophyNeeds.Other" xml:space="preserve"><value>Kupa için {0} gün gerekir</value></data>
+  <data name="Events.christmas.TrophyNeeds.One" xml:space="preserve"><value>Tilki kupası için {0} gün gerekir</value></data>
+  <data name="Events.christmas.TrophyNeeds.Two" xml:space="preserve"><value>Tilki kupası için {0} gün gerekir</value></data>
+  <data name="Events.christmas.TrophyNeeds.Few" xml:space="preserve"><value>Tilki kupası için {0} gün gerekir</value></data>
+  <data name="Events.christmas.TrophyNeeds.Many" xml:space="preserve"><value>Tilki kupası için {0} gün gerekir</value></data>
+  <data name="Events.christmas.TrophyNeeds.Other" xml:space="preserve"><value>Tilki kupası için {0} gün gerekir</value></data>
   <data name="Events.OpenStore" xml:space="preserve"><value>Mağazada aç</value></data>
-  <data name="Events.RewardItems" xml:space="preserve"><value>eşya</value></data>
-  <data name="Events.RewardNow" xml:space="preserve"><value>Şimdiki ödül: {0} em$ · yalnızca en yüksek kademe</value></data>
-  <data name="Events.RewardNowShort" xml:space="preserve"><value>Şimdiki ödül: {0} em$</value></data>
-  <data name="Events.Setting" xml:space="preserve"><value>Ayar</value></data>
-  <data name="Events.StoreLede" xml:space="preserve"><value>Etkinliğin eşyaları, sürdüğü müddetçe.</value></data>
   <data name="Events.TabAnimals" xml:space="preserve"><value>Hayvanlar</value></data>
-  <data name="Events.TabCampaign" xml:space="preserve"><value>Kampanya ve hediyeler</value></data>
-  <data name="Events.TabOverview" xml:space="preserve"><value>Genel bakış</value></data>
   <data name="Events.TabStore" xml:space="preserve"><value>Mağaza</value></data>
-  <data name="Events.ToNext" xml:space="preserve"><value>Sonraki kademeye {0}</value></data>
-  <data name="Events.WhereTitle" xml:space="preserve"><value>Nerede avlanılır</value></data>
   <data name="Events.Coat.midnight" xml:space="preserve"><value>Gece yarısı</value></data>
   <data name="Events.Coat.nordic" xml:space="preserve"><value>Kuzey</value></data>
   <data name="Events.Coat.frost" xml:space="preserve"><value>Kırağı</value></data>
   <data name="Events.Coat.royal" xml:space="preserve"><value>Kraliyet</value></data>
   <data name="Events.Coat.common" xml:space="preserve"><value>Sıradan</value></data>
   <data name="Events.Coat.clarice" xml:space="preserve"><value>Clarice tüyü</value></data>
-  <data name="Events.Replaces.moose" xml:space="preserve"><value>Haritalarındaki tüm geyikleri değiştirir</value></data>
-  <data name="Events.Replaces.roe" xml:space="preserve"><value>Haritalarındaki tüm karacaları değiştirir</value></data>
+  <data name="Hs.LatestUp" xml:space="preserve"><value>Son sonuç: {0}. Saat başına gm$ %{1} arttı</value></data>
+  <data name="Hs.LatestDown" xml:space="preserve"><value>Son sonuç: {0}. Saat başına gm$ %{1} azaldı</value></data>
+  <data name="Hs.LatestSteady" xml:space="preserve"><value>Son sonuç: {0}. Saat başına gm$ sabit</value></data>
+  <data name="Hs.Ask" xml:space="preserve"><value>Şu an nerede avlanmaya değer?</value></data>
+  <data name="Hs.ListOf" xml:space="preserve"><value>Liste</value></data>
+  <data name="Hs.Ranking" xml:space="preserve"><value>Sıralama</value></data>
+  <data name="Hs.Unit" xml:space="preserve"><value>saat başına gm$, son 7 tam gün, bonussuz</value></data>
+  <data name="Hs.Whole" xml:space="preserve"><value>Tüm sunucu</value></data>
+  <data name="Hs.Find" xml:space="preserve"><value>Tür ara</value></data>
+  <data name="Hs.ShowAll" xml:space="preserve"><value>Tümünü göster ({0})</value></data>
+  <data name="Hs.NoSpecies" xml:space="preserve"><value>Bu adda bir tür yok.</value></data>
+  <data name="Hs.ShowAllSpecies" xml:space="preserve"><value>Tüm türleri göster</value></data>
+  <data name="Hs.Steady" xml:space="preserve"><value>sabit</value></data>
+  <data name="Hs.Up" xml:space="preserve"><value>%{0} arttı</value></data>
+  <data name="Hs.Down" xml:space="preserve"><value>%{0} azaldı</value></data>
+  <data name="Hs.UpBy" xml:space="preserve"><value>{0} arttı</value></data>
+  <data name="Hs.DownBy" xml:space="preserve"><value>{0} azaldı</value></data>
+  <data name="Hs.TooFew" xml:space="preserve"><value>avcı sayısı çok az</value></data>
+  <data name="Hs.BackList" xml:space="preserve"><value>Listeye dön</value></data>
+  <data name="Hs.BackTimeline" xml:space="preserve"><value>Zaman çizelgesine dön</value></data>
+  <data name="Hs.AllSpecies" xml:space="preserve"><value>Tüm türler</value></data>
+  <data name="Hs.AllReserves" xml:space="preserve"><value>Tüm rezervler</value></data>
+  <data name="Hs.Figure" xml:space="preserve"><value>Değer</value></data>
+  <data name="Hs.FigPaid" xml:space="preserve"><value>saat başına gm$, bonuslu</value></data>
+  <data name="Hs.Days" xml:space="preserve"><value>Günler</value></data>
+  <data name="Hs.NDays" xml:space="preserve"><value>{0} gün</value></data>
+  <data name="Hs.SinceOpening" xml:space="preserve"><value>Açılıştan beri</value></data>
+  <data name="Hs.FromDate" xml:space="preserve"><value>{0} itibarıyla</value></data>
+  <data name="Hs.PerDay" xml:space="preserve"><value>günde {0}</value></data>
+  <data name="Hs.WeekNone" xml:space="preserve"><value>Son 7 tam günde bir sayı için avcı sayısı çok az.</value></data>
+  <data name="Hs.WeekNoBefore" xml:space="preserve"><value>Şimdi {0}. Bir hafta önce karşılaştırmak için avcı sayısı çok az.</value></data>
+  <data name="Hs.WeekSteady" xml:space="preserve"><value>Şimdi {0}, {1}, bir hafta önce {2}</value></data>
+  <data name="Hs.WeekMoved" xml:space="preserve"><value>Şimdi {0}, {1}, bir hafta önce {2}</value></data>
+  <data name="Hs.Bonus" xml:space="preserve"><value>Bonus</value></data>
+  <data name="Hs.Sale" xml:space="preserve"><value>İndirim</value></data>
+  <data name="Hs.Weekend" xml:space="preserve"><value>Hafta sonu</value></data>
+  <data name="Hs.TodaySoFar" xml:space="preserve"><value>Bugün şu ana kadar</value></data>
+  <data name="Hs.Fewer5" xml:space="preserve"><value>5’ten az avcı</value></data>
+  <data name="Hs.Average" xml:space="preserve"><value>Ortalama</value></data>
+  <data name="Hs.MedianLine" xml:space="preserve"><value>Medyan: avcıların yarısı daha az kazanıyor</value></data>
+  <data name="Hs.WithBonus" xml:space="preserve"><value>Bonuslu</value></data>
+  <data name="Hs.WithoutBonus" xml:space="preserve"><value>Bonussuz</value></data>
+  <data name="Hs.Median" xml:space="preserve"><value>Medyan</value></data>
+  <data name="Hs.NoneHere" xml:space="preserve"><value>Burada avcı sayısı çok az.</value></data>
+  <data name="Hs.TryAllReserves" xml:space="preserve"><value>Tüm rezervleri dene.</value></data>
+  <data name="Hs.Before" xml:space="preserve"><value>7 gün önce</value></data>
+  <data name="Hs.After" xml:space="preserve"><value>7 gün sonra</value></data>
+  <data name="Hs.OnlyDay" xml:space="preserve"><value>yalnızca 1 gün</value></data>
+  <data name="Hs.OnlyDays" xml:space="preserve"><value>yalnızca {0} gün</value></data>
+  <data name="Hs.DaysFew" xml:space="preserve"><value>5’ten az avcılı günler</value></data>
+  <data name="Hs.NotKnown" xml:space="preserve"><value>bilinmiyor</value></data>
+  <data name="Hs.Early1" xml:space="preserve"><value>söylemek için erken: 1 gün daha</value></data>
+  <data name="Hs.Early" xml:space="preserve"><value>söylemek için erken: {0} gün daha</value></data>
+  <data name="Hs.OnlyBefore1" xml:space="preserve"><value>öncesinde yalnızca 1 gün</value></data>
+  <data name="Hs.OnlyBefore" xml:space="preserve"><value>öncesinde yalnızca {0} gün</value></data>
+  <data name="Hs.NotKnownDays" xml:space="preserve"><value>bilinmiyor: 5’ten az avcılı günler</value></data>
+  <data name="Hs.ReadDay" xml:space="preserve"><value>Bir günü ok tuşlarıyla okuyun</value></data>
+  <data name="Hs.NotOver" xml:space="preserve"><value>Henüz bitmedi</value></data>
+  <data name="Hs.HiddenDay" xml:space="preserve"><value>Gizli: 5’ten az avcı</value></data>
+  <data name="Hs.ChartLabel" xml:space="preserve"><value>Grafik, gün başına bir nokta</value></data>
+  <data name="Hs.Sum" xml:space="preserve"><value>Çizgi grafik: {0}, {1}, {2} – {3} arasında gün başına bir nokta.</value></data>
+  <data name="Hs.SumRange" xml:space="preserve"><value>En düşük: {0}, {1}. En yüksek: {2}, {3}.</value></data>
+  <data name="Hs.SumNone" xml:space="preserve"><value>Hiçbir günde 5 veya daha fazla avcı yok.</value></data>
+  <data name="Hs.SumHidden" xml:space="preserve"><value>5’ten az avcılı günler gizlenir.</value></data>
+  <data name="Hs.SumChanges" xml:space="preserve"><value>İşaretli değişiklikler: {0}.</value></data>
+  <data name="Hs.SpeciesAt" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="Hs.Compare" xml:space="preserve"><value>{0}. değişiklikten 7 gün önce ve sonrasını karşılaştır. {1}: {2}, {3}</value></data>
+  <data name="Hs.Cluster" xml:space="preserve"><value>{0} numaralı değişiklikler: listeyi aç</value></data>
+  <data name="Hs.Changed" xml:space="preserve"><value>Neler değişti</value></data>
+  <data name="Hs.Caveat" xml:space="preserve"><value>Bir fark, buna değişikliğin yol açtığını kanıtlamaz.</value></data>
+  <data name="Hs.Change" xml:space="preserve"><value>Değişiklik</value></data>
+  <data name="Hs.Difference" xml:space="preserve"><value>Fark</value></data>
+  <data name="Hs.OnlyWhere" xml:space="preserve"><value>yalnızca {0}</value></data>
+  <data name="Hs.Kind.payout" xml:space="preserve"><value>Ödeme</value></data>
+  <data name="Hs.Kind.behaviour" xml:space="preserve"><value>Hayvanlar</value></data>
+  <data name="Hs.Kind.missions" xml:space="preserve"><value>Görevler</value></data>
+  <data name="Hs.Kind.store" xml:space="preserve"><value>Mağaza</value></data>
+  <data name="Hs.Kind.other" xml:space="preserve"><value>Diğer</value></data>
+  <data name="Hs.PayBest" xml:space="preserve"><value>Burada en çok kazandıran türler</value></data>
+  <data name="Hs.AllDays" xml:space="preserve"><value>Tüm günler tablo olarak</value></data>
+  <data name="Hs.Day" xml:space="preserve"><value>Gün</value></data>
+  <data name="Hs.NoBonus" xml:space="preserve"><value>Yok</value></data>
+  <data name="Hs.PrevNext" xml:space="preserve"><value>Önceki ve sonraki</value></data>
+  <data name="Hs.When" xml:space="preserve"><value>İnsanlar ne zaman avlanıyor</value></data>
+  <data name="Hs.Busiest" xml:space="preserve"><value>En yoğun: {0}</value></data>
+  <data name="Hs.HeatSlot" xml:space="preserve"><value>{0}, {1} – {2}</value></data>
+  <data name="Hs.HeatRead" xml:space="preserve"><value>{0}: {1} av saati</value></data>
+  <data name="Hs.HeatHidden" xml:space="preserve"><value>{0}: 5’ten az avcı</value></data>
+  <data name="Hs.Few" xml:space="preserve"><value>Az av saati</value></data>
+  <data name="Hs.Many" xml:space="preserve"><value>Çok</value></data>
+  <data name="Hs.Zone" xml:space="preserve"><value>Saatler sizin saat diliminizde ({0})</value></data>
+  <data name="Hs.HeatLabel" xml:space="preserve"><value>Haftanın gününe ve saate göre av saatleri. {0}. Bir saati ok tuşlarıyla okuyun.</value></data>
+  <data name="Hs.AllFigures" xml:space="preserve"><value>Açılıştan beri tüm değerler</value></data>
+  <data name="Hs.TableOf" xml:space="preserve"><value>Tablo</value></data>
+  <data name="Hs.SortBy" xml:space="preserve"><value>Sıralama ölçütü</value></data>
+  <data name="Hs.Shares" xml:space="preserve"><value>En çok hangi türler avlanıyor</value></data>
+  <data name="Hs.ShareJust" xml:space="preserve"><value>Şu an en çok {0} avlanıyor, {1} türünün hemen önünde.</value></data>
+  <data name="Hs.ShareAhead" xml:space="preserve"><value>Şu an en çok {0} avlanıyor, {1} türünün önünde.</value></data>
+  <data name="Hs.AllSteady" xml:space="preserve"><value>Altısı da sabit.</value></data>
+  <data name="Hs.Moved" xml:space="preserve"><value>En büyük değişim: {0}, {1}, bir hafta önce %{2}.</value></data>
+  <data name="Hs.ShareRead" xml:space="preserve"><value>Tüm avlar içindeki pay, {0}. Diğer {1} tür birlikte: %{2}.</value></data>
+  <data name="Hs.LastWeek" xml:space="preserve"><value>son 7 tam gün</value></data>
+  <data name="Hs.ShareChart" xml:space="preserve"><value>Günlük olarak tüm avlar içindeki pay</value></data>
+  <data name="Hs.Today" xml:space="preserve"><value>Bugün</value></data>
+  <data name="Hs.Rare" xml:space="preserve"><value>Nadir postlar ve en iyi ödüller, hafta hafta</value></data>
+  <data name="Hs.RareFind" xml:space="preserve"><value>{1} tam haftada en çok nadir post {0} türünden geldi. Toplam {2} tür için en iyi hafta {3} tarihinde başladı, sayı {4}.</value></data>
+  <data name="Hs.TopFind" xml:space="preserve"><value>{1} tam haftada en çok üst düzey ödül {0} türünden geldi. Toplam {2} tür için en iyi hafta {3} tarihinde başladı, sayı {4}.</value></data>
+  <data name="Hs.Show" xml:space="preserve"><value>Göster</value></data>
+  <data name="Hs.RareMode" xml:space="preserve"><value>Nadir post çeşitleri</value></data>
+  <data name="Hs.TopMode" xml:space="preserve"><value>En yüksek puanlı ödüller</value></data>
+  <data name="Hs.SumCol" xml:space="preserve"><value>Toplam</value></data>
+  <data name="Hs.RareNote" xml:space="preserve"><value>Haftalar ilk günlerine göre. Kesik çizgili: henüz bitmedi, toplamda yok.</value></data>
+  <data name="Hs.Newcomers" xml:space="preserve"><value>Yeni ve geri dönen avcılar, gün gün</value></data>
+  <data name="Hs.NewFind" xml:space="preserve"><value>Şu an bir gündeki her 100 avcıdan {0} tanesi yeni. Bu 30 günün başında 100’de {1} idi.</value></data>
+  <data name="Hs.NewRead" xml:space="preserve"><value>Son 7 tam gün: günde {0} yeni ve {1} geri dönen.</value></data>
+  <data name="Hs.New" xml:space="preserve"><value>Yeni</value></data>
+  <data name="Hs.Returning" xml:space="preserve"><value>Geri dönen</value></data>
+  <data name="Hs.NewDay" xml:space="preserve"><value>{0}: {1} yeni, {2} geri dönen</value></data>
+  <data name="Hs.NewChart" xml:space="preserve"><value>Günlük yeni ve geri dönen avcılar</value></data>
 </root>

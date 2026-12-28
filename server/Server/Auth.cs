@@ -125,7 +125,7 @@ public sealed class GameTokens(Store store, string webHost)
     /// <summary>The languages the in-game page has text files for (the mirror's `locale/<code>.js`: the launcher's 19), a subset of <see cref="GameLanguages"/>: Estonian, Croatian and Georgian have none. `Me/me` and the connect only name one of these as the player's language (#1320).</summary>
     public static readonly string[] PageLanguages = [.. GameLanguages.Where(c => c is not ("et_EE" or "hr_HR" or "ka_KA"))];
 
-    /// <summary>The three languages the game's own language list spells differently: ours, then the game's. The server keeps ours everywhere; only what the game reads (the launch URL, the connect's language list) is spelled its way, and what it sends back is read as ours (#2173).</summary>
+    /// <summary>The three languages the game's own language list spells differently: ours, then the game's. The server keeps ours everywhere; only what the game reads (the launch URL, the connect's language list) is spelled its way, and what it sends back is read as ours (#2173). Given our code the game shows English; translating on the server fixes every installed launcher.</summary>
     public static readonly (string Ours, string Game)[] GameSpellings = [("sv_SE", "se_SV"), ("nb_NO", "no_NO"), ("sl_SI", "si_SI")];
 
     /// <summary>The game's spelling of one of our codes.</summary>
@@ -301,6 +301,8 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     static string Rand(int bytes = 16) => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(bytes));
 
     /// <summary>This request's own origin: the host the client named (the direct host's for a page loaded from it).</summary>
+    // `web_host` must be the name players open the website by: the website passes the browser's `Host` on and the Steam return address is built from it, so a proxy that rewrites Host
+    // breaks every sign-in.
     static string Origin(Req r) => "https://" + (r.DirectHost ?? r.Host);
 
     static string ReturnTo(Req r, string login) => Origin(r) + "/auth/steam/return?login=" + login;
@@ -345,7 +347,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     /// on our domain. A fixed path of our own host, never one a request names.</summary>
     string Page(Req r, string step) => (siteHost is null || r.Host == siteHost ? "" : "https://" + siteHost) + "/signin/" + step;
 
-    /// <summary>The website's problem page; <paramref name="reason"/> is one of its fixed keys (expired, link, app, steam, banned, locked, form, confirmed).</summary>
+    /// <summary>The website's problem page; <paramref name="reason"/> is one of its fixed keys (expired, link, app, steam, banned, locked, deleting, form, confirmed).</summary>
     Reply Problem(Req r, string reason) => Redirect(Page(r, "problem?reason=" + reason));
 
     /// <summary>The problem page of a locked Steam id or account (<see cref="Locks"/>): the sign-in ends here (a later step of it reads as expired), makes no account and opens no session; the page says no more than that the account is locked.</summary>
@@ -355,7 +357,15 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         return Problem(r, "locked");
     }
 
+    // the problem page of an account whose delete is under way (AccountDeletes): the same Steam account signs up again once it is done
+    Reply Deleting(Req r, Login login)
+    {
+        logins.TryRemove(login.Id, out _);
+        return Problem(r, "deleting");
+    }
+
     /// <summary>The problem page of a banned Steam id. The ban's reason is the operator's: it reaches no page, URL or answer of the player.</summary>
+    // (a reason, such as the check that fired, would tell a cheater what was detected)
     Reply Banned(Req r, Login login, string steamId)
     {
         login.Steam = steamId;
@@ -503,6 +513,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     /// <summary>The account is known: a launcher or an app waits (ask the player to confirm), or this browser gets its cookie.</summary>
     Reply Finish(Req r, Login login, long account)
     {
+        if (Store.DeletePending(account)) return Deleting(r, login);
         claims?.Watch(account, "sign-in", r.Ip);
         state.Ips.Seen(account, r.Ip);
         if (login.Link is not null || login.App is not null)
@@ -515,6 +526,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         if (Store.ResolveWebSession(cookie) is null)  // a banned or locked account gets no session
         {
             Store.DeleteWebSession(cookie);
+            if (Store.DeletePending(account)) return Deleting(r, login);  // ordered since the check above
             return Store.SteamLocked(login.Steam!) ? Locked(r, login) : Banned(r, login, login.Steam!);
         }
         return Redirect(login.Next, Set(SessionCookie, cookie, "/", Lifetimes.CookieAge), Clear(LoginCookie, "/"));
@@ -587,7 +599,8 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         if (error is null)
             lock (create)
             {
-                // a typed archived name is taken only with the claim of that profile (`old`): else a stranger could take it (#1709)
+                // a typed archived name is taken only with the claim of that profile (`old`): else a stranger could take it (#1709). The answer is the one for a
+                // held name; that such a profile exists can still be inferred (no player page has it), which is accepted
                 if (Held(handle) || !takesOld && claims?.ArchivedNameOfAnother(0, handle) == true) error = "taken";
                 else
                     try
@@ -616,7 +629,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
             var o = claims!.Claim(account, old, useOldName: takesOld, confirmOverwrite: true, website: website);
             claimed = $"{Alerts.Handle(player.Handle)}, hunterscore {player.Hunterscore}";
             outcome = o.Kind == "restored" ? "claim restored" : o.Kind == "review" ? "claim waiting for review" : $"claim refused ({o.Kind})";
-            if (o.Kind == "refused")  // any refused claim (the cooldown after a delete, an empty archive, an unreadable profile): the player's inbox says why
+            if (o.Kind is "refused" or "busy")  // any refused claim (the cooldown after a delete, an empty archive, an unreadable profile): the player's inbox says why
             {
                 using var con = Store.Open(account);
                 Uploads.Notify(con, o.Inbox ?? (_ => o.Message), website);
@@ -651,7 +664,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     };
 
     /// <summary>GET and POST /auth/confirm: the player's browser says the launcher that shows the code, or the app on this PC, may be signed in. The app gets a one-time code at 127.0.0.1.
-    /// GET goes to the website's page.</summary>
+    /// GET goes to the website's page. The step is a security one: without it anyone could send a victim a link made from their own code and get the victim's session.</summary>
     public Reply Confirm(Req r)
     {
         if (Current(r) is not { Account: { } account } login || (login.Link is null && login.App is null)
@@ -663,6 +676,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
             return Problem(r, "form");
         if (state.Ips.Banned(r.Ip)) return BannedAddress(r, login, login.Steam!);  // banned between Steam's return and the confirmation
         if (Store.AccountLocked(account)) return Locked(r, login);  // or locked
+        if (Store.DeletePending(account)) return Deleting(r, login);  // or deleted
         if (!logins.TryRemove(login.Id, out _)) return Problem(r, "confirmed"); // a double click makes one code
         if (login.App is { } app)
         {
@@ -710,6 +724,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         links.TryRemove(code, out _);
         if (state.Ips.Banned(r.Ip)) return Json(403, new JsonObject { ["status"] = "banned" });  // the launcher's own address (the browser's was checked at Steam's return)
         if (Store.AccountLocked(account)) return Json(403, new JsonObject { ["status"] = "locked" });  // locked since the browser confirmed
+        if (Store.DeletePending(account)) return Json(404, new JsonObject { ["status"] = "expired" });  // deleted since
         state.Ips.Seen(account, r.Ip);
         var cookie = Store.CreateWebSession(account, Lifetimes.Cookie, "link");
         return Json(200, new JsonObject { ["status"] = "ok" }, Set(SessionCookie, cookie, "/", Lifetimes.CookieAge));
@@ -729,6 +744,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
             return Json(400, new JsonObject { ["status"] = "invalid" });
         if (state.Ips.Banned(r.Ip)) return Json(403, new JsonObject { ["status"] = "banned" });  // the app's own address (the browser's was checked at Steam's return)
         if (Store.AccountLocked(entry.Account)) return Json(403, new JsonObject { ["status"] = "locked" });  // locked since the browser confirmed
+        if (Store.DeletePending(entry.Account)) return Json(400, new JsonObject { ["status"] = "invalid" });  // deleted since
         state.Ips.Seen(entry.Account, r.Ip);
         var launcher = StatsApi.LauncherOf(r.Header("User-Agent"));  // the launcher's own session: rule D of the session guard holds it to the launcher's User-Agent (the backup tool's and any other app's is not)
         var key = DeviceKeys.AtExchange(state, code, F("key"), F("sig"));
@@ -777,7 +793,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     /// player's placed tents in that reserve), and `time` in minutes and `loadout`, a number each, first opens the hunt there as start_single_player does; with `mp=host` it also
     /// opens a multiplayer session (<see cref="State.HostGame"/>: `name`, `description`, `language`, `public_game`, `free_players`, `hs_min`, `hs_max`, `password`, `max_players`); with `mp=join`
     /// and `network_id` (no `reserve`, no `time`) it joins one (<see cref="State.JoinGame"/>, `password`), refused with 400 `{"error": "password" | "full" | "not_allowed" | "own_game" | "banned" | "host_not_ready" | "host_network" | "bad_start" | "gone" | "content_missing"}` (`bad_start`: `host_tent` 1 with a `tent` that is not a tent of the game's host on its reserve; `content_missing`: `species_content` is not 1 and the host's game got the content of an event, or `content_version` is below what the host's add-ons need, see <see cref="State.JoinGame"/>; the join form's `content_version` and `addons` are read like the launcher's report of <see cref="SpeciesContent"/>, and a bad one is a 400), and answers `{url, host_content}` (`host_content`: the host's game got that content); with `host_tent` 1 the `tent` is one of the host's;
-    /// a form with `tutorial` opens that tutorial's session instead; 400 for anything else, and for a tent that is not the player's or not in that reserve. Any of them may carry `lang`, one of
+    /// a form with `tutorial` opens that tutorial's session instead, one with `range` a range session (docs/server.md#range-session; 400 while it is not offered, 400 `{"error": "hunt_running"}` while a hunt or a hosted game of the player runs); 400 for anything else, and for a tent that is not the player's or not in that reserve. Any of them may carry `lang`, one of
     /// <see cref="GameTokens.GameLanguages"/>, the language the game starts in (the launch URL's `lang` segment; en_US when missing or unknown).</summary>
     public async Task<Reply> LaunchAsync(Req r, GameTokens tokens)
     {
@@ -788,6 +804,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         claims?.Watch(account, "start game", r.Ip);  // a start that passed its checks, not a refused one (docs/server.md#operator-holds)
         // the anti-cheat service hears of the launch once its reply is built, outside the join's lock, and may add fields to it
         if (state.Seam is { } seam && launched.Body is { } body
+            && launched.Kind != "range"  // nothing of a range session counts: the service is not told (#2574)
             && await seam.StartAsync(account, launched.Id, launched.Kind, StatsApi.LauncherOf(r.Header("User-Agent"))) is { } extra)
         {
             foreach (var (name, value) in extra)
@@ -811,7 +828,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         if (state.Ips.Banned(r.Ip)) return Json(403, new JsonObject { ["error"] = "banned" });  // before the session is looked up: the website's middleware signed the player out already
         if (Account(r) is not { } account)
             return CookieOf(r, SessionCookie) is { } cookie && Store.EndLockedSession(cookie) ? Json(403, new JsonObject { ["error"] = "locked" }) : Json(401, new JsonObject { ["error"] = "signed out" });
-        if (!StatsApi.LauncherAtLeast(r.Header("User-Agent"), state.MinLauncher)) return Json(400, new JsonObject { ["error"] = "launcher_too_old" });  // no version counts as too old: launchers before 0.41.1 send none (docs/server.md#the-minimum-launcher)
+        if (!StatsApi.LauncherAtLeast(r.Header("User-Agent"), state.MinLauncher)) return Json(400, new JsonObject { ["error"] = "launcher_too_old" });  // no version counts as too old: launchers before 0.41.1 send none; up to v0.67.0 they show this answer as a generic failed start (docs/server.md#the-minimum-launcher)
         state.Ips.Seen(account, r.Ip);
         var form = Py.ParseQs(Encoding.UTF8.GetString(r.Body));
         string F(string key) => form.TryGetValue(key, out var v) ? v[0] : "";
@@ -840,6 +857,13 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
             var id = Py.IsDigit(tutorial) && long.TryParse(tutorial, out var n) ? (n == 0 ? 1 : n) : 0;  // 0 is the first tutorial, as at start_tutorial
             if (state.Tutorial(id) is null) return Json(400, new JsonObject { ["error"] = "unknown tutorial" });
             return Store.CreateTokenUnder(under, account, Lifetimes.Session) is { } session ? Url(session, s => state.NoteTutorial(account, s, id)) : signedOut;
+        }
+        if (F("range") is { Length: > 0 })  // every store weapon, scope and ammunition lent at a shooting range (RangeSession.cs); the other fields are not read
+        {
+            launched.Kind = "range";
+            if (!state.RangeOffered) return Json(400, new JsonObject { ["error"] = "the shooting range is not offered" });
+            if (state.HuntRunning(account)) return Json(400, new JsonObject { ["error"] = "hunt_running" });  // a hunt or a hosted game of the player: the launcher says to close it first
+            return Store.CreateTokenUnder(under, account, Lifetimes.Session) is { } session ? Url(session, s => state.NoteRange(account, s)) : signedOut;
         }
         var (mp, reserve, lodge, tent, time, loadout) = (F("mp"), F("reserve"), F("lodge"), F("tent"), F("time"), F("loadout"));
         if (mp + reserve + lodge + tent + time + loadout == "")  // the start page sends none: the launch URL alone

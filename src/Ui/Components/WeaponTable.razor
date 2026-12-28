@@ -1,5 +1,5 @@
 @inject HostMode Mode
-<table class="tbl tbl-c">
+<div class="tbl-scroll"><table class="tbl tbl-c">
     <thead><tr><th>@L["Stat.Weapon"]</th><th>@L["Stat.Ammo"]</th><th>@L["Stat.Shots"]</th><th>@L["Stat.Accuracy"]</th><th>@L["Stat.Kills"]</th><th>@L["Stat.PerHit"]</th><th>@L["Stat.Longest"]</th></tr></thead>
     <tbody>
         @foreach (var w in Weapons.Alphabetical(x => x.Weapon).ThenAlphabetical(x => x.Ammo))
@@ -12,7 +12,7 @@
             </tr>
         }
     </tbody>
-</table>
+</table></div>
 
 @code {
     /// <summary>The viewer chose imperial units (<see cref="Session.Imperial"/>, cascaded by the shell).</summary>

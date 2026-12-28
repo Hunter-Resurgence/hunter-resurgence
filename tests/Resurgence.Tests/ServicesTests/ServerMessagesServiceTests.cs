@@ -62,9 +62,10 @@ public class ServerMessagesServiceTests
         Assert.True((await service.SendAsync("Fern", "hi there & co")).Ok);
         Assert.True((await service.BlockAsync("Fern", true)).Ok);
         Assert.True((await service.BlockAsync("Fern", false)).Ok);
-        Assert.True((await service.ReportAsync(42)).Ok);
+        Assert.True((await service.ReportAsync(42, null)).Ok);
+        Assert.True((await service.ReportAsync(43, "abuse")).Ok);
 
-        Assert.Equal([("/account/messages/send", "handle=Fern&text=hi+there+%26+co"), ("/account/messages/block", "handle=Fern&on=1"), ("/account/messages/block", "handle=Fern&on=0"), ("/account/messages/report", "id=42")],
+        Assert.Equal([("/account/messages/send", "handle=Fern&text=hi+there+%26+co"), ("/account/messages/block", "handle=Fern&on=1"), ("/account/messages/block", "handle=Fern&on=0"), ("/account/messages/report", "id=42"), ("/account/messages/report", "id=43&reason=abuse")],
             canned.Requests.Select(r => (r.Path, r.Body)));
         Assert.All(canned.Requests, r => Assert.Equal((HttpMethod.Post, "hr_session=abc", true), (r.Method, r.Cookie, r.Marked)));
     }

@@ -37,6 +37,9 @@ public class LodgeContentsTests : StateTestBase
         using (var con = state.Store.Open(player)) row = (long)con.Scalar("SELECT MAX(id) FROM uploads WHERE account_id = $a")!;
         Assert.Equal("restored", uploads.Approve(row).Kind);
 
+        using (var con = state.Store.Open(player))
+            foreach (var weapon in new[] { 41, 42 })
+                PlayerRows.AddItem(con, 9000 + weapon, weapon, 0, null, []);
         var lodge = Reply(state.LodgeReply(player, 61)!);
         Assert.Equal([41L, 42L], lodge["weapon_slots"]!.AsArray().Select(w => (long)w!["weapon_id"]!));
         Assert.False((bool)lodge["weapon_slots_unlocked"]!);  // no rack in the inventory yet
@@ -87,6 +90,8 @@ public class LodgeContentsTests : StateTestBase
         Assert.Equal("restored", uploads.Approve(row).Kind);
 
         Assert.Equal([2L, 2L], [Rows(account, "lodges", "/game/user/lodges"), Rows(account, "lodges", "/game/user/lodge")]);
+        using (var con = state.Store.Open(account))
+            PlayerRows.AddItem(con, 9003, 3, 0, null, []);  // the racked weapon: the reply leaves out one the account has no item of
         var lodge = Reply(state.LodgeReply(account, 61)!);  // the account's own row: `GET /game/user/<uid>/lodges/<id>` answers it, no recording is asked
         Assert.Equal(9L, (long)lodge["animal_slots"]![0]!["trophy_id"]!);
         Assert.Equal(3L, (long)lodge["weapon_slots"]![0]!["weapon_id"]!);

@@ -135,7 +135,7 @@ public class MockProfileServiceTests
         var profile = new MockProfileService("profile:photos");
         var photos = (await profile.GalleryAsync(Own, 1)).Rows.Concat((await profile.GalleryAsync(Own, 2)).Rows).ToList();
 
-        using var zip = new ZipArchive(new MemoryStream(await profile.GalleryZipAsync(Own)));
+        using var zip = new ZipArchive(new MemoryStream((await profile.GalleryZipAsync(Own)).Value!));
         using var reader = new StreamReader(zip.GetEntry("gallery.txt")!.Open());
         var lines = (await reader.ReadToEndAsync(TestContext.Current.CancellationToken)).Split('\n', StringSplitOptions.RemoveEmptyEntries);
 
@@ -323,7 +323,7 @@ public class MockProfileServiceTests
         Assert.Equal(["Rifle A", "Rifle B", "Rifle C", "Rifle D", "Shotgun A"], totals.Weapons.Select(w => w.Weapon));
         Assert.Equal(24, totals.Animals.Count);
         Assert.Equal(["Mule Deer (Typical)", "Mule Deer (Non-Typical)"], totals.Animals.TakeLast(2).Select(a => a.Name));
-        Assert.Equal([("Treasure Chest", 2), ("Common Mushroom", 1)], totals.Collectables.Select(c => (c.Name, c.Collected)));
+        Assert.Equal([("Common Mushroom", 1), ("Byzantine Coin", 2), ("Old Aboriginal Knife", 1), ("Old Aboriginal Knife", 1), ("Old Aboriginal Knife", 1)], totals.Collectables.Select(c => (c.Name, c.Collected)));
         Assert.Equal((2005.0, 903 * 3600), (totals.DistanceKm, totals.HuntSeconds));
     }
 }

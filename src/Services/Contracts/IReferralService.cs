@@ -18,6 +18,7 @@ public sealed record ReferralQualification(double Hours, int Score);
 /// <param name="Hours">Played since the code was entered.</param>
 /// <param name="Score">HunterScore gained since the code was entered.</param>
 /// <param name="QualifiedAt">Unix seconds; null until <see cref="Qualified"/>.</param>
+/// <param name="Paid">Qualified and counted for the reward levels (see <see cref="Referral.CountedCount"/>).</param>
 public sealed record ReferralRecruit(string Handle, double Hours, int Score, bool Qualified, long? QualifiedAt, bool DiscordLinked, bool Paid);
 
 /// <summary>A milestone: reaching <see cref="Recruits"/> pays <see cref="Reward"/> once (null: to be announced).</summary>
@@ -34,7 +35,7 @@ public sealed record ReferralDiscord(int LinkedCount, ReferralTier[] Milestones,
 /// <param name="EnteredCode">The code the player entered and the handle of the recruiter it belongs to; null before.</param>
 /// <param name="Recruits">The server's order: not qualified first, closest to qualifying first, then the qualified, newest first.</param>
 /// <param name="QualifiedCount">Recruits that qualified.</param>
-/// <param name="CountedCount">Qualified recruits counted for the reward levels: the server counts at most its weekly cap of them per week, so this can be below <paramref name="QualifiedCount"/>; the levels and their bars follow it.</param>
+/// <param name="CountedCount">Qualified recruits counted for the reward levels, which the levels and their bars follow; it can be below <paramref name="QualifiedCount"/>. The server counts at most its weekly cap of them in any 7 days, never one who shared a device with the recruiter when he qualified, and a recruit is not counted at a check while a hold applies to him; one already counted stays counted.</param>
 /// <param name="RecruitReward">What a player gets for entering a code (null: to be announced).</param>
 /// <param name="ExtraRecruit">The reward of every counted recruit past the last tier (<see cref="Discord"/>'s <c>Extra</c> is the same for the Discord milestones); null from a server that has none.</param>
 public sealed record Referral(string Code, string Link, bool CanEnter, long? EnterUntil, string? EnteredCode, string? Recruiter, ReferralQualification Qualification,
@@ -51,6 +52,7 @@ public interface IReferralService
     Task<Referral?> GetAsync();
 
     /// <summary>Enters <paramref name="code"/> (case, spaces and dashes do not matter). The error is a text key: <c>Referral.Error.</c> and the server's reason <c>unknown</c>, <c>own</c>, <c>already</c>,
-    /// <c>expired</c> or <c>banned</c>; <c>Referral.Error.failed</c> for an answer that does not come.</summary>
+    /// <c>expired</c> or <c>banned</c>; <c>Referral.Error.rate_limited</c> when the server says to wait (429);
+    /// <c>Referral.Error.failed</c> for an answer that does not come.</summary>
     Task<Result<ReferralEntered>> EnterAsync(string code);
 }

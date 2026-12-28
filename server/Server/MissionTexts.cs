@@ -32,7 +32,8 @@ public sealed class MissionTexts
         }
     }
 
-    /// <summary>The texts of the files in <paramref name="dir"/> (setting `mission_texts_dir`, which is not in the repository: it is game text): per language `&lt;code&gt;.original.json` and `&lt;code&gt;.mt.json`.
+    /// <summary>The texts of the files in <paramref name="dir"/> (setting `mission_texts_dir`, which is not in the repository: it is game text): per language `&lt;code&gt;.original.json` and `&lt;code&gt;.mt.json`,
+    /// and `&lt;code&gt;.fix.json`, ours for the texts the original left half in English, which win over its own.
     /// A missing folder, a missing file or a file that cannot be read as a flat JSON object of texts (broken JSON, a duplicate key, a text that is not a string) means no texts for it (English), never an error;
     /// <paramref name="log"/> (the server's start; none for the admin commands) gets one line for it and one for what was loaded; <paramref name="what"/> names the texts in them (`item`: <see cref="ItemTexts"/> loads its folder the same way).</summary>
     public static MissionTexts Load(string dir, TextWriter? log = null, string what = "mission")
@@ -53,12 +54,16 @@ public sealed class MissionTexts
                 try { read[lang] = ReadFile(path); }
                 catch (Exception e)  // whatever is wrong with a file of ours: the language stays English, the server starts
                 {
-                    log?.WriteLine($"{what} texts: {path} is not read ({e.Message}): English for it");
+                    log?.WriteLine($"{what} texts: {path} is not read ({e.Message}): {(suffix == "fix" ? "the original's texts stay" : "English for it")}");
                 }
             }
             return read;
         }
         var original = Read("original");
+        // the listed exceptions to "the original's text wins": a text it translated only in part (#2286)
+        foreach (var (lang, fixes) in Read("fix"))
+            foreach (var (key, text) in fixes.Where(f => f.Value.Length > 0))  // an empty text is a missing one: it hides nothing
+                (original.TryGetValue(lang, out var texts) ? texts : original[lang] = [])[key] = text;
         var ours = Read("mt");
         log?.WriteLine($"{what} texts: {dir}: {string.Join(", ", original.Keys.Union(ours.Keys).Order())}");
         return new(original, ours);
@@ -101,6 +106,12 @@ public sealed class MissionTexts
     public static string? RequestLanguage(Req r) =>
         Replay.RequestParams(r.Query, r.Body, r.Header("Content-Type")).FirstOrDefault(p => p.Name is "lang" or "locale").Values?.FirstOrDefault();
 
+    // Added by hand to `<lang>.mt.json`: they are in neither en.json nor `todo`, so the translation tool never asks for them; without one the player sees English.
+    // `k<competition id>.name` a competition; `kplace.<n>` the trophy of place n, {0} the competition; `t.<English trophy name>` a trophy that is no competition place; `coat.<id>` a coat in a competition's rule;
+    // `colour.<Red|Green|Blue|Silver|Purple|Golden>` a present; `label.<label>` the presents' label in the gift toast.
+    // Toasts: `toast.present` {0} colour, {1} amounts, {2} standing; `toast.and` joins two amounts and must hold its own spaces; `toast.stand.below|equal|above` {0} the player's pickups, {1} the number needed (`below` only);
+    // `toast.gift` {0} label, {1} tier, {2} gifts; `toast.refund` {0} gm$, {1} item; `toast.comp` {0} competition; `toast.comp.place` {0} place, added when the place changed.
+    // No key on purpose for the mission reward bonus's name (shown nowhere) and the store sales' names (none needed yet).
     static readonly System.Text.RegularExpressions.Regex OperatorKeys = new(@"^(k\d+\.name|kplace\.\d+|t\..+|coat\.\d+|colour\..+|label\..+|toast\..+)$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     /// <summary>A key of the operator's names (competitions, trophies, coats, colours, event labels, toasts of the event): the texts have no English file entry for it, the English being in the code or the settings.</summary>
@@ -148,6 +159,7 @@ public sealed class MissionTexts
 
     // The welcome notice of the connect and the level-up notices (#2127), in the same 18 languages: the welcome, then "{0}: level {1} reached" and the skill's name for tracking and spotting a species.
     static readonly (string Welcome, string LevelUp, string Tracking, string Spotting) EnglishNotice = (State.TOAST_TEXT, "{0}: level {1} reached", "{0} Tracking", "{0} Spotting");
+    // The welcome is two short lines to fit the game's toast: keep translations as short.
     static readonly Dictionary<string, (string Welcome, string LevelUp, string Tracking, string Spotting)> Notices = new()
     {
         ["cs"] = ("Komunitní server Hunter Resurgence\nPostup se ukládá na komunitním serveru", "{0}: dosažena úroveň {1}", "{0} (stopování)", "{0} (pozorování)"),
@@ -213,6 +225,37 @@ public sealed class MissionTexts
     /// <summary>"Community mission "{title}" completed." in the language.</summary>
     public static string CommunityDone(string? lang, string title) => string.Format(System.Globalization.CultureInfo.InvariantCulture, Toast(lang).Community, title);
 
+    static readonly (string Given, string Next) EnglishSpecial = ("Special reward: {0}.", "Next special reward: {0}. Hard missions to go: {1}.");
+    static readonly Dictionary<string, (string Given, string Next)> Special = new()
+    {
+        ["cs"] = ("Speciální bonus: {0}.", "Další zvláštní odměna: {0}. Zbývá těžkých misí: {1}."),
+        ["da"] = ("Særlig belønning: {0}.", "Næste særlige belønning: {0}. Svære missioner tilbage: {1}."),
+        ["de"] = ("Sonderbelohnung: {0}.", "Nächste Sonderbelohnung: {0}. Noch schwere Missionen: {1}."),
+        ["es"] = ("Recompensa especial: {0}.", "Próxima recompensa especial: {0}. Misiones difíciles restantes: {1}."),
+        ["fi"] = ("Erikoispalkinto: {0}.", "Seuraava erikoispalkinto: {0}. Vaikeita tehtäviä jäljellä: {1}."),
+        ["fr"] = ("Récompense spéciale : {0}.", "Prochaine récompense spéciale : {0}. Missions difficiles restantes : {1}."),
+        ["hu"] = ("Különleges jutalom: {0}.", "Következő különleges jutalom: {0}. Hátralévő nehéz küldetések: {1}."),
+        ["it"] = ("Ricompensa speciale: {0}.", "Prossima ricompensa speciale: {0}. Missioni difficili rimanenti: {1}."),
+        ["nb"] = ("Spesialbelønning: {0}.", "Neste spesialbelønning: {0}. Vanskelige oppdrag igjen: {1}."),
+        ["nl"] = ("Speciale beloning: {0}.", "Volgende speciale beloning: {0}. Resterende moeilijke missies: {1}."),
+        ["pl"] = ("Nagroda specjalna: {0}.", "Następna nagroda specjalna: {0}. Pozostałe trudne misje: {1}."),
+        ["pt-BR"] = ("Recompensa especial: {0}.", "Próxima recompensa especial: {0}. Missões difíceis restantes: {1}."),
+        ["pt-PT"] = ("Recompensa especial: {0}.", "Próxima recompensa especial: {0}. Missões difíceis em falta: {1}."),
+        ["ro"] = ("Recompensă specială: {0}.", "Următoarea recompensă specială: {0}. Misiuni dificile rămase: {1}."),
+        ["ru"] = ("Особая награда: {0}.", "Следующая особая награда: {0}. Осталось сложных миссий: {1}."),
+        ["sl"] = ("Posebna nagrada: {0}.", "Naslednja posebna nagrada: {0}. Preostale težke misije: {1}."),
+        ["sv"] = ("Specialbelöning: {0}.", "Nästa specialbelöning: {0}. Svåra uppdrag kvar: {1}."),
+        ["tr"] = ("Özel ödül: {0}.", "Sonraki özel ödül: {0}. Kalan zor görevler: {1}."),
+    };
+
+    static (string Given, string Next) SpecialTexts(string? lang) => Code(lang) is { } code ? Special[code] : EnglishSpecial;
+
+    /// <summary>"Special reward: {reward}." of a daily mission streak, in the language (#1518).</summary>
+    public static string SpecialReward(string? lang, string reward) => string.Format(System.Globalization.CultureInfo.InvariantCulture, SpecialTexts(lang).Given, reward);
+
+    /// <summary>The website's line of the next special reward and the Hard missions left to it.</summary>
+    public static string NextSpecialReward(string? lang, string reward, long left) => string.Format(System.Globalization.CultureInfo.InvariantCulture, SpecialTexts(lang).Next, reward, left);
+
     /// <summary>Whether the game's in-game toast can draw every character of <paramref name="text"/> (#1395). Its font has Basic Latin, the Latin-1 letters, Latin Extended-A except U+011A to U+0140 and the Cyrillic
     /// letters of Russian: Polish, Hungarian, Slovene, Nordic, German, French, Spanish, Portuguese, Italian, Dutch and Russian texts are drawn; Czech "ě", Turkish "ğ", "ı" and "İ", Romanian "ș" and "ț" (the
     /// cedilla "ş" and "ţ" are drawn) are not: a character it lacks is drawn as nothing. A line break is the toast's own. The Czech and Turkish notices are worded without those letters.</summary>
@@ -258,6 +301,7 @@ public sealed class MissionTexts
 
     // #1291: the Halloween 2026 event's objectives 17 and 26 of mission 1201 ask for a harvest from less than 3 m (10 ft); they ask less than 4 m (13 ft) instead. Their title says so in every
     // language, whoever wrote it (the original's, ours, the recorded English one): the 3 and the 10 are the only numbers of it that are not a percentage. Delete with the event (ends 2026-12-15).
+    // An operator's mission_rules.json entry for these must state its own distance: the shorter one comes from the code only for the built-in reading.
     public static readonly (long Mission, long Objective)[] NearerObjectives = [(1201, 17), (1201, 26)];
     static readonly Regex Metres = new(@"(?<!\d)3(?!\d)", RegexOptions.CultureInvariant), Feet = new(@"(?<!\d)10(?!\d)", RegexOptions.CultureInvariant);
 

@@ -243,11 +243,13 @@ public class HarvestCheckTests : StateTestBase, IAsyncLifetime
     {
         state.HarvestRules = Rules("""{"range": "refuse", "duplicates": "refuse"}""", """{"1": {"weight_kg": [0, 60]}}""");
         Kill(1, weightGrams: 72270);  // over the operator's bound: flagged, not impossible
+        state.HeartbeatReply(P, Events());  // answered: the harvest below is no resend of the heartbeat
         state.HeartbeatReply(P, Events(Harvest(1)));  // the same animal again: impossible
         using var con = state.Store.Open(P);
         string States() => string.Join(",", con.Rows("SELECT state FROM harvest_flags WHERE account_id = $a ORDER BY event_id").Select(r => (string)r[0]));
         Assert.Equal("flagged,refused", States());
         state.HarvestRules = Rules("""{"duplicates": "flag"}""");
+        state.HeartbeatReply(P, Events());
         state.HeartbeatReply(P, Events(Harvest(1)));
         Assert.Equal("flagged,refused,flagged", States());
     }

@@ -66,6 +66,7 @@ public static class GameApi
                            + "balances, toasts); photo requests get their upload URL at once. Without player state: always "
                            + "`{\"updates\": [], \"err\": 0}`.")
           .Body<HeartbeatRequest>("application/json").Produces<HeartbeatReply>();
+        // a tutorial's only event is 26, sent here, besides GET ping: it sends no heartbeat and no disconnect, so it never looks online and no disconnect closes it
         gs.MapExactPost(game, HEARTBEAT_SCENARIO, _ => new(200, Json(), NoError, "state"))
           .WithName("HeartbeatScenario").WithSummary("A tutorial's event (the scenario finished or quit)")
           .WithDescription("Always `{\"err\": 0}`; nothing is stored.").Produces<ErrReply>();
@@ -84,12 +85,12 @@ public static class GameApi
                     s.Ips.Seen(a, r.Ip);
                     log.Seen(r, a);
                     if (s.RefuseUnreportedJoin(a, r.Header("X-Hun-Session"))) return Denied(game, r);  // a joiner that declared the content and did not report it
-                    return new(200, Json(), s.ConnectReply(a, r.Header("X-Hun-Session"), r.Ip, r.DirectHost is null ? "kit" : "direct", r.Country, r.Asn, ClientVersion(r.Body)), "state");
+                    return new(200, Json(), s.ConnectReply(a, r.Header("X-Hun-Session"), r.Ip, r.DirectHost is null ? "kit" : "direct", r.Country, r.Asn, ClientVersion(r.Body), s.Store.InRange(WithJsonToken(r))), "state");
                 }))
               .WithName("Connect").WithSummary("Start a hunt session")
               .WithDescription("The connect template (the install's sample) with the saved inventory, wallet, skills and the open expedition "
                                + "(opened here after a direct launch); `populations` and `species_ammo` of the last launched "
-                               + "reserve (from the `ethical` list), and `ingame_event` null, except for a player who plays the seasonal event "
+                               + "reserve (from the `ethical` list, which is the facts file's permitted ammunition, `species_rules`), and `ingame_event` null, except for a player who plays the seasonal event "
                                + "that runs now (settings `event`), whose reply carries it with its content on its reserves; the `ethical` of a hunt whose first connect had that content "
                                + "carries the event's permitted ammunition (facts `events.<name>.ethical`) to the hunt's end, also after the event ends, and its kills are judged by it. "
                                + "A player who joined a multiplayer game gets the event of the game's host instead (his own setting does not count): the event content of his reply and his hunt's event follow the host's hunt. Queues the server notice toast. "
@@ -98,8 +99,8 @@ public static class GameApi
             gs.MapExactPost(game, State.UPLOAD_PATH, r => Own(game, r, a =>
                 {
                     var (status, body) = s.UploadReply(a, r.Query, r.Body);
-                    return new(status, [("Content-Type", "application/json; charset=UTF-8")], body, "state");
-                }), (State.PhotoMaxBytes, "{\"error\": {\"code\": 413, \"message\": \"Payload too large\"}}"u8.ToArray()))
+                    return new(status, [("Content-Type", "application/json; charset=UTF-8")], body, "state") { HeldFor = status == 429 ? a : null };
+                }), (State.PhotoMaxBytes, "{\"error\": {\"code\": 413, \"message\": \"Payload too large\"}}"u8.ToArray()), waitsWhileBusy: true)
               .WithName("UploadPhoto").WithSummary("Upload a requested photo (GCS resumable-upload shape)")
               .WithDescription("Target of the `update: 11` URL a heartbeat photo request (event 4) gets. Stores the JPEG in "
                                + "the photos folder, each part once; replies like GCS `storage#object`, 404 for an unknown upload id, a part already stored, a body that is not a JPEG "
@@ -111,11 +112,23 @@ public static class GameApi
                 && s.PhotoBytes(r.Path, knownOnly: true) is { } bytes
                     ? new(200, [("Content-Type", "image/jpeg"), ("X-Content-Type-Options", "nosniff"), ("Content-Security-Policy", "sandbox")], bytes, "state")  // a restored file is whatever its zip held: never run as a page
                     : null);
-            gs.MapGet(State.PHOTO_PREFIX + "{**name}", photo)
+            Func<HttpContext, Task<Reply>> read = async ctx =>
+            {
+                try
+                {
+                    return await photo(ctx);
+                }
+                catch (Exception e) when (e is not BadHttpRequestException and not PictureReadRefused)  // the client's fault keeps its 4xx; a refused read is answered, unreported, in ServerApp, which a sent response would skip
+                {
+                    await SendFailedReadAsync(ctx.Response);
+                    throw;
+                }
+            };
+            gs.MapGet(State.PHOTO_PREFIX + "{**name}", read)
               .WithName("Photo").WithSummary("A stored photo")
               .WithDescription("Photos uploaded through UploadPhoto, by account id and file name. Public: the link is the access, and the file name holds a token nobody can guess.")
               .PathParams(("name", "`<account id>/<photo id>-<photo_type>-<token>[-thumb].jpg`")).Produces(200, contentType: "image/jpeg");
-            gs.MapMethods(State.PHOTO_PREFIX + "{**name}", ["HEAD"], photo).ExcludeFromDescription();
+            gs.MapMethods(State.PHOTO_PREFIX + "{**name}", ["HEAD"], read).ExcludeFromDescription();
         }
 
         var api = Group(app, game.Api, "Web API (api_host, /v1)");
@@ -125,13 +138,13 @@ public static class GameApi
                .WithName("MoveItems").WithSummary("Move inventory items between slots, clone ammunition stacks")
                .WithDescription("Reply `null`, or `{placeholder: new guid}` (a number) for the stacks cloned by this request: a full box of an owned ammunition per placeholder, with unlimited ammunition on. Plain HTTP in the client.")
                .Body<MoveMultiple2Form>(Form).Produces(200, contentType: "application/json");
-            api.MapExactPost(game, BUY, r => Own(game, r, a => WriteLimited(s, a, State.Write.Store) is { } limited ? limited : new(200, JsonAnyOrigin(), s.BuyReply(a, r.Body), "state")))
+            api.MapExactPost(game, BUY, r => Own(game, r, (a, under) => WriteLimited(s, a, State.Write.Store) is { } limited ? limited : new(200, JsonAnyOrigin(), s.BuyReply(a, r.Body, s.Store.LaunchOf(under)), "state")))
                .WithName("Buy").WithSummary("Buy a catalogue item")
-               .WithDescription("Charges now (the store's price: the catalogue's, or the sale price while a `store_sales` sale of the operator applies, rounded half up, as the "
+               .WithDescription("Charges now (the store's price: the catalogue's or `store_items`', or the sale price while a `store_sales` sale of the operator applies, rounded half up, as the "
                                 + "store shows it); the items (`update: 10`) and the new balance (`update: 15`) come with the "
                                 + "next heartbeat. Between hunts the next connect carries the items and the first heartbeat "
-                                + "still the balance. `{\"success\": false}` for an unknown item, a missing price, a service or "
-                                + "too little currency.")
+                                + "still the balance. `{\"success\": false}` for an unknown item, a missing price, a service, "
+                                + "too little currency or an item that got dearer in `store_items` since the game started.")
                .Body<BuyForm>(Form).Produces<BuyReply>();
             api.MapExactPost(game, ACTIVATE_ITEM, r => !s.Online ? null : Own(game, r, a => WriteLimited(s, a, State.Write.Mission) is { } limited ? limited : new(200, JsonAnyOrigin(), s.ActivateItemReply(a, r.Body), "state")))
                .WithName("ActivateItem").WithSummary("Use a service item: the Resume Streak card of the daily missions")
@@ -143,7 +156,7 @@ public static class GameApi
                .WithDescription("`[{item_id, percentage, start_ts, end_ts}]`: the items on sale in em$ now under the operator's `store_sales` (docs/server.md#store-sales), which the game's store takes off today's prices; `[]` without a sale. "
                                 + "A gm$ sale is not in it (the original's discounts are em$ only).")
                .Produces(200, contentType: "application/json");
-            api.MapExactPost(game, REFILL_BARREL, r => !s.Online ? null : Own(game, r, a => WriteLimited(s, a, State.Write.Store) is { } limited ? limited : new(200, JsonAnyOrigin(), s.RefillBarrelReply(a, r.Body), "state"), WithJsonToken(r)))
+            api.MapExactPost(game, REFILL_BARREL, r => !s.Online ? null : Own(game, r, (a, under) => WriteLimited(s, a, State.Write.Store) is { } limited ? limited : new(200, JsonAnyOrigin(), s.RefillBarrelReply(a, r.Body, launch: s.Store.LaunchOf(under)), "state"), WithJsonToken(r)))
                .WithName("RefillBarrel").WithSummary("Fill a placed feeder with the bait the account owns (the Bait Sites page's Refill)")
                .WithDescription("Moves bait of the feeder's kind into it up to `max_amount` (at most 50) and restarts its timers (docs/server.md, \"Bait feeders\"). Paid with a refill pack (`pack`, one use) or the refill service's em$ (`gold`) or gm$ (`silver`) price. "
                                 + "`{price, success: true, metadata}` with the feeder's new fields, or `{\"success\": false}`.")
@@ -323,9 +336,9 @@ public static class GameApi
                .Body<UserForm>(Form).Produces(200, contentType: "application/json");
             // the season the original's pages read: the current one
             api.MapExactPost(game, APPLICATION, r => s.CatalogueFile is not { } catalogue ? null
-                    : s.Online ? new(200, Json(), State.WithGmPrices(s.WithSeason(s.Localized(catalogue, MissionTexts.RequestLanguage(r)))), "patch") : DataReply(catalogue))
+                    : s.Online ? new(200, Json(), State.WithGmPrices(s.WithSeason(s.Localized(s.VisibleCatalogue(catalogue), MissionTexts.RequestLanguage(r)))), "patch") : DataReply(s.ItemTexts.Corrects ? s.Localized(s.StockedCatalogue(catalogue), null) : s.StockedCatalogue(catalogue)))
                .WithName("Application").WithSummary("The application catalogue, with the current leaderboard season and the missions, items, bundles, species, reserves and places in the game's language")
-               .WithDescription("The `catalogue.json` file with `season` the current leaderboard season ([docs/server.md](server.md#leaderboards-and-seasons)) and, for the request's `lang` (`de_DE`), the titles, descriptions and objectives of the missions and mission groups ([docs/server.md](server.md#mission-texts)) and the names, variants and descriptions of the items and bundles and the names of the species, reserves and places ([docs/server.md](server.md#item-texts)) in that language; items without a gm$ price carry 17 × their em$ price as `silver_price` (docs/server.md#the-store-catalogue); a local server sends the file unchanged.")
+               .WithDescription("The `catalogue.json` file with `season` the current leaderboard season ([docs/server.md](server.md#leaderboards-and-seasons)) and, for the request's `lang` (`de_DE`), the titles, descriptions and objectives of the missions and mission groups ([docs/server.md](server.md#mission-texts)) and the names, variants and descriptions of the items and bundles and the names of the species, reserves and places ([docs/server.md](server.md#item-texts)) in that language; missions of events that are not running, and the packs then left empty, are left out (docs/server.md#hidden-event-missions); items without a gm$ price carry 17 × their em$ price as `silver_price` (docs/server.md#the-store-catalogue); the items and bundles of the `store_items` setting carry its prices and sale flags, a bundle it takes out of the store is left out (docs/server.md#store-items); a local server sends the file unchanged but for `store_items`.")
                .Produces(200, contentType: "application/json");
             api.MapExactPost(game, AVATARS, r => !s.Online ? DataReply(s.AvatarsFile) : s.AvatarListReply(s.Authenticate(r.Tokens(), r.Ip)) is not { } list ? null : new(200, JsonAnyOrigin(), list, "state"))
                .WithName("Avatars").WithSummary("The game's avatars, the store's included")
@@ -414,7 +427,7 @@ public static class GameApi
                                 + "a player he may see is listed too (his friends, whoever a board shows him); the empty reply for anyone else and an unknown or banned one.")
                .Body<UserForm>(Form).Produces(200, contentType: "application/json");
             api.MapExactPost(game, GALLERY_DELETE, r => !s.Online ? null : Own(game, r, a => new(200, JsonAnyOrigin(),
-                    long.TryParse(FormValue(r, "photo_id"), out var id) && s.DeletePhoto(a, id) ? "true"u8.ToArray() : "false"u8.ToArray(), "state")))
+                    long.TryParse(FormValue(r, "photo_id"), out var id) && TryDeletePhoto(s, a, id) ? "true"u8.ToArray() : "false"u8.ToArray(), "state")))
                .WithName("GalleryDelete").WithSummary("Delete a photo of the player's own gallery")
                .WithDescription("Form `oauth_access_token`, `photo_id`: `true`, or `false` for an id that is not one of the player's own photos.")
                .Body<TokenForm>(Form).Produces(200, contentType: "application/json");
@@ -432,7 +445,7 @@ public static class GameApi
             // missions (community server only; without a catalogue of missions the empty replies of EmptyReplies): the player's own, from the missions tables
             api.MapExactPost(game, MISSIONS, r => !s.Online ? null : Own(game, r, a => s.MissionsReply(a) is { } reply ? new(200, JsonAnyOrigin(), reply, "state") : null))
                .WithName("Missions").WithSummary("The player's missions")
-               .WithDescription("`{active, completed, available, states, auto_mission_activate, activate_only_favourite, hide_completed_favourite, favourites}` from the catalogue's missions and "
+               .WithDescription("`{active, completed, available, states, auto_mission_activate, activate_only_favourite, hide_completed_favourite, favourites, only_this_reserve, hunt_reserve}` from the catalogue's missions and "
                                 + "the account's states (`states` has an entry for every id listed: 1 available, 2 active with the ids of its finished `objectives`, 3 completed). `available` is derived: "
                                 + "every dependency completed, not active, not completed. A restored backup's mission page is copied into the account the first time it is read.")
                .Body<TokenForm>(Form).Produces(200, contentType: "application/json");
@@ -444,6 +457,7 @@ public static class GameApi
                 (MISSION_ONLY_FAVOURITE, "MissionOnlyFavourite", "Limit the automatic activation to favourite mission packs", "Form `activate_only_favourite` (`true`/`false`): `true`."),
                 (MISSION_HIDE_COMPLETED, "MissionHideCompleted", "Hide the completed missions of favourite mission packs", "Form `hide_completed_favourite` (`true`/`false`): `true`."),
                 (MISSION_FAVOURITE, "MissionFavourite", "Add or remove a favourite mission pack", "Form `group_id`, `is_favourite` (`true`/`false`): `true`, `false` for a group id that is not a number."),
+                (MISSION_ONLY_RESERVE, "MissionOnlyReserve", "Switch the missions page's box \"Only this reserve\"", "Form `only_this_reserve` (`true`/`false`): `true`, `false` for any other value."),
             })
                 api.MapExactPost(game, path, r => !s.Online ? null : Own(game, r, a => WriteLimited(s, a, State.Write.Mission) is { } limited ? limited : s.MissionCall(a, path[(path.LastIndexOf('/') + 1)..], r.Body) is { } ok
                         ? new(200, JsonAnyOrigin(), ok ? "true"u8.ToArray() : "false"u8.ToArray(), "state") : null))
@@ -453,12 +467,12 @@ public static class GameApi
             api.MapExactPost(game, DAILY_CALENDAR, r => !s.Online ? null : Own(game, r, a => s.DailyCalendarReply(a, MissionTexts.RequestLanguage(r)) is { } reply ? new(200, JsonAnyOrigin(), reply, "state") : null))
                .WithName("DailyMissionCalendar").WithSummary("The player's daily mission calendar and streak")
                .WithDescription("`{is_frozen, mission_end, broken_streak_info: {has_broken_streak, streak_larger}, calendar}`: 7 days of the streak with their difficulty and reward, "
-                                + "today's holding the mission of the date (the same for every player) and the objectives finished; `is_frozen` only while the player waits after a broken streak to resume it or start a new one.")
+                                + "today's holding the mission of the date (the same for every player) and the objectives finished; `is_frozen` is always 0 (a new streak starts by itself after a broken one).")
                .Body<TokenForm>(Form).Produces(200, contentType: "application/json");
             api.MapExactPost(game, DAILY_ACTIVATE, r => !s.Online ? null : Own(game, r, a => WriteLimited(s, a, State.Write.Mission) is { } limited ? limited : s.DailyActivate(a) is { } ok
                     ? new(200, JsonAnyOrigin(), Py.DumpBytes(new JsonObject { ["success"] = ok }), "state") : null))
                .WithName("DailyMissionActivate").WithSummary("Start the daily mission streak")
-               .WithDescription("`{\"success\": true}`: an account frozen after a break starts day 1 today; the streak of an active account is kept.")
+               .WithDescription("`{\"success\": true}`: the streak is active by itself and is kept.")
                .Body<TokenForm>(Form).Produces(200, contentType: "application/json");
             // challenges (community server only): the completed ones of a player the token's account may see (State.SeenAccount), from the challenges table
             Reply? userChallenges(Req r) => !s.Online ? null : new(200, JsonAnyOrigin(), s.Authenticate(r.Tokens(), r.Ip) is { } a && long.TryParse(FormValue(r, "user_id"), out var id) && s.SeenAccount(a, id) is { } who
@@ -606,11 +620,11 @@ public static class GameApi
             api.MapGet("/v1/game/user/trophies", restored).ExcludeFromDescription();
             apiv2.MapGet("/game/user/{id}/lodges", restored).WithName("Lodges").WithSummary("The lodges of a player, with their slots' trophies")
                  .WithDescription("The lodge rows of a restore, as edited since; each animal slot with a `trophy_id` also has its `trophy_details` (the trophy's row of "
-                                  + "`/game/user/trophies`). A `trophy_id` the game cannot read (not an integer up to 4294967295) is sent as `null`, an empty slot. Needs a player's token: his own, one of his friends "
+                                  + "`/game/user/trophies`). An animal slot without trophy details is left out: its trophy is not one the account has, or the game cannot read its `trophy_id` (not an integer up to 4294967295) and it brought no details of its own. Needs a player's token: his own, one of his friends "
                                   + "or a player he is in a multiplayer game with while both are in it; the lodges of another player are sent without his locked ones. Anyone else, an unknown or banned user id gets the empty reply. Also at `/v1/game/user/<id>/lodges` (the current build).")
                  .PathParams(("id", "user id")).Produces(200, contentType: "application/vnd.game.user.trophy_lodge.lodge+json; type=collection");
             apiv2.MapGet("/game/user/{id}/lodges/{lodge}", restored).WithName("Lodge").WithSummary("One lodge of a player")
-                 .WithDescription("As Lodges; 404 for a lodge the account has not, and for a locked lodge of another player. Also at `/v1/game/user/<id>/lodges/<lodge>` (the current build).")
+                 .WithDescription("As Lodges, but without the rack slots (`weapon_slots`) of weapons the owner has no item of; 404 for a lodge the account has not, and for a locked lodge of another player. Also at `/v1/game/user/<id>/lodges/<lodge>` (the current build).")
                  .PathParams(("id", "user id"), ("lodge", "lodge id")).Produces(200, contentType: "application/vnd.game.user.trophy_lodge.lodge+json");
             api.MapGet("/v1/game/user/{id}/lodges", restored).ExcludeFromDescription();  // the current build's paths of the same pages
             api.MapGet("/v1/game/user/{id}/lodges/{lodge}", restored).ExcludeFromDescription();
@@ -736,6 +750,16 @@ public static class GameApi
 
     const string Form = "application/x-www-form-urlencoded";
 
+    /// <summary>Sends the 500 of a picture read that threw with `no-store`: a CDN may give an error on a `.jpg` path its own browser cache time (docs/deploy.md, Cloudflare). Rethrow after it, so the failure is logged and
+    /// reported as any other. It is sent here because Kestrel drops the headers of a response that has not started when an exception leaves.</summary>
+    internal static Task SendFailedReadAsync(HttpResponse response)
+    {
+        response.StatusCode = StatusCodes.Status500InternalServerError;
+        response.Headers.CacheControl = "no-store";
+        response.ContentLength = 0;
+        return response.CompleteAsync();
+    }
+
     static RouteGroupBuilder Group(WebApplication app, string host, string tag) =>
         app.MapGroup("/").RequireHost(host).WithGroupName("game").WithTags(tag);
 
@@ -745,7 +769,7 @@ public static class GameApi
         var r = await Req.ReadAsync(ctx);
         try
         {
-            return game.OwnAvatars(handle(r) ?? game.Fallback(r));
+            return game.OwnAvatars(RangeGate(game, r) ?? handle(r) ?? game.Fallback(r));
         }
         catch (Exception e) when (r.Path == Replay.CONNECT)  // the game gets Kestrel's empty 500 and ends its start with 16002 (#1052): the only line of it
         {
@@ -753,6 +777,38 @@ public static class GameApi
             throw;
         }
     };
+
+    /// <summary>What a request of a range session (State.Store.InRange) may reach: what it needs to start and to show its pages, none of which writes into the account. Everything else, a route added
+    /// later included, is answered here as if it had done nothing; a start of a hunt or a tutorial is refused.</summary>
+    static readonly HashSet<string> RangeRoutes =
+    [
+        Replay.CONNECT, Replay.JWT, Replay.OAUTH_TOKEN, Replay.ME, Replay.POLL, Replay.APPLICATION, Replay.APPLICATION_TOKEN, Replay.CLIENT_APPLICATION, Replay.AVATARS, Replay.DISCOUNTS,
+    ];
+
+    /// <summary>The reply of a start of a hunt, a hosted or joined game or a tutorial from a range game: the pages show `error_message` (else `message`) of a failed start.</summary>
+    static readonly byte[] RangeStartRefused = Encoding.ASCII.GetBytes(
+        """{"errorCode": 23, "message": "Close the game and start your hunt from the launcher.", "error_message": "Close the game and start your hunt from the launcher."}""");
+
+    /// <summary>The one place a range session is kept out of the data, before any handler: the reply of a request of one that is not in <see cref="RangeRoutes"/>; null for every other request.</summary>
+    static Reply? RangeGate(Game game, Req r)
+    {
+        // a banned address goes on to the handler, which answers it as for every other session
+        if (game.State is not { } s || RangeRoutes.Contains(r.Path) || !s.Store.InRange(WithJsonToken(r)) || s.Ips.Banned(r.Ip)) return null;
+        static Reply Json200(string body) => new(200, JsonAnyOrigin(), Encoding.ASCII.GetBytes(body), "state");
+        return r.Path switch
+        {
+            Replay.HEARTBEAT => new(200, Json(), IdleHeartbeat, "state"),
+            Replay.HEARTBEAT_SCENARIO or Replay.DISCONNECT => new(200, Json(), NoError, "state"),
+            Replay.LAUNCH_START or Replay.LAUNCH_START_MP or Replay.LAUNCH_JOIN or Replay.START_SINGLE_PLAYER or Replay.START_TUTORIAL => new(200, JsonAnyOrigin(), RangeStartRefused, "state"),
+            Replay.MOVE_MULTIPLE2 => Json200("null"),
+            Replay.BUY or Replay.ACTIVATE_ITEM or Replay.REFILL_BARREL or Replay.DAILY_ACTIVATE => Json200("{\"success\": false}"),
+            // a lodge page of the range game: its inventory is the lent one, so it shows no lodge and no trophy of the player's, and a save of one is taken and dropped
+            _ when r.Method == "GET" && (OwnLodges.IsMatch(r.Path) || TrophyList.IsMatch(r.Path) || Lodges.Match(r.Path) is { Success: true } m && !m.Groups[2].Success)
+                => new(200, [("Content-Type", "application/json"), .. Cors(r.Header)], "[]"u8.ToArray(), "state"),
+            _ when r.Method is "PUT" or "POST" && (LodgeEdit.IsMatch(r.Path) || TrophyEdit.IsMatch(r.Path)) => new(200, [("Content-Type", "text/plain"), .. Cors(r.Header)], [], "state"),
+            _ => game.Fallback(r),
+        };
+    }
 
     /// <summary>The reply of a session start: `{session_id, network_id}` and the two launch cookies, which the launcher reads from either path. The session is issued under the request's token
     /// (<see cref="Store.AddTokenUnder"/>; offline, none) and `then` runs only once it is: a Sign out everywhere that ended the token meanwhile gets the expired-token reply. It carries the launch of that token:
@@ -771,11 +827,34 @@ public static class GameApi
         return new(200, headers, Py.DumpBytes(new JsonObject { ["session_id"] = session, ["network_id"] = network }), "state");
     }
 
+    /// <summary>A reply with <see cref="Reply.HeldFor"/> (a `429` of the photo upload) is not sent at once: the request is held and handled again about every 100 ms (on no thread in between; each try may wait 20 ms for the picture lock) until the handler takes it or <see cref="State.UploadWait"/> is over.</summary>
+    static Func<HttpContext, Task<Reply>> WhileBusy(Game game, Func<HttpContext, Task<Reply>> handle) => async ctx =>
+    {
+        var reply = await handle(ctx);
+        if (reply.HeldFor is not { } account || game.State is not { } state || !state.HoldUpload(account)) return reply;
+        try
+        {
+            var stopping = ctx.RequestServices.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping;
+            var until = Environment.TickCount64 + (long)state.UploadWait.TotalMilliseconds;
+            while (reply.HeldFor is not null && Environment.TickCount64 < until && !stopping.IsCancellationRequested && !ctx.RequestAborted.IsCancellationRequested)
+            {
+                await Task.Delay(100);
+                reply = await handle(ctx);
+            }
+            return reply;
+        }
+        finally
+        {
+            state.ReleaseUpload(account);
+        }
+    };
+
     /// <summary>A POST endpoint that answers only exactly this raw path: routing alone also matches other cases, a
     /// trailing slash, percent-encodings and dot segments. `cap`: a body over its `Max` gets 413 with the JSON `TooLarge`, unread (the request is logged without it); otherwise the limit is set, so a chunked one stops there too.</summary>
-    static RouteHandlerBuilder MapExactPost(this RouteGroupBuilder group, Game game, string path, Func<Req, Reply?> handle, (long Max, byte[] TooLarge)? cap = null)
+    static RouteHandlerBuilder MapExactPost(this RouteGroupBuilder group, Game game, string path, Func<Req, Reply?> handle, (long Max, byte[] TooLarge)? cap = null, bool waitsWhileBusy = false)
     {
         var exact = Handle(game, r => r.Method == "POST" && r.Path == path ? handle(r) : null);
+        if (waitsWhileBusy) exact = WhileBusy(game, exact);
         if (cap is not { } c) return group.MapPost(path, exact);
         // typed, not a bare lambda: a lambda that returns a Task would bind to the RequestDelegate overload, which drops the reply
         Func<HttpContext, Task<Reply>> capped = ctx =>
@@ -788,6 +867,13 @@ public static class GameApi
     }
 
     /// <summary>Counts one call of a write route (<see cref="State.WriteRetryAfter"/>): null, or past the account's cap the 429 `rate_limited` with its `Retry-After`.</summary>
+    // "false" like a photo that is not the player's, at once, while a restore or delete of the account is at work
+    static bool TryDeletePhoto(State state, long account, long photo)
+    {
+        try { return state.DeletePhoto(account, photo, request: true); }
+        catch (AccountBusyException) { return false; }
+    }
+
     static Reply? WriteLimited(State s, long account, State.Write route) => s.WriteRetryAfter(account, route) is var wait and > 0
         ? new(429, [("Content-Type", "application/json"), ("Cache-Control", "no-store"), ("Retry-After", wait.ToString(System.Globalization.CultureInfo.InvariantCulture))],
               Py.DumpBytes(new JsonObject { ["status"] = "rate_limited", ["message"] = wait > 60 ? "Too many requests today: wait until 00:00 UTC." : "Too many requests: wait a minute." }), "state")
@@ -846,12 +932,14 @@ public static class GameApi
     }
 
     /// <summary>The game's answer to a taxidermy: 200 with no body, else the status and `{error}`.</summary>
+    // the game logs only a status outside 200 to 399 for this call, so a 200 without a body is its answer to a success
     static Reply TaxidermyReply(Req r, (int Status, string? Error) outcome) =>
         outcome.Status == 200 ? new(200, [("Content-Type", "text/plain"), .. Cors(r.Header)], [], "state")
         : new(outcome.Status, [("Content-Type", "application/json"), .. Cors(r.Header)], Py.DumpBytes(new JsonObject { ["error"] = outcome.Error }), "state");
 
     /// <summary>The old launcher's own calls to the game server, answered without any recording: nothing in them is
-    /// read but their success. The Steam ticket of `token` is not checked (checking it needs a Steam Web API key, which the server does not have).</summary>
+    /// read but their success. The Steam ticket of `token` is not checked, so it proves nothing about who calls. Checking one takes a Steam Web API key: Valve asks for the game publisher's, and one of its pages also allows
+    /// an ordinary key on the public host, rate limited.</summary>
     static Reply? LauncherCall(Req r)
     {
         if (r.Path.Length <= ProtocolLiterals.LauncherBase.Length + 1) return null;
@@ -876,7 +964,8 @@ public static class GameApi
 
     /// <summary>The reply for a request without a valid token, in the shape of its host: the web API's error code 5
     /// (token expired, HTTP 200: the web client renews its token and retries), a 401 on the game API v2 and on the game
-    /// server. ponytail: the game server's and the game client's own reply to an expired session is not known; err 1 is a guess.</summary>
+    /// server. ponytail: the game server's and the game client's own reply to an expired session is not known; err 1 is a guess.
+    /// A banned or locked account gets this same reply on purpose: no other refusal the game understands is known.</summary>
     static Reply Denied(Game game, Req r) =>
         r.Host == game.Api ? new(200, JsonAnyOrigin(), "{\"errorCode\": 5, \"message\": \"token expired\"}"u8.ToArray(), "denied")
         : r.Host == game.Apiv2 ? new(401, [("Content-Type", "application/vnd.goa.error"), .. Cors(r.Header)],

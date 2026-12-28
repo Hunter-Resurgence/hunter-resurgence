@@ -37,6 +37,7 @@ public class EventMissionRewardsTests : StateTestBase
              {"id": 11, "title": "Regular", "dependencies": [], "rewards": [{"text": "10 gm$"}, {"text": "Test Scope"}], "objectives": [{"id": 0, "title": "Harvest a Test Deer"}]}]
             """);
         return state = new State(Path.Combine(tmp, file ?? $"{unlimitedAmmo}.db"), Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: Facts.Parse(FactsJson),
+            seasonal: new SeasonalEvent("halloween_2026", "HALLOWEEN", [], DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddYears(200)),  // the event mission is there only while its event runs
             sampleInfos: (JsonArray)JsonNode.Parse("""[{"item_id": 9004, "units": 10}, {"item_id": 9009, "units": 10}]""")!)
         { UnlimitedAmmo = unlimitedAmmo };
     }
@@ -139,6 +140,7 @@ public class EventMissionRewardsTests : StateTestBase
         }
         Assert.Empty(Owned());
         Assert.Empty(Trophies());
+        Hb();  // the kill before was answered: an equal one now is no resend
         Complete();
         Assert.Equal(6, Owned()[9002]);
         Assert.Single(Trophies());

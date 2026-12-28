@@ -45,7 +45,7 @@ pub mod flags {
     pub const STAGING: u32 = 32;
     /// No content folder is looked at (the launcher's tests run in a sandbox that must not read the Windows user's folders): the content folder fix reports off.
     pub const NO_CONTENT: u32 = 64;
-    /// Leaves out the antler colour place of the species built on another (`species_kin`): their antlers get the generic colours.
+    /// Leaves out the antler colour place of the reindeer's kin (`species_kin`): their antlers get the generic colours. The roe deer's colour places, which decide its colour score, and the moose's white antlers are always written. No launcher setting sets it.
     pub const NO_ANTLER_COLOUR: u32 = 128;
     /// The hunt starts in a seasonal event's evening hours: the end of day fix (`day_end`) moves the game's end of day past midnight.
     pub const NO_DAY_END: u32 = 256;
@@ -82,6 +82,8 @@ pub struct LaunchBlock {
     pub report: u32,
     pub report_cap: u32,
     pub report_len: u32,
+    /// The address of the ids of the fixes to leave out (the player's `skip_patches`), comma-separated ASCII ending in a zero; 0: none.
+    pub skip: u32,
 }
 
 const _: () = {
@@ -100,16 +102,18 @@ const _: () = {
     assert!(offset_of!(LaunchBlock, report) == 384);
     assert!(offset_of!(LaunchBlock, report_cap) == 388);
     assert!(offset_of!(LaunchBlock, report_len) == 392);
+    assert!(offset_of!(LaunchBlock, skip) == 396);
     assert!(size_of::<LaunchBlock>() == 400);
 };
 
-/// One line of the report: `id`, a tab, `a` (applied), `n` (not applied) or `o` (off), a tab, the reason (empty when applied), a newline.
+/// One line of the report: `id`, a tab, `a` (applied), `n` (not applied), `o` (off) or `s` (skipped by the player's setting), a tab, the reason (empty but for `n`), a newline.
 /// The launcher turns each into the line `launcher.log` had before (`src/Launcher/HrCore.cs`). Ids: the ones `crate::patches::apply_all` reports, and `payload`.
 pub fn line(id: &str, outcome: Line) -> String {
     match outcome {
         Line::Applied => format!("{id}\ta\t\n"),
         Line::NotApplied(why) => format!("{id}\tn\t{}\n", why.replace(['\t', '\n', '\r'], " ")),
         Line::Off => format!("{id}\to\t\n"),
+        Line::Skipped => format!("{id}\ts\t\n"),
     }
 }
 
@@ -117,6 +121,7 @@ pub enum Line<'a> {
     Applied,
     NotApplied(&'a str),
     Off,
+    Skipped,
 }
 
 #[cfg(test)]

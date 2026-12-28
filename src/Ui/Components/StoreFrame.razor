@@ -4,18 +4,27 @@
     <h2 class="page-title">@L["Menu.Store"]</h2>
     <div class="cols">
         <nav class="menu" aria-label="@L["Menu.Store"]">
-            @foreach (var c in categories.Where(c => c.Key != "sales" || hasSales))
+            @* a narrow window of the website folds the categories behind the shown one's name (StoreFrame.razor.css); App.razor's script closes it like the main menu *@
+            @if (categories.Count > 0)
             {
-                var open = c.Key == Active || c.Children.Any(x => x.Key == Active);
-                <a href="/store/@c.Key" class="top @(c.Key is "sales" or "all" or "bundles" ? "lead" : "") @(open ? "open" : "")">@Name(c)</a>
-                @if (open)
+                @* a key that is no category (an item without one, no bundles, an old address) still has the button, named "Store" *@
+                var shown = categories.Concat(categories.SelectMany(c => c.Children)).FirstOrDefault(c => c.Key == Active);
+                <details class="fold"><summary aria-controls="store-categories">@(shown is null ? L["Menu.Store"].Value : Name(shown))<Icon Name="chevron-down" /></summary></details>
+            }
+            <div class="entries" id="store-categories">
+                @foreach (var c in categories.Where(c => c.Key != "sales" || hasSales))
                 {
-                    @foreach (var (x, n) in c.Children.Select((x, n) => (x, n)))
+                    var open = c.Key == Active || c.Children.Any(x => x.Key == Active);
+                    <a href="/store/@c.Key" class="top @(c.Key is "sales" or "all" or "bundles" ? "lead" : "") @(open ? "open" : "")">@Name(c)</a>
+                    @if (open)
                     {
-                        <a href="/store/@x.Key" class="sub @(x.Key == Active || (c.Key == Active && n == 0 && c.Key != x.Key) ? "active" : "")">@Name(x, x.Key == c.Key && x.Name != c.Name ? "Store.Sub." : "Store.Cat.")</a>
+                        @foreach (var (x, n) in c.Children.Select((x, n) => (x, n)))
+                        {
+                            <a href="/store/@x.Key" class="sub @(x.Key == Active || (c.Key == Active && n == 0 && c.Key != x.Key) ? "active" : "")">@Name(x, x.Key == c.Key && x.Name != c.Name ? "Store.Sub." : "Store.Cat.")</a>
+                        }
                     }
                 }
-            }
+            </div>
         </nav>
         <div class="main">
             @if (problem == StoreProblem.SignedOut) { <SignInRequired /> }

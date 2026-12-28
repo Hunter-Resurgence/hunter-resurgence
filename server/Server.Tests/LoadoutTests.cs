@@ -444,6 +444,116 @@ public class LoadoutTests : StateTestBase, IAsyncLifetime
         Assert.Equal(2, unlimited.Inventory(OWNER).Count(i => (long)i!["item_id"]! == 5 && (long)i["slot"]! > 0));
     }
 
+    [Theory]  // #2344: the boxes are guid 901 (0 rounds) and 902 (a full one), both of item 15 in the lodge
+    [InlineData("\"item_id\": 15", false, 902)]                      // no box named: the lowest number has no rounds
+    [InlineData("\"item_id\": 15, \"item_guid\": 901", false, 902)]   // the empty box named
+    [InlineData("\"item_id\": 15", true, 901)]                        // unlimited ammunition: as before
+    public void TestALaunchTakesABoxWithRoundsBeforeAnEmptyOne(string entry, bool unlimited, long taken)
+    {
+        Assert.Equal([taken], LaunchWithBoxes(unlimited, [(901, 0), (902, 20)], $$"""{"slot_id": 8, {{entry}}}"""));
+    }
+
+    [Theory]  // free ammunition (item 10, three boxes of 10): the refill after the loadout only tops up the total, so it must not leave the empty box in the slot, nor fill another box first
+    [InlineData(10, 10, 10, 902)]
+    [InlineData(9, 10, 10, 902)]
+    [InlineData(0, 3, 10, 903)]
+    public void TestALaunchPassesOverAnEmptyBoxOfFreeAmmunition(long second, long third, long fourth, long taken)
+    {
+        WithFreeAmmo();
+        var id = SetLoadout([(901, 0), (902, second), (903, third), (904, fourth)], 10, """{"slot_id": 8, "item_id": 10}""");
+        state.NoteLaunch(OWNER, Encoding.ASCII.GetBytes($"start=100&reserve=2&loadout_id={id}"));
+        using var con = state.Store.Open(OWNER);
+        var row = con.Rows("SELECT guid, units FROM items WHERE account_id = $a AND slot = 8").Single();
+        Assert.Equal((taken, 10L), ((long)row[0], (long)row[1]));
+    }
+
+    const string SlotEntry = """{"slot_id": 8, "item_id": 15}""", BackpackEntry = """{"slot_id": 1, "item_id": 15}""";
+
+    [Theory]  // the backpack entry must not keep the full box from the weapon, whichever comes first
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TestTheAmmunitionSlotGetsTheBoxWithRoundsBeforeTheBackpack(bool backpackFirst)
+    {
+        var entries = backpackFirst ? $"{BackpackEntry}, {SlotEntry}" : $"{SlotEntry}, {BackpackEntry}";
+        Assert.Equal([901L, 902], LaunchWithBoxes(false, [(901, 0), (902, 20)], entries));
+        using var con = state.Store.Open(OWNER);
+        Assert.Equal(8L, (long)con.Scalar("SELECT slot FROM items WHERE account_id = $a AND guid = 902")!);
+        Assert.Equal(1L, (long)con.Scalar("SELECT slot FROM items WHERE account_id = $a AND guid = 901")!);
+    }
+
+    [Theory]  // free ammunition: the refill fills the ammunition slot, then the rest the hunter carries, then the lodge
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TestTheRefillFillsTheCarriedBoxesBeforeTheLodge(bool backpackFirst)
+    {
+        WithFreeAmmo();
+        const string slot = """{"slot_id": 8, "item_id": 10, "item_guid": 903}""", backpack = """{"slot_id": 1, "item_id": 10, "item_guid": 902}""";
+        var id = SetLoadout([(901, 0), (902, 3), (903, 2), (904, 10)], 10, backpackFirst ? $"{backpack}, {slot}" : $"{slot}, {backpack}");
+        state.NoteLaunch(OWNER, Encoding.ASCII.GetBytes($"start=100&reserve=2&loadout_id={id}"));
+        using var con = state.Store.Open(OWNER);
+        Assert.Equal([(901L, 0L), (902, 10), (903, 10), (904, 10)], con.Rows("SELECT guid, units FROM items WHERE account_id = $a AND item_id = 10 ORDER BY guid").Select(r => ((long)r[0], (long)r[1])));
+    }
+
+    [Fact]
+    public void TestAStaleEntryLeavesTheBoxWithRoundsToTheEntryThatNamesNone()
+    {
+        Assert.Equal([902L], LaunchWithBoxes(false, [(901, 0), (902, 20)], """{"slot_id": 30, "item_id": 15, "item_guid": 999}, {"slot_id": 29, "item_id": 15}"""));
+        using var con = state.Store.Open(OWNER);
+        Assert.Equal(29L, (long)con.Scalar("SELECT slot FROM items WHERE account_id = $a AND guid = 902")!);
+    }
+
+    [Fact]
+    public void TestAnEntryWithoutABoxLeavesTheFullBoxAnotherEntryNames() =>
+        Assert.Equal([901L, 902], LaunchWithBoxes(false, [(901, 0), (902, 20)],
+            """{"slot_id": 29, "item_id": 15}, {"slot_id": 30, "item_id": 15, "item_guid": 902}"""));
+
+    [Fact]
+    public void TestAnEntryThatNamesAVanishedBoxTakesOneWithRounds() =>
+        Assert.Equal([902L], LaunchWithBoxes(false, [(901, 0), (902, 20)], """{"slot_id": 8, "item_id": 15, "item_guid": 999}"""));
+
+    [Fact]
+    public void TestAnEmptyBoxIsTakenWhenItIsTheOnlyOne() =>
+        Assert.Equal([901L], LaunchWithBoxes(false, [(901, 0)], """{"slot_id": 8, "item_id": 15}"""));
+
+    [Fact]
+    public void TestAnEntryThatNamesAnEmptyBoxLeavesTheFullBoxAnotherEntryNames() =>
+        Assert.Equal([901L, 902], LaunchWithBoxes(false, [(901, 0), (902, 20)],
+            """{"slot_id": 29, "item_id": 15, "item_guid": 901}, {"slot_id": 30, "item_id": 15, "item_guid": 902}"""));
+
+    /// <summary>A State whose catalogue has the free ammunition item 10 (boxes of 10), and a loadout for the owner.</summary>
+    void WithFreeAmmo()
+    {
+        var app = Catalogue();
+        app["items"]!.AsArray().Add(O("""
+            {"id": 10, "name": "Test Free Ammo", "description": "", "define": "TEST_ITEM_10", "type": 2, "group": 1, "cat": 3, "client_type": 1, "image": "x",
+             "variationname": null, "units": {"count": 10}, "fit": {}, "inventory": {"slots": [0, 1, 8], "capacity": 0, "weight": 1}}
+            """));
+        state = new(Db, Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false);
+        state.GrantItems(OWNER, 811, 1);
+    }
+
+    /// <summary>The owner's only boxes of the item become these, and his first loadout these entries; the loadout's id.</summary>
+    long SetLoadout((long Guid, long Units)[] boxes, long item, string entries)
+    {
+        var id = Ids(OWNER)[0];
+        using var con = state.Store.Open(OWNER);
+        con.Exec("DELETE FROM items WHERE account_id = $a AND item_id = ?", item);
+        foreach (var (guid, units) in boxes)
+            con.Exec("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, ?, ?, 0, '{}', ?)", guid, item, units);
+        con.Exec("UPDATE loadouts SET entries = ? WHERE account_id = $a AND id = ?", $"[{entries}]", id);
+        return id;
+    }
+
+    /// <summary>Give the owner these boxes of item 15 and no other, launch with a loadout of these entries; the boxes that left the lodge, by number.</summary>
+    List<long> LaunchWithBoxes(bool unlimited, (long Guid, long Units)[] boxes, string entries)
+    {
+        state.GrantItems(OWNER, 811, 1);
+        var id = SetLoadout(boxes, 15, entries);
+        Start(unlimitedAmmo: unlimited).NoteLaunch(OWNER, Encoding.ASCII.GetBytes($"start=100&reserve=2&loadout_id={id}"));
+        using var check = state.Store.Open(OWNER);
+        return [.. check.Rows("SELECT guid FROM items WHERE account_id = $a AND item_id = 15 AND slot <> 0 ORDER BY guid").Select(r => (long)r[0])];
+    }
+
     [Fact]
     public void TestTheUnlimitedAmmoSettingAloneClonesTheAmmunitionForTheOtherSlots()
     {

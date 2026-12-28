@@ -80,6 +80,8 @@ else
     [Parameter, EditorRequired] public string Handle { get; set; } = "";
     [Parameter] public string? Sub { get; set; }
     // the challenges are the server's list, the hunter's completed ones lit; the categories' pages come from the ranks reply's milestones
+    // their titles and descriptions are English in every language because the recorded list the server sends is English; the achievement steps' texts are English too
+    // (probably for the same reason)
     // the old addresses write the daily missions as day_mission as well
     string sub => Sub == "summary" ? "" : Sub?.Replace('_', '-') is { } s && pills.Any(x => x.Key == s) ? s : "";
 

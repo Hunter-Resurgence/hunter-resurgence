@@ -158,7 +158,7 @@ public class SellBackTests : StateTestBase
         Refused(restored, "service");
     }
 
-    /// <summary>A weapon on a rack of one of the account's lodges is in use: refused as placed, whether the game's `weapon_id` names the copy's guid or its item id; the copy beside it sells.</summary>
+    /// <summary>A weapon on a rack of one of the account's lodges is in use: refused as placed. The game's `weapon_id` is an item type id, so a copy whose guid happens to equal a racked number sells.</summary>
     [Fact]
     public void AWeaponOnALodgeRackIsRefusedAsPlaced()
     {
@@ -169,11 +169,12 @@ public class SellBackTests : StateTestBase
             con.Exec("DELETE FROM lodges WHERE account_id = $a");
             PlayerRows.AddLodge(con, "/game/user/lodge", "1", new JsonObject { ["id"] = 1, ["animal_slots"] = new JsonArray(), ["weapon_slots"] = new JsonArray(new JsonObject { ["slot_id"] = 0, ["weapon_id"] = weaponId, ["rotation"] = 0 }) });
         }
-        Rack(mounted);
+        Rack(7);
         Refused(mounted, "placed");
+        Rack(spare);  // a type number that is the spare's guid
+        Assert.True(Offered(spare));
         Assert.NotNull(state.WebSell(ME, spare).Offer);
-        Rack(7);  // read as an item id
-        Refused(mounted, "placed");
+        Assert.Equal([[spare]], Hung(1));
     }
 
     /// <summary>Lodge <paramref name="id"/> of layout <paramref name="engine"/> (3 rustic, rack item 7010; 1 classy, 7011; 99 unknown to the catalogue), its two stored rows, with these weapons on its rack.</summary>
@@ -202,16 +203,13 @@ public class SellBackTests : StateTestBase
 
     bool Offered(long guid) => state.WebInventory(ME)["items"]!.AsArray().Single(i => (long)i!["guid"]! == guid)!["sell"] is not null;
 
-    /// <summary>#2198: the game hides the weapons of a lodge without its gun rack, so one that hangs only in such lodges sells, and the sale takes it down. It is named by the copy's guid or its item id;
-    /// a number that is the sold copy's guid but the item id of something the account holds names that item and stays.</summary>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void AWeaponThatHangsOnlyWithoutItsGunRackSellsAndComesDown(bool byItemId)
+    /// <summary>#2198: the game hides the weapons of a lodge without its gun rack, so one that hangs only in such lodges sells, and the sale takes it down.</summary>
+    [Fact]
+    public void AWeaponThatHangsOnlyWithoutItsGunRackSellsAndComesDown()
     {
         var (mounted, other) = (Bought(7), Bought(13));
-        Lodge(1, 3, byItemId ? 7 : mounted, 13);
-        Lodge(2, 3, byItemId ? 7 : mounted);
+        Lodge(1, 3, 7, 13);
+        Lodge(2, 3, 7);
 
         Assert.True(Offered(mounted));
         Assert.NotNull(state.WebSell(ME, mounted).Offer);
@@ -233,7 +231,7 @@ public class SellBackTests : StateTestBase
         using (var con = state.Store.Open(ME))
             foreach (var (path, engine) in new[] { ("/game/user/lodges", list), ("/game/user/lodge", one) })
             {
-                var lodge = (JsonObject)JsonNode.Parse($$"""{"id": 1, "animal_slots": [], "weapon_slots": [{"slot_id": 500, "weapon_id": {{mounted}}, "rotation": 0}]}""")!;
+                var lodge = (JsonObject)JsonNode.Parse($$"""{"id": 1, "animal_slots": [], "weapon_slots": [{"slot_id": 500, "weapon_id": 7, "rotation": 0}]}""")!;
                 if (engine is not null) lodge["lodge_engine_id"] = JsonNode.Parse(engine);
                 PlayerRows.AddLodge(con, path, "1", lodge);
             }
@@ -248,18 +246,6 @@ public class SellBackTests : StateTestBase
         Assert.Equal([[], []], Hung(1));
     }
 
-    [Fact]
-    public void ASlotThatNamesAnotherHeldItemByTheSoldCopysNumberStaysHung()
-    {
-        var mounted = Bought(7);
-        Own(mounted);  // an item whose id is that number
-        Lodge(1, 3, mounted);
-
-        Assert.NotNull(state.WebSell(ME, mounted).Offer);
-
-        Assert.Equal([[mounted], [mounted]], Hung(1));
-    }
-
     /// <summary>#2198: one lodge with its rack, or with one the catalogue does not know, keeps the weapon, whatever the others say; nothing is taken down.</summary>
     [Theory]
     [InlineData(3, 7010L)]   // the rack owned
@@ -268,17 +254,17 @@ public class SellBackTests : StateTestBase
     public void AWeaponThatALodgeMayShowIsRefusedAsPlaced(int engine, long? rack)
     {
         var (mounted, free) = (Bought(7), Bought(13));
-        Lodge(4, engine == 3 ? 1 : 3, free);  // beside it, a weapon on a lodge without its rack
+        Lodge(4, engine == 3 ? 1 : 3, 13);  // beside it, a weapon on a lodge without its rack
         if (rack is { } owned) Own(owned);
-        if (engine == 1) Lodge(1, 3, mounted);
-        Lodge(2, engine, mounted);
+        if (engine == 1) Lodge(1, 3, 7);
+        Lodge(2, engine, 7);
 
         Assert.Equal((true, false), (Offered(free), Offered(mounted)));
         Refused(mounted, "placed");
-        Assert.Equal([[mounted], [mounted]], Hung(2));
+        Assert.Equal([[7L], [7L]], Hung(2));
     }
 
-    /// <summary>A rack id that is no whole number the game could mean (1e20, a decimal, a text, null) names no copy: the inventory and a single sale still answer, and the copy beside it sells (#1290).</summary>
+    /// <summary>A rack id that is no whole number the game could mean (1e20, a decimal, a text, null) names no item type: the inventory and a single sale still answer, and the copy beside it sells (#1290).</summary>
     [Fact]
     public void ARackWeaponIdThatIsNoWholeNumberKeepsNoCopyAndBreaksNoRead()
     {
@@ -286,10 +272,10 @@ public class SellBackTests : StateTestBase
         using (var con = state.Store.Open(ME))
         {
             con.Exec("DELETE FROM lodges WHERE account_id = $a");
-            PlayerRows.AddLodge(con, "/game/user/lodge", "1", (JsonObject)JsonNode.Parse($$"""{"id": 1, "animal_slots": [], "weapon_slots": [{"slot_id": 0, "weapon_id": 1e20}, {"slot_id": 1, "weapon_id": 5.5}, {"slot_id": 2, "weapon_id": "{{spare}}"}, {"slot_id": 3, "weapon_id": null}, {"slot_id": 4, "weapon_id": {{mounted}}.0}]}""")!);
+            PlayerRows.AddLodge(con, "/game/user/lodge", "1", (JsonObject)JsonNode.Parse($$"""{"id": 1, "animal_slots": [], "weapon_slots": [{"slot_id": 0, "weapon_id": 1e20}, {"slot_id": 1, "weapon_id": 5.5}, {"slot_id": 2, "weapon_id": "13"}, {"slot_id": 3, "weapon_id": null}, {"slot_id": 4, "weapon_id": 7.0}]}""")!);
         }
         var offers = state.WebInventory(ME)["items"]!.AsArray().ToDictionary(i => (long)i!["guid"]!, i => i!["sell"]);
-        Assert.Null(offers[mounted]);  // a whole real names the copy, as in SQL
+        Assert.Null(offers[mounted]);  // a whole real names the type, as in SQL
         Assert.NotNull(offers[spare]);  // a text names nothing
         Refused(mounted, "placed");
         Assert.NotNull(state.WebSell(ME, spare).Offer);
@@ -311,6 +297,34 @@ public class SellBackTests : StateTestBase
         Assert.Null(state.WebBuy(ME, 7, false, 1));  // one of each
         Assert.NotNull(state.WebSell(ME, guid).Offer);
         Assert.NotNull(state.WebBuy(ME, 7, false, 1));
+    }
+
+    /// <summary>#2510: after `store_items` changed a price a bought copy still pays its share of what was paid, and a restored one the catalogue's gm$ price or a lower one in force, never a raised one.</summary>
+    [Fact]
+    public void AChangedPriceLeavesABoughtCopysRefundAndOnlyEverLowersARestoredOnes()
+    {
+        long Refund(long guid) => state.WebSell(ME, guid).Offer!.Refund;
+        long Restored()
+        {
+            Assert.True(state.GrantItems(ME, 9));
+            var guid = LastGuid();
+            using var con = state.Store.Open(ME);
+            PlayerRows.MarkRestored(con, guid, 9);
+            return guid;
+        }
+        void Items(string block) => state.LoadStoreItems(JsonNode.Parse(block));
+
+        var bought = Bought(7);  // 100 em$
+        Items("""{"items": {"7": {"em": 500}, "9": {"gm": 9000}}}""");
+        Assert.Equal(40, Refund(bought));
+        Assert.Equal(400, Refund(Restored()));  // 40 % of the catalogue's 1,001, not of 9,000
+        Items("""{"items": {"9": {"gm": 500}}}""");
+        Assert.Equal(200, Refund(Restored()));
+        Items("""{"items": {"9": {"buyable": false}}}""");
+        Assert.Equal(400, Refund(Restored()));  // taken out of the store: an owned copy sells as before
+        Items("{}");
+        state.LoadStoreSales(JsonNode.Parse("""[{"name": "Most", "from": "2020-01-01T00:00:00Z", "until": "2100-01-01T00:00:00Z", "percent": 90, "currencies": ["gm"], "items": [9]}]"""));
+        Assert.Equal(400, Refund(Restored()));  // a sale changes nothing, as before
     }
 
     [Fact]
@@ -506,7 +520,9 @@ public class SellBackTests : StateTestBase
         var refused = await Post($"guid={equipped}");
         Assert.Equal((409, "equipped"), (refused.Status, (string)JsonNode.Parse(refused.Body)!["status"]!));
 
-        var sold = await Post($"guid={sellable}");
+        var stale = await Post($"guid={sellable}&refund=19");  // the page offered another amount
+        Assert.Equal((409, "price_changed"), (stale.Status, (string)JsonNode.Parse(stale.Body)!["status"]!));
+        var sold = await Post($"guid={sellable}&refund=20");
         var body = JsonNode.Parse(sold.Body)!;
         Assert.Equal((200, "sold", "em", 20L), (sold.Status, (string)body["status"]!, (string)body["currency"]!, (long)body["refund"]!));
         Assert.Equal(Balance("em"), body["balance"]!.GetValue<double>());

@@ -49,6 +49,18 @@ public class WebAppTests(WebSite site) : IClassFixture<WebSite>
         Assert.Contains("class=\"strip\"", html, StringComparison.Ordinal);
     }
 
+    // #2399: with the outlet's part last in <head>, an extension that edits the head can break the page's updates
+    [Fact]
+    public async Task TheHeadOutletIsNotTheLastElementOfTheHead()
+    {
+        var html = await Html(await Get(Client(), "/feed"));
+        var head = html[..html.IndexOf("</head>", StringComparison.Ordinal)];
+        var outletEnd = head.LastIndexOf("<!--Blazor:", StringComparison.Ordinal);  // the outlet's closing marker
+
+        Assert.True(outletEnd > 0, "the head has no HeadOutlet");
+        Assert.Matches("<(script|link|meta)\\b", head[outletEnd..]);
+    }
+
     [Fact]
     public async Task TheLangQueryPicksTheLanguageAndRemembersItInASecureCookie()
     {
@@ -138,6 +150,25 @@ public class WebAppTests(WebSite site) : IClassFixture<WebSite>
         using var withServer = site.WithWebHostBuilder(b => b.UseSetting("SERVER_URL", "http://127.0.0.1:9"));
         Assert.True(((Resurgence.Ui.HostMode)Resolve(withServer, typeof(Resurgence.Ui.HostMode))).Live);
         Assert.False(((Resurgence.Ui.HostMode)Resolve(site, typeof(Resurgence.Ui.HostMode))).Live);
+    }
+
+    [Theory]
+    [InlineData("server")]
+    [InlineData("server-boards")]
+    [InlineData("server-upload")]
+    public async Task ARedirectToAnotherHostGetsNoCookie(string name)
+    {
+        using var server = new ServicesTests.Redirecting();
+        using var withServer = site.WithWebHostBuilder(b => b.UseSetting("SERVER_URL", server.Root.AbsoluteUri));
+        var client = withServer.Services.GetRequiredService<IHttpClientFactory>().CreateClient(name);
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/me");
+        request.Headers.Add("Cookie", $"{ServerSessionApi.Cookie}=abc");
+
+        using var answer = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Empty(server.Elsewhere);
+        Assert.Equal(HttpStatusCode.Found, answer.StatusCode);
+        Assert.Equal([$"{ServerSessionApi.Cookie}=abc"], server.Asked);
     }
 
     /// <summary>Answers every request with <paramref name="body"/>; with <paramref name="path"/> a signed-in player's server: <c>/auth/me</c> names the player, that path answers

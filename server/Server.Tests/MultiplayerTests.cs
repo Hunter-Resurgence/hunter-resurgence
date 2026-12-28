@@ -30,6 +30,7 @@ public class MultiplayerTests : StateTestBase, IAsyncLifetime
                  "image": "x", "variationname": null, "units": null, "fit": {}, "inventory": {"slots": [0, 23], "capacity": 0, "weight": 1},
                  "price": 10, "silver_price": 100, "notbuyable": 0, "ownMultiple": true, "subcat": {"id": 0}, "hidden": 0}
                 """));
+        app["missions"] = JsonNode.Parse("""[{"id": 1, "title": "One", "dependencies": [], "rewards": [], "objectives": [{"id": 0, "title": "Harvest a Test Deer"}]}]""");
         state = new State(Db, Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: MapFacts()) { Clock = () => now };
         foreach (var (id, handle) in new[] { (HOST, "host"), (GUEST, "guest"), (THIRD, "third") })
         {
@@ -226,6 +227,7 @@ public class MultiplayerTests : StateTestBase, IAsyncLifetime
         Assert.Equal([Guid1, Guid2], game["clients"]!.AsArray().Select(c => (string)c!["guid"]!));
         using var con = state.Store.Open(GUEST);
         Assert.Equal("2:101", string.Join(",", con.Rows("SELECT reserve, location_id FROM expeditions WHERE account_id = $a AND end_ts IS NULL").Select(r => $"{r[0]}:{r[1]}")));  // the guest hunts in the session's reserve
+        Assert.Equal(2L, (long?)JsonNode.Parse(state.MissionsReply(GUEST)!)!["hunt_reserve"]);  // the missions page's box "Only this reserve" (#2221)
     }
 
     [Fact]

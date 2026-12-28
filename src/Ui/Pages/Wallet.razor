@@ -26,6 +26,7 @@
             else if (payments.Count == 0) { <p class="none">@L["Wal.NoneBank"]</p> }
             else
             {
+                <div class="tbl-scroll">
                 <table class="bank tbl">
                     <thead><tr><th>@L["Wal.Type"]</th><th>@L["Wal.Date"]</th><th>@L["Wal.Status"]</th><th>@L["Wal.Item"]</th><th>@L["Wal.Amount"]</th><th>@L["Wal.Provider"]</th></tr></thead>
                     <tbody>
@@ -37,6 +38,7 @@
                         }
                     </tbody>
                 </table>
+                </div>
             }
         }
         else
@@ -45,6 +47,7 @@
             @if (loaded && entries.Count == 0) { <p class="none">@L["Wal.NoneVirtual", currency]</p> }
             else if (entries.Count > 0)
             {
+                <div class="tbl-scroll">
                 <table class="entries tbl">
                     <thead><tr><th>@L["Wal.Date"]</th><th>@L["Wal.AmountOf", currency]</th><th>@L["Wal.Before"]</th><th>@L["Wal.After"]</th><th colspan="2">@L["Wal.Items"]</th></tr></thead>
                     <tbody>
@@ -54,6 +57,7 @@
                         }
                     </tbody>
                 </table>
+                </div>
             }
         }
         @if (more) { <button type="button" class="btn load-more-button" @onclick="ShowMore">@L["Wal.More"]</button> }

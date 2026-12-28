@@ -10,6 +10,7 @@ h3 { margin-top: 8px; font-size: 22px; }
 .linkbtn:disabled { cursor: default; opacity: .6; }
 .head a { color: #fff; text-decoration: underline; text-decoration-color: var(--line-3); text-underline-offset: 4px; }
 .head a:hover { color: var(--accent-text); text-decoration-color: currentColor; }
+/* 515 px is 8 rows; a row has no fixed height on purpose, so nothing spills out of it */
 ul { margin: 0; padding: 0; list-style: none; max-height: 515px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
 li { margin: 0 0 5px; }
 li a { display: flex; gap: 10px; box-sizing: border-box; min-width: 0; padding: 10px; background: var(--surface-3); font-size: 14px; line-height: 20px; color: var(--text-2); }

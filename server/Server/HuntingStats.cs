@@ -26,25 +26,28 @@ public sealed partial class State
         "SELECT COALESCE(SUM(amount), 0) FROM wallet_log WHERE account_id = $a AND currency = 'gm' AND amount > 0 AND summary IN (SELECT value FROM json_each(?))",
         JsonSerializer.Serialize(kills.Select(k => $"{RewardPrefix}{k})"))));
 
-    /// <summary>The gm$ rewards that are not a harvest's, by their wallet summary (the operator's view lists them apart).</summary>
+    /// <summary>The gm$ rewards that are not a harvest's, by their wallet summary (the operator's view lists them apart).
+    /// A daily-link reward (`Daily reward`, not `Reward for Daily Mission`) is left out on purpose: it is in no figure of the hunting statistics.</summary>
     static readonly (string Kind, string Summary)[] OtherRewards =
         [("mission", "gm$ reward"), ("community", "gm$ community reward"), ("daily", "Reward for Daily Mission"), ("dog", "Dog level reward.")];
 
-    sealed record ServerHunt(long Id, long? Reserve, double Seconds, bool NoHeartbeat);
+    sealed record ServerHunt(long Id, long? Reserve, double Start, double Seconds, bool NoHeartbeat);
 
     /// <summary>The account's hunts made here since <see cref="PlaytimeSince"/>. A hunt's seconds: a closed one from its start to its end, an open one from its start to its last heartbeat (so far: the stale close
-    /// ends a hunt that stopped beating, and one that never got a heartbeat is closed at its start after <see cref="State.NoHeartbeatTimeout"/>, so "until now" would grow until then); a hunt with no heartbeat after its start counts 0 rather than a guess.</summary>
-    List<ServerHunt> ServerHunts(Db con, bool others = false) =>
-        [.. con.Rows("SELECT id, reserve, start_ts, end_ts, last_seen FROM expeditions WHERE account_id = $a AND start_ts >= ?" + (others && con.Filtering ? " AND shadowed IS NOT 1" : ""), PlaytimeSince).Select(r =>
+    /// ends a hunt that stopped beating, and one that never got a heartbeat is closed at its start after <see cref="State.NoHeartbeatTimeout"/>, so "until now" would grow until then); a hunt with no heartbeat after its start counts 0 rather than a guess.
+    /// <paramref name="endingFrom"/>: only the hunts still open or closed at or after that time.</summary>
+    List<ServerHunt> ServerHunts(Db con, bool others = false, double endingFrom = 0) =>
+        [.. con.Rows("SELECT id, reserve, start_ts, end_ts, last_seen FROM expeditions WHERE account_id = $a AND start_ts >= ? AND (end_ts IS NULL OR end_ts >= ?)" + (others && con.Filtering ? " AND shadowed IS NOT 1" : ""), PlaytimeSince, endingFrom).Select(r =>
         {
             var start = Convert.ToDouble(r[2]);
             var open = r[3] is DBNull;
             var seen = r[4] is not DBNull;
             var seconds = open ? seen ? Convert.ToDouble(r[4]) - start : 0 : seen ? Convert.ToDouble(r[3]) - start : 0;
-            return new ServerHunt((long)r[0], r[1] is long reserve ? reserve : null, Math.Max(0, seconds), !open && !seen);
+            return new ServerHunt((long)r[0], r[1] is long reserve ? reserve : null, start, Math.Max(0, seconds), !open && !seen);
         })];
 
-    /// <summary>The seconds the account hunted on this server since <see cref="PlaytimeSince"/> (`huntSecondsHere`); the open hunt up to its last heartbeat.</summary>
+    /// <summary>The seconds the account hunted on this server since <see cref="PlaytimeSince"/> (`huntSecondsHere`); the open hunt up to its last heartbeat.
+    /// The hunterscore and the achievements keep using the statistics' whole `duration` (restored total plus server hunts) instead: switching them to this would lower every restored player's score.</summary>
     public long HuntSecondsHere(Db con, bool others = false) => (long)ServerHunts(con, others).Sum(h => h.Seconds);
 
     /// <summary><see cref="HuntSecondsHere"/> of one account, for the Donate page: the hours there are this server's playtime, not the restored time of the original.</summary>
@@ -156,7 +159,8 @@ public sealed partial class State
 
     /// <summary>`GET /stats/hunting`: server-wide figures per reserve (playtime, gm$ per hour, gm$ per harvest, harvests per hour) and per species (the same, `hours` the playtime on the reserves where the
     /// species was harvested, by the players who harvested it there; `bestReserve` the reserve where the species paid most gm$ per hour at the rewards' base (no bonus), from reserves of at least <see cref="HuntingMinPlayers"/> players, else null), `since` the day counted from.
-    /// Never a name, handle or rank; a row built from fewer than <see cref="HuntingMinPlayers"/> players is left out. Harvest gm$ only, sent both as paid (a time-limited bonus included) and as `comparable` (at the base, no bonus).</summary>
+    /// Never a name, handle or rank; a row built from fewer than <see cref="HuntingMinPlayers"/> players is left out. Harvest gm$ only, sent both as paid (a time-limited bonus included) and as `comparable` (at the base, no bonus).
+    /// Privacy promise: no player sees a per-player hunting figure, on his own profile or another's (a profile shows only the playtime); only the operator does.</summary>
     public JsonObject HuntingStatistics()
     {
         var players = KeptHunting().Players;

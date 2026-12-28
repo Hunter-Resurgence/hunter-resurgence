@@ -211,6 +211,41 @@ public class GmBonusWatchTests : StateTestBase
         Assert.Equal($"game_direct: direct mode off, read from {SettingsFile}", log[^1]);
     }
 
+    /// <summary>A setting after `event` fails (#2126): the event was applied, so an edit taken back is applied too.</summary>
+    [Fact]
+    public void AnEventAppliedBeforeAFailingSettingIsTakenBackByTheNextEdit()
+    {
+        var watch = Start(T("2026-11-27T14:00:00Z"));
+        watch.Check();
+        using (var con = state.Store.Open())
+            con.Exec("CREATE TRIGGER broken BEFORE INSERT ON events_log BEGIN SELECT RAISE(ABORT, 'broken table'); END");
+        Write($$"""{"event": {"name": "halloween_2026", "define": "HALLOWEEN_2026", "reserves": [], "start": "2026-10-22T00:00:00Z", "end": "2026-11-12T00:00:00Z"}, "harvest_gm_bonus": [{{Weekend}}]}""");
+        watch.Check();
+        Assert.Contains(log, l => l.StartsWith("settings: not applied") && l.Contains("broken table"));
+        Assert.Equal("halloween_2026", state.Seasonal?.Name);
+        Write("{}");
+        watch.Check();
+        Assert.Null(state.Seasonal);
+    }
+
+    /// <summary>A failure that persists is said once for the file as it is, and again after the next edit.</summary>
+    [Fact]
+    public void ALastingFailureIsLoggedOnceForEachEdit()
+    {
+        var watch = Start(T("2026-11-27T14:00:00Z"));
+        watch.Check();
+        using (var con = state.Store.Open())
+            con.Exec("CREATE TRIGGER broken BEFORE INSERT ON events_log BEGIN SELECT RAISE(ABORT, 'broken table'); END");
+        int Said() => log.Count(l => l.StartsWith("settings: not applied"));
+        Write($$"""{"harvest_gm_bonus": [{{Weekend}}]}""");
+        watch.Check();
+        watch.Check();
+        Assert.Equal(1, Said());
+        Write($$"""{"harvest_gm_bonus": [{{Weekend}}], "event_community_divisor": 7}""");
+        watch.Check();
+        Assert.Equal(2, Said());
+    }
+
     [Fact]
     public void TheGameRulesTheEventAndTheTextsAreReadAgainAndLeftOutTheyAreTheDefaultsAgain()
     {
@@ -220,12 +255,13 @@ public class GmBonusWatchTests : StateTestBase
         Directory.CreateDirectory(dir);
         var texts = state.Texts;
         Write($$$"""
-            {"all_licenses": false, "unlimited_ammo": false, "unlimited_fuel": false, "default_inventory_capacity": 40000, "event_community_divisor": 7, "avatar_uploads": "https://avatars.test/u",
+            {"all_licenses": false, "unlimited_ammo": false, "unlimited_fuel": false, "range_session": true, "default_inventory_capacity": 40000, "event_community_divisor": 7, "avatar_uploads": "https://avatars.test/u",
              "playtime_since": "2026-01-01T00:00:00Z", "mission_texts_dir": {{{JsonValue.Create(dir).ToJsonString()}}},
              "event": {"name": "halloween_2026", "define": "HALLOWEEN_2026", "reserves": [], "start": "2026-10-22T00:00:00Z", "end": "2026-11-12T00:00:00Z"}}
             """);
         watch.Check();
         Assert.Equal((false, false, false, 40000L, 7), (state.AllLicenses, state.UnlimitedAmmo, state.UnlimitedFuel, state.InventoryCapacity, state.CommunityDivisor));
+        Assert.True(state.RangeSession);
         Assert.Equal(("https://avatars.test/u", T("2026-01-01T00:00:00Z")), (state.AvatarUploads, state.PlaytimeSince));
         Assert.NotSame(texts, state.Texts);
         Assert.Equal("halloween_2026", state.Seasonal?.Name);
@@ -233,6 +269,7 @@ public class GmBonusWatchTests : StateTestBase
         Write("{}");
         watch.Check();
         Assert.Equal((true, true, true, State.DefaultInventoryCapacity, 20), (state.AllLicenses, state.UnlimitedAmmo, state.UnlimitedFuel, state.InventoryCapacity, state.CommunityDivisor));
+        Assert.False(state.RangeSession);
         Assert.Equal((null, State.DefaultPlaytimeSince), (state.AvatarUploads, state.PlaytimeSince));
         Assert.Null(state.Seasonal);
     }

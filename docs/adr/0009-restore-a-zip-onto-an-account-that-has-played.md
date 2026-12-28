@@ -21,7 +21,7 @@ The website's restore page no longer tells players to upload before their first 
 
 ## Consequences
 
-- A player can upload their backup at any time. Items (except the ones bought in the store here, which stay since #1473), wallet, skills and the other profile rows from before the restore are replaced; the hunts made here count on top of the restored statistics.
+- A player can upload their backup at any time. Wallet and the other profile rows from before the restore are replaced; the items bought here (since #1473) and got here (since #1924) stay, and no skill is lowered ([What a restore keeps](../server/restore.md#what-a-restore-keeps)); the hunts made here count on top of the restored statistics.
 - An account that has played has a user id from this server's own range even after its restore. The user id of the backup is recorded only as restored, and a hunter's backup user id and the account's id can differ.
 - "Has played" now decides only whether the account takes the zip's user id (the rows `expeditions` and `events`, as in ADR 0006), never whether the restore is allowed.
 - [ADR 0008](0008-archive-claims.md): a claim never changes the account's user id either, so a claim and a zip restore on a played account now behave alike apart from the `restored_ids` row.

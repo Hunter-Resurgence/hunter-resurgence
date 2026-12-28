@@ -44,6 +44,16 @@ public static class AdminApi
              .WithDescription("`[{account, handle, kill, ts, hunt, marked, hidden, decidedAt}]`, newest first: the shooter and his kill, the value of the bringer's hunt, whether that hunt is shadowed and whether the kill is left off the boards. Works in every `attestation` mode and calls nothing.")
              .ProducesProblem(400).ProducesProblem(503);
 
+        // a picture command of the command line, run here where the pictures' locks cover it (#1863); offline servers have no uploads or claims of their own, so they are made once
+        var uploads = app.Services.GetService<Uploads>();
+        var claims = app.Services.GetService<Claims>();
+        admin.MapPost("/commands", (CommandRelay.Request request) =>
+                CommandRelay.Serve(request, state is null || workDir is null ? null : new PictureCommand.Context(state,
+                    () => uploads ??= new Uploads(state, workDir) { Pictures = PictureLinks.FromCfg(game.Cfg) },
+                    () => claims ??= new Claims(state, new Archive((string?)game.Cfg["archive_db"] ?? Path.Combine(workDir, "archive.db")), workDir) { Pictures = PictureLinks.FromCfg(game.Cfg) },
+                    game.Cfg, workDir, TextWriter.Null, TextWriter.Null), app.Lifetime.ApplicationStopping))
+             .ExcludeFromDescription();
+
         admin.MapGet("/status", () => TypedResults.Ok(new Status(
                 state is null || workDir is null ? null : Path.Combine(workDir, "state.db"),
                 game.Cfg["install_dir"] is JsonValue dir ? ArcList.ArchiveIndex((string)dir!).Count : 0,
@@ -134,6 +144,7 @@ public static class AdminApi
                               + "`harvests` lists each changed harvest with its old and new score and the gm$ its kill was paid, and the stored `context` of the kill. A harvest with `huntStored` true (its hunt has no event decision, so it was judged by the hunt its context stored) is report-only: listed, also when only a payment is missing, never updated or paid, and in no count. dry_run (default true) reports without writing; a real run drops the kept boards. kill (with account) rescores that harvest alone.")
              .ProducesProblem(400).ProducesProblem(404).ProducesProblem(503);
 
+        // Nothing starts a season by itself: the operator calls this on the dates of the rhythm below, which the original has used since 2023.
         admin.MapPost("/season/start", Results<Ok<Store.Season>, ProblemHttpResult> () =>
                 state is null ? NoState()
                 : state.Store.StartSeason((long)state.Clock()) is { } season ? TypedResults.Ok(season)
@@ -244,6 +255,14 @@ public static class AdminApi
                               + "`baseGm` and the `comparable` rates are the gm$ without any bonus (`wallet_log.base`); `events` are the events overlapping the period, whose bonuses a paid figure includes. "
                               + "most playtime first: the hunts since `playtime_since`, the gm$ of the harvests (`CSS Reward` wallet rows) on the hunts' reserves and, apart, the mission, community, daily and dog rewards since then. No 5-player floor. "
                               + "Computed on demand and kept an hour, like `GET /stats/hunting`.").ProducesProblem(503);
+
+        admin.MapGet("/hunting/daily", Results<Ok<StatsDaily>, ProblemHttpResult> ([Description("First day, yyyy-MM-dd; default 29 days before `to`")] string? from, [Description("Last day, yyyy-MM-dd; default today (UTC)")] string? to,
+                                                                                   [Description("Reserve id")] string? reserve, [Description("Species id")] string? species) =>
+                state is null ? NoState()
+                : StatsQuery.Parse(from, to, reserve, species, out var problem) is { } query ? TypedResults.Ok(state.HuntingDays(query, operatorView: true))
+                : TypedResults.Problem(problem, statusCode: 400, title: "Bad request"))
+             .WithName("GetHuntingDays").WithSummary("The hunting statistics per UTC day, without the 5-player floor")
+             .WithDescription("The answer of `GET /stats/hunting/daily` with every day's figures, however few hunters it has.").ProducesProblem(400).ProducesProblem(503);
 
         admin.MapPost("/ban", async Task<Results<Ok<BanResult>, ProblemHttpResult>> ([Description("User id or handle of the account, or a Steam id (17 digits)")] string? who, [Description("Why; kept with the ban, at most 200 characters")] string? reason,
                                                                                     [Description("true: also ban every address the account used in the stored window (an IPv6 address as its /64), as `POST /admin/ban-ip` does")] bool? withIps) =>
@@ -384,7 +403,7 @@ public static class AdminApi
                               + "409 for a handle another account has or has reserved, or the account's own.")
              .ProducesProblem(400).ProducesProblem(404).ProducesProblem(409).ProducesProblem(503);
 
-        admin.MapPost("/accounts/{account}/revoke", Results<JsonHttpResult<Claims.Revocation>, ProblemHttpResult> ([Description("User id or handle of the account")] string account, [Description("true: delete the account, as `POST /account/delete` does")] bool? delete,
+        admin.MapPost("/accounts/{account}/revoke", Results<JsonHttpResult<Claims.Revocation>, ProblemHttpResult> ([Description("User id or handle of the account")] string account, [Description("true: delete the account too, at once")] bool? delete,
                                                                                                                    [Description("true: revoke although the account has played since its earliest restore or has a claim over a backup of its own")] bool? force, [Description("true: write; default false: a dry run")] bool? apply,
                                                                                                                    [Description("Why; the player gets it in the inbox, at most 500 characters")] string? reason) =>
             {
@@ -399,8 +418,8 @@ public static class AdminApi
              .WithName("RevokeRestore").WithSummary("Undo a wrong restore of an archive claim or a backup zip")
              .WithDescription("Dry run unless `apply` is true: `{status, applied, message, counts}` with what the revoke removes and what the account did since the restore (see docs/server.md#archive-claims). "
                               + "Without `delete` the account is back to the starting profile, its restored user ids and the archived profile are free again, its claim row is `revoked` with the reason and the player gets the reason in the inbox. "
-                              + "With `delete` the account is deleted as `POST /account/delete` does (its Steam id waits 24 hours before it can claim). 409 (nothing written): no restore to revoke, the account has played since its earliest restore or has a claim over a backup of its own and `force` is not true, "
-                              + "or the restored backup gave the account its user id (delete it); 500 (the account stays): the evidence archive of a held or banned account could not be written, or a picture of the account could not be deleted (some may be gone already), see docs/server/restore.md#what-a-delete-keeps; 404 for an account that does not exist; 503 without claims. Boards read the `bests` table, which the same transaction makes again.")
+                              + "With `delete` the account is deleted at once (its Steam id waits 24 hours before it can claim), also one whose own delete is under way. 409 (nothing written): no restore to revoke, the account has played since its earliest restore or has a claim over a backup of its own and `force` is not true, "
+                              + "the restored backup gave the account its user id (delete it), or, without `delete`, the account is being deleted; 500 (the account stays): the evidence archive of a held or banned account could not be written, or a picture of the account could not be deleted (some may be gone already), see docs/server/restore.md#what-a-delete-keeps; 404 for an account that does not exist; 503 without claims. Boards read the `bests` table, which the same transaction makes again.")
              .ProducesProblem(400).ProducesProblem(404).ProducesProblem(503);
     }
 

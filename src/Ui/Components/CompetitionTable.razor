@@ -1,3 +1,4 @@
+<div class="tbl-scroll">
 <table class="comps tbl tbl-c @(Enrolled is null ? "all" : "enrolled") @(Automatic ? "auto" : "")">
     <thead>
         <tr>
@@ -47,6 +48,7 @@
         }
     </tbody>
 </table>
+</div>
 
 @code {
     /// <summary>The zone the times are shown in (<see cref="Fmt.Zone"/>, cascaded by the shell); UTC without one.</summary>

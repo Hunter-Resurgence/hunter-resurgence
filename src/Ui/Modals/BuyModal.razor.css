@@ -10,3 +10,12 @@ h5 { margin: 0 0 8px; font-size: 16px; line-height: 22px; font-weight: 400; }
 .lines .own { margin: 0; }
 .buy.reset { top: calc(50% - 170px); }
 .note { margin: 0 0 12px; font-size: 14px; line-height: 20px; }
+
+/* phones (#1794): the card takes the window's width, at most 440 px, and scrolls with the dialog when it is taller */
+@media (max-width: 899px) {
+    .web .buy, .web .buy.reset { position: relative; top: auto; left: auto; width: calc(100% - 20px); max-width: 440px; margin: 60px auto 20px; }
+    .web h2 { padding-inline-end: 36px; }
+    .web .close { top: 2px; right: 2px; width: 44px; height: 44px; }
+    .web .buttons { flex-wrap: wrap; }
+    .web .buttons .btn, .web select { min-height: 44px; }
+}

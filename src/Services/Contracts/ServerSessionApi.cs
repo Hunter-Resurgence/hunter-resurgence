@@ -50,6 +50,12 @@ public static class ServerSessionApi
     public const string Leaderboards = "/leaderboards";
     /// <summary>GET with the cookie (401 when signed out): 200 <see cref="HuntingStats"/>, the server-wide hunting statistics.</summary>
     public const string HuntingStatistics = "/stats/hunting";
+    /// <summary>GET with the cookie (401 when signed out), optional <c>?from=&lt;date&gt;&amp;to=&lt;date&gt;&amp;reserve=&lt;id&gt;&amp;species=&lt;id&gt;</c>: 200 <see cref="HuntingDaily"/>; 404 from an older server.</summary>
+    public const string HuntingDays = HuntingStatistics + "/daily";
+    /// <summary>GET with the cookie: 200 <see cref="HuntingNow"/>; 404 from an older server.</summary>
+    public const string HuntingLastWeek = HuntingStatistics + "/now";
+    /// <summary>GET with the cookie: 200 <see cref="HuntingMore"/>; 404 from an older server.</summary>
+    public const string HuntingMoreViews = HuntingStatistics + "/more";
 }
 
 /// <summary>The JSON of <see cref="ServerSessionApi.Me"/>: <c>ems</c> and <c>gms</c> are the wallet, <c>imperial</c> whether the player chose imperial units, <c>timeZone</c> the time zone the player chose for the pages' times (empty: the browser's), <c>dateFormat</c> how the pages write a date and <c>timeFormat</c> a time (null from an older server: the default), <c>discordLinked</c> whether the hunter linked a Discord account,
@@ -160,7 +166,8 @@ public sealed record ServerGalleryPage(int Page, int Pages, int Total, ServerPho
 /// <param name="Share">On the player's own rows: the bare link of the picture, for the Share window; null otherwise.</param>
 /// <param name="Hunter">On a trophy shot the player took of another member's kill in a multiplayer hunt: that member's handle (the photo and <c>Kill</c> are his); null otherwise.</param>
 /// <param name="Imported">True on a picture an operator put in the gallery with no kill: <c>Label</c> is then empty (the number in its file's name is not a score), <c>Reserve</c> and <c>Date</c> (local, <c>yyyy-MM-dd HH:mm</c>; the server places the picture at that date read as UTC) are what the name said.</param>
-public sealed record ServerPhoto(long Id, string Animal, string Label, string Url, string Thumbnail, long? Kill = null, string? Share = null, string? Hunter = null, bool Imported = false, string? Reserve = null, string? Date = null, string? CardShare = null);
+/// <summary>A row of <see cref="ServerGalleryPage"/>. <c>Taken</c> (Unix seconds, UTC), <c>X</c> and <c>Y</c> (map position) are left out when unknown or hidden from the reader; <c>DetailsShared</c> is on the reader's own rows only.</summary>
+public sealed record ServerPhoto(long Id, string Animal, string Label, string Url, string Thumbnail, long? Kill = null, string? Share = null, string? Hunter = null, bool Imported = false, string? Reserve = null, string? Date = null, string? CardShare = null, long? Taken = null, double? X = null, double? Y = null, bool? DetailsShared = null);
 
 /// <summary>A player of <see cref="ServerAccountApi.Friends"/>: <c>Online</c> while a hunt of theirs is open; <c>Avatar</c> the URL of their picture (null for none).</summary>
 public sealed record ServerPlayer(string Handle, bool Online, string? Avatar = null);

@@ -7,9 +7,12 @@ permissions:
   id-token: write
   attestations: write
   actions: read # gh run list: the tagged commit's ci
+# one release at a time, so that of two tags pushed together the first cannot publish last and stay marked Latest; a third tag replaces the run that waits, never the one that runs
+concurrency: release
 jobs:
   release:
     runs-on: windows-latest
+    # whoever holds CERTUM_USERNAME and CERTUM_OTP_URI signs as the maintainer: never repository secrets, which pull request branches could read
     environment: signing # the signing secrets: readable by v* tag runs only (docs/deploy.md, "Code signing")
     env:
       RestoreLockedMode: "true" # every restore of this job (build, test, publish.cmd) fails with NU1004 when a packages.lock.json does not match its project
@@ -48,6 +51,9 @@ jobs:
       # always: ci builds hr_core without the key, so only this run tests the keyed DLL that ships
       - working-directory: native
         run: cargo test --workspace --locked
+      # the DLL that ships is 32-bit
+      - working-directory: native
+        run: cargo test --workspace --target i686-pc-windows-msvc --locked
       # One repository secret per launcher settings.json key. Values are never printed; every key but the links is required, so a missing secret fails the release.
       - name: Write settings.json
         shell: pwsh
@@ -60,7 +66,7 @@ jobs:
           OPTIONS_FILE: ${{ secrets.OPTIONS_FILE }}
           LINK_DISCORD: ${{ secrets.LINK_DISCORD }}
           LINK_SOURCE: ${{ secrets.LINK_SOURCE }}
-          # the public key of the signed content list (docs/deploy.md#the-content-key): a variable, not a secret
+          # the public key of the signed content list (docs/deploy.md#the-content-packages): a variable, not a secret
           CONTENT_KEY: ${{ vars.CONTENT_KEY }}
         run: |
           # the launcher's settings.json: the example (placeholders mean "not configured") with the community server's address, the game's identity and file names, and the two host names the launcher points at that server.
@@ -113,6 +119,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { Write-Host "no earlier release to download: full package only"; $global:LASTEXITCODE = 0 }
       # Code signing (docs/deploy.md, "Code signing"), only when the repository variable CERTUM_CERTIFICATE_SHA1 is set: without it the release is unsigned and its notes say so.
       # The certificate's key stays in the certificate authority's cloud: this installs its desktop client and logs in, which puts the certificate in this runner's store for vpk's signtool.
+      # The authority documents only a login by hand; the action uses its client's undocumented /autologin, which a new client version can break (take a newer action then).
       - name: Open the signing session
         if: vars.CERTUM_CERTIFICATE_SHA1 != ''
         uses: learn-more/certum-signing@598201647c9fb78c2336071955e3beda6a0b98c5 # v1.0.1
@@ -184,6 +191,7 @@ jobs:
           # draft first, asset second, publish last: an immutable release is locked the moment it is published, so it must already be complete
           gh release create $env:TAG --draft --title $env:TAG --notes-file notes.md @flags
           if ($LASTEXITCODE -ne 0) { exit 1 }
+          # the release marked Latest decides every launcher's update (src/Launcher/LauncherUpdater.cs): it must hold releases.win.json and its packages
           gh release upload $env:TAG $setup (Get-ChildItem "$releases\*-$env:VERSION-*.nupkg").FullName "$releases\releases.win.json"
           if ($LASTEXITCODE -ne 0) { exit 1 }
           gh release edit $env:TAG --draft=false

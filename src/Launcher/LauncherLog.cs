@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Reflection;
 using System.Text;
 using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
@@ -82,6 +83,7 @@ public sealed class LauncherLog(string path) : ILoggerProvider
     /// <summary>
     /// Logs the exceptions that no thread handled, with their stack: any thread's (<c>AppDomain.UnhandledException</c>, after which the launcher closes) and a task's that nobody awaited
     /// (<c>TaskScheduler.UnobservedTaskException</c>). It only logs: the launcher closes or goes on as it would without. Started first thing in <c>Main</c>, so that a failure in the start-up is in the log too.
+    /// A fail-fast inside a Windows DLL (c0000602) runs neither handler; only Windows' Application Error event (events.txt of a problem report) shows it.
     /// </summary>
     /// <returns>Stops the logging (only a test does).</returns>
     public IDisposable WatchProcess()
@@ -125,8 +127,15 @@ public sealed class LauncherLog(string path) : ILoggerProvider
     /// <c>GraphicsItemD3DImage.RecoverAfterDisplayChange</c> retries only a <c>COMException</c>, and an HRESULT that maps to another type (E_INVALIDARG, E_NOTIMPL) reaches the dispatcher.
     /// Nothing is left half-drawn: the control drops every frame until its next display change runs the rebuild again (MicrosoftEdge/WebView2Feedback#5792). Judged by the runtime's frames, not the stack text.
     /// </summary>
-    internal static bool FromDisplayChange(Exception e) =>
-        new StackTrace(e).GetFrames().Any(f => f.GetMethod() is { Name: "RecoverAfterDisplayChange", DeclaringType.FullName: "Microsoft.Web.WebView2.Wpf.GraphicsItemD3DImage" });
+    internal static bool FromDisplayChange(Exception e) => new StackTrace(e).GetFrames().Any(f => f.GetMethod() is { } method && IsDisplayChangeRebuild(method));
+
+    /// <summary>
+    /// A method of the control's rebuild after a display change: <c>RecoverAfterDisplayChange</c>, or a callback made in <c>OnDisplaySettingsChanged</c> (the dispatcher's, and its retry timer's, which is in a nested closure class).
+    /// Not the first alone: its frame can be gone (#2311, likely inlined by the runtime once it is hot), while both callbacks contain a try/catch, which keeps the runtime from inlining them.
+    /// </summary>
+    internal static bool IsDisplayChangeRebuild(MethodBase method) =>
+        (method.DeclaringType?.DeclaringType ?? method.DeclaringType)?.FullName == "Microsoft.Web.WebView2.Wpf.GraphicsItemD3DImage"
+        && (method.Name == "RecoverAfterDisplayChange" || method.Name.StartsWith("<OnDisplaySettingsChanged>", StringComparison.Ordinal));
 
     /// <summary>
     /// A send of the replaced page to its ended browser: afterwards the old page's Blazor still sends its pending messages (<c>IpcSender</c>, started inside Blazor, where the launcher cannot observe the tasks) and each read of the control's

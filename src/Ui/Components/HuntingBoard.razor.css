@@ -24,3 +24,9 @@ td.rate b { flex: none; min-width: 4ch; font-size: 15px; font-weight: 600; color
 .rate .bar3d { flex: 1; min-width: 0; }
 th.text { width: 16%; }
 @media (hover: none) { tbody tr:hover { background: none; } }
+
+/* phones (#1794): the table scrolls in its box (.tbl-scroll), and each column is at least as wide as its longest word, in every language */
+@media (max-width: 899px) {
+    .web table { table-layout: auto; min-width: 52rem; }
+    .web thead th span { display: inline; }
+}

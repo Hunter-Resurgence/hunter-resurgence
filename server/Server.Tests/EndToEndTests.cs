@@ -18,7 +18,7 @@ public class EndToEndTests : StateTestBase, IAsyncLifetime
     static readonly (string, string)[] FormHeader = [("Content-Type", "application/x-www-form-urlencoded")];
 
     // species 1 and weapon item 5: one kill with each is worth 1 + 1
-    static readonly Facts Ranks = Facts.Parse("""
+    static readonly Facts Ranks = Fixtures.FactsNotJudgingAmmo("""
         {"format": 1, "ranks": {"cap": 1000, "rows": [
           {"id": 1, "title": "One", "category": "animal", "species": 1},
           {"id": 3, "title": "Five", "category": "weapon", "items": [5]}]}}

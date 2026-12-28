@@ -1,0 +1,50 @@
+/* The list it sits in is the container "list": a narrow one puts the word of the move beside the figure */
+.row { box-sizing: border-box; display: grid; width: 100%; grid-template-columns: 22px minmax(0, 1fr) 140px; grid-template-areas: "p h d" ". b s"; gap: 4px 14px; align-items: baseline; align-content: center; padding: 6px 10px; border: 1px solid transparent; border-radius: 6px; color: var(--fg-body); transition: none; }
+.row:hover { background: var(--bg-block); }
+.r-p { grid-area: p; font-variant-numeric: tabular-nums; text-align: right; color: var(--dim); }
+.r-h { grid-area: h; display: flex; gap: 10px; align-items: baseline; line-height: 1.25; min-width: 0; }
+.r-t { flex: 1; min-width: 0; color: var(--fg-heading); overflow-wrap: anywhere; }
+.r-n { color: var(--fg-heading); font-weight: 500; min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
+.r-b { grid-area: b; align-self: center; display: block; height: 10px; background: var(--chart-track); border-radius: 3px; overflow: hidden; }
+.r-b b { display: block; height: 100%; background: var(--chart-line); border-radius: 3px; }
+.spark { grid-area: s; display: none; width: 100%; height: 28px; overflow: visible; }
+.spark path { fill: none; stroke: var(--chart-line); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.spark path.quiet { stroke: var(--chart-quiet); stroke-width: 1.25; }
+.r-d { font-size: var(--hs-small); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.r-d.out { grid-area: d; }
+.r-d.in { display: none; flex: none; }
+.row.whole { grid-template-columns: minmax(0, 1fr) 140px; grid-template-areas: "h d"; min-height: 48px; background: var(--bg-block); }
+
+@container list (max-width: 400px) {
+    .row { grid-template-columns: 20px minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "p h h" ". b s"; gap: 2px 12px; padding: 5px 8px; }
+    .row.whole { grid-template-columns: minmax(0, 1fr); grid-template-areas: "h"; }
+    .r-d.out { display: none; }
+    .r-d.in { display: block; }
+}
+
+@media (min-width: 700px) {
+    .spark { display: block; }
+}
+
+@media (min-width: 1000px) {
+    .row[aria-current] { background: var(--surface-6); border-color: var(--fg-body); }
+    .row[aria-current] .r-p { color: var(--fg-body); }
+    .row[aria-current] ::deep .flat { color: var(--fg-body); }
+}
+
+@media (max-width: 999px) {
+    .row { grid-template-columns: 22px minmax(0, 1fr); grid-template-areas: "p h" ". b"; gap: 6px 10px; padding: 4px; min-height: 58px; }
+    .row.whole { grid-template-columns: minmax(0, 1fr); grid-template-areas: "h"; min-height: 58px; padding-inline: 10px; }
+    .row .r-d.out, .row .spark { display: none; }
+    .row .r-d.in { display: block; }
+}
+
+@media (min-width: 700px) and (max-width: 999px) {
+    .row { grid-template-columns: 22px 210px minmax(0, 1fr) 4ch 130px 150px; grid-template-areas: "p t b n d s"; gap: 4px 14px; padding: 4px 10px; min-height: 48px; align-items: center; }
+    .row.whole { grid-template-columns: 210px minmax(0, 1fr) 4ch 130px 150px; grid-template-areas: "t . n d s"; min-height: 48px; padding-inline-start: 46px; }
+    .r-h { display: contents; }
+    .r-t { grid-area: t; }
+    .r-n { grid-area: n; }
+    .row .r-d.in { display: none; }
+    .row .r-d.out, .row .spark { display: block; }
+}

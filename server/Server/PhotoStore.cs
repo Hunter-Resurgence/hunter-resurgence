@@ -27,6 +27,7 @@ public interface IPhotoStore
     bool Delete(long account, string name);
 
     /// <summary>The account's pictures whose name starts with `prefix` (ordinal), sorted by name (ordinal). Without temporary files. `Md5` may be null here.</summary>
+    // The bucket lists a large account's folder slowly, pages of 1,000 names one after another (#1877): for a page a player waits for, list only the prefix it needs.
     IReadOnlyList<PhotoInfo> List(long account, string prefix = "");
 
     /// <summary>Remove every picture of the account; how many were removed.</summary>
@@ -43,13 +44,15 @@ public static class PhotoStores
 {
     /// <summary>The store the settings ask for: the local `photos` folder of the data folder, or, with a `photo_store` block, the bucket with that folder behind it as the fallback while the pictures move (<see cref="FallbackPhotoStore"/>).
     /// The one place it is made, so `serve` and every admin command share it (<see cref="Replay.LoadState"/>). Only the settings' own data folder gets the bucket: a command that works on a scratch copy of the
-    /// database (`boards-check`, `campaign-check`) gets a folder beside the copy, so a copy of the database never writes or deletes the real pictures.</summary>
+    /// database (`boards-check`, `campaign-check`) gets a folder beside the copy, so a copy of the database never writes or deletes the real pictures.
+    /// The bucket stays private (no r2.dev address, custom domain or signed link): the server reads and answers every picture, so bans and deletions hold at each request; a signed link would outlive both. It exists because pictures outgrow the server's disk
+    /// (2026-12: 17 of 96 GB, about 20 GB a month).</summary>
     public static IPhotoStore Open(JsonObject cfg, string dataDir)
     {
         var disk = new DiskPhotoStore(Path.Combine(dataDir, "photos"));
         var own = cfg["data_dir"] is JsonValue d && d.TryGetValue<string>(out var configured)
             && Path.TrimEndingDirectorySeparator(Path.GetFullPath(configured)) == Path.TrimEndingDirectorySeparator(Path.GetFullPath(dataDir));
-        return own && R2Config.Parse(cfg["photo_store"]) is { } r2 ? new KnownNamesPhotoStore(new FallbackPhotoStore(new R2PhotoStore(r2), disk)) : disk;  // the disk's misses cost nothing: it has no name list
+        return own && R2Config.Parse(cfg["photo_store"]) is { } r2 ? new KnownNamesPhotoStore(new FallbackPhotoStore(new R2PhotoStore(r2, limits: PhotoReadLimits.Parse(cfg["photo_reads"])), disk)) : disk;  // the disk's misses cost nothing: it has no name list
     }
 
     /// <summary>The line `serve` prints at start: which store is in force. Never the keys.</summary>
@@ -61,6 +64,7 @@ public static class PhotoStores
 
     /// <summary>The one choke point for file names: empty, `.`, `..`, a name with `/`, `\` or `:` (drive-relative on Windows), or `%` (a percent-encoded `..` reaches the store as written on the game's host, whose path is not decoded; every name the server stores is made of
     /// digits, letters, `.`, `_`, `=` and `-`: `State.PhotoName`, the avatar names and `Importer.CleanName`), one over 255 UTF-8 bytes (a file name's limit on disk, and an object key part the bucket would refuse), or one ending in `.tmp` or `.part` (a store's own temporary files, which <see cref="DiskPhotoStore"/> never lists: a picture named so could be served and never removed or moved) is refused.</summary>
+    // a file on disk with `%` or `:` in its name was not written by the server (a restore or a hand): ask before deleting or renaming it
     public static bool ValidName(string name) =>
         name.Length is > 0 and <= 255 && name is not ("." or "..") && name.IndexOfAny(['/', '\\', ':', '%']) < 0 && !name.EndsWith(".tmp", StringComparison.Ordinal) && !name.EndsWith(".part", StringComparison.Ordinal) && System.Text.Encoding.UTF8.GetByteCount(name) <= 255;
 
@@ -114,6 +118,7 @@ public sealed class DiskPhotoStore(string root) : IPhotoStore
     }
 
     /// <summary>Give `tmp`'s bytes the name `path` unless it exists: atomic, one of two racing writers wins. `File.Move` is not enough on Unix (.NET checks, then rename(2) replaces), so there it is link(2), which fails with EEXIST.</summary>
+    // So the data volume must support hard links (a Docker volume does): without them (some network or FAT mounts) every picture upload fails.
     static bool CreateOnce(string tmp, string path)
     {
         if (OperatingSystem.IsWindows())

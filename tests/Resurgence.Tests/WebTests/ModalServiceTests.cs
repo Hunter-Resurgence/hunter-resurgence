@@ -120,7 +120,7 @@ public class ModalServiceTests
 
     sealed class Settings(bool first, string? error) : IGameSettingsService
     {
-        public Task<GameSettings> ReadAsync() => Task.FromResult(new GameSettings(new(DisplayMode.Borderless, false, new(1, 1, 1), 0, 0, 0, 0, 0, null, null, true, true, true), [], 0, error));
+        public Task<GameSettings> ReadAsync() => Task.FromResult(new GameSettings(new(DisplayMode.Borderless, false, new(1, 1, 1), 0, 0, 0, 0, 0, null, null, true, true, true, 100), [], 0, error));
         public Task<Result> SaveAsync(GameOptions options) => throw new NotSupportedException();
         public Task<bool> FirstStartAsync() => Task.FromResult(first);
         public Task<string> LanguageAsync() => Task.FromResult(GameLanguages.Default);

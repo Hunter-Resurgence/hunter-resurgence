@@ -37,6 +37,8 @@ public sealed class SettingsMenuTests : UiContext
         public Task<ReportSent> SendReportAsync(ProblemReport report) => throw new NotSupportedException();
         public string SaveReport(ProblemReport report) => throw new NotSupportedException();
         public string ReportConsent { get; set; } = "auto";
+        public bool ReportNoticeDue => false;
+        public void AnswerReportNotice(string consent, bool withDump) { }
     }
 
     [Theory]

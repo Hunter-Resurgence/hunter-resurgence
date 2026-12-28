@@ -34,8 +34,8 @@ public static class ServerAccountApi
     /// (<c>activate</c> and <c>mission_id</c>, <c>activate_all_available</c>, <c>update_automatic_activation</c> and <c>auto_mission_activate</c>, <c>update_activate_only_favourite</c> and
     /// <c>activate_only_favourite</c>, <c>update_hide_completed_favourite</c> and <c>hide_completed_favourite</c> as <c>true</c> or <c>false</c>, <c>update_favourite</c> with <c>group_id</c> and <c>is_favourite</c>): 200, or 409 for a mission that is not available.</summary>
     public const string Missions = "/account/missions";
-    /// <summary>GET with the cookie: 200 the player's daily missions page (<see cref="ServerDaily"/>), or 404 for a server without daily missions; POST with <c>X-Requested-With</c> to <c>/activate</c>:
-    /// 200 once the streak is active (a frozen one starts at day 1); to <c>/resume</c>: 200 once a Resume Streak card is used up and the broken streak goes on, 409 (nothing used) without a broken streak or a card.</summary>
+    /// <summary>GET with the cookie: 200 the player's daily missions page (<see cref="ServerDaily"/>), or 404 for a server without daily missions; POST with <c>X-Requested-With</c> to <c>/resume</c>:
+    /// 200 once a Resume Streak card is used up and the broken streak goes on, 409 (nothing used) without a resumable streak or a card.</summary>
     public const string DailyMissions = "/account/missions/daily";
     /// <summary>POST with <c>X-Requested-With</c> and the form <c>id</c>: deletes a photo of the player's own gallery; 200, or 404 for one that is not theirs.</summary>
     public const string GalleryDelete = "/account/gallery/delete";
@@ -86,7 +86,7 @@ public static class ServerAccountApi
     public const string Discord = "/account/discord";
     /// <summary>GET with the cookie: 200 <see cref="Resurgence.Services.Referral"/>, the player's referral code, recruits and tiers (camelCase JSON); 401 <c>signed_out</c> without a session.</summary>
     public const string Referral = "/account/referral";
-    /// <summary>POST with <c>X-Requested-With</c> and the JSON <c>{"code": "..."}</c>: 200 <see cref="ReferralEntered"/> (<c>status: ok</c>), or 409 <c>{"status": reason}</c> with the reason <c>unknown</c>, <c>own</c>, <c>already</c>, <c>expired</c> or <c>banned</c>.</summary>
+    /// <summary>POST with <c>X-Requested-With</c> and the JSON <c>{"code": "..."}</c>: 200 <see cref="ReferralEntered"/> (<c>status: ok</c>), or 409 <c>{"status": reason}</c> with the reason <c>unknown</c>, <c>own</c>, <c>already</c>, <c>expired</c> or <c>banned</c>; 429 <c>rate_limited</c> with <c>Retry-After</c>.</summary>
     public const string ReferralCode = "/account/referral/code";
     /// <summary>GET with the cookie: 200 <see cref="Resurgence.Services.DailyLinks"/>, the operator's links with their rewards and whether each was claimed today (camelCase JSON; no links when none is set); 401 <c>signed_out</c> without a session.</summary>
     public const string DailyLinks = "/account/daily-links";
@@ -106,7 +106,7 @@ public static class ServerAccountApi
     public const string Feeders = "/account/feeders";
     /// <summary>GET with the cookie: 200 <see cref="ServerBundleOffers"/>, what each bundle the store lists costs the player now (the list price less the share of the items already owned up to their limit).</summary>
     public const string Bundles = "/account/bundles";
-    /// <summary>GET with the cookie: 200 <see cref="ServerPlaced"/>, the player's own placed tents, callers, blinds, stands, tripods, towers and climbing ropes.</summary>
+    /// <summary>GET with the cookie: 200 <see cref="ServerPlaced"/>, the player's own placed tents, callers, blinds, stands, tripods, towers, climbing ropes, bait sites and decoys.</summary>
     public const string Placed = "/account/placed";
     public const long MaxZipBytes = 1L << 30;
     /// <summary>POST with <c>X-Requested-With</c> and <c>?name=</c> (the file's name): the body is one trophy shot the game saved on the player's PC, at most <see cref="ShotMaxBytes"/>; <c>{status, message}</c>, status
@@ -119,7 +119,7 @@ public static class ServerAccountApi
     /// <summary>The reader's language, as the server takes it (<c>de</c>, <c>pt-BR</c>); empty without a culture.</summary>
     public static string Language => System.Globalization.CultureInfo.CurrentUICulture.Name;
 
-    /// <summary>The path of a page whose texts the server translates (the mission pages <see cref="Missions"/>, <see cref="DailyMissions"/>, <see cref="EventPanel"/>; the competitions <see cref="ServerCompetitionsApi.List"/> and <see cref="ServerCompetitionsApi.One"/> and a hunter's trophies; the item names, variants and descriptions of
+    /// <summary>The path of a page whose texts the server translates (the mission pages <see cref="Missions"/>, <see cref="DailyMissions"/>, <see cref="EventPanel"/>; the competitions <see cref="ServerCompetitionsApi.List"/> and <see cref="ServerCompetitionsApi.One"/> and a hunter's trophies; the change markers of <see cref="ServerSessionApi.HuntingDays"/>; the item names, variants and descriptions of
     /// <see cref="Inventory"/>, <see cref="ServerCatalogApi.Store"/> and <see cref="ServerCatalogApi.Item"/>) with <c>?lang=</c> the reader's <see cref="Language"/>, as the news feed gets it (the server falls back to English
     /// where it has no text); the path as it is without a culture. A path with a query gets <c>&amp;lang=</c>.</summary>
     public static string InLanguage(string path) => Language is { Length: > 0 } language ? $"{path}{(path.Contains('?') ? '&' : '?')}lang={Uri.EscapeDataString(language)}" : path;
@@ -199,8 +199,9 @@ public sealed record ServerEventPanel(string? Name, string? Title, long Start, l
     EventPresents? Presents = null, ServerEventCompetition[]? Competitions = null, EventAnimal[]? Animals = null, EventDaily? Daily = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("ended_competitions")] ServerEventCompetition[]? EndedCompetitions = null);
 /// <summary>An item of <see cref="ServerAccountApi.Inventory"/>: <c>Guid</c> names the copy; <c>Units</c> is null for an item that is not counted; <c>Category</c> and <c>CategoryName</c> are the store's sub-category, "" for none; <c>Slot</c> is above 0 when <c>Equipped</c>; <c>Expires</c> is unix seconds, 0 for an unlimited license, null for none;
-/// <c>Sell</c> is what selling the copy back pays now, null when it cannot be sold.</summary>
-public sealed record ServerInventoryItem(int Id, string Name, string Variant, string Category, string CategoryName, int? Units, int Slot, bool Equipped, long? Expires = null, long Guid = 0, ServerSellOffer? Sell = null);
+/// <c>Sell</c> is what selling the copy back pays now, null when it cannot be sold. <c>KindCategory</c> and <c>KindCategoryName</c> are the sub-category of an event item's kind; absent for any other item, and from an older server.</summary>
+public sealed record ServerInventoryItem(int Id, string Name, string Variant, string Category, string CategoryName, int? Units, int Slot, bool Equipped, long? Expires = null, long Guid = 0, ServerSellOffer? Sell = null,
+    string? KindCategory = null, string? KindCategoryName = null);
 
 /// <summary>What selling a copy back pays: <c>Currency</c> is <c>em</c> or <c>gm</c>.</summary>
 public sealed record ServerSellOffer(string Currency, long Refund);
@@ -208,8 +209,9 @@ public sealed record ServerSellOffer(string Currency, long Refund);
 public sealed record ServerInventory(ServerInventoryItem[] Items, bool Hunting = false);
 
 /// <summary>An item of <see cref="ServerAccountApi.Placed"/>: <c>Id</c> is its guid (what <see cref="ServerLaunchApi.Launch"/> takes as <c>tent</c>), <c>Reserve</c> the web's reserve number,
-/// <c>Kind</c> tent, caller, groundblind, waterfowlblind, treestand, tripod, deployabletower or climbing, <c>X</c> and <c>Y</c> percent of the reserve's map picture like a <see cref="ServerStart"/>.</summary>
-public sealed record ServerPlacedItem(long Id, int Reserve, string Kind, string Name, double X, double Y);
+/// <c>Kind</c> tent, caller, groundblind, waterfowlblind, treestand, tripod, deployabletower, climbing, decoy, bait, feeder, tripodrest, target, shootingmat or flag, <c>X</c> and <c>Y</c> percent of the reserve's map picture like a <see cref="ServerStart"/>,
+/// <c>Variant</c> which one of its kind it is (<see cref="MapMarker.Variants"/>), <c>Left</c> the seconds until the variant ends (a tower being built or taken down).</summary>
+public sealed record ServerPlacedItem(long Id, int Reserve, string Kind, string Name, double X, double Y, string? Variant = null, long? Left = null);
 
 public sealed record ServerPlaced(ServerPlacedItem[] Items);
 
@@ -217,12 +219,16 @@ public sealed record ServerPlaced(ServerPlacedItem[] Items);
 public sealed record ServerLoadout(int Id, string Name);
 
 /// <summary>A mission of <see cref="ServerAccountApi.Missions"/>: <c>State</c> is active, available, completed or locked; <c>Reserve</c>, <c>Species</c> and <c>Weapon</c> are "" for none;
+/// <c>ObjectiveCounts</c> how far each open counted objective of an active mission is, one entry per objective, null for the others (absent without one, and from an earlier server: none shown),
 /// <c>ObjectivesDone</c> holds one flag per objective (absent from an earlier server: none done), <c>ObjectiveWeapons</c> one list per objective of the weapons it accepts, one name per weapon (empty for an objective that names none; absent from an earlier server: none shown),
+/// <c>Solo</c> the mission counts in solo hunts only (absent for the others and from an earlier server),
 /// <c>Placed</c> the reserves where an animal of an open objective of an active mission appears when a hunt starts (absent from an earlier server: none shown).</summary>
 public sealed record ServerMission(int Id, string Title, string Desc, string State, string[] Objectives, string Reward, string Reserve, string Species, string Weapon, string[]? Needs = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("objectives_done")] bool[]? ObjectivesDone = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("objective_weapons")] string[][]? ObjectiveWeapons = null,
-    string[]? Placed = null);
+    string[]? Placed = null,
+    [property: System.Text.Json.Serialization.JsonPropertyName("objective_counts")] ObjectiveCount?[]? ObjectiveCounts = null,
+    bool Solo = false);
 
 /// <summary>A pack of <see cref="ServerAccountApi.Missions"/>: <c>Missions</c> are mission ids in display order.</summary>
 public sealed record ServerMissionGroup(int Id, string Title, string Desc, bool Favourite, int[] Missions);
@@ -233,16 +239,18 @@ public sealed record ServerDailyDay(int Number, int Stars, int Gms, bool Protect
 
 /// <summary>The mission of a day of <see cref="ServerDaily"/>: empty (no <c>Title</c>) for a day that has none; <c>Done</c> once every objective is finished; <c>Species</c> the species define (null when the mission names none), <c>Gender</c> 0 male or 1 female, <c>Giver</c> the giver's alias in lower case (null when it has none).</summary>
 public sealed record ServerDailyMission(string Title, string Desc, string[] Objectives, string Reserve, string[] Rewards, bool Done, string? Species = null, int Gender = 0, string? Giver = null,
-                                       [property: System.Text.Json.Serialization.JsonPropertyName("objectives_done")] bool[]? ObjectivesDone = null);
+                                       [property: System.Text.Json.Serialization.JsonPropertyName("objectives_done")] bool[]? ObjectivesDone = null,
+                                       [property: System.Text.Json.Serialization.JsonPropertyName("objective_counts")] ObjectiveCount?[]? ObjectiveCounts = null);
 
 /// <summary>The Resume Streak card the daily missions page offers: its store item <c>Id</c>, <c>Name</c> and how many the player <c>Owned</c>.</summary>
 public sealed record ServerResume(int Id, string Name, int Owned);
 
-/// <summary>The daily missions page: <c>Today</c> is the number of today's day, <c>EndsIn</c> the seconds until the day ends, <c>Frozen</c> true until the player activates the streak;
-/// <c>Missions</c> are in the order of <c>Days</c>; <c>Broken</c> is true when the frozen streak was broken; <c>Resume</c> the Resume Streak card (null when the server's catalogue has none);
-/// <c>ProtectionFrom</c> the date (yyyy-MM-dd) the streak's protection is ready again, null while it is ready.</summary>
-public sealed record ServerDaily(int Today, [property: System.Text.Json.Serialization.JsonPropertyName("ends_in")] int EndsIn, bool Frozen, bool Broken, ServerDailyDay[] Days, ServerDailyMission[] Missions, ServerResume? Resume = null,
-                                 [property: System.Text.Json.Serialization.JsonPropertyName("protection_from")] string? ProtectionFrom = null);
+/// <summary>The daily missions page: <c>Today</c> is the number of today's day, <c>EndsIn</c> the seconds until the day ends;
+/// <c>Missions</c> are in the order of <c>Days</c>; <c>Resume</c> the Resume Streak card (null when the server's catalogue has none);
+/// <c>ProtectionFrom</c> the date (yyyy-MM-dd) the streak's protection is ready again, null while it is ready; <c>ResumeUntil</c> the last date (yyyy-MM-dd) a broken streak can be resumed, null without one.</summary>
+public sealed record ServerDaily(int Today, [property: System.Text.Json.Serialization.JsonPropertyName("ends_in")] int EndsIn, ServerDailyDay[] Days, ServerDailyMission[] Missions, ServerResume? Resume = null,
+                                 [property: System.Text.Json.Serialization.JsonPropertyName("protection_from")] string? ProtectionFrom = null,
+                                 [property: System.Text.Json.Serialization.JsonPropertyName("resume_until")] string? ResumeUntil = null);
 
 public sealed record ServerMissions(ServerMission[] Missions, ServerMissionGroup[] Groups, int Completed,
     [property: System.Text.Json.Serialization.JsonPropertyName("auto_mission_activate")] bool Auto,

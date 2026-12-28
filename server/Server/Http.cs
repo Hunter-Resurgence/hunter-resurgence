@@ -18,7 +18,8 @@ public sealed record Req(string Method, string Host, string Path, string Query, 
 {
     public const string IpKey = "client_ip", CountryKey = "client_country", AsnKey = "client_asn";
 
-    /// <summary>The request header that carries the network number. Not `CF-Connecting-ASN`: Cloudflare lets no rule set a header that starts with `cf-` or `x-cf-`.</summary>
+    /// <summary>The request header that carries the network number. Not `CF-Connecting-ASN`: Cloudflare lets no rule set a header that starts with `cf-` or `x-cf-`.
+    /// The Cloudflare Transform Rule that sets it must exist before a server that reads it runs: the proxy passes the header on, so without the rule a visitor could write any network number into his own hunts.</summary>
     public const string AsnHeader = "X-Client-ASN";
     const string StartKey = "started";
 
@@ -77,6 +78,9 @@ public sealed record Req(string Method, string Host, string Path, string Query, 
 /// mirror, weak, sink, denied, miss, direct: the direct host's own) for the log, and a `Note` the log line ends with (null: none). 204 and 304 have no Content-Length; HEAD gets the headers only.</summary>
 public sealed record Reply(int Status, List<(string Name, string Value)> Headers, byte[] Body, string Source, string? Note = null) : IResult
 {
+    /// <summary>The account whose photo upload this `429` refuses, when the route may hold the request instead.</summary>
+    public long? HeldFor { get; init; }
+
     public async Task ExecuteAsync(HttpContext ctx)
     {
         var req = await Req.ReadAsync(ctx);
@@ -127,7 +131,7 @@ public sealed class RequestLog(bool console, string? missesPath, string? telemet
     public void Write(Req r, Reply reply, TimeSpan? elapsed = null)
     {
         Replied?.Invoke(r, reply);
-        // a pending sign-in poll comes about once a second: no console line (the poll that completes, and errors, still get one)
+        // the start page polls a pending sign-in every 2 s: no console line (the poll that completes, and errors, still get one)
         // successful polls of the launcher and the website were most of the journal (#1895): no line for those either
         var show = console && !IsQuietPoll(r, reply.Status) && !(r.Path.StartsWith("/auth/link/", StringComparison.Ordinal) && reply.Status == 200 && Encoding.UTF8.GetString(reply.Body).Contains("pending"));
         JsonObject? line = null;
@@ -201,12 +205,13 @@ public sealed class RequestLog(bool console, string? missesPath, string? telemet
         if (!console)
             return;
         lock (gate)
-            Console.WriteLine($"error  500 {r.Method} {r.Host}{r.Path} 0 bytes, no reply, {elapsed?.TotalMilliseconds:0} ms" + (r.DirectHost is { } direct ? " via " + direct : "") + $", {e.GetType().Name}: {e.Message}");
+            Console.WriteLine($"error  500 {r.Method} {r.Host}{r.Path} 0 bytes, no reply, {elapsed?.TotalMilliseconds:0} ms" + (r.DirectHost is { } direct ? " via " + direct : "") + $", {e.GetType().Name}: {State.Printable(e.Message, int.MaxValue, '?')}");
     }
 
     /// <summary>The longest a console line is (#1613): what is over is cut from the middle of the line, never the account and country that end it.</summary>
     public const int MaxLine = 512;
 
+    /// <summary>A request's console line. The path, never the query or the form as they came: the sign-in's carry one-time codes and states.</summary>
     string Line(Req r, Reply reply, string tail = "", string after = "")
     {
         var text = $"{reply.Source,-6} {reply.Status} {r.Method} {r.Host}{r.Path}" + tail
@@ -215,7 +220,7 @@ public sealed class RequestLog(bool console, string? missesPath, string? telemet
         return (text.Length + who.Length > MaxLine ? text[..(MaxLine - who.Length)] : text) + who;
     }
 
-    /// <summary>` [account 12, DE]`: the account of the first game token the request carries (`X-Hun-Session`, bearer or `oauth_access_token`) or, when that is none or does not resolve, of the website's session cookie (none: left out) and the country Cloudflare gave; empty when there is neither. Never the address.</summary>
+    /// <summary>` [account 12, DE]`: the account of the first game token the request carries (`X-Hun-Session`, bearer or `oauth_access_token`) or, when that is none or does not resolve, of the website's session cookie (none: left out) and the country Cloudflare gave; empty when there is neither. Never the address: the console goes to the host's journal and the proxy's logs, which keep lines for their own time, not the 14 days.</summary>
     string Who(Req r)
     {
         var token = r.Tokens().FirstOrDefault();  // the first token only: the cost of a line stays one lookup, or two with the cookie

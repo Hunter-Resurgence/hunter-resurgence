@@ -22,8 +22,15 @@ public sealed class MockMissionItemsService(string? mock = null) : IMissionItems
     // the ids of the mock missions page (MockMissionsService): pack k, mission n is 1000 + 20k + n
     static NeedMission M(int pack, int n, string title, long gms, string reserve, params (string Kind, int[] Ids)[] needs) =>
         new(1000 + pack * 20 + n, title, gms, 0, reserve.Length > 0 ? [reserve] : [],
-            [new(0, $"Harvest a {title.Split(' ')[1]} animal", [.. needs.Select(x => new Need(x.Kind, x.Ids))], reserve.Length > 0 ? [reserve] : [], title.Split(' ')[1]),
-             new(1, $"Harvest a second {title.Split(' ')[1]} animal", [], reserve.Length > 0 ? [reserve] : [], title.Split(' ')[1])]);
+            [new(0, $"Harvest a {title.Split(' ')[1]} animal", [.. needs.Select(x => new Need(x.Kind, x.Ids))], reserve.Length > 0 ? [reserve] : [], title.Split(' ')[1], [new(10, title.Split(' ')[1].Length, pack)]),
+             // the second mission of a pack is the one under way in the missions page's mock: its second objective is counted
+             new(1, n == 2 ? $"Harvest 5 different {title.Split(' ')[1]} animals" : $"Harvest a second {title.Split(' ')[1]} animal", [], reserve.Length > 0 ? [reserve] : [], title.Split(' ')[1])]);
+
+    // the animals of the first five packs, by the pack's id: the first objective's title names its pack's animal at 10
+    static readonly AnimalStats[] Animals =
+    [
+        new(1, "Test Deer", 25, 215, 196), new(2, "Test Boar", 55, 1310, 1185), new(3, "Test Fox", 4, 34, 31), new(4, "Test Duck", 700, 1600, 1510), new(5, "Test Bear", 12, 24, 22.8),
+    ];
 
     static NeedPack P(int pack, string title, int count) => new(pack, title, [.. Enumerable.Range(1, count).Select(n => 1000 + pack * 20 + n)]);
 
@@ -31,7 +38,7 @@ public sealed class MockMissionItemsService(string? mock = null) : IMissionItems
 
     static readonly NeedMission[] Missions =
     [
-        M(1, 1, "Test Deer 01", 100, "Reserve 01"), M(1, 2, "Test Deer 02", 200, "Reserve 01", W(0, 1)), M(1, 3, "Test Deer 03", 300, "Reserve 01", W(0, 1), A(20)), M(1, 4, "Test Deer 04", 400, "Reserve 02", W(7, 0, 1)),
+        M(1, 1, "Test Deer 01", 100, "Reserve 01") with { Solo = true }, M(1, 2, "Test Deer 02", 200, "Reserve 01", W(0, 1)) with { Solo = true }, M(1, 3, "Test Deer 03", 300, "Reserve 01", W(0, 1), A(20)), M(1, 4, "Test Deer 04", 400, "Reserve 02", W(7, 0, 1)),
         M(1, 5, "Test Deer 05", 600, "Reserve 02", W(0, 1), A(20), S(30)), M(1, 6, "Test Deer 06", 800, "Reserve 02", W(7)), M(1, 7, "Test Deer 07", 1000, "Reserve 02", W(10)),
         M(2, 1, "Test Boar 01", 100, "Reserve 03"), M(2, 2, "Test Boar 02", 200, "Reserve 03", W(10), A(21)), M(2, 3, "Test Boar 03", 300, "Reserve 03", W(10)), M(2, 4, "Test Boar 04", 400, "Reserve 03", W(12)),
         M(2, 5, "Test Boar 05", 600, "Reserve 04", W(12), A(23)),
@@ -65,7 +72,7 @@ public sealed class MockMissionItemsService(string? mock = null) : IMissionItems
         return (packs, missions);
     }
 
-    public Task<MissionNeeds?> ItemsAsync() => Task.FromResult(mock == "missionitems:none" ? null : mock == "missionitems:many" ? new MissionNeeds([.. Packs, .. More.Packs], [.. Missions, .. More.Missions], Items) : new MissionNeeds(Packs, Missions, Items));
+    public Task<MissionNeeds?> ItemsAsync() => Task.FromResult(mock == "missionitems:none" ? null : mock == "missionitems:many" ? new MissionNeeds([.. Packs, .. More.Packs], [.. Missions, .. More.Missions], Items, Animals) : new MissionNeeds(Packs, Missions, Items, Animals));
 
     // "missionitems:many": 60 more ammunitions over the four categories (a few with a variant), permitted on the species by turns, and an event, to see a full ammo page
     static readonly AmmoItem[] ManyAmmo = [.. Ammo, .. Enumerable.Range(0, 60).Select(i => new AmmoItem(100 + i, $"{Ammo[i % Ammo.Length].Name} {i:00}", i % 3 == 0 ? "Long Range" : "", Ammo[i % Ammo.Length].Category, Ammo[i % Ammo.Length].CategoryName))];

@@ -6,5 +6,7 @@
 .arrow ::deep .icon { transition: transform var(--t-base) var(--ease); }
 .field:has(+ .pop:popover-open) .arrow ::deep .icon { transform: rotate(180deg); }
 .pop { max-width: min(420px, calc(100vw - 16px)); box-shadow: var(--shadow-dropdown); }
-.pop.flagged { max-height: 300px; }
+.pop.flagged { --pop-max: 300px; }
+/* a long name takes no room of its own: where the window has less than it asks for, the list is narrower and the name ends in an ellipsis */
+.pop li { display: grid; grid-template-columns: minmax(0, 1fr); }
 .flag { width: 22px; height: 16px; margin-right: 8px; vertical-align: middle; }

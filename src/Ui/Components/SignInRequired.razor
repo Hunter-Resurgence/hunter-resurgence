@@ -3,7 +3,6 @@
 
 @* in place of a page for signed-in players only, while signed out (the server refuses its reads: 401 signed_out) *@
 <h2>@L["SignIn.Required"]</h2>
-<p>@L["SignIn.Required.Why"]</p>
 @if (SignInUrl is { } url)
 {
     @* the community server signs in: a full page load to Steam and back, as the public bar's link (target="_top": Blazor's router does not take the link and leave by a call the closing page cuts off) *@

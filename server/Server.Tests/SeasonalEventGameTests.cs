@@ -28,7 +28,7 @@ public class SeasonalEventGameTests : StateTestBase
         connect["species_ammo"] = new JsonArray(O("""{"species_id": "17", "ammo": [999]}"""));
         var app = APP;
         app["locations"] = new JsonArray(O("""{"id": 100, "pos": {"y": 150, "x": -6420, "z": 3310}, "type": "LODGE", "reserve": 2}"""));
-        var s = new State(db ?? Db, Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: Facts.Default, seasonal: seasonal ?? Event) { Clock = () => at };
+        var s = new State(db ?? Db, Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: FactsWithLists(connect), seasonal: seasonal ?? Event) { Clock = () => at };
         if (db is null)
             foreach (var (id, handle) in new[] { (HOST, "host"), (GUEST, "guest"), (THIRD, "third") })
                 s.CreateAccount(id, handle);

@@ -39,11 +39,46 @@ public sealed class MenuBarTests : UiContext
         Assert.Equal([l["Menu.Missions"].Value, l["Menu.Help"].Value], items);
     }
 
+    [Theory]
+    [InlineData("/competitions/170039", "Menu.Competitions")]
+    [InlineData("/leaderboards/score", "Menu.Leaderboards")]
+    public void TheRankingsListIsMarkedWithTheItemOfItsPage(string path, string item)
+    {
+        var l = Services.GetRequiredService<IStringLocalizer<Strings>>();
+        Assert.Equal([l[item].Value], ActiveItems(path, false));
+        var list = Render<MenuBar>(p => p.Add(m => m.SignedIn, true)).Find("ul.items .sub");
+        Assert.StartsWith(l["Menu.Rankings"].Value, list.QuerySelector("button.active")!.TextContent);
+        Assert.Equal(["/competitions", "/leaderboards"], list.QuerySelectorAll("a").Select(a => a.GetAttribute("href")));
+    }
+
+    [Theory]
+    [InlineData("/statistics?r=3", 1)]
+    [InlineData("/profile/Hunter01/statistics", 0)]  // a profile's tab, not the page
+    public void TheStatisticsItemIsMarkedOnItsOwnPageOnly(string path, int marked)
+    {
+        Assert.Equal(marked, ActiveItems(path, false).Count);
+        Assert.Empty(Render<MenuBar>(p => p.Add(m => m.SignedIn, true)).FindAll("ul.items .sub button.active"));
+    }
+
     [Fact]
     public void InTheLauncherTheRootMarksTheNewsItem()
     {
         var items = ActiveItems("/", true);
         Assert.Equal([Services.GetRequiredService<IStringLocalizer<Strings>>()["Menu.News"].Value], items);
+    }
+
+    [Fact]
+    public async Task TheLaunchersScrolledPageMenuKeepsItsPlaceButTakesNoFocus()
+    {
+        Services.GetRequiredService<HostMode>().Launcher = true;
+        var quick = new QuickNav();
+        var cut = Render<MenuBar>(p => p.Add(m => m.SignedIn, true).Add(m => m.Quick, quick));
+        Assert.False(cut.Find("nav").HasAttribute("inert"));
+
+        await cut.InvokeAsync(() => quick.Set(true));
+
+        cut.WaitForAssertion(() => Assert.True(cut.Find("nav").HasAttribute("inert")));
+        Assert.NotEmpty(cut.FindAll("ul.items a"));
     }
 
     [Theory]
@@ -96,7 +131,7 @@ public sealed class MenuBarTests : UiContext
     {
         Services.GetRequiredService<HostMode>().Launcher = launcher;
         var cut = Render<MenuBar>();
-        Assert.Empty(cut.FindAll("a.store, a[href='/store'], a[href^='/missions'], a[href^='/leaderboards'], a[href^='/competitions']"));
+        Assert.Empty(cut.FindAll("a.store, a[href='/store'], a[href^='/missions'], a[href^='/leaderboards'], a[href^='/competitions'], a[href='/statistics'], .sub"));
         Assert.Empty(cut.FindAll(".hunt-now"));
         var hunt = Assert.Single(cut.FindAll("a.hunt"));
         Assert.Equal(("/download", "hunter-resurgence://open"), (hunt.GetAttribute("href"), hunt.GetAttribute("data-launch")));
@@ -154,5 +189,24 @@ public sealed class MenuBarTests : UiContext
     public void TheRewardsItemIsMarkedOnItsPage()
     {
         Assert.Equal([Services.GetRequiredService<IStringLocalizer<Strings>>()["Menu.Rewards"].Value], ActiveItems("/rewards", false));
+    }
+
+    [Fact]
+    public void TheNarrowWindowsMenuButtonIsANativeDisclosureThatNamesItsList()
+    {
+        var cut = Render<MenuBar>(p => p.Add(m => m.SignedIn, true));
+        // a details element opens by itself and says whether it is open, without the circuit
+        var button = cut.Find("details.fold > summary");
+        Assert.Equal(Services.GetRequiredService<IStringLocalizer<Strings>>()["Menu.Label"].Value, button.GetAttribute("aria-label"));
+        Assert.Equal(cut.Find("ul.items").Id, button.GetAttribute("aria-controls"));
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void TheLauncherAndTheStatusBarsMenuHaveNoButton(bool launcher, bool inBar)
+    {
+        Services.GetRequiredService<HostMode>().Launcher = launcher;
+        Assert.Empty(Render<MenuBar>(p => p.Add(m => m.SignedIn, true).Add(m => m.InBar, inBar)).FindAll(".fold"));
     }
 }

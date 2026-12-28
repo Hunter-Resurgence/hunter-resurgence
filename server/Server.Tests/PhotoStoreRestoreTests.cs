@@ -163,6 +163,102 @@ public class PhotoStoreRestoreTests : StateTestBase
         Assert.Single(photos.List(-1001));
     }
 
+    string[] GalleryRows(long account)
+    {
+        using var con = state.Store.Open(account);
+        return [.. con.Rows("SELECT id, photo_type, saved, file FROM photos WHERE account_id = $a ORDER BY id").Select(r => string.Join('|', r))];
+    }
+
+    [Fact]
+    public void ImportPicturesAfterAStoreFailureFillsTheEmptyEntries()
+    {
+        var zip = Zip(TestZip.Own().Pictures());
+        photos.Fail(nameof(MemoryPhotoStore.Write), new IOException("bucket down"), skip: 1);  // the first gallery picture is stored, no other
+        Assert.ThrowsAny<IOException>(() => Restorer.Import(state, zip, null, tmp));
+        photos.Heal(nameof(MemoryPhotoStore.Write));
+        var rows = GalleryRows(1001);
+        Assert.Equal(2, rows.Length);
+
+        var report = Restorer.ImportPictures(state, zip, 1001, tmp).Report;
+
+        Assert.Contains("empty gallery entries filled: 1", report);
+        Assert.Equal(rows, GalleryRows(1001));
+        Assert.Equal(Sorted(new[] { "a", "b" }.Select(s => Convert.ToHexString(TestZip.Jpeg(s)))), Sorted(Gallery(1001).Select(f => Convert.ToHexString(photos.Read(1001, f)!))));
+        var stored = Names(1001);
+        Restorer.ImportPictures(state, zip, 1001, tmp);
+        Assert.Equal(rows, GalleryRows(1001));
+        Assert.Equal(stored, Names(1001));
+    }
+
+    /// <summary>What an earlier `import pictures` left after a store failure: the first entry (picture a) and `copies` more of its details, those with no file.</summary>
+    void EmptyCopies(long account, int copies)
+    {
+        using var con = state.Store.Open(account);
+        for (var id = 900; id < 900 + copies; id++)
+            con.Exec($"INSERT INTO photos (id, account_id, photo_type, saved, ts, file) SELECT {id}, $a, photo_type, saved, ts, '{id}-empty.jpg' FROM photos WHERE account_id = $a ORDER BY id LIMIT 1");
+    }
+
+    [Theory]
+    [InlineData(false)]  // the picture is stored in the first entry
+    [InlineData(true)]   // and stored nowhere
+    public void ImportPicturesLeavesNoEmptyEntryAfterOneRunAndARepeatChangesNothing(bool storedNowhere)
+    {
+        var zip = Zip(TestZip.Own().Pictures());
+        Restorer.Import(state, zip, null, tmp);
+        var rows = GalleryRows(1001);
+        if (storedNowhere) photos.Delete(1001, Gallery(1001)[0]);
+        EmptyCopies(1001, storedNowhere ? 1 : 2);
+        using (var con = state.Store.Open(1001))
+            con.Exec("""INSERT INTO photos (id, account_id, photo_type, saved, ts, file) VALUES (950, $a, 2, '{"label": "other"}', 1, '950-empty.jpg')""");  // details the zip has no entry for
+
+        var report = Restorer.ImportPictures(state, zip, 1001, tmp).Report;
+
+        Assert.Contains($"empty gallery entries removed: {(storedNowhere ? 1 : 2)}", report);
+        var after = GalleryRows(1001);
+        Assert.Equal(rows, after[..^1]);
+        Assert.StartsWith("950|", after[^1]);
+        Assert.NotNull(photos.Read(1001, Gallery(1001)[0]));
+        var (stored, token) = (Names(1001), state.Store.CardToken(1001));
+        for (var run = 2; run <= 3; run++)
+        {
+            Restorer.ImportPictures(state, zip, 1001, tmp);
+            Assert.Equal(after, GalleryRows(1001));
+            Assert.Equal(stored, Names(1001));
+            Assert.Equal(token, state.Store.CardToken(1001));
+        }
+    }
+
+    [Fact]
+    public void ImportPicturesKeepsEmptyEntriesOfDetailsItLacksAPictureOf()
+    {
+        // two camera photos with the same details, the second's picture in no zip
+        var zip = Zip(TestZip.Own().Gallery("""[{"type":3,"url":"https://photos.example/p/x.jpg"},{"type":3,"url":"https://photos.example/p/a.jpg"}]""")
+            .Media("photos/photos.example_p_a.jpg", TestZip.Jpeg("a")));
+        Restorer.Import(state, zip, null, tmp);
+        EmptyCopies(1001, 1);
+        var rows = GalleryRows(1001);
+
+        Restorer.ImportPictures(state, zip, 1001, tmp);
+
+        Assert.Equal(rows, GalleryRows(1001));
+    }
+
+    [Fact]
+    public void ImportPicturesOfAnotherSaveOnlyAddsAndNamesIt()
+    {
+        Restorer.Import(state, Zip(TestZip.Own().Pictures()), null, tmp);
+        photos.Delete(1001, Gallery(1001)[0]);
+        var rows = GalleryRows(1001);
+
+        var report = Restorer.ImportPictures(state, Zip(TestZip.Own(uid: "1002", handle: "other").Pictures(), "other.zip"), 1001, tmp).Report;
+
+        Assert.Contains("user id 1002, name other; no gallery entry was filled or removed", report);
+        var after = GalleryRows(1001);
+        Assert.Equal(rows, after[..rows.Length]);
+        Assert.Equal(rows.Length + 1, after.Length);  // the picture the store lost is added anew
+        Assert.Null(photos.Read(1001, Gallery(1001)[0]));
+    }
+
     [Fact]
     public void ImportPicturesOnlyAddsAndAnotherRunAddsNothingMore()
     {
@@ -255,6 +351,9 @@ public class PhotoStoreRestoreTests : StateTestBase
     {
         const string Steam = "76561190000000304";
         var id = Account(Steam, ("a.jpg", "picture"u8.ToArray()), ("b-thumb.jpg", [9, 8, 7]));
+        Assert.Equal("review", state.AddLocalShot(id, "2026-01-02 1200 - Whitehart Island - Red Deer (123.4).jpg", LocalShotTests.Jpeg()).Kind);
+        var shot = state.ShotPath(state.ListShots(null).Single().Id)!;  // on the local disk whatever the photo store
+        var shotBytes = File.ReadAllBytes(shot);
         if (held) state.Store.HoldAccount(Steam, "watched");
         else Assert.Equal(200, AdminApi.Ban(state, Steam, "cheating").Status);
         new Uploads(state, tmp) { Alert = _ => { } }.Delete(id);
@@ -268,6 +367,8 @@ public class PhotoStoreRestoreTests : StateTestBase
             return ms.ToArray();
         }
         Assert.Equal("picture"u8.ToArray(), Entry("photos/a.jpg"));
+        Assert.Equal(shotBytes, Entry("shots/" + Path.GetFileName(shot)));
+        Assert.False(File.Exists(shot));
         Assert.Equal([9, 8, 7], Entry("photos/b-thumb.jpg"));
         Assert.Single(JsonNode.Parse(Entry("db.json"))!["tables"]!["events"]!["rows"]!.AsArray());
         Assert.Empty(photos.List(id));
@@ -290,8 +391,25 @@ public class PhotoStoreRestoreTests : StateTestBase
         Assert.Empty(Directory.GetFiles(EvidenceDir));  // no archive and no `.part` left
     }
 
+    [Fact]
+    public void APictureStoreThatCannotDeleteAfterTheArchiveAlertsOnce()
+    {
+        const string Steam = "76561190000000306";
+        var hooked = new Hooked(photos) { BeforeDeleteAccount = (_, _) => throw new IOException("the store is down") };
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false) { Photos = hooked };
+        var id = Account(Steam, ("a.jpg", "picture"u8.ToArray()));
+        state.Store.HoldAccount(Steam, null);
+        var now = 1_000_000.0;
+        state.Clock = () => now;
+        var alerts = new List<string>();
+        for (var i = 0; i < 2; i++, now++)
+            Assert.Throws<DeleteRefusedException>(() => new Uploads(state, tmp) { Alert = alerts.Add, Log = _ => { } }.Delete(id));
+        Assert.True(state.Store.AccountExists(id));
+        Assert.Equal([$"\u26A0\uFE0F **Evidence kept but the account not deleted**\naccount: {id}"], alerts);
+    }
+
     /// <summary>The memory store with hooks: code that runs before or after a call of `DeleteAccount` (the call's number from 1), and a `Read` that can answer for itself.</summary>
-    sealed class Hooked(MemoryPhotoStore inner) : IPhotoStore
+    internal sealed class Hooked(MemoryPhotoStore inner) : IPhotoStore
     {
         int deletes;
         public Action<int, long>? BeforeDeleteAccount { get; set; }
@@ -300,7 +418,12 @@ public class PhotoStoreRestoreTests : StateTestBase
         public Action<long>? BeforeList { get; set; }
         public PhotoInfo? Stat(long account, string name) => inner.Stat(account, name);
         public byte[]? Read(long account, string name) => ReadAs is null ? inner.Read(account, name) : ReadAs(account, name);
-        public bool Write(long account, string name, byte[] bytes, bool overwrite = true) => inner.Write(account, name, bytes, overwrite);
+        public Action<string>? BeforeWrite { get; set; }
+        public bool Write(long account, string name, byte[] bytes, bool overwrite = true)
+        {
+            BeforeWrite?.Invoke(name);
+            return inner.Write(account, name, bytes, overwrite);
+        }
         public bool Delete(long account, string name) => inner.Delete(account, name);
         public IReadOnlyList<PhotoInfo> List(long account, string prefix = "")
         {
@@ -538,7 +661,7 @@ public class PhotoStoreRestoreTests : StateTestBase
         state.CreateAccount(old, "mover");
         var path = Zip(TestZip.Own().Pictures());
         photos.Fail("List", new IOException("bucket down"));
-        Assert.Throws<IOException>(() => Restorer.Apply(state, path, Restorer.Sha256(path), Importer.Read(path, state.Catalogue), old, 1001, "mover", exists: true, backupDatabase: false, tmp, null));
+        Assert.ThrowsAny<IOException>(() => Restorer.Apply(state, path, Restorer.Sha256(path), Importer.Read(path, state.Catalogue), old, 1001, "mover", exists: true, backupDatabase: false, tmp, null));
         Assert.False(Directory.Exists(Path.Combine(tmp, "restores", "1001")));  // nothing stranded under an id the account does not have
         Assert.True(state.Store.AccountExists(old));
         Assert.False(state.Store.AccountExists(1001));
@@ -559,10 +682,12 @@ public class PhotoStoreRestoreTests : StateTestBase
             if (account == old && ++lists == 2) throw new IOException("bucket down");  // the first is the restore's own listing; the second is the move's
         };
         var path = Zip(TestZip.Own().Pictures());
-        var error = Assert.Throws<IOException>(() => Restorer.Apply(state, path, Restorer.Sha256(path), Importer.Read(path, state.Catalogue), old, 1001, "mover", exists: true, backupDatabase: false, tmp, null));
+        var error = Assert.ThrowsAny<IOException>(() => Restorer.Apply(state, path, Restorer.Sha256(path), Importer.Read(path, state.Catalogue), old, 1001, "mover", exists: true, backupDatabase: false, tmp, null));
         Assert.Contains($"account {old}", error.Message);
         Assert.Contains("1001", error.Message);
         Assert.Contains("bucket down", error.Message);
+        Assert.Contains("is restored", error.Message);  // what the operator reads: the next step
+        Assert.Contains("import pictures", error.Message);
         Assert.True(File.Exists(Path.Combine(tmp, "reports", "1001", "p1001-1.zip")));
         Assert.False(Directory.Exists(reports));
     }

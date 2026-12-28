@@ -16,3 +16,13 @@ a { color: var(--accent); }
 .total + .total { margin-top: 4px; }
 .total b { color: var(--text-2); }
 .save b { color: #f4503d; }
+
+/* phones (#1794): the prices and the button stand under the picture; the contents scroll in their box, names wrap */
+@media (max-width: 899px) {
+    .web .item ::deep .pic { margin-top: 30px; }
+    .web .buy { flex-wrap: wrap; gap: 8px 16px; margin: 12px 0; padding: 0; }
+    .web .buy .btn { min-height: 44px; }
+    .web .ends { margin-inline: 0; }
+    .web td:first-child { min-width: 9em; white-space: normal; }
+    .web td a { display: inline-block; padding-block: 12px; }
+}

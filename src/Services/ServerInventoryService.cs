@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Extensions.Logging;
 
@@ -20,7 +21,7 @@ public sealed class ServerInventoryService(HttpClient http, ServerCookie cookie,
             if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<ServerInventory>() is { Items: { } items } read)
             {
                 Hunting = read.Hunting;
-                return [.. items.Select(i => new InventoryItem(i.Id, i.Name, i.Variant, i.Category, i.CategoryName, i.Units, i.Equipped, i.Expires, i.Guid, i.Sell is { } s ? new SellOffer(s.Currency, s.Refund) : null))];
+                return [.. items.Select(i => new InventoryItem(i.Id, i.Name, i.Variant, i.KindCategory ?? i.Category, i.KindCategory is null ? i.CategoryName : i.KindCategoryName ?? "", i.Units, i.Equipped, i.Expires, i.Guid, i.Sell is { } s ? new SellOffer(s.Currency, s.Refund) : null))];
             }
             log.LogWarning("The server answered {Path} with {Status}: no items", ServerAccountApi.Inventory, (int)response.StatusCode);
             cookie.Refused(response, sent);
@@ -32,16 +33,17 @@ public sealed class ServerInventoryService(HttpClient http, ServerCookie cookie,
         return [];
     }
 
-    public async Task<Result> SellAsync(long guid)
+    public async Task<Result> SellAsync(long guid, long refund)
     {
         if (cookie.Value is null) return Result.Fail("Inv.SellFailed");
         try
         {
             using var request = cookie.Request(HttpMethod.Post, ServerAccountApi.Sell);
             request.Headers.Add("X-Requested-With", "XMLHttpRequest");
-            request.Content = new FormUrlEncodedContent([KeyValuePair.Create("guid", $"{guid}")]);
+            request.Content = new FormUrlEncodedContent([KeyValuePair.Create("guid", $"{guid}"), KeyValuePair.Create("refund", $"{refund}")]);
             using var response = await http.SendAsync(request);
             if (response.IsSuccessStatusCode) return Result.Success;
+            if (response.StatusCode == HttpStatusCode.Conflict && (await response.Content.ReadAsStringAsync()).Contains("\"price_changed\"", StringComparison.Ordinal)) return Result.Fail("Inv.PriceChanged");
             log.LogWarning("The server refused {Path} for a copy ({Status})", ServerAccountApi.Sell, (int)response.StatusCode);
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException)

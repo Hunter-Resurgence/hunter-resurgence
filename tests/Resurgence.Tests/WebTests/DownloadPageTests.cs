@@ -7,10 +7,13 @@ namespace Resurgence.Tests.WebTests;
 
 public sealed class DownloadPageTests : UiContext
 {
-    string? SetupLink(Dictionary<string, string> links)
+    string? SetupLink(Dictionary<string, string> links) => SetupLink(links, out _);
+
+    string? SetupLink(Dictionary<string, string> links, out IRenderedComponent<Download> page)
     {
         Services.AddSingleton(new Branding(links));
-        return Render<Download>().FindAll("a.get").SingleOrDefault()?.GetAttribute("href");
+        page = Render<Download>();
+        return page.FindAll("a.get").SingleOrDefault()?.GetAttribute("href");
     }
 
     [Fact]
@@ -20,6 +23,20 @@ public sealed class DownloadPageTests : UiContext
     [Fact]
     public void WithAPinTheButtonIsThatReleasesSetup() =>
         Assert.Equal("https://repo.test/o/r/releases/download/v1.2.3/HunterResurgence-win-Setup.exe", SetupLink(new() { ["link_source"] = "https://repo.test/o/r", ["setup_release"] = "v1.2.3" }));
+
+    [Fact]
+    public void WithAPinASecondLinkIsTheLatestReleasesSetup()
+    {
+        SetupLink(new() { ["link_source"] = "https://repo.test/o/r", ["setup_release"] = "v1.2.3" }, out var page);
+        Assert.Equal("https://repo.test/o/r/releases/latest/download/HunterResurgence-win-Setup.exe", page.Find(".newest a").GetAttribute("href"));
+    }
+
+    [Fact]
+    public void WithoutAPinThereIsNoSecondLink()
+    {
+        SetupLink(new() { ["link_source"] = "https://repo.test/o/r" }, out var page);
+        Assert.Empty(page.FindAll(".newest"));
+    }
 
     [Fact]
     public void WithoutTheRepositoryThereIsNoButtonPinned() => Assert.Null(SetupLink(new() { ["setup_release"] = "v1.2.3" }));

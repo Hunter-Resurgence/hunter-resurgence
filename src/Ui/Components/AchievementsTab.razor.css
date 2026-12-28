@@ -42,3 +42,18 @@ time { font-size: 14px; line-height: 20px; color: var(--text-2); }
 .empty { margin: 120px 0 0; text-align: center; font-size: 1.8em; font-weight: 100; color: #ccc; }
 .item.todo { opacity: .35; filter: grayscale(1); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* phones (#1794): smaller pictures, the date under the text, tooltips no wider than their row */
+@media (max-width: 899px) {
+    /* the steps take the full width under the badge and the title: nine totals of five digits have to fit */
+    .web .row { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: 8px 12px; }
+    .web .row ::deep .badge { width: 72px !important; height: 72px !important; margin-left: 0; }
+    .web .what { display: contents; }
+    .web .what h4 { margin: 0; }
+    .web .steps { grid-column: 1 / -1; }
+    .web .steps > span { min-width: 0; font-size: 12px; }
+    .web .tip, .web .bar .tip { --w: min(220px, 100%); }
+    .web .item { grid-template-columns: 72px minmax(0, 1fr); }
+    .web .item ::deep .badge { width: 72px !important; height: 72px !important; margin-left: 0; }
+    .web time { grid-column: 2; }
+}

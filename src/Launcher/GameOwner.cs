@@ -107,6 +107,7 @@ public sealed class GameOwner
 /// The game-start lock (#1812): one named mutex with a fixed name, the same for every profile of the launcher on this PC (the real one and the staging one). A start holds it from the check of the running game through the game folder's
 /// preparation, the process's creation and the Steam retry, so two launchers never pass the running-game check before either has started its game; the one that comes second is refused. Taken and released on the same thread, as a mutex is:
 /// <c>StartGame</c> is synchronous.
+/// No <c>Global\</c> prefix: it holds within one signed-in Windows session only.
 /// </summary>
 public sealed class GameStartLock : IDisposable
 {

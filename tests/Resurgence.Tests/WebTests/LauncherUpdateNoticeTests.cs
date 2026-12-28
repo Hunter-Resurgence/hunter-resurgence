@@ -63,7 +63,7 @@ public sealed class LauncherUpdateNoticeTests : UiContext
         done.SetResult(new(UpdateOutcome.Ready));
         cut.WaitForAssertion(() => Assert.Equal("Restart now", cut.Find("#update-restart").TextContent));
         Assert.Empty(cut.FindAll("#update-progress"));
-        cut.Find("#update-restart").Click();
+        Click(cut, "#update-restart");
         Assert.Equal(1, restarts.Count); // the bridge's RestartLauncher: the launcher applies the update there (ApplyAndRestart)
     }
 
@@ -75,7 +75,7 @@ public sealed class LauncherUpdateNoticeTests : UiContext
 
         cut.WaitForAssertion(() => Assert.Equal("Restart now", cut.Find("#update-restart").TextContent));
         Assert.Equal("The new launcher is downloaded.", cut.Find("#update-ready").TextContent);
-        cut.Find("#update-restart").Click();
+        Click(cut, "#update-restart");
         Assert.Equal(1, restarts.Count);
     }
 
@@ -130,7 +130,7 @@ public sealed class LauncherUpdateNoticeTests : UiContext
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#update-restart")));
         Assert.Empty(cut.FindAll("#update-restart-held"));
 
-        cut.Find("#update-restart").Click();
+        Click(cut, "#update-restart");
 
         Assert.Equal("A copy of the game is running, so the launcher cannot restart now. Close it, then press Restart now again.", cut.Find("#update-restart-held").TextContent);
         Assert.Equal(1, restarts.Count); // it asked; the launcher refused

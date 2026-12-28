@@ -884,6 +884,7 @@ public class UploadTests : StateTestBase, IAsyncLifetime
         await body.Writer.CompleteAsync();
         using var done = await sending;
         Assert.Equal(200, (await server.SendAsync("POST", "web.test", "/account/delete", headers, "confirm=delete"u8.ToArray())).Status);
+        await server.FinishDeletes(state);
         Assert.False(state.Store.AccountExists(player));
     }
 
@@ -961,6 +962,7 @@ public class UploadTests : StateTestBase, IAsyncLifetime
             [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "x"), ("Cookie", "hr_session=" + cookie)], "confirm=delete"u8.ToArray());
         Assert.Equal(200, reply.Status);
         Assert.Contains(("Set-Cookie", "hr_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax"), reply.Headers);
+        await server.FinishDeletes(state);
         Assert.False(state.Store.AccountExists(1001));
         Assert.Null(state.Store.AccountBySteam(Steam));
         Assert.Null(state.Store.AccountByHandle("sample"));
@@ -1095,6 +1097,18 @@ public class UploadTests : StateTestBase, IAsyncLifetime
         Assert.Equal(409, (await uploads.Part(player, id, 1, new MemoryStream(new byte[3]))).Status);
         Assert.Equal(0L, Count(player, "upload_results"));
         Assert.False(Directory.Exists(Path.Combine(tmp, "refused")));
+    }
+
+    [Fact]
+    public async Task TestAnApprovedUploadWritesTheAccountsNameIntoTheProfilesOtherNameField()
+    {
+        var uploads = new Uploads(state, tmp) { MinFreeBytes = 0 };
+        await Send(uploads, player, File.ReadAllBytes(Zip(TestZip.Own(handle: "Newname"), "other-name.zip")));  // its other name field says "sample"
+        Assert.Equal("restored", uploads.Approve(Waiting(player)).Kind);
+        var account = state.Store.AccountJson(1001);
+        Assert.Equal("newname", (string)account["hostname"]!);
+        using var con = state.Store.Open(1001);
+        Assert.Equal("newname", (string)JsonNode.Parse((string)con.Scalar("SELECT body FROM profile WHERE account_id = $a")!)!["hostname"]!);
     }
 
     async Task<UploadOutcome> Send(Uploads uploads, long account, byte[] zip)
@@ -1263,5 +1277,21 @@ public class UploadTests : StateTestBase, IAsyncLifetime
         lines.Clear();
         Assert.Equal("review", (await Send(uploads, player, Own("ok.zip", "3.0"))).Kind);
         Assert.Empty(lines);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ABackupThatEndsAfterTheAccountsDeleteLeavesNoFile(bool backup)
+    {
+        var uploads = new Uploads(state, tmp);
+        var bytes = backup ? File.ReadAllBytes(Zip(TestZip.Own(), "mine.zip")) : [1, 2, 3];  // kept for review, or kept as refused
+        var id = uploads.Start(player)!;
+        await uploads.Part(player, id, 0, new MemoryStream(bytes));
+        new Uploads(state, tmp).Delete(player);
+        var outcome = await uploads.Finish(player, id);
+        Assert.Equal((401, "signed_out"), (outcome.Status, outcome.Kind));
+        foreach (var folder in (string[])["restores", "refused"])
+            Assert.False(Directory.Exists(Path.Combine(tmp, folder, player.ToString())), folder);
     }
 }

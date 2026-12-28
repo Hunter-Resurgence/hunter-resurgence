@@ -32,4 +32,15 @@ public sealed class WorldMapTests
         Assert.Null(WorldMap.At(99, 50, 50));
         Assert.Null(WorldMap.Box(99));
     }
+
+    // reserve 1's box is 7536 m wide and high from (-16384, 2048): a quarter and three quarters into it; the server gives the launch map's markers of the same place the same percents
+    [Theory]
+    [InlineData(-14500, 3932, 25, 25)]
+    [InlineData(-10732, 7700, 75, 75)]
+    [InlineData(-10732, 3932, 75, 25)]
+    public void APlaceInWorldMetresIsPlacedOnItsReservesPicture(double x, double z, double px, double py)
+    {
+        Assert.Equal((px, py), WorldMap.OnReserve(1, x, z));
+        Assert.Null(WorldMap.OnReserve(99, x, z));
+    }
 }

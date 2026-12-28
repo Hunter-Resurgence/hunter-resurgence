@@ -27,6 +27,8 @@ public sealed record Diagnostics(List<CrashReports.Row> Crashes, List<Diagnostic
             [.. con.Rows("SELECT id, start_ts, end_ts - start_ts, launcher, connection, connection_why FROM expeditions WHERE account_id = $a AND end_ts IS NOT NULL AND start_ts >= ? AND " + where
                          + " ORDER BY start_ts DESC LIMIT ?", since, MaxHunts)
                 .Select(r => new Hunt((long)r[0], (long)Convert.ToDouble(r[1]), (long)Convert.ToDouble(r[2]), r[3] as string, r[4] as string, r[5] as string))];
+        // Known limit: a hunt that never got a heartbeat is not in the list of hunts without a disconnect (the disconnect call and the next start's replacement look alike), so an empty
+        // list does not mean that every hunt ended well; the `no heartbeat` column of `admin traffic` probably shows the rest.
         return new(CrashReports.Recent(store, account, since), Hunts("end_ts = last_seen"), Hunts($"end_ts - start_ts < {ShortSeconds}"),
                    (long)con.Scalar("SELECT COUNT(*) FROM events WHERE account_id = $a AND event = 30 AND ts >= ?", since)!,
                    [.. con.Rows("SELECT country, asn, ip, COUNT(*), MAX(start_ts) FROM expeditions WHERE account_id = $a AND start_ts >= ? AND (country IS NOT NULL OR asn IS NOT NULL OR ip IS NOT NULL)"
@@ -37,15 +39,18 @@ public sealed record Diagnostics(List<CrashReports.Row> Crashes, List<Diagnostic
 
     static string At(long ts) => DateTimeOffset.FromUnixTimeSeconds(ts).ToString("u", CultureInfo.InvariantCulture);
 
-    static string Line(Hunt h) => $"  hunt {h.Id}\t{At(h.Start)}\t{h.Seconds} s" + (h.Launcher is null ? "" : $"\tlauncher {h.Launcher}")
-        + (h.Connection is null && h.Why is null ? "" : $"\tconnection {h.Connection ?? "none"}" + (h.Why is null ? "" : $" ({h.Why})"));
+    /// <summary>A client's text in a column of a line: no control or direction character of it reaches the operator's terminal.</summary>
+    static string Shown(string s) => State.Printable(s, int.MaxValue, '?');
+
+    static string Line(Hunt h) => $"  hunt {h.Id}\t{At(h.Start)}\t{h.Seconds} s" + (h.Launcher is null ? "" : $"\tlauncher {Shown(h.Launcher)}")
+        + (h.Connection is null && h.Why is null ? "" : $"\tconnection {Shown(h.Connection ?? "none")}" + (h.Why is null ? "" : $" ({Shown(h.Why)})"));
 
     /// <summary>The text of the `review diagnostics` command.</summary>
     public IEnumerable<string> Lines()
     {
         yield return $"crash reports, last {Days} days: {Crashes.Count}";
         foreach (var c in Crashes)
-            yield return $"  {At(c.Ts)}\t{c.Kind}\t{c.Module ?? "-"}\t{string.Join(" < ", c.Frames.Take(3))}\t{c.Message}";
+            yield return $"  {At(c.Ts)}\t{Shown(c.Kind)}\t{Shown(c.Module ?? "-")}\t{string.Join(" < ", c.Frames.Take(3).Select(Shown))}\t{Shown(c.Message)}";
         yield return $"hunts that ended without a disconnect: {NoDisconnect.Count}";
         foreach (var h in NoDisconnect)
             yield return Line(h);

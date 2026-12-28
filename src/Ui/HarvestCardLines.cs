@@ -36,7 +36,8 @@ public static partial class HarvestCardLines
     static string Bare(string label) => label.TrimEnd(':', '\uFF1A', ' ', '\u00A0');
 
     /// <summary>The lines of <paramref name="card"/> for the kill of <paramref name="sheet"/>, owned by <paramref name="owner"/> (the kill's hunter, also when another player took the picture): the species with its gender, the score,
-    /// the weapon and its ammunition, the distance and the weight in the viewer's units, the organs hit (the body part is left out: it is unknown in most non-English games), the reserve and the day in the viewer's zone and date format.</summary>
+    /// the weapon and its ammunition, the distance and the weight in the viewer's units, the organs hit (the body part is left out: hunts with older launchers report it as unknown in most non-English games), the reserve and the day in the viewer's zone and date format.</summary>
+    // No medal line: the score sheet, the card's only source, carries no medal.
     public static List<CardLine> Lines(IStringLocalizer l, ScoreSheet sheet, string owner, HarvestCardSettings card, bool imperial, TimeZoneInfo? zone, string? dateFormat)
     {
         string? Value(string key) => key switch

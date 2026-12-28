@@ -15,3 +15,10 @@
 .dial div { position: relative; top: 10px; left: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 80px; height: 80px; border-radius: 50%; background: var(--surface-2); }
 .dial small { font-size: 12px; line-height: 13px; color: var(--text-3); }
 .dial b { font-size: 22px; line-height: 24px; color: #fff; }
+
+/* phones (#1794): the dog's picture stands above its facts */
+@media (max-width: 899px) {
+    .web .dogs li { flex-direction: column; }
+    .web .dogs ::deep .asset-slot { max-width: 100%; object-fit: contain; }
+    .web .dogs .body { align-self: stretch; }
+}

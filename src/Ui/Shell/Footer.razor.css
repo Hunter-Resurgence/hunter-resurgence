@@ -9,5 +9,14 @@ h4 { margin: 0 0 10px; font-size: 17.5px; line-height: 20px; text-transform: upp
 .follow ::deep a { transition: color var(--t-base) var(--ease), transform var(--t-base) var(--ease); }
 .follow ::deep a:hover { color: #fff; transform: translateY(-2px); }
 .ratings { display: flex; gap: 6px; margin-top: 21px; }
-.legal { margin-top: 27px; padding: 15px 0 0 777px; border-top: 1px solid var(--line); }
+/* under the third column; a narrower footer keeps room for the links instead of pushing them out of the window */
+.legal { margin-top: 27px; padding: 15px 0 0 min(777px, 100% - 240px); border-top: 1px solid var(--line); }
 .legal a { display: block; line-height: 30px; }
+
+/* phones (#1794): the columns stand below each other */
+@media (max-width: 899px) {
+    .web .columns { flex-direction: column; gap: 24px; }
+    .web section { width: auto; }
+    .web .legal { padding-left: 0; }
+    .web .legal a { line-height: 40px; }
+}

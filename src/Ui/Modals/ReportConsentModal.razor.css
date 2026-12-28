@@ -1,4 +1,5 @@
 .consent { position: absolute; top: 83px; left: calc(50% - 310px); box-sizing: border-box; width: var(--w-gamesettings); max-height: min(640px, calc(100vh - 103px)); padding: 20px; overflow-y: auto; }
+.consent:focus { outline: none; }
 h1 { margin: 0 0 16px; font-size: 24px; line-height: 30px; font-weight: 400; color: #fff; }
 p { margin: 0 0 16px; font-size: 16px; line-height: 22px; color: var(--text-2); }
 .consent ::deep a { color: var(--accent-text); }

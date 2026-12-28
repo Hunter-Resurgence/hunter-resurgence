@@ -40,7 +40,7 @@ public class OrganPictureTests : StateTestBase, IAsyncLifetime
         File.WriteAllBytes(Path.Combine(archives, "pc0.arc"), arc.ToArray());
         var outline = Path.Combine(tmp, "static.test", "static", "img", "animal_organs", "26", "female.png");
         Directory.CreateDirectory(Path.GetDirectoryName(outline)!);
-        File.WriteAllBytes(outline, "outline"u8.ToArray());  // an outline only the mirror has
+        File.WriteAllBytes(outline, Pic("outline"));  // an outline only the mirror has
         var cfg = (JsonObject)Cfg.DeepClone();
         cfg["install_dir"] = tmp;
         state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false);
@@ -55,7 +55,7 @@ public class OrganPictureTests : StateTestBase, IAsyncLifetime
         var overlay = await server.SendAsync("GET", "web.test", "/hunters/_organs/24/5.png");
         Assert.Equal((200, Convert.ToHexString(Pic("organ")), "image/png"), (overlay.Status, Convert.ToHexString(overlay.Body), overlay.Headers.Single(h => h.Name == "Content-Type").Value));
         var outline = await server.SendAsync("GET", "web.test", "/hunters/_organs/26/female.png");
-        Assert.Equal((200, "outline"), (outline.Status, Encoding.ASCII.GetString(outline.Body)));
+        Assert.Equal((200, Convert.ToHexString(Pic("outline"))), (outline.Status, Convert.ToHexString(outline.Body)));
     }
 
     [Theory]

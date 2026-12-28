@@ -1,6 +1,7 @@
 // The running seasonal event's community missions (facts `events.<name>.community`): objectives that every player who plays events counts
 // toward together. A target is the facts' number divided by the `event_community_divisor` setting, rounded up; each contributor is paid once.
 // Also the launcher's and the website's event panel (GET /account/events/panel). docs/server.md, "Seasonal events".
+// The shipped Halloween event's list is empty because the original's numbers are not known.
 using System.Text.Json.Nodes;
 
 namespace Resurgence.Server;
@@ -10,26 +11,30 @@ public sealed partial class State
     /// <summary>A community mission: its title is read like a mission objective's; <paramref name="Target"/> is the facts' number, before the divisor.</summary>
     sealed record CommunityDef(long Id, string Title, Rule Rule, long Target, long Gm, long Em);
 
-    IReadOnlyList<CommunityDef> community = [];  // swapped whole when the event changes (SetSeasonal)
+    /// <summary>The configured event and its community missions, one value replaced in one write (<see cref="SetSeasonal"/>): whatever uses both reads it once.</summary>
+    sealed record EventInForce(SeasonalEvent? Event, IReadOnlyList<CommunityDef> Community);
+
+    volatile EventInForce eventInForce = new(null, []);
 
     /// <summary>settings.json `event_community_divisor` (at least 1): a community mission needs ceil(target / divisor).</summary>
+    // The default is 20 because this community is far smaller than the original's.
     public int CommunityDivisor { get; set; } = 20;
 
     long Needed(CommunityDef c) => (c.Target + CommunityDivisor - 1) / CommunityDivisor;
 
     Func<string, Rule>? communityRule;  // the mission reader's, kept from the start for an event read again (SetSeasonal)
 
-    /// <summary>The community missions of the configured event (none without an event or facts for it); <paramref name="ruleOf"/>: how a title is read, given once by <see cref="LoadMissions"/> (a local server reads no missions).</summary>
-    void LoadCommunity(Func<string, Rule>? ruleOf = null)
+    /// <summary><paramref name="e"/> with its community missions (none without an event or facts for it, and none on a local server, which reads no missions and so has no <see cref="communityRule"/>).</summary>
+    EventInForce EventInForceOf(SeasonalEvent? e)
     {
-        if ((communityRule = ruleOf ?? communityRule) is not { } rule) return;
         var list = new List<CommunityDef>();
-        foreach (var c in ((Seasonal is { } e ? facts.EventOf(e.Name)?["community"] as JsonArray : null) ?? []).OfType<JsonObject>())
-        {
-            var title = Py.Str(G(c, "title", ""));
-            list.Add(new(Py.L(c["id"]), title, rule(title), Math.Max(1, (long)Num(c["target"])), (long)Num(c["gm"]), (long)Num(c["em"])));
-        }
-        community = list;
+        if (communityRule is { } rule)
+            foreach (var c in ((e is null ? null : facts.EventOf(e.Name)?["community"] as JsonArray) ?? []).OfType<JsonObject>())
+            {
+                var title = Py.Str(G(c, "title", ""));
+                list.Add(new(Py.L(c["id"]), title, rule(title), Math.Max(1, (long)Num(c["target"])), (long)Num(c["gm"]), (long)Num(c["em"])));
+            }
+        return new(e, list);
     }
 
     /// <summary>How many the players have counted together for this community mission of the event.</summary>
@@ -41,10 +46,11 @@ public sealed partial class State
     /// record (no connect) counts for a player who plays events.</summary>
     void CommunityCount(Db con, Kind kind, Func<Rule, bool> meets, long eventId)
     {
-        if (community.Count == 0 || Seasonal is not { } e || !e.Running(Clock()))
+        var (e, community) = eventInForce;
+        if (community.Count == 0 || e is null || !e.Running(Clock()))
             return;
         if (HuntEventSent(con, eventId) is { } recorded
-                ? recorded != e.Name : !Locked && con.Scalar("SELECT seasonal_events FROM accounts WHERE id = ?", con.Account) is 0L)
+                ? recorded != e.Name : e.OptOut && con.Scalar("SELECT seasonal_events FROM accounts WHERE id = ?", con.Account) is 0L)
             return;
         foreach (var c in community.Where(c => c.Rule.Kind == kind && meets(c.Rule)).ToList())
             if (Progress(con, e.Name, c) < Needed(c))
@@ -57,9 +63,11 @@ public sealed partial class State
 
     /// <summary>The player's reward of each done community mission they counted for and were not paid yet (a heartbeat, after its events): gm$ and em$ through
     /// <see cref="AddCurrency"/>, update 15 into `updates`, a toast. A hunt changes only its own player's wallet, so every contributor is paid at their own next heartbeat.</summary>
+    // Whoever sends no heartbeat before the operator removes the event is not paid: leave it set for a while after a mission is reached.
     void CommunityPay(Db con, JsonArray updates)
     {
-        if (community.Count == 0 || Seasonal is not { } e
+        var (e, community) = eventInForce;  // read before the wait for the write lock: progress of one event is never paid by another's missions
+        if (community.Count == 0 || e is null
             || con.Scalar("SELECT 1 FROM community_progress WHERE event = ? AND account_id = $a AND paid = 0 AND count > 0", e.Name) is null)
             return;
         con.Begin();
@@ -86,7 +94,8 @@ public sealed partial class State
 
     JsonObject? EventPanelOf(long account, string? lang, string site, Func<SeasonalEvent, Standing> standing, Action<string>? lap = null)
     {
-        if (Seasonal is not { } e || !e.Running(Clock()) || !PlaysEvent(account))
+        var (e, community) = eventInForce;
+        if (e is null || !e.Running(Clock()) || !PlaysEvent(e, account))
             return null;
         lang = MissionTexts.Code(lang);  // the request's language, read once: each text asks for it again
         var content = facts.EventOf(e.Name);
@@ -116,9 +125,9 @@ public sealed partial class State
             ? new() { ["days"] = con.Scalar("SELECT COALESCE(json_extract(body, '$.events.' || json_quote(?)), 0) FROM daily_missions WHERE account_id = $a", e.Name) is long d ? d : 0, ["goal"] = dt.Count, ["name"] = Texts.Text(lang, $"t.{dt.Name}", dt.Name), ["trophy"] = $"trophy-{dt.Image.Replace('_', '-')}" } : null;
         con.Commit();
         lap?.Invoke("missions");
-        var available = Available(rows).Select(m => m.Id).ToHashSet();
+        var available = Available(rows, HiddenMissions()).Select(m => m.Id).ToHashSet();
         var defs = Arr(G(application, "missions", null)).OfType<JsonObject>().Where(d => TryKey(d["id"], out _)).ToDictionary(d => Py.L(d["id"]));
-        var personal = Ids(content?["missions"]).Where(missions.ContainsKey).Select(id =>
+        var personal = MissionsOfEvent(e.Name).Where(missions.ContainsKey).Select(id =>
         {
             var done = rows.TryGetValue(id, out var r) ? r : (State: 0L, Done: []);
             return new JsonObject
@@ -130,7 +139,7 @@ public sealed partial class State
                 ["rewards"] = RewardList(defs.GetValueOrDefault(id)?["rewards"], e.Name, done.State != 3),
             };
         }).ToList();
-        var storeItems = Ids(content?["items"]).Where(items.ContainsKey).Select(id => new JsonObject { ["id"] = id, ["name"] = Py.Str(G(items[id], "name", "")).Split(" (")[0] }).ToList();
+        var storeItems = Ids(content?["items"]).Where(items.ContainsKey).Select(id => new JsonObject { ["id"] = id, ["name"] = (ItemTexts.ShownName(items[id]) ?? "").Split(" (")[0] }).ToList();
         lap?.Invoke("texts");
         var campaign = CampaignPanel(account, e, site, standing);
         lap?.Invoke("campaign");

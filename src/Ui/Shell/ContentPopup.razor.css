@@ -1,0 +1,8 @@
+/* bottom left, above the patch bar; below the overlays and dialogs */
+.content-popup { position: fixed; left: 16px; bottom: 16px; z-index: 9000; box-sizing: border-box; width: min(340px, calc(100vw - 32px)); padding: 10px 14px 12px; border: 1px solid var(--line-2); border-radius: 4px; background: var(--bg-dropdown); box-shadow: var(--shadow-dropdown); color: var(--text-2); }
+.content-popup.above-bar { bottom: calc(var(--h-patchbar) + 16px); }
+p { margin: 0; font-size: 14px; line-height: 20px; }
+.title { padding-right: 28px; font-weight: 700; color: var(--primary); }
+.close { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 3px; background: none; color: var(--text-2); font-size: 20px; line-height: 28px; cursor: pointer; }
+.close:hover { background: var(--bg-block-2); }
+progress { display: block; width: 100%; height: 6px; margin-top: 6px; accent-color: var(--primary); }

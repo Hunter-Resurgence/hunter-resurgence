@@ -235,7 +235,7 @@ public sealed partial class State
             ["tiers"] = new JsonArray([.. p.Tiers.Select(t => (JsonNode?)new JsonObject
             {
                 ["level"] = t.Level, ["min"] = PresentMin(t), ["reached"] = community >= PresentMin(t), ["given"] = given.GetValueOrDefault(t.Level) >= t.Items.Length,
-                ["items"] = new JsonArray([.. t.Items.Where(items.ContainsKey).Select(i => (JsonNode?)new JsonObject { ["id"] = i, ["name"] = Py.Str(G(items[i], "name", "")).Split(" (")[0] })]),
+                ["items"] = new JsonArray([.. t.Items.Where(items.ContainsKey).Select(i => (JsonNode?)new JsonObject { ["id"] = i, ["name"] = (ItemTexts.ShownName(items[i]) ?? "").Split(" (")[0] })]),
             })]),
         };
     }

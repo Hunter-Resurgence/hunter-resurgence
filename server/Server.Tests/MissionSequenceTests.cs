@@ -25,7 +25,7 @@ public class MissionSequenceTests : MissionTestBase
     }
 
     /// <summary>A deer killed by the shot `shot`: its spawn, the hit and the harvest.</summary>
-    static JsonNode[] DeerShot(int individual, int shot) =>
+    internal static JsonNode[] DeerShot(int individual, int shot) =>
     [
         O($$"""{"event": 7, "individual": {{individual}}, "species": 1, "gender": 0, "weight_grams": 90000, "texture": 0, "special": 0}"""),
         O($$"""

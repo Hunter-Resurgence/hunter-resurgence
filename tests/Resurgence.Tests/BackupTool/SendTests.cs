@@ -8,7 +8,7 @@ using Backup;
 
 namespace Resurgence.Tests.BackupTool;
 
-/// <summary>"Send to the community server" against a small local HTTP server that speaks the server's loopback sign-in (it checks the PKCE verifier as the real one does) and restore upload (docs/server.md).</summary>
+/// <summary>"Send to the community server" against a small local HTTP server that speaks the server's loopback sign-in (it checks the PKCE verifier as the real one does) and restore upload (docs/server/sign-in.md, docs/server/restore.md).</summary>
 public sealed class SendTests : IDisposable
 {
     readonly HttpListener listener = new();

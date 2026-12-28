@@ -6,6 +6,8 @@ use crate::game::{Game, Outcome, check_all, d, h};
 /// which takes the difference of the two hours modulo 24 (a difference below -12 gets 24 added, one above 12 gets 24 taken off) and pulls forward only when that difference is positive, through the game's own
 /// hour setter, which wraps past 24 and counts the day like the guest's own tick.
 /// The routine is built for any base (its constants are in its own page); the jump back is relative. Every place is checked before anything is written; on any other exe or any other value nothing is written.
+/// The end of the day (the hour back to 05:00) stays safe: a guest's retire sets both his hour and the host's hour he holds to 05:00, so nothing is left to pull across midnight.
+/// Known limit: when the host's end-of-day message is lost and sent again, a periodic 05:00 hour message can arrive first; the guest then runs forward through midnight and counts one extra day (rare).
 #[derive(Debug, Clone, Copy)]
 pub struct GuestClock {
     /// The offset of the first instruction of the pull (the load of the guest's own hour).

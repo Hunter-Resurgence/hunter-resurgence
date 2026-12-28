@@ -8,3 +8,4 @@
 .chip.off { color: var(--text-3); }
 .none { padding: 14px 10px; border-radius: var(--r-3); text-align: center; background: var(--surface-2); color: var(--text-3); }
 .group.ongoing::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 9px; border-radius: 50%; vertical-align: middle; background: var(--success); }
+@media (max-width: 899px) { .web .chip { min-height: 44px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; line-height: 18px; overflow-wrap: anywhere; } }

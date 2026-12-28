@@ -3,12 +3,14 @@
 // multiplayer credit, a restore or a claim keep them right. The board, the reads and the event panel are queries over that table; `admin competition-prizes` pays the places after the end.
 using System.Diagnostics;
 using System.Globalization;
+using System.Numerics;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 namespace Resurgence.Server;
 
 /// <summary>What a place wins: em$, gm$ and the name of its trophy picture (null: no trophy).</summary>
+// A prize with a trophy needs two pictures from the operator: `<name>.png` on the trophy picture route and the website slot `trophy-<name with - for _>`. The definition is accepted without them.
 public sealed record CompetitionPrize(int Place, long Em, long Gm, string? Trophy);
 
 /// <summary>One weapon of a rule's `weapons` list: a category (<see cref="Competition.Categories"/>) or an item id.</summary>
@@ -17,13 +19,19 @@ public sealed record WeaponPick(string? Category, long? Item);
 /// <summary>What counts: the base species (a non-typical rack, species + 100, counts for it), the client-side species of the harvest's content record (null: any, none included), the coats, the gender (0 male, 1 female),
 /// the reserves (empty: any), the weapons of the killing hit to include (empty: any) and to exclude, the metric (`score`, `weight` in kg, `distance` in m), the order (lowest first or highest first) and how many of a hunter's
 /// best kills are summed (1: the best one). `Typical` keeps only the base species (true), only the non-typical rack (false), or both (null).</summary>
+// Trap: the reserves here are the catalogue's ids, as a harvest page's `reserve_id` (Hemmeldal 6, Whiterime Ridge 10): the game's own number + 1. `events.<name>.reserves` uses the game's (5 and 9).
+// The other numbering is a valid number of another reserve, so nothing is refused and nobody's harvest counts.
 public sealed record CompetitionRule(long Species, long? ClientSpecies, long[] Coats, long? Gender, long[] Reserves, WeaponPick[] Include, WeaponPick[] Exclude, string Metric, bool Lowest, int Take, bool Sum, bool? Typical = null);
+
+/// <summary>Another process's refill took a refill over and left the table unmarked or marked with other definitions.</summary>
+sealed class RefillTakenOverException(string message) : InvalidOperationException(message);
 
 /// <summary>A competition of settings.json `competitions`: `From` and `Until` are Unix seconds (`Until` excluded), `RuleJson` the rule as it is in the file. <see cref="Included"/> and <see cref="Excluded"/> are the weapon
 /// item ids the rule's weapons stand for, set by <see cref="State.LoadCompetitions"/> (Included null: any weapon). <see cref="VisibleFrom"/> (Unix seconds, null: always) hides it from every read, the event panel and the game's notice
 /// until that time; it does not shape the rows, so it is not in the <see cref="Fingerprint"/>.</summary>
 public sealed record Competition(long Id, string Name, long From, long Until, CompetitionRule Rule, CompetitionPrize[] Prizes, string RuleJson)
 {
+    // Lower ids belong to the original's competitions, which restored data still names.
     public const long MinId = 1_000_000;
 
     public static readonly string[] Categories = ["bow", "crossbow", "rifle", "shotgun", "handgun", "muzzleloader"];
@@ -163,6 +171,7 @@ public sealed record Competition(long Id, string Name, long From, long Until, Co
 
     /// <summary>The value the harvest <paramref name="h"/> scores in this competition, or null when it does not count: its time is in the window, its species, client-side species, coat, gender, reserve and weapon fit the rule,
     /// and the metric has a value above 0 (a missing or 0 value is no value, in either order).</summary>
+    // A missing value counting would let an animal without one lead a `lowest` board.
     internal double? Value(State.CompetitionHarvest h)
     {
         if (!FitsPage(h)) return null;
@@ -187,18 +196,54 @@ public sealed record Competition(long Id, string Name, long From, long Until, Co
             c.Included is null ? "any" : string.Join(',', c.Included.Order()), string.Join(',', c.Excluded.Order()))));
 
     /// <summary>One hunter on a board: his value (the best, or the sum of his best N), the kill shown (the best) and the time the value was reached (the latest of the kills summed).</summary>
-    public sealed record Standing(long Account, string Handle, double Value, long Kill, long Ts);
+    public sealed record Standing(long Account, string Handle, double Value, long Kill, long Ts)
+    {
+        /// <summary>The place on the board: equal values share it and a tie uses one place (1, 1, 2, 2, 3). Every reader takes it from here, never from the row's position.</summary>
+        public int Place { get; init; }
 
-    /// <summary>The board of the rows (account, handle, kill, value, ts): per hunter the best kill, or the sum of the best N, by the rule's order (a tie of two kills goes to the earlier); then the hunters by value, a tie to the
-    /// earlier time, then to the lower account id.</summary>
+        /// <summary>For a sum of kills, the exact sum (<see cref="Decimal"/>), of which <see cref="Value"/> is the nearest double; 0 for a single kill, whose value is exact.</summary>
+        public BigInteger Sum { get; init; }
+    }
+
+    /// <summary>A stored value as a whole number of 1e-324, the finest step of a double's shortest decimal form: what the value says (619.6, not the nearest binary fraction), so that sums of them compare exactly and
+    /// never overflow. The values are the client's and can be any finite number.</summary>
+    static BigInteger Decimal(double value)
+    {
+        var text = value.ToString("R", CultureInfo.InvariantCulture);  // "619.6", "1E+34"
+        var e = text.IndexOf('E');
+        var exponent = e < 0 ? 0 : int.Parse(text.AsSpan(e + 1), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
+        var digits = e < 0 ? text : text[..e];
+        if (digits.IndexOf('.') is >= 0 and var dot)
+        {
+            exponent -= digits.Length - dot - 1;
+            digits = digits.Remove(dot, 1);
+        }
+        return BigInteger.Parse(digits, CultureInfo.InvariantCulture) * BigInteger.Pow(10, exponent + 324);
+    }
+
+    /// <summary>`competition_prizes` holds one hunter a row under (competition, place): the first hunter of place n under n, each further one (i = 1, 2, …) under n + i * this. A reader takes the place as `place % this`.</summary>
+    public const long SharedPlaceStep = 1L << 32;
+
+    /// <summary>The board of the rows (account, handle, kill, value, ts): per hunter the best kill, or the sum of the best N, by the rule's order (a tie of two kills goes to the earlier); then the hunters by value, within one
+    /// value (one shared place, <see cref="Standing.Place"/>) the earlier time first, then the lower account id.</summary>
     public List<Standing> Board(IEnumerable<(long Account, string Handle, long Kill, double Value, long Ts)> rows)
     {
         var standings = rows.GroupBy(r => r.Account).Select(g =>
         {
             var picked = (Rule.Lowest ? g.OrderBy(r => r.Value) : g.OrderByDescending(r => r.Value)).ThenBy(r => r.Ts).ThenBy(r => r.Kill).Take(Rule.Take).ToList();
-            return new Standing(g.Key, picked[0].Handle, picked.Sum(r => r.Value), picked[0].Kill, picked.Max(r => r.Ts));
+            // a double sum is not exact (equal sums of different kills differ in its last bits); capped, as infinity is no JSON number
+            var sum = Rule.Take > 1 ? picked.Aggregate(BigInteger.Zero, (total, r) => total + Decimal(r.Value)) : default;
+            var value = Rule.Take > 1 ? Math.Min(double.Parse($"{sum}E-324", CultureInfo.InvariantCulture), double.MaxValue) : picked[0].Value;
+            return new Standing(g.Key, picked[0].Handle, value, picked[0].Kill, picked.Max(r => r.Ts)) { Sum = sum };
         });
-        return [.. (Rule.Lowest ? standings.OrderBy(s => s.Value) : standings.OrderByDescending(s => s.Value)).ThenBy(s => s.Ts).ThenBy(s => s.Account)];
+        // the value first, then the exact sum, which tells apart sums that round to one double
+        List<Standing> board = [.. (Rule.Lowest ? standings.OrderBy(s => s.Value).ThenBy(s => s.Sum) : standings.OrderByDescending(s => s.Value).ThenByDescending(s => s.Sum)).ThenBy(s => s.Ts).ThenBy(s => s.Account)];
+        for (var (i, place) = (0, 0); i < board.Count; i++)
+        {
+            if (i == 0 || board[i].Value != board[i - 1].Value || board[i].Sum != board[i - 1].Sum) place++;
+            board[i] = board[i] with { Place = place };
+        }
+        return board;
     }
 }
 
@@ -355,7 +400,7 @@ public sealed partial class State
 
     double ICampaignCount.Now => Clock();
 
-    long? ICampaignCount.CompetitionPlace(Db con, Competition c) => CompetitionBoard(con, c, con.Account).FindIndex(s => s.Account == con.Account) is >= 0 and var i ? i + 1 : null;
+    long? ICampaignCount.CompetitionPlace(Db con, Competition c) => CompetitionBoard(con, c, con.Account).Find(s => s.Account == con.Account)?.Place;
 
     string ICampaignCount.CountedToast(Db con, Competition c, long? place) => MissionTexts.ForToast(lang =>
         Texts.Say(lang, "toast.comp", "Harvest counted for competition {0}", MissionTexts.ToastName(CompetitionName(lang, c), c.Name)) + (place is { } p ? Texts.Say(lang, "toast.comp.place", ": you are now in place {0}", $"{p}") : ""), LanguageOf(con));
@@ -365,20 +410,40 @@ public sealed partial class State
         ["text"] = MissionTexts.ToastLetters(text), ["colour"] = COLOUR, ["destination"] = iconUrl, ["update"] = 3, ["timer"] = -1, ["type"] = 100,
     };
 
+    bool entriesStale;
+
     /// <summary>Sets the competitions from settings.json `competitions` (Settings.cs checked their shape): a species that is not in the catalogue, a client-side species that is not one of the rule's species (facts `client_species`), a coat
     /// or reserve the server does not know, an item id that is no weapon or a category no weapon of the catalogue is in is refused (InvalidDataException, naming the competition) and what is in force stays. Then, with
-    /// <paramref name="fill"/>, `competition_entries` is filled again from every account's harvests when the definitions changed what counts (<see cref="FillCompetitions"/>), so a kill made before a definition counts.</summary>
-    public void LoadCompetitions(JsonNode? cfg, bool fill = true)
+    /// <paramref name="fill"/>, `competition_entries` is filled again from every account's harvests when the definitions changed what counts (<see cref="FillCompetitions"/>), so a kill made before a definition counts.
+    /// <paramref name="again"/> (the server's start, which has no next look): a refill that another process's refill took over is tried once more.</summary>
+    // Only competitions can stop a start over a taken-over refill (`event_counts` is filled inside the migration's transaction there). If the second try is taken over too, the server stops and the
+    // container's next start fills the table by itself: no repair needed. An admin command that stops for this can just be run again.
+    public void LoadCompetitions(JsonNode? cfg, bool fill = true, bool again = false)
     {
         var previous = competitions;
         competitions = [.. Competition.Parse(cfg).Select(Resolve)];
         try
         {
             if (fill) FillCompetitions(false);  // fills under the new list (the hook points read it from this state)
+            entriesStale = false;
+        }
+        catch (RefillTakenOverException) when (again)
+        {
+            competitions = previous;
+            entriesStale = true;
+            LoadCompetitions(cfg, fill);
+            return;
         }
         catch
         {
-            competitions = previous;  // the fill was rolled back and its mark cleared, so the next read of the definitions fills the table again; the table and the list in force stay the previous ones, as the watcher's log says
+            competitions = previous;  // the list in force stays the previous one, as the watcher's log says
+            entriesStale = true;  // a harvest stored while the refill ran was counted by the other list: the next read of the definitions fills again, even when the mark is still there
+            try  // and so does the next start, when the database lets the mark go
+            {
+                using var con = Store.Open();
+                con.Exec("DELETE FROM aggregate_marks WHERE name = ?", CompetitionEntriesTable.Instance.Table);
+            }
+            catch (Microsoft.Data.Sqlite.SqliteException) { }
             throw;
         }
         CompetitionsJson = cfg?.ToJsonString();
@@ -425,16 +490,18 @@ public sealed partial class State
         };
 
     /// <summary>`competition_entries` filled again from every account's harvests under the definitions in force, outside the write lock and swapped in by one short transaction (<see cref="Aggregates.FillSwapped"/>), when its fingerprint differs from the one it was filled
-    /// under, or always with <paramref name="force"/>. Returns the milliseconds it took, null when nothing changed or another refill took over; logs it.</summary>
+    /// under, after a refill that failed, or always with <paramref name="force"/>. Returns the milliseconds it took, null when nothing changed or another refill of the same definitions took over; logs it. Throws InvalidOperationException
+    /// when another refill took over and the table is not marked with these definitions.</summary>
     public long? FillCompetitions(bool force)
     {
         using var con = Store.Open();
         var fingerprint = CompetitionEntriesTable.Instance.Fingerprint(con)!;
-        if (!force && con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", CompetitionEntriesTable.Instance.Table) is string mark && mark == fingerprint)
+        bool Marked() => con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", CompetitionEntriesTable.Instance.Table) is string mark && mark == fingerprint;
+        if (!force && !entriesStale && Marked())
             return null;
         var timer = Stopwatch.StartNew();
         if (Aggregates.FillSwapped(Store, CompetitionEntriesTable.Instance, fingerprint, log: Competitions.Count > 0) is null)  // emptying the table of a server without competitions is not worth a line
-            return null;  // another refill took over
+            return Marked() ? null : throw new RefillTakenOverException("competition_entries: another refill took over");  // taken over by a fill of the same definitions: the table is what this one would have written
         if (Competitions.Count > 0)  // emptying the table of a server without competitions is not worth a line
             Console.WriteLine($"competition_entries: filled from every account's harvests in {timer.ElapsedMilliseconds} ms ({Competitions.Count} competitions)");
         return timer.ElapsedMilliseconds;
@@ -460,8 +527,12 @@ public sealed partial class State
     /// <summary>A value as the reads send it: a score to 4 decimals, kg to 3, metres to 2.</summary>
     static double ShownValue(Competition c, double value) => Math.Round(value, c.Rule.Metric switch { "score" => 4, "weight" => 3, _ => 2 });
 
+    /// <summary>The player's own place: `rank` it, `row` his position among the board's rows (from 1), which says on which page he is.</summary>
     static JsonObject? Own(Competition c, List<Competition.Standing> board, long account) =>
-        board.FindIndex(s => s.Account == account) is >= 0 and var i ? new JsonObject { ["rank"] = i + 1, ["value"] = ShownValue(c, board[i].Value) } : null;
+        board.FindIndex(s => s.Account == account) is >= 0 and var i ? new JsonObject { ["rank"] = board[i].Place, ["value"] = ShownValue(c, board[i].Value), ["row"] = i + 1 } : null;
+
+    /// <summary>The value the podium starts at, the one of place 3; null while nobody has that place. Sent, as with shared places its row may be any row or on a later page.</summary>
+    static double? Podium(Competition c, List<Competition.Standing> board) => board.Find(s => s.Place == 3) is { } third ? ShownValue(c, third.Value) : null;
 
     static string Title(string name) => string.Join(' ', name.Split('_').Select(w => w.Length == 0 ? w : char.ToUpperInvariant(w[0]) + w[1..]));
 
@@ -473,7 +544,7 @@ public sealed partial class State
     {
         var r = c.Rule;
         JsonArray Picks(WeaponPick[] picks) => new([.. picks.Select(p => (JsonNode?)(p.Item is { } id
-            ? new JsonObject { ["id"] = id, ["name"] = items.TryGetValue(id, out var item) ? Py.Str(item["name"]) : "" }
+            ? new JsonObject { ["id"] = id, ["name"] = items.TryGetValue(id, out var item) ? ItemTexts.ShownName(item) ?? Py.Str(item["name"]) : "" }
             : new JsonObject { ["category"] = p.Category }))]);
         var reserveNames = facts.ReserveSpecies.ToDictionary(x => x.Id, x => x.Name);
         return new()
@@ -504,7 +575,7 @@ public sealed partial class State
         return new() { ["competitions"] = new JsonArray([.. Competitions.Where(c => c.VisibleAt(Clock())).OrderByDescending(c => c.From).ThenBy(c => c.Id).Select(c => (JsonNode?)CompetitionJson(c, Own(c, CompetitionBoard(con, c, account), account), lang))]) };
     }
 
-    /// <summary>`GET /account/competitions/<id>?page=`: the competition and `{page, pages, total, rows: [{rank, handle, avatar, value, kill, ts}]}`, <see cref="CompetitionPageSize"/> a page; null for no such competition.</summary>
+    /// <summary>`GET /account/competitions/<id>?page=`: the competition and `{page, pages, total, podium, rows: [{rank, handle, avatar, value, kill, ts}]}`, <see cref="CompetitionPageSize"/> a page; null for no such competition.</summary>
     public JsonObject? CompetitionDetails(long id, long account, int page, string site, string? lang = null)
     {
         if (Competitions.FirstOrDefault(c => c.Id == id && c.VisibleAt(Clock())) is not { } c) return null;
@@ -517,14 +588,15 @@ public sealed partial class State
         o["page"] = page;
         o["pages"] = pages;
         o["total"] = board.Count;
-        o["rows"] = new JsonArray([.. board.Select((s, i) => (s, i)).Skip((page - 1) * CompetitionPageSize).Take(CompetitionPageSize).Select(x => (JsonNode?)new JsonObject
+        o["podium"] = Podium(c, board);
+        o["rows"] = new JsonArray([.. board.Skip((page - 1) * CompetitionPageSize).Take(CompetitionPageSize).Select(s => (JsonNode?)new JsonObject
         {
-            ["rank"] = x.i + 1, ["handle"] = x.s.Handle, ["avatar"] = AvatarUrl(x.s.Account, site), ["value"] = ShownValue(c, x.s.Value), ["kill"] = x.s.Kill, ["ts"] = x.s.Ts,
+            ["rank"] = s.Place, ["handle"] = s.Handle, ["avatar"] = AvatarUrl(s.Account, site), ["value"] = ShownValue(c, s.Value), ["kill"] = s.Kill, ["ts"] = s.Ts,
         })]);
         return o;
     }
 
-    /// <summary>The event panel's `competitions`: the running and upcoming ones, the earliest start first (with <paramref name="endedSince"/>: only those that ended after it, `state` `ended` with their final `top`, for the panel's `ended_competitions`; an older launcher reads any other state as upcoming, so they never mix; a board is read for each one, a cache is the upgrade path), `{id, name, state, from, until, metric, order, prizes, animal, own, top}`, `top` the best 3 of a running or ended one (`{rank, handle, avatar, value}`),
+    /// <summary>The event panel's `competitions`: the running and upcoming ones, the earliest start first (with <paramref name="endedSince"/>: only those that ended after it, `state` `ended` with their final `top`, for the panel's `ended_competitions`; an older launcher reads any other state as upcoming, so they never mix; a board is read for each one, a cache is the upgrade path), `{id, name, state, from, until, metric, order, prizes, animal, own, top, podium}`, `top` the first 3 rows of a running or ended one (`{rank, handle, avatar, value}`),
     /// `prizes` as in <see cref="CompetitionJson"/>, `animal` the key of the event's animal (facts `animals`) the rule is about (its client species and coats), null when none is.</summary>
     JsonArray CompetitionsPanel(long account, string site, JsonNode? animals, double? endedSince = null, string? lang = null)
     {
@@ -541,7 +613,8 @@ public sealed partial class State
                 ["prizes"] = new JsonArray([.. c.Prizes.Select(p => (JsonNode?)new JsonObject { ["place"] = p.Place, ["em"] = p.Em, ["gm"] = p.Gm, ["trophy"] = p.Trophy is { } t ? $"trophy-{t.Replace('_', '-')}" : null })]),
                 ["animal"] = AnimalOf(c.Rule),
                 ["own"] = Own(c, board, account),
-                ["top"] = new JsonArray([.. board.Take(3).Select((s, i) => (JsonNode?)new JsonObject { ["rank"] = i + 1, ["handle"] = s.Handle, ["avatar"] = AvatarUrl(s.Account, site), ["value"] = ShownValue(c, s.Value) })]),
+                ["top"] = new JsonArray([.. board.Take(3).Select(s => (JsonNode?)new JsonObject { ["rank"] = s.Place, ["handle"] = s.Handle, ["avatar"] = AvatarUrl(s.Account, site), ["value"] = ShownValue(c, s.Value) })]),
+                ["podium"] = Podium(c, board),
             };
         })]);
     }

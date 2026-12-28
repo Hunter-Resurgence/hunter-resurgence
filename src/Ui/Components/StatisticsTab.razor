@@ -28,10 +28,10 @@
         @if (history is { Rows.Count: 0 }) { <p class="no-content">@L["Stat.NoExpeditions"]</p> }
         else if (history is not null)
         {
-            <table class="hist tbl">
+            <div class="tbl-scroll"><table class="hist tbl">
                 <thead><tr><th class="start">@L["Stat.Start"]</th><th class="dur">@L["Stat.Dur"]</th><th class="pos">@L["Stat.Reserve"]</th><th class="pos">@L["Stat.Lodge"]</th><th>@L["Stat.CollectablesCol"]</th><th class="dur">@L["Stat.KillsCol"]</th></tr></thead>
                 <tbody>@foreach (var r in history.Rows) { <tr><td><a href="/profile/@Handle/expedition/@r.Id">@Fmt.Zoned(r.Start, Zone, DateFormat, TimeFormat)</a></td><td>@Fmt.Duration(L, r.Seconds)</td><td>@r.Reserve</td><td>@L.Lodge(r.Lodge, r.LodgeUnknown)</td><td>@r.Collectables</td><td>@r.Kills</td></tr> }</tbody>
-            </table>
+            </table></div>
             <PrevNext Page="history.Number" Pages="history.Pages" Base="@("/profile/" + Handle + "/statistics/history")" />
         }
         break;
@@ -107,10 +107,10 @@
             case "building": <p>@(season == 0 ? L["Stat.BestAllBuilding", Handle] : L["Stat.BestBuilding", Handle, season])</p><button type="button" class="btn btn-primary" @onclick="Refresh">@L["Stat.Refresh"]</button>; break;
             case "empty": <p>@(season == 0 ? L["Stat.BestAllNone", Handle] : L["Stat.BestNone", Handle, season])</p>; break;
             default:
-                <table class="hist tbl">
+                <div class="tbl-scroll"><table class="hist tbl">
                     <thead><tr><th>@L["Stat.Species"]</th><th>@L["Stat.Weapon"]</th><th>@L["Stat.TimeOfHarvest"]</th><th>@L["Stat.Score"]</th><th>@L["Stat.Range"]</th></tr></thead>
                     <tbody>@foreach (var r in best.Rows.Alphabetical(x => L.Term(x.Species))) { <tr><td>@L.Term(r.Species)</td><td>@r.Weapon</td><td>@Fmt.Zoned(r.When, Zone, DateFormat, TimeFormat)</td><td>@if (Mode.Live) { @Fmt.Score(r.Score) } else { <a href="/profile/@Handle/score/@r.Kill">@Fmt.Score(r.Score)</a> }</td><td>@Fmt.Metres(r.Range, Imperial)</td></tr> }</tbody>
-                </table>
+                </table></div>
                 break;
         }
     </div>;

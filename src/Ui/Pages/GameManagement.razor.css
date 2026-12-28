@@ -15,6 +15,9 @@
 .kind h5 { margin: 16px 0 8px; font-size: 17.5px; line-height: 24px; font-weight: 400; color: #fff; }
 .feeder { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 24px; padding: 12px; background: var(--surface-2); margin-block-end: 16px; }
 .feeder ::deep .pic { flex: none; }
+.spot { position: relative; flex: none; width: 120px; height: 120px; }
+.spot button { position: absolute; inset: 0; z-index: 1; padding: 0; border: 1px solid #555; background: none; cursor: zoom-in; }
+.spot button:hover { border-color: #fff; }
 .where { display: flex; flex-direction: column; flex: 1 1 160px; min-width: 0; color: var(--text-2); }
 .where b { color: var(--text-1); font-weight: 700; }
 .facts { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 12px; flex: 1 1 260px; margin: 0; }
@@ -30,3 +33,14 @@
 .reason { flex: 1 1 100%; margin: 0; text-align: end; color: var(--text-2); }
 .error { margin: 0 0 8px; color: #e55; }
 .empty { margin: 60px 0; text-align: center; font-size: 1.8em; font-weight: 100; color: #ccc; }
+
+/* phones (#1794): a feeder's and a lodge's buttons stand below each other at the card's width, their long texts wrap */
+@media (max-width: 899px) {
+    .web .pane { padding: 8px; }
+    .web .topup input, .web .name:is(input) { min-height: 44px; }
+    .web .btn { min-height: 44px; white-space: normal; }
+    .web .feeder { gap: 12px; }
+    .web .feeder .buttons { flex-direction: column; }
+    .web .list li { flex-wrap: wrap; }
+    .web .list .name { min-width: 0; overflow-wrap: anywhere; }
+}

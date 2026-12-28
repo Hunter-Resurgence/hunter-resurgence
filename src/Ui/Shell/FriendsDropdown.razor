@@ -6,91 +6,92 @@
 <div class="friends-dropdown">
     @if (requests.Count > 0)
     {
-        var request = requests[Math.Min(active, requests.Count - 1)];
-        var handle = request.Handle;
         <div class="requests">
-            <div class="top cycle-bar">
-                <button type="button" class="cycle left" aria-label="@L["Friends.Previous"]" @onclick="() => Cycle(-1)"><Icon Name="caret-right" /></button>
-                <div class="title">@L["Friends.Request", active + 1, requests.Count]</div>
-                <button type="button" class="cycle right" aria-label="@L["Friends.Next"]" @onclick="() => Cycle(1)"><Icon Name="caret-right" /></button>
-            </div>
-            <div class="request">
-                <AssetSlot Name="@request.Avatar" Width="40" Height="40" />
-                <span class="handle">@handle</span>
-                <div class="content">@L.Frag("Friends.WantsToBe", HandleLink(handle))</div>
-                <div class="answer">
-                    <button class="btn btn-primary" @onclick="() => Answer(handle, true)">@L["Friends.Accept"]</button>
-                    <button class="btn btn-inverse" @onclick="() => Answer(handle, false)">@L["Friends.Decline"]</button>
-                </div>
-            </div>
-        </div>
-    }
-    <div class="top">
-        <div class="title">@L["Friends.Title", friends.Count]</div>
-        <div class="search"><Icon Name="magnifying-glass" /><input class="field" type="text" placeholder="@L["Friends.Search"]" @oninput="Search" /></div>
-    </div>
-    @if (found is null)
-    {
-        <ul class="list">
-            @foreach (var f in friends)
-            {
-                <li>
-                    <AssetSlot Name="@f.Avatar" Width="40" Height="40" />
-                    <a href="/profile/@f.Handle" class="handle">@f.Handle</a>
-                    @if (f.Online) { <span class="online" aria-hidden="true"></span> }
-                    <span class="buttons">
-                        <a class="btn btn-primary" href="/new-message/@f.Handle" @onclick="Close">@L["Friends.SendMessage"]</a>
-                        <button class="btn btn-inverse" @onclick="() => Remove(f)">@L["Friends.Remove"]</button>
-                    </span>
-                </li>
-            }
-            @if (friends.Count == 0) { <li class="empty">@L["Friends.None"]</li> }
-        </ul>
-    }
-    else
-    {
-        <div class="results">
-            <div class="title">@L["Friends.Results", found.Count]</div>
-            @if (limited) { <div class="notice">@L["Friends.SearchLimit"]</div> }
-            else if (found.Count == 0) { <div class="notice">@L["Friends.NoHunters"]</div> }
-            <ul class="list">
-                @foreach (var f in found)
+            <h3 class="title" id="fr-requests">@L["Friends.Requests", requests.Count]</h3>
+            <ul aria-labelledby="fr-requests">
+                @for (var i = 0; i < requests.Count; i++)
                 {
-                    <li>
-                        <AssetSlot Name="@f.Avatar" Width="40" Height="40" />
-                        <a href="/profile/@f.Handle" class="handle">@f.Handle</a>
-                        <span class="buttons">
-                            @if (friends.Any(x => x.Handle == f.Handle))
-                            {
-                                <a class="btn btn-primary" href="/new-message/@f.Handle" @onclick="Close">@L["Friends.SendMessage"]</a>
-                                <button class="btn btn-inverse" @onclick="() => Remove(f)">@L["Friends.Remove"]</button>
-                            }
-                            else if (pending.Contains(f.Handle))
-                            {
-                                <button class="btn btn-inverse" disabled>@L[sentNow.Contains(f.Handle) ? "Friends.RequestSent" : "Prof.RequestPending"]</button>
-                            }
-                            else
-                            {
-                                <button class="btn btn-primary" @onclick="() => SendRequest(f.Handle)">@L["Friends.SendRequest"]</button>
-                            }
+                    var r = requests[i];
+                    var name = $"fr-req-{i}";
+                    <li @key="r.Handle">
+                        <AssetSlot Name="@r.Avatar" Width="32" Height="32" />
+                        <a href="/profile/@r.Handle" class="handle" id="@name">@r.Handle</a>
+                        <span class="answer">
+                            <button type="button" class="btn btn-primary" aria-describedby="@name" @ref="accepts[r.Handle]" @onclick="() => Answer(r.Handle, true)">@L["Friends.Accept"]</button>
+                            <button type="button" class="btn btn-inverse" aria-describedby="@name" @ref="declines[r.Handle]" @onclick="() => Answer(r.Handle, false)">@L["Friends.Decline"]</button>
                         </span>
                     </li>
                 }
             </ul>
         </div>
     }
+
+    <div class="top">
+        <h3 class="title">@L["Friends.Title", friends.Count]</h3>
+        <div class="search"><Icon Name="magnifying-glass" /><input @ref="search" class="field" type="text" placeholder="@L["Friends.Filter"]" aria-label="@L["Friends.Filter"]" @oninput="Search" /></div>
+    </div>
+    @if (error is not null) { <p class="notice failed" role="alert">@L[error]</p> }
+    <p class="sr" role="status">@if (text.Length > 0 && (text.Length < 3 || found is not null)) { @L["Friends.Results", Shown().Count() + Others().Count()] }</p>
+
+    @{ rows = 0; }
+    <div class="scroll">
+        @if (text.Length == 0)
+        {
+            @if (friends.Count == 0) { <p class="empty">@L["Friends.None"]</p> }
+            @Group("Friends.Online", friends.Where(f => f.Online), "on")
+            @Group("Friends.Offline", friends.Where(f => !f.Online), "off")
+        }
+        else
+        {
+            var mine = Shown().ToList();
+            var others = Others().ToList();
+            @Group("Friends.Yours", mine, null, always: found is null)
+            @if (found is not null)
+            {
+                if (limited) { <p class="notice">@L["Friends.SearchLimit"]</p> }
+                else if (others.Count > 0)
+                {
+                    <h4 class="group" id="fr-Others">@L["Friends.Others", others.Count]</h4>
+                    <ul class="others" aria-labelledby="fr-Others">
+                        @foreach (var f in others)
+                        {
+                            <li @key="f.Handle">
+                                <AssetSlot Name="@f.Avatar" Width="32" Height="32" />
+                                <a href="/profile/@f.Handle" class="handle">@f.Handle</a>
+                                @if (pending.Contains(f.Handle))
+                                {
+                                    <button type="button" class="btn btn-inverse" disabled>@L[sentNow.Contains(f.Handle) ? "Friends.RequestSent" : "Prof.RequestPending"]</button>
+                                }
+                                else
+                                {
+                                    <button type="button" class="btn btn-primary" @onclick="() => SendRequest(f.Handle)">@L["Friends.SendRequest"]</button>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+                else if (mine.Count == 0) { <p class="notice">@L["Friends.NoHunters"]</p> }
+            }
+        }
+    </div>
 </div>
 
 @code {
     readonly HashSet<string> sentNow = [];
     readonly CancellationTokenSource stop = new();
+    readonly Dictionary<string, ElementReference> menus = [], accepts = [], declines = [];  // by handle: where the focus goes after a row is gone
     CancellationTokenSource? typing;
+    ElementReference search;
+    ElementReference? focus;
     IReadOnlyList<Friend> friends = [];
     IReadOnlyList<Friend>? found;
+    bool removing;
+    int rows;  // numbers the row menus' ids
     bool limited;  // the last search was refused: the hourly limit of searches
     IReadOnlyList<Friend> requests = [];
     IReadOnlyList<string> pending = [];
-    int active;
+    string text = "";
+    string? error;  // the text key of the last change the server refused
 
     /// <summary>Raised after a request is answered, so the status bar's count follows.</summary>
     [Parameter] public EventCallback Changed { get; set; }
@@ -100,23 +101,64 @@
         (friends, requests, pending) = (await Friends.FriendsAsync(), await Friends.RequestsAsync(), await Friends.PendingAsync());
     }
 
-    RenderFragment HandleLink(string handle) => @<a href="/profile/@handle">@handle</a>;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focus is not { } to) return;
+        focus = null;
+        await to.FocusAsync();
+    }
 
-    void Cycle(int step) => active = (active + step + requests.Count) % requests.Count;
+    /// <summary>The friends whose handle contains the typed text, in the order drawn: online first.</summary>
+    IEnumerable<Friend> Shown() => friends.Where(f => f.Handle.Contains(text, StringComparison.OrdinalIgnoreCase)).OrderByDescending(f => f.Online);
+
+    IEnumerable<Friend> Others() => found?.Where(h => friends.All(f => f.Handle != h.Handle)) ?? [];
+
+    RenderFragment Group(string title, IEnumerable<Friend> group, string? dot, bool always = false) => __builder =>
+    {
+        var list = group.ToList();
+        if (list.Count == 0 && !always) return;
+        var heading = $"fr-{title[(title.IndexOf('.') + 1)..]}";
+        <h4 class="group" id="@heading">@if (dot is not null) { <span class="@($"mark {dot}")" aria-hidden="true"></span> }@L[title, list.Count]</h4>
+        <ul class="list" aria-labelledby="@heading">
+            @foreach (var f in list)
+            {
+                var menu = $"friend-menu-{rows++}";
+                <li @key="f.Handle">
+                    <span class="pic">
+                        <AssetSlot Name="@f.Avatar" Width="32" Height="32" />
+                        @* the group's title says who is online; filtered, the two are mixed and the dot says it *@
+                        @if (f.Online) { <span class="online" role="@(dot is null ? "img" : null)" aria-label="@(dot is null ? L["Prof.Online"].Value : null)"></span> }
+                    </span>
+                    <a href="/profile/@f.Handle" class="handle">@f.Handle</a>
+                    <a class="btn btn-inverse act message" href="/new-message/@f.Handle" title="@L["Friends.SendMessage"]" aria-label="@L["Friends.SendMessageTo", f.Handle]" @onclick="Close"><Icon Name="envelope" /></a>
+                    <button type="button" class="btn btn-inverse act more" popovertarget="@menu" style="anchor-name:--@menu" title="@L["Friends.More", f.Handle]" aria-label="@L["Friends.More", f.Handle]" @ref="menus[f.Handle]"><Icon Name="ellipsis" /></button>
+                    @* a popover inside an open popover gets no focus back from the browser: Escape would leave it on the page *@
+                    <ul class="pop menu" id="@menu" popover data-at-button style="position-anchor:--@menu" @onkeydown="e => MenuKey(e, f.Handle)">
+                        <li><a href="/profile/@f.Handle" autofocus @onclick="Close">@L["Friends.ViewProfile"]</a></li>
+                        <li><button type="button" class="remove" disabled="@removing" popovertarget="@menu" popovertargetaction="hide" @onclick="() => Remove(f)">@L["Friends.Remove"]</button></li>
+                    </ul>
+                </li>
+            }
+        </ul>
+    };
 
     async Task Answer(string handle, bool accept)
     {
-        await (accept ? Friends.AcceptAsync(handle) : Friends.DeclineAsync(handle));
-        (friends, requests, active) = (await Friends.FriendsAsync(), await Friends.RequestsAsync(), 0);
+        var next = Neighbour(requests.Select(r => r.Handle), handle);
+        if (!Done(await (accept ? Friends.AcceptAsync(handle) : Friends.DeclineAsync(handle)))) return;
+        (friends, requests) = (await Friends.FriendsAsync(), await Friends.RequestsAsync());
+        // the same button of the next request: after Decline a second Enter must not accept someone else
+        focus = next is not null && (accept ? accepts : declines).TryGetValue(next, out var button) ? button : search;
         await Changed.InvokeAsync();
     }
 
-    /// <summary>From 3 characters, 0.4 s after the last key (a slower answer to an older text is dropped); shorter text shows the friends list again.</summary>
+    /// <summary>From 3 characters other hunters are searched too, 0.4 s after the last key (a slower answer to an older text is dropped); the own friends are filtered at once.</summary>
     async Task Search(ChangeEventArgs e)
     {
         typing?.Cancel();
-        var text = e.Value?.ToString() ?? "";
-        if (text.Length < 3) { found = null; return; }
+        text = e.Value?.ToString()?.Trim() ?? "";  // as the server does
+        (found, error) = (null, null);
+        if (text.Length < 3) return;
         var mine = typing = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
         try { await Task.Delay(400, mine.Token); }
         catch (OperationCanceledException) { return; }
@@ -126,22 +168,57 @@
 
     async Task SendRequest(string handle)
     {
-        await Friends.SendRequestAsync(handle);
+        if (!Done(await Friends.SendRequestAsync(handle))) return;
         pending = [.. pending, handle];
         sentNow.Add(handle);
+        focus = search;  // the button is disabled now and would drop the focus
     }
 
+    /// <summary>One question at a time: the menu fades and can still be clicked while its first click is on the way, and a second question would answer the first one No and open the list over itself.</summary>
     async Task Remove(Friend f)
     {
-        var yes = await Modal.Confirm(L["Friends.RemoveConfirm", f.Handle]);
-        // the dialog took the page's focus and the browser closed the list: it stays open as it did in the old app
-        await Popover("showPopover");
-        if (!yes) return;
-        await Friends.RemoveAsync(f.Handle);
-        friends = await Friends.FriendsAsync();
+        if (removing) return;
+        removing = true;
+        try { await AskAndRemove(f); }
+        finally { removing = false; }
     }
 
-    /// <summary>"Send message" closes the list (the link goes on to the page).</summary>
+    async Task AskAndRemove(Friend f)
+    {
+        var next = Neighbour(Shown().Select(x => x.Handle), f.Handle);
+        var yes = await Modal.Confirm(L["Friends.RemoveConfirm", f.Handle], safe: true);
+        // the dialog took the page's focus and the browser closed the list: it stays open as it did in the old app
+        await Popover("showPopover");
+        if (!yes || !Done(await Friends.RemoveAsync(f.Handle)))
+        {
+            focus = menus[f.Handle];
+            return;
+        }
+        friends = await Friends.FriendsAsync();
+        focus = next is not null && menus.TryGetValue(next, out var button) ? button : search;
+    }
+
+    /// <summary>The browser closes the menu on Escape; the focus goes back to its button.</summary>
+    void MenuKey(KeyboardEventArgs e, string handle)
+    {
+        if (e.Key == "Escape") focus = menus[handle];
+    }
+
+    /// <summary>The one after `handle`, else the one before it, else none.</summary>
+    static string? Neighbour(IEnumerable<string> handles, string handle)
+    {
+        var list = handles.ToList();
+        var at = list.IndexOf(handle);
+        return at + 1 < list.Count ? list[at + 1] : at > 0 ? list[at - 1] : null;
+    }
+
+    bool Done(Result result)
+    {
+        error = result.Ok ? null : result.Error;
+        return result.Ok;
+    }
+
+    /// <summary>"Send message" and "View profile" close the list (the link goes on to the page).</summary>
     Task Close() => Popover("hidePopover");
 
     async Task Popover(string function)

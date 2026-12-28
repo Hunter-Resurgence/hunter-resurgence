@@ -1,12 +1,11 @@
-using System.Text.RegularExpressions;
 using Resurgence.Services;
 
 namespace Resurgence.Ui.Modals;
 
 /// <summary>What the event window works out from the panel's data (<see cref="EventModal"/>, docs/launcher.md#seasonal-events).</summary>
-public static partial class EventWindow
+public static class EventWindow
 {
-    /// <summary>The community bar in percent, for the tiles above it (one equal column each): each level reached is one equal share of the bar, plus the part of the next share the community's count between the last level and the next one makes.</summary>
+    /// <summary>The community bar in percent, for the columns under it (one equal column each): each level reached is one equal share of the bar, plus the part of the next share the community's count between the last level and the next one makes.</summary>
     public static double Fill(IEnumerable<(int Min, bool Reached)> levels, int community)
     {
         var all = levels.ToArray();
@@ -17,31 +16,38 @@ public static partial class EventWindow
         return reached * share + share * Math.Clamp((double)(community - from) / (all[reached].Min - from), 0, 1);
     }
 
-    /// <summary>The player's own count against the number that qualifies him, in percent: never 0 (an empty bar reads as broken), never above 100.</summary>
-    public static int Own(int own, int qualify) => Math.Clamp((int)Math.Round(100.0 * own / Math.Max(qualify, 1), MidpointRounding.AwayFromZero), 1, 100);
-
-    /// <summary>The em$ the campaign pays the player now: the highest level reached, not the sum (#2026), and only once he qualifies.</summary>
-    public static int RewardNow(EventCampaign c) => c.Qualified ? c.Tiers.LastOrDefault(t => t.Reached)?.Em ?? 0 : 0;
-
     /// <summary>A share in percent as text ("60", "33.3"): the number the cards show before " %".</summary>
     public static string Percent(double percent) => percent.ToString("0.#", System.Globalization.CultureInfo.CurrentCulture);
 
-    [GeneratedRegex(@"^(\d+)×")]
-    private static partial Regex Count();
+    /// <summary>The cards of the animals view: the variants of one species (no coats of their own) share a card, an animal with coats has its own. In the order of the list.</summary>
+    public static IReadOnlyList<IReadOnlyList<EventAnimal>> Cards(IEnumerable<EventAnimal> animals) =>
+        [.. animals.GroupBy(a => a.Coats is { Length: > 0 } ? a.Key : "species " + a.Species).Select(g => g.ToList())];
 
-    /// <summary>How many items rewards <paramref name="rewards"/> give: a reward listed several times carries its count in its name ("6× First Aid Kit").</summary>
-    public static int Items(IEnumerable<MissionReward> rewards) =>
-        rewards.Where(r => r.Kind == "item").Sum(r => Count().Match(r.Name) is { Success: true } m ? int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : 1);
+    /// <summary>The ordinal form of a place in a language, the suffix of the <c>Events.Ordinal.*</c> texts: English has "st", "nd", "rd", "th", French and Swedish a form of their own for the first places, the others one.</summary>
+    public static string OrdinalForm(string language, int n) => language switch
+    {
+        "en" => (n % 10, n % 100) switch
+        {
+            (1, not 11) => "One",
+            (2, not 12) => "Two",
+            (3, not 13) => "Few",
+            _ => "Other",
+        },
+        "fr" => n == 1 ? "One" : "Other",
+        "sv" => n % 10 is 1 or 2 && n % 100 is not (11 or 12) ? "One" : "Other",
+        _ => "Other",
+    };
 
-    /// <summary>Competitions that share their window, the whole event's first and then the earliest window first; <paramref name="Whole"/> is the window of (nearly) the whole event.</summary>
-    public sealed record Lane(bool Whole, DateTimeOffset From, DateTimeOffset Until, IReadOnlyList<EventCompetition> Items);
+    /// <summary>How many groups of <paramref name="size"/> hold <paramref name="count"/> objectives.</summary>
+    public static int Groups(int count, int size) => (count + size - 1) / size;
 
-    public static IReadOnlyList<Lane> Lanes(IEnumerable<EventCompetition> competitions, DateTimeOffset start, DateTimeOffset end) =>
-        [.. competitions.GroupBy(c => (c.From, c.Until))
-            .Select(g => new Lane(g.Key.Until - g.Key.From >= (end - start) * .9, g.Key.From, g.Key.Until, [.. g.OrderByDescending(c => c.Running)]))
-            .OrderByDescending(l => l.Whole).ThenBy(l => l.From).ThenBy(l => l.Until)];
-
-    /// <summary>The animals that live on the same reserves, in the order of the list: one line each in the window's "where to hunt".</summary>
-    public static IEnumerable<IGrouping<string, EventAnimal>> ByReserves(IEnumerable<EventAnimal> animals) =>
-        animals.GroupBy(a => string.Join(",", (a.Reserves ?? []).Order()));
+    /// <summary>The tab a key moves to from <paramref name="tab"/> of <paramref name="count"/> (the arrows go round, Home and End to the ends); null for any other key.</summary>
+    public static int? TabAfter(string key, int tab, int count) => key switch
+    {
+        "ArrowRight" => (tab + 1) % count,
+        "ArrowLeft" => (tab + count - 1) % count,
+        "Home" => 0,
+        "End" => count - 1,
+        _ => null,
+    };
 }

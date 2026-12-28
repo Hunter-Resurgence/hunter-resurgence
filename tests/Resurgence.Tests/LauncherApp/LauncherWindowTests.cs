@@ -290,6 +290,36 @@ public class LauncherWindowTests
         Assert.True(f.Window.NeedsRedraw);
     }
 
+    // #2311: display changes one after another, each with a failed rebuild: each gets its page, the cap of one change does not hold the next
+    [Fact]
+    public void DisplayChangesInARowEachBuildThePageAgain()
+    {
+        var f = new Fake();
+        for (var change = 0; change <= GameWindow.MaxRebuilds; change++)
+        {
+            f.Window.DisplayChanged();
+            f.Window.DrawingLost();
+            Assert.True(f.Window.NeedsRedraw);
+            f.Window.Redrawn();
+            Assert.False(f.Window.NeedsRedraw);
+        }
+    }
+
+    // #2311: a change while the page is being rebuilt: before the quiet display both are one rebuild, and a failure after it (the new page's) gets another
+    [Fact]
+    public void ADisplayChangeWhileThePageIsBeingRebuiltIsNotLost()
+    {
+        var f = new Fake();
+        f.Window.DrawingLost();
+        f.Window.DisplayChanged(); // the next change while the rebuild still waits for a quiet display
+        f.Window.DrawingLost();
+        f.Window.Redrawn();
+        Assert.False(f.Window.NeedsRedraw);
+        f.Window.DisplayChanged();
+        f.Window.DrawingLost();
+        Assert.True(f.Window.NeedsRedraw);
+    }
+
     [Fact]
     public void AMinimizedWindowIsNotRebuiltUntilItIsShown()
     {

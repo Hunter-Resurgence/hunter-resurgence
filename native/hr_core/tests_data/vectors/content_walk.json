@@ -204,6 +204,35 @@
     ]
    ],
    "expect": "refused"
+  },
+  {
+   "name": "a tree deeper than any path the game can take, beside a pair",
+   "files": [
+    "pack.arc"
+   ],
+   "alone": [
+    "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/fffffffffffffffffffffffffffffffffffffffffffffffffffff/notes.txt"
+   ],
+   "links": [],
+   "expect": "refused"
+  },
+  {
+   "name": "no pair, as deep as the limit allows",
+   "files": [],
+   "alone": [
+    "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/ffffffffffffffffffffffffffffffffffffffffffffffffffff/notes.txt"
+   ],
+   "links": [],
+   "expect": "none"
+  },
+  {
+   "name": "no pair found above a folder deeper than the limit",
+   "files": [],
+   "alone": [
+    "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/fffffffffffffffffffffffffffffffffffffffffffffffffffff/notes.txt"
+   ],
+   "links": [],
+   "expect": "refused"
   }
  ],
  "spellings": [

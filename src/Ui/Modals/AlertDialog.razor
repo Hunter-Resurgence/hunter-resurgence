@@ -1,7 +1,7 @@
 @implements IDisposable
 @inject ModalService Modal
 
-<div class="alert-panel dialog-card" role="alertdialog" aria-modal="true">
+<div class="alert-panel dialog-card" role="alertdialog" aria-modal="true" @onkeydown="Key">
     <p>@Text</p>
     @if (ChildContent is not null) { <div class="extra">@ChildContent</div> }
     <div class="buttons">
@@ -12,8 +12,8 @@
         }
         else
         {
-            <button class="btn btn-primary" autofocus="@(wait == 0)" disabled="@(wait > 0)" @onclick="() => Done(true)">@(YesLabel ?? L["Alert.Yes"].Value)@(wait > 0 ? $" ({wait})" : "")</button>
-            <button class="btn btn-inverse" autofocus="@(wait > 0)" @onclick="() => Done(false)">@(NoLabel ?? L["Alert.No"].Value)</button>
+            <button class="btn btn-primary" autofocus="@(wait == 0 && !Safe)" disabled="@(wait > 0)" @onclick="() => Done(true)">@(YesLabel ?? L["Alert.Yes"].Value)@(wait > 0 ? $" ({wait})" : "")</button>
+            <button class="btn btn-inverse" autofocus="@(wait > 0 || Safe)" data-ring="@Safe" @onclick="() => Done(false)">@(NoLabel ?? L["Alert.No"].Value)</button>
         }
     </div>
 </div>
@@ -35,6 +35,9 @@
     [Parameter] public string? YesLabel { get; set; }
     [Parameter] public string? NoLabel { get; set; }
 
+    /// <summary>The focus starts on No and Escape answers No.</summary>
+    [Parameter] public bool Safe { get; set; }
+
     readonly CancellationTokenSource gone = new();
     int wait;
 
@@ -53,6 +56,11 @@
                 await InvokeAsync(() => { wait--; StateHasChanged(); });
         }
         catch (OperationCanceledException) { }
+    }
+
+    void Key(KeyboardEventArgs e)
+    {
+        if (Safe && e.Key == "Escape") Done(false);
     }
 
     void Done(bool yes)

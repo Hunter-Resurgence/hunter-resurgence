@@ -26,7 +26,7 @@ public sealed class TutorialDialogTests : UiPageContext
     static readonly Resolution[] Modes = [new(1280, 720, 60), new(1920, 1080, 60), new(1920, 1080, 144)];
 
     static GameOptions Options(DisplayMode display = DisplayMode.Borderless) =>
-        new(display, false, new(1920, 1080, 144), 2, 1, 1, 1, 1, null, null, true, true, true);
+        new(display, false, new(1920, 1080, 144), 2, 1, 1, 1, 1, null, null, true, true, true, 100);
 
     Settings Serve(GameOptions? options = null, string? error = null)
     {

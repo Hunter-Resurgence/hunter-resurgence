@@ -19,6 +19,37 @@ export function onceVisible(ref) {
     h();
 }
 
+// /statistics: the chart is drawn for its own width; a coarse pointer spaces its marks wider
+export function watchWidth(el, ref) {
+    let last = 0;
+    new ResizeObserver(() => {
+        const width = Math.round(el.clientWidth);
+        if (width && width !== last) ref.invokeMethodAsync('Sized', last = width, matchMedia('(pointer:coarse)').matches).catch(() => {});
+    }).observe(el);
+}
+
+// /statistics on a narrow screen: the list and the entry replace each other, so the list's scroll place is taken before a row is opened.
+// The arrow keys read a chart's days ([data-arrows]) instead of scrolling; a combobox ("updown") keeps the others for its cursor.
+let listTop = 0;
+const narrow = () => matchMedia('(max-width:999px)').matches;
+export function statsInit(root) {
+    root.addEventListener('click', (e) => { if (narrow() && e.target.closest('.row')) listTop = scrollY; });
+    root.addEventListener('keydown', (e) => {
+        const arrows = e.target.closest('[data-arrows]')?.dataset.arrows;
+        if (arrows && (arrows === 'all' ? /^(Arrow|Home|End|Page)/ : /^Arrow(Up|Down)$/).test(e.key)) e.preventDefault();
+    });
+}
+
+// after another entry or comparison: the result is brought into view (a narrow screen starts it at the top and gives the list its place back), then focused
+export function statsMoved(root, fromDetail, detail, focus) {
+    if (narrow()) window.scrollTo(0, fromDetail && !detail ? listTop : 0);
+    else {
+        const panel = root.querySelector('.detail')?.getBoundingClientRect();
+        if (panel && (panel.top < 0 || panel.top > innerHeight / 2)) root.querySelector('.detail').scrollIntoView({ block: 'start' });
+    }
+    root.querySelector(focus)?.focus({ preventScroll: true });
+}
+
 // #1171: true while a game the launcher started runs (Routes.razor); theme.css then stops every CSS animation of the page.
 export function gameRunning(on) {
     document.documentElement.classList.toggle('game-running', on);
@@ -86,6 +117,8 @@ export function unwatchScroll() {
 // A page can't ask whether the link is registered, so if neither the window blurred nor the page hid within 2 s (the browser's prompt or the
 // launcher's window took the focus), the launcher is not installed and the page goes to the href. Elsewhere, and with a modified click, the href works as usual.
 // Capture phase: Blazor's own link handling must see a click that was already handled.
+// Known limit: with 'always open' ticked in the browser, a launcher whose window needs more than 2 s to appear starts, yet the page goes to the download page too:
+// it cannot tell that apart from a missing launcher.
 function launch(e) {
     const a = e.target.closest?.('a[data-launch]');
     if (!a || e.button || e.ctrlKey || e.shiftKey || e.altKey || e.metaKey || !/Windows NT/.test(navigator.userAgent)) return;
@@ -151,7 +184,29 @@ export function dialog(el, want, modal, ref, closeOnBackdrop) {
     if (!want) { delete el.dataset.want; if (el.open) el.close(); return; }
     el.dataset.want = '1';
     if (!el.open) show();
-    if (!el.contains(document.activeElement) || document.activeElement === el) el.querySelector('[autofocus]')?.focus({ focusVisible: false });
+    if (!el.contains(document.activeElement) || document.activeElement === el) {  // a closed list's chosen entry can't take it
+        const to = el.querySelector('[autofocus]:not([popover] *)');
+        to?.focus(to.hasAttribute('data-ring') ? {} : { focusVisible: false });  // data-ring: the browser decides, a ring after keys
+    }
+}
+
+// Without CSS anchor positioning (Chromium before 125, an old WebView2) the browser centres a popover: one marked data-at-button
+// opens under its button's right edge instead, or above it when there is no room below. It does not follow its button, so scrolling or
+// resizing closes it: it must not stay beside another row.
+if (globalThis.CSS?.supports('top: anchor(bottom)') === false) {  // the tests import this file without a browser
+    document.addEventListener('toggle', (e) => {
+        const list = e.target;
+        if (e.newState !== 'open' || !list.matches('[data-at-button]')) return;
+        const at = document.querySelector(`[popovertarget="${list.id}"]`).getBoundingClientRect();
+        const height = list.offsetHeight;
+        const top = at.bottom + 4 + height > innerHeight ? at.top - 4 - height : at.bottom + 4;
+        Object.assign(list.style, { inset: 'auto', margin: '0', left: `${at.right - list.offsetWidth}px`, top: `${top}px` });
+    }, true);
+    const close = (e) => {
+        for (const list of document.querySelectorAll('[data-at-button]:popover-open')) if (e.target !== list) list.hidePopover();
+    };
+    document.addEventListener('scroll', close, true);
+    addEventListener('resize', close);
 }
 
 // Scrolls the pack of the missions page (data-pack) into view, once it is open.
@@ -229,13 +284,15 @@ export function panZoom(map, ref) {
         plane.style.setProperty('--s', s);
         plane.style.setProperty('--x', x + '%');
         plane.style.setProperty('--y', y + '%');
+        // at an end of the range its zoom button goes off, and the focus it had would drop out of the map (and its window, which then misses Escape)
+        if ((s <= 1 || s >= +map.dataset.m) && document.activeElement?.closest('.zoom') && map.contains(document.activeElement)) map.focus({ preventScroll: true });
     };
     // the scale after a key: a step of .5, or x1.5 with a world view, where the reserve's scale w is a stop on the way
     const stepped = (s, up) => {
         const w = +map.dataset.w;
         if (!w) return s + (up ? .5 : -.5);
         const next = up ? s * 1.5 : s / 1.5;
-        return (up ? s < w && next > w : s > w && next < w) ? w : next;
+        return Math.abs(next - w) <= w * .01 || (up ? s < w && next > w : s > w && next < w) ? w : next;
     };
     const toward = (s, next, x, y) => {
         const w = +map.dataset.w, c = (map.dataset.c ?? '').split(',').map(Number);
@@ -411,16 +468,33 @@ export async function drawCard(canvas, card, lines, mark, handle, dotnet) {
     await cardFonts();
     const img = canvas.closest('.video')?.querySelector('.frame img');
     if (img && !img.complete) { img.addEventListener('load', () => drawCard(canvas, card, lines, mark, handle, dotnet), { once: true }); return; }
-    const r = canvas.getBoundingClientRect(), k = window.devicePixelRatio || 1;
-    canvas.width = Math.round(r.width * k); canvas.height = Math.round(r.height * k);
-    const own = img?.naturalWidth && img.naturalHeight ? contained(canvas.width, canvas.height, img.naturalWidth, img.naturalHeight) : { x: 0, y: 0, w: canvas.width, h: canvas.height };
-    const state = { own, card, lines, mark, handle, plan: null };
+    const state = { img, card, lines, mark, handle, plan: null };
     cards.set(canvas, state);
-    redraw(canvas, state);
+    measure(canvas, state);
+    watch(canvas);
     if (handle && !bound.has(handle)) { bound.add(handle); bindHandle(canvas, handle, dotnet); }
 }
 
-const cards = new WeakMap(), bound = new WeakSet();
+// The canvas takes the size the page gives it, and the card its place on it.
+function measure(canvas, state) {
+    const { img } = state, r = canvas.getBoundingClientRect(), k = window.devicePixelRatio || 1;
+    canvas.width = Math.round(r.width * k); canvas.height = Math.round(r.height * k);
+    state.own = img?.naturalWidth && img.naturalHeight ? contained(canvas.width, canvas.height, img.naturalWidth, img.naturalHeight) : { x: 0, y: 0, w: canvas.width, h: canvas.height };
+    redraw(canvas, state);
+}
+
+// A window that changes size changes the picture's: the card is drawn anew. The observer goes with the canvas (the viewer closed, or another picture).
+function watch(canvas) {
+    if (watched.has(canvas)) return;
+    watched.add(canvas);
+    const seen = new ResizeObserver(() => {
+        if (!canvas.isConnected) seen.disconnect();
+        else if (canvas.getBoundingClientRect().width) measure(canvas, cards.get(canvas));
+    });
+    seen.observe(canvas);
+}
+
+const cards = new WeakMap(), bound = new WeakSet(), watched = new WeakSet();
 
 function redraw(canvas, state) {
     const ctx = canvas.getContext('2d');
@@ -431,7 +505,7 @@ function redraw(canvas, state) {
     handle.hidden = !plan;
     if (handle.hidden) return;
     const { x, y, w, h } = plan.box;
-    Object.assign(handle.style, { left: `${x / k}px`, top: `${y / k}px`, width: `${w / k}px`, height: `${h / k}px` });
+    Object.assign(handle.style, { left: `${canvas.offsetLeft + x / k}px`, top: `${canvas.offsetTop + y / k}px`, width: `${w / k}px`, height: `${h / k}px` });
 }
 
 function bindHandle(canvas, handle, dotnet) {

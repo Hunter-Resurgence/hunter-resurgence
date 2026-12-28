@@ -26,7 +26,7 @@ public sealed record NewsPost(long Id, long Published, long? Until, string? Link
 
 public sealed class News(Store store, string dataDir)
 {
-    /// <summary>The largest picture stored: pictures are kept as given, never resized (the server has no image library).</summary>
+    /// <summary>The largest picture stored: pictures are kept as given, never resized.</summary>
     public const long MaxPictureBytes = 5L << 20;
 
     const int MaxTitle = 200, MaxBody = 20_000, MaxLinkText = 100, MaxLink = 500;

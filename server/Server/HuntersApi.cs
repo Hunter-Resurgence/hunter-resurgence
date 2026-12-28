@@ -203,10 +203,11 @@ public static class HuntersApi
                 : state.PublicAccount(handle) is { } id ? Json(200, state.PublicGallery(id, int.TryParse(ctx.Request.Query["page"], out var p) ? p : 1, $"https://{game.Web}", viewer, ctx.Request.Query["lang"].FirstOrDefault()))
                 : Json(404, new JsonObject { ["error"] = "not found" }))
             .WithName("HunterGallery").WithSummary("One page of a hunter's gallery")
-            .WithDescription($"`{{page, pages, total, rows: [{{id, type, url, thumbnail, label, animal, kill, hunter, share, imported, reserve, date}}]}}`, {State.GalleryPageSize} rows a page, newest first by the pictures' time (an imported picture at its file's date, read as UTC): the photos of `Gallery/list` "
+            .WithDescription($"`{{page, pages, total, rows: [{{id, type, url, thumbnail, label, animal, kill, hunter, share, imported, reserve, date, taken, x, y, detailsShared}}]}}`, {State.GalleryPageSize} rows a page, newest first by the pictures' time (an imported picture at its file's date, read as UTC): the photos of `Gallery/list` "
                              + "(`url` the signed-in player's link of the picture (`/photos/...`: the original, on every gallery), `thumbnail` the same link, for the tile, `animal` the species of the kill it shows, `label` that kill's score (empty on an imported picture), `kill` its id when `/hunters/<handle>/score/<kill>` answers, else null; "
                              + "`hunter`, on a trophy shot the hunter took of another member's kill in a multiplayer hunt only, that member's handle: the photo and `kill` are his; "
-                             + "`imported` (true), `reserve` and `date` (the PC's local `YYYY-MM-DD HH:MM`), on an imported picture only: a trophy shot an operator put in the gallery with no kill (`kill` null, no score sheet, empty `label`); "
+                             + "`taken` (Unix seconds) and `x`, `y` (the map position: the hunter's at the harvest) are left out when unknown, and for anyone but the picture's owner unless he switched them on (`detailsShared` on his own rows; form `photo_details` of `/account/settings`); "
+                             + "`imported` (true), `reserve` and `date` (the PC's local `YYYY-MM-DD HH:MM`, left out under the same rule as `taken`), on an imported picture only: a trophy shot an operator put in the gallery with no kill (`kill` null, no score sheet, empty `label`); "
                              + "`share`, on the player's own rows only, the bare link of the original, which anyone opens, for the Share window; `cardShare`, on the player's own rows that are a kill's picture, the bare link of the same picture with his harvest card drawn on it, named with the `lang` of the request (#1962)). 401 `signed_out` without a session; 404 for a handle that is unknown or banned.")
             .QueryParams(("page", "1 for the first"), ("lang", "the language of the card links: `en` or a language code of the website; any other is `en`"))
             .Produces(200, contentType: "application/json").Produces(401, contentType: "application/json").Produces(404, contentType: "application/json");
@@ -217,10 +218,22 @@ public static class HuntersApi
                 // a display link with a query (the keyed links of before, or a made-up `?n=1`) goes to the bare link, so a made-up query never reruns the lookup past the cache (#1573)
                 if (ctx.Request.QueryString.HasValue && (name.Contains("/display-", StringComparison.Ordinal) || name.Contains("/card-", StringComparison.Ordinal)))
                     return new Reply(301, [("Location", ctx.Request.Path.ToUriComponent()), ("Cache-Control", "public, max-age=14400")], [], "state");
-                var (status, bytes, isPublic) = await state.WebPhotoAsync(name, SignedIn(ctx));
-                // a gallery picture is never kept by the browser: the next read asks again, with the session it has then; the imported avatar and a picture's display link (#1573) are everyone's, so they are kept 4 hours, by the browser and the CDN, which give a picture file that long whatever a shorter max-age says (docs/deploy.md, #1290)
+                int status;
+                byte[]? bytes;
+                bool isPublic;
+                try
+                {
+                    (status, bytes, isPublic) = await state.WebPhotoAsync(name, SignedIn(ctx));
+                }
+                catch (Exception e) when (e is not BadHttpRequestException and not PictureReadRefused)  // a refused read: ServerApp's answer, as in GameApi
+                {
+                    await GameApi.SendFailedReadAsync(ctx.Response);
+                    throw;
+                }
+                // a gallery picture is never kept by the browser: the next read asks again, with the session it has then; the imported avatar and a picture's display link (#1573) are everyone's, so they are kept 4 hours, by the browser and the CDN, which give a picture file that long whatever a shorter max-age says (Cloudflare keeps `no-store` and 4 h or more as sent, and our header on a path without a static extension) (docs/deploy.md, #1290)
                 if (status == 302 && bytes is not null)  // a card link of an older key: the current one, which a later change of the settings can make another: kept by nobody
                     return new Reply(302, [("Location", Encoding.UTF8.GetString(bytes)), ("Cache-Control", "no-store")], [], "state");
+                // the CDN keeps a picture's reply with the headers it had, for up to 4 hours: a header added to the public replies is missing on cached pictures until then (#1961, the CORS header)
                 return bytes is not null
                     ? new Reply(200, [("Content-Type", "image/jpeg"), ("Cache-Control", isPublic ? "public, max-age=14400" : "no-store"), ("X-Content-Type-Options", "nosniff"), ("Content-Security-Policy", "sandbox"), .. isPublic ? new[] { ("Access-Control-Allow-Origin", "*") } : []], bytes, "state")
                     : status switch
@@ -254,6 +267,7 @@ public static class HuntersApi
                              + "else the mirror. Served to anyone, with `Cache-Control: public, max-age=14400`; 404 for a species or organ the archive has no picture of.")
             .Produces(200, contentType: "image/png").Produces(404);
 
+        // the replies are `no-store` because each is made for one signed-in player (his place, and who he may see): a shared cache would show one player's view to another
         var boards = app.MapGroup("/leaderboards").RequireHost(game.Web).WithGroupName("game").WithTags("Hunters (web_host)")
             .AddEndpointFilter(async (f, next) => SignedIn(f.HttpContext) is null ? SignedOut : await next(f));
 

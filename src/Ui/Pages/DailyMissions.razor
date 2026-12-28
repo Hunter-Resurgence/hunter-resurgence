@@ -9,9 +9,12 @@
 <Tabs Items="tabs" Active="/missions/daily" HelpHref="/help/day-mission" />
 @if (d is not null)
 {
-    var frozen = d.Missions.Any(m => m.Frozen);
+    if (d.Resume is not null && d.ResumeUntil is { } until)
+    {
+        <p class="streak-note">@L["Mis.StreakBroken", Fmt.Date(until, DateFormat)]</p>
+    }
     <div class="calendar">
-        @* the Resume Streak card is always the first of the row, with what it does and how many the player owns: USE when something is broken and he owns one, BUY when he owns none, else a line *@
+        @* the Resume Streak card is always the first of the row, with what it does and how many the player owns: USE when a broken streak can be resumed and he owns one, BUY when he owns none, else a line *@
         @if (d.Resume is { } item)
         {
             <div class="resume">
@@ -19,7 +22,7 @@
                 <span class="what">@L["Mis.ResumeWhat"]</span>
                 <span class="owned">@L["Mis.ResumeOwned", item.Owned]</span>
                 @if (item.Owned == 0) { <a class="btn btn-primary" id="buy-resume-streak" href="/store/item/@item.Id">@L["Mis.Buy"]</a> }
-                else if (frozen && d.Broken) { <button type="button" class="btn btn-primary" id="bottom-block-resume-streak" @onclick="() => Resume(item)">@L["Mis.Use"]</button> }
+                else if (d.ResumeUntil is not null) { <button type="button" class="btn btn-primary" id="bottom-block-resume-streak" @onclick="() => Resume(item)">@L["Mis.Use"]</button> }
                 else { <span class="nothing">@L["Mis.ResumeNothing"]</span> }
             </div>
         }
@@ -50,31 +53,19 @@
     if (d.TodayMission is { Title.Length: > 0 } m)  // a day without a mission shows only its card
     {
     <section class="detail">
-        @if (frozen) { <span class="ribbon">@L["Mis.Inactive"]</span> }
-        else if (m.Done) { <span class="ribbon done">@L["Mis.Completed"]</span> }
+        @if (m.Done) { <span class="ribbon done">@L["Mis.Completed"]</span> }
         else { <span class="ribbon on">@L["Mis.ActiveRibbon"]</span> }
         <h2>@m.Title</h2>
         <div class="who">@if (m.Giver is not null) { <AssetSlot Name="@AssetImages.Key($"mission-giver-{m.Giver}")" Width="150" Height="150" /> }<div><h3>@L["Mis.Description"]</h3><p>@m.Description</p></div></div>
         @if (m.Species is not null) { <AssetSlot Name="@AssetImages.Key($"mission-species-{m.Species}-{(m.Female ? "f" : "m")}")" Width="250" Height="360" Class="pic" /> }  @* the original's card: the species picture by the mission's gender *@
         <h3>@L["Mis.Objectives"]</h3>
-        <ol>@foreach (var (o, n) in m.Objectives.Select((o, n) => (o, n))) { var ok = m.ObjectivesDone is { } f && n < f.Count && f[n]; <li>@if (ok) { <span class="box ticked" aria-hidden="true">✔</span><span class="sr">@L["Mis.Completed"]: </span> } else { <span class="box" aria-hidden="true"></span> } @o</li> }</ol>
+        <ol>@foreach (var (o, n) in m.Objectives.Select((o, n) => (o, n))) { var ok = m.ObjectivesDone is { } f && n < f.Count && f[n]; <li>@if (ok) { <span class="box ticked" aria-hidden="true">✔</span><span class="sr">@L["Mis.Completed"]: </span> } else { <span class="box" aria-hidden="true"></span> } @o<ObjectiveProgress Value="ok ? null : m.ObjectiveCounts?.ElementAtOrDefault(n)" /></li> }</ol>
         <h3>@L["Mis.Reserves"]</h3>
         <p class="indent">@m.Reserve</p>
         <h3>@L["Mis.Rewards"]</h3>
         <ul>@foreach (var r in m.Rewards) { <li>@r</li> }</ul>
-        @if (frozen)
-        {
-            @if (d.Broken) { <p class="broken">@L["Mis.Broken"]</p> }
-            <p class="broken">@L["Mis.BrokenNote"]</p>
-            <div class="actions">
-                <button type="button" class="btn btn-primary" id="activate-dm" @onclick="Activate">@L["Mis.Activate"]</button>
-            </div>
-        }
-        else
-        {
-            <p class="timer">@L[left > 0 ? "Mis.EndsIn" : "Mis.Ended"] <b>@Fmt.Elapsed(L, Math.Max(left, 0))</b></p>
-            <p class="protection">@(d.ProtectionFrom is { } again ? L["Mis.ProtectionUsed", Fmt.Date(again, DateFormat)] : L["Mis.ProtectionReady"])</p>
-        }
+        <p class="timer">@L[left > 0 ? "Mis.EndsIn" : "Mis.Ended"] <b>@Fmt.Elapsed(L, Math.Max(left, 0))</b></p>
+        <p class="protection">@(d.ProtectionFrom is { } again ? L["Mis.ProtectionUsed", Fmt.Date(again, DateFormat)] : L["Mis.ProtectionReady"])</p>
     </section>
     }
 }
@@ -90,6 +81,7 @@ else { <div class="skeleton skeleton-page"></div> }
 
     protected override async Task OnInitializedAsync()
     {
+        Modal.GameChanged += GameChanged;  // before the read: a page left while it loads takes it off again
         tabs = MissionTabs.Of(L);
         await Read();
     }
@@ -113,16 +105,26 @@ else { <div class="skeleton skeleton-page"></div> }
         }
     }
 
-    public void Dispose() => timer?.Dispose();
+    // #1411: a game the launcher started ended: today's ticks and counts may have changed; a server that does not answer (no days) changes nothing
+    void GameChanged()
+    {
+        if (Modal.GameRunning) return;
+        _ = InvokeAsync(async () =>
+        {
+            var next = await Service.DailyAsync();
+            if (next.Days.Count == 0) return;
+            (d, left) = (next, next.EndsIn);
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose()
+    {
+        timer?.Dispose();
+        Modal.GameChanged -= GameChanged;
+    }
 
     string Label(int day) => L["Mis.Day", day] + (day == d!.Today ? $" ({L["Mis.Today"]})" : day == d.Today + 1 ? $" ({L["Mis.Tomorrow"]})" : "");
-
-    async Task Activate()
-    {
-        var r = await Service.ActivateAsync(-1);
-        Modal.Alert(r.Ok ? L["Mis.ActivationDone"] + " " + L["Mis.Enjoy"] : L["Mis.Failed"]);
-        await Read();
-    }
 
     void Resume(ResumeItem item)
     {

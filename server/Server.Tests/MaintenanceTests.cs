@@ -31,7 +31,7 @@ public class MaintenanceTests : IAsyncLifetime
     (int Code, string Out, string Err) Admin(params string[] args)
     {
         StringWriter output = new(), error = new();
-        var code = Maintenance.Run(args, state.Store, now, output, error);
+        var code = Maintenance.Run(args, () => state.Store, now, output, error);
         return (code, output.ToString().Trim(), error.ToString().Trim());
     }
 

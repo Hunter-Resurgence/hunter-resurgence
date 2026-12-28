@@ -50,6 +50,16 @@ p { margin: 0 0 6px; font-size: 14px; line-height: 20px; color: var(--text-2); }
 .mine a { display: inline-block; padding: 6px 0; }
 .empty { margin: 8px 0 0; padding: 28px 16px; border-radius: var(--r-3); background: var(--surface-2); text-align: center; color: var(--text-3); }
 .you { margin-left: 8px; padding: 1px 8px; border: 1px solid var(--accent); border-radius: var(--r-pill); font-size: 12px; font-weight: 400; line-height: 16px; color: var(--accent-text); }
+/* phones (#1794): the picture's box takes the window's width (its height alone would make it wider), the title wraps */
+@media (max-width: 899px) {
+    /* a long title wraps: the texts stand below each other over the picture, and the box grows with them */
+    .web .hero:not(.plain) { aspect-ratio: auto; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; box-sizing: border-box; min-height: 250px; padding: 14px 16px 18px; }
+    .web .hero:not(.plain) .chips, .web .hero:not(.plain) h1, .web .hero:not(.plain) p, .web .hero:not(.plain) .leave { position: relative; inset: auto; }
+    .web .hero:not(.plain) .chips { margin: 0 0 auto; padding-bottom: 18px; }
+    .web .hero:not(.plain) p { margin: 4px 0 12px; }
+    .web .leave { width: auto; min-width: 97px; min-height: 44px; padding-inline: 12px; }
+    .web .mine a, .web .month a { display: inline-block; min-height: 44px; min-width: 44px; line-height: 44px; }
+}
 /* the date of a result is the one thing a phone can do without */
 @media (max-width: 480px) {
     .board th:nth-child(4), .board td:nth-child(4) { display: none; }

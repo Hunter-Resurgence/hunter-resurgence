@@ -173,7 +173,8 @@ public sealed class ServerProfileService(HttpClient http, ServerCookie cookie, I
             using var request = cookie.Request(HttpMethod.Get, path);
             using var response = await Send(request);
             if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<ServerGalleryPage>() is { } g)
-                return new([.. (g.Rows ?? []).Select(r => new Photo(r.Id, r.Animal, !r.Imported && double.TryParse(r.Label, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var score) && double.IsFinite(score) && score >= 0 ? score : 0, r.Url, r.Thumbnail, r.Kill, r.Share, r.Hunter, r.Imported ? new ImportedPhoto(r.Reserve ?? "", r.Date ?? "") : null, r.CardShare))], g.Page, g.Pages, g.Total);
+                return new([.. (g.Rows ?? []).Select(r => new Photo(r.Id, r.Animal, !r.Imported && double.TryParse(r.Label, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var score) && double.IsFinite(score) && score >= 0 ? score : 0, r.Url, r.Thumbnail, r.Kill, r.Share, r.Hunter, r.Imported ? new ImportedPhoto(r.Reserve ?? "", r.Date ?? "") : null, r.CardShare,
+                    r.Taken is { } taken ? DateTimeOffset.FromUnixTimeSeconds(taken).UtcDateTime : null, r.X, r.Y, r.DetailsShared))], g.Page, g.Pages, g.Total);
             log.LogWarning("The server answered {Path} with {Status}: no photos", path, (int)response.StatusCode);
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
@@ -183,21 +184,26 @@ public sealed class ServerProfileService(HttpClient http, ServerCookie cookie, I
         return new([], 1, 1);
     }
     /// <summary><c>POST /account/gallery/delete</c> as the signed-in player: a photo of their own gallery. Fails without a session or for a photo that is not theirs.</summary>
-    public async Task<Result> DeleteGalleryImageAsync(long id)
+    public Task<Result> DeleteGalleryImageAsync(long id) => PostGalleryAsync(ServerAccountApi.GalleryDelete, "id", id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    /// <summary><c>POST /account/settings</c> (<c>photo_details</c>) as the signed-in player. Fails without a session.</summary>
+    public Task<Result> SetPhotoDetailsAsync(bool shared) => PostGalleryAsync(ServerAccountApi.Settings, "photo_details", shared ? "1" : "0");
+
+    async Task<Result> PostGalleryAsync(string path, string field, string value)
     {
         if (cookie.Value is null) return Result.Fail("Mis.Failed");
         try
         {
-            using var request = cookie.Request(HttpMethod.Post, ServerAccountApi.GalleryDelete);
+            using var request = cookie.Request(HttpMethod.Post, path);
             request.Headers.Add("X-Requested-With", "XMLHttpRequest");
-            request.Content = new FormUrlEncodedContent([KeyValuePair.Create("id", id.ToString(System.Globalization.CultureInfo.InvariantCulture))]);
+            request.Content = new FormUrlEncodedContent([KeyValuePair.Create(field, value)]);
             using var response = await Send(request);
             if (response.IsSuccessStatusCode) return Result.Success;
-            log.LogWarning("The server refused {Path} ({Status})", ServerAccountApi.GalleryDelete, (int)response.StatusCode);
+            log.LogWarning("The server refused {Path} ({Status})", path, (int)response.StatusCode);
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
         {
-            log.LogWarning("The server did not answer {Path} ({Reason})", ServerAccountApi.GalleryDelete, e.Message);
+            log.LogWarning("The server did not answer {Path} ({Reason})", path, e.Message);
         }
         return Result.Fail("Mis.Failed");
     }
@@ -228,22 +234,23 @@ public sealed class ServerProfileService(HttpClient http, ServerCookie cookie, I
         }
         return Result<TaxidermyDone>.Fail("Taxidermy.Failed");
     }
-    /// <summary><c>GET /account/gallery/zip</c> as the signed-in player: their own gallery as a zip. Empty when the server does not answer (the handle is not asked: only the own gallery is downloaded).</summary>
-    public async Task<byte[]> GalleryZipAsync(string handle)
+    /// <summary><c>GET /account/gallery/zip</c> as the signed-in player: their own gallery as a zip. Fails with <c>Prof.GalleryBusy</c> when the server makes too many, else <c>Mis.Failed</c> (the handle is not asked: only the own gallery is downloaded).</summary>
+    public async Task<Result<byte[]>> GalleryZipAsync(string handle)
     {
-        if (cookie.Value is null) return [];
+        if (cookie.Value is null) return Result<byte[]>.Fail("Mis.Failed");
         try
         {
             using var request = cookie.Request(HttpMethod.Get, ServerAccountApi.GalleryZip);
-            using var response = await Send(request);
-            if (response.IsSuccessStatusCode) return await response.Content.ReadAsByteArrayAsync();
+            using var response = await http.SendAsync(request);  // not Send: a busy zip pauses no page's reads
+            if (response.IsSuccessStatusCode) return Result<byte[]>.Success(await response.Content.ReadAsByteArrayAsync());
+            if (response.StatusCode == HttpStatusCode.TooManyRequests) return Result<byte[]>.Fail("Prof.GalleryBusy");
             log.LogWarning("The server answered {Path} with {Status}: no gallery file", ServerAccountApi.GalleryZip, (int)response.StatusCode);
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
         {
             log.LogWarning("The server did not answer {Path} ({Reason}): no gallery file", ServerAccountApi.GalleryZip, e.Message);
         }
-        return [];
+        return Result<byte[]>.Fail("Mis.Failed");
     }
     /// <summary><c>GET /hunters/&lt;handle&gt;/trophies?page=n</c>: one page of 24. A failed answer is an empty page.</summary>
     public async Task<Page<Trophy>> TrophiesAsync(string handle, int page)

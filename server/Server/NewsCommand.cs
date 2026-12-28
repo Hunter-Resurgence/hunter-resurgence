@@ -6,6 +6,10 @@ namespace Resurgence.Server;
 
 public static class NewsCommand
 {
+    // Make a picture 805x380: it is stored as given (nothing is resized), the carousel crops it to fill the slide, and the preview is the same picture at 175x95 (cropped to a shorter box with 5 or more posts).
+    // A file the command reads must be reachable by the process: inside the container that is /srv (the operator's folder, read-only), or pipe the body in:
+    // cd ~/web && docker compose exec -T server dotnet server.dll admin news add --title "..." --body-file - --pin < post.md
+    // With --discord use an https link: the Discord embed leaves a link:<key> out unless the server's settings have `link_<key>`.
     public const string Usage = """
         Usage: admin news add --title "…" --body-file post.md [--link URL --link-text "…"] [--picture file.jpg | --picture-slot name] [--at ISO] [--until ISO] [--pin] [--discord]
                admin news list
@@ -22,9 +26,10 @@ public static class NewsCommand
     static readonly string[] Flags = ["--pin", "--unpin", "--show", "--discord"];
 
     /// <summary>Runs the command (the words after `admin news`); 0 when it did what was asked. <paramref name="http"/> is for tests (the Discord post).</summary>
-    public static int Run(string[] a, News news, JsonObject cfg, TextWriter output, TextWriter error, TextReader input, HttpClient? http = null)
+    public static int Run(string[] a, Func<News> open, JsonObject cfg, TextWriter output, TextWriter error, TextReader input, HttpClient? http = null)
     {
-        try { return Do(a, news, cfg, output, error, input, http); }
+        News? opened = null;
+        try { return Do(a, () => opened ??= open(), cfg, output, error, input, http); }  // opened only by a word list that is accepted: a usage error never opens the database
         catch (NewsException e) { return Fail(error, e.Message); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Fail(error, $"cannot read: {e.Message}"); }
     }
@@ -35,7 +40,7 @@ public static class NewsCommand
         return 1;
     }
 
-    static int Do(string[] a, News news, JsonObject cfg, TextWriter output, TextWriter error, TextReader input, HttpClient? http)
+    static int Do(string[] a, Func<News> news, JsonObject cfg, TextWriter output, TextWriter error, TextReader input, HttpClient? http)
     {
         if (a is not [var sub, .. var rest] || Parse(rest) is not var (values, flags, words)) return Fail(error, Usage);
         string? Get(string name) => values.GetValueOrDefault(name);
@@ -46,7 +51,7 @@ public static class NewsCommand
         switch (sub, words)
         {
             case ("list", []) when values.Count == 0 && flags.Count == 0:
-                var all = news.List();
+                var all = news().List();
                 foreach (var p in all)
                     output.WriteLine($"{p.Id}\t{p.State(now)}{(p.Pinned ? ", pinned" : "")}\tfrom {At(p.Published)}\t{(p.Until is { } until ? "until " + At(until) : "no end")}\t{(p.Picture is null ? "no picture" : p.Picture.StartsWith(News.SlotPrefix, StringComparison.Ordinal) ? p.Picture : "picture")}\t{string.Join(',', p.Texts.Keys)}\t{p.Texts["en"].Title}");
                 if (all.Count == 0) output.WriteLine("no news posts");
@@ -58,9 +63,9 @@ public static class NewsCommand
                 if (Get("--picture") is not null && Get("--picture-slot") is not null) return Fail(error, Usage);
                 if (Get("--picture-slot") is { } addSlot) News.CheckSlot(addSlot);  // refused before anything is written
                 var picture = Get("--picture") is { } pictureFile ? Picture(pictureFile) : null;
-                var id = news.Add(new NewsPatch(title, body, Get("--link"), Get("--link-text"), Get("--at"), Get("--until"), flags.Contains("--pin")), picture, now);
-                if (Get("--picture-slot") is { } slotOfNew) news.SetPictureSlot(id, slotOfNew);
-                var post = news.Get(id)!;
+                var id = news().Add(new NewsPatch(title, body, Get("--link"), Get("--link-text"), Get("--at"), Get("--until"), flags.Contains("--pin")), picture, now);
+                if (Get("--picture-slot") is { } slotOfNew) news().SetPictureSlot(id, slotOfNew);
+                var post = news().Get(id)!;
                 output.WriteLine($"post {id} added: {post.State(now)}, from {At(post.Published)}");
                 if (!discord) return 0;
                 if (Announce(post, cfg, now, http).GetAwaiter().GetResult() is { } why) return Fail(error, $"post {id} is saved, but not posted to Discord: {why}");
@@ -73,19 +78,19 @@ public static class NewsCommand
                 if (newPicture is not null) News.PictureType(newPicture);  // refused before anything changes
                 if (Get("--picture") is not null && Get("--picture-slot") is not null || changed == new NewsPatch() && newPicture is null && Get("--picture") is null && Get("--picture-slot") is null) return Fail(error, Usage);
                 if (Get("--picture-slot") is { } slot) News.CheckSlot(slot);  // refused before anything changes, as a picture is
-                news.Edit(edited, changed);
-                if (newPicture is not null) news.SetPicture(edited, newPicture);
-                else if (Get("--picture") == "none") news.ClearPicture(edited);
-                if (Get("--picture-slot") is not null) news.SetPictureSlot(edited, Get("--picture-slot")!);
+                news().Edit(edited, changed);
+                if (newPicture is not null) news().SetPicture(edited, newPicture);
+                else if (Get("--picture") == "none") news().ClearPicture(edited);
+                if (Get("--picture-slot") is not null) news().SetPictureSlot(edited, Get("--picture-slot")!);
                 output.WriteLine($"post {edited} changed");
                 return 0;
             case ("hide", [var text]) when long.TryParse(text, out var hidden) && values.Count == 0 && flags.Count == 0:
-                news.Edit(hidden, new NewsPatch(Hidden: true));
+                news().Edit(hidden, new NewsPatch(Hidden: true));
                 output.WriteLine($"post {hidden} hidden (edit {hidden} --show brings it back)");
                 return 0;
             case ("lang", [var text, var code]) when long.TryParse(text, out var translated) && flags.Count == 0:
                 if (Get("--title") is not { } name || Body() is not { } words_) return Fail(error, Usage);
-                news.SetText(translated, code, name, words_, Get("--link-text"));
+                news().SetText(translated, code, name, words_, Get("--link-text"));
                 output.WriteLine($"post {translated}: the {News.Language(code)} text is set");
                 return 0;
             default:

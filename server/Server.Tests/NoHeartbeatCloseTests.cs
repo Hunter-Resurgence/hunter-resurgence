@@ -10,7 +10,7 @@ public class NoHeartbeatCloseTests : StateTestBase
 {
     const long B = 8;
 
-    static readonly Facts Ranks = Facts.Parse("""
+    static readonly Facts Ranks = Fixtures.FactsNotJudgingAmmo("""
         {"format": 1, "ranks": {"cap": 1000, "rows": [{"id": 1, "title": "One", "category": "animal", "species": 1}]}}
         """);
 
@@ -291,7 +291,7 @@ public class NoHeartbeatCloseTests : StateTestBase
             if (tick)
                 state.CloseStaleHunts();
             state.ConnectReply(B);  // the slow start's connect
-            Kill(81);
+            Kill(tick ? 83 : 81);  // an animal of its own each round: an equal heartbeat would be the one before sent again (#2375)
             using var con = state.Store.Open(B);
             var rows = con.Rows("SELECT id, reserve, location_id, end_ts FROM expeditions WHERE account_id = $a AND id > ? ORDER BY id", id);
             Assert.Single(rows);  // no second hunt with the sample's lodge

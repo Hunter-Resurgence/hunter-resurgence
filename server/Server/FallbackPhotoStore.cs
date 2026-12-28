@@ -1,7 +1,8 @@
 namespace Resurgence.Server;
 
 /// <summary>The store while the pictures move from the local folder to the bucket: a read asks the primary (the bucket), then the legacy store (the folder), so no picture answers 404 while the copy runs.
-/// A write goes to the primary only; a delete goes to both, so a picture removed from the bucket does not come back from the folder.</summary>
+/// A write goes to the primary only; a delete goes to both, so a picture removed from the bucket does not come back from the folder.
+/// Empty the bucket before switching to it again after a time on the disk alone: it is read first, so old objects would bring deleted pictures back.</summary>
 public sealed class FallbackPhotoStore(IPhotoStore primary, IPhotoStore legacy) : IPhotoStore
 {
     public PhotoInfo? Stat(long account, string name) => primary.Stat(account, name) ?? legacy.Stat(account, name);
@@ -12,10 +13,11 @@ public sealed class FallbackPhotoStore(IPhotoStore primary, IPhotoStore legacy) 
     public bool Write(long account, string name, byte[] bytes, bool overwrite = true) =>
         !(!overwrite && legacy.Stat(account, name) is not null) && primary.Write(account, name, bytes, overwrite);
 
+    // the folder first, then the bucket: `admin photos-move` looks for the file after its upload, so an upload that lands after the bucket's delete finds the file gone (#1863)
     public bool Delete(long account, string name)
     {
-        var inPrimary = primary.Delete(account, name);
-        return legacy.Delete(account, name) | inPrimary;  // both run: a name in the bucket and in the folder goes from both
+        var inLegacy = legacy.Delete(account, name);
+        return primary.Delete(account, name) | inLegacy;  // both run: a name in the bucket and in the folder goes from both
     }
 
     /// <summary>The union by name; the primary's entry wins.</summary>
@@ -30,8 +32,8 @@ public sealed class FallbackPhotoStore(IPhotoStore primary, IPhotoStore legacy) 
     /// <summary>The pictures removed from both; a picture copied but not yet removed from the folder counts twice.</summary>
     public int DeleteAccount(long account)
     {
-        var inPrimary = primary.DeleteAccount(account);
-        return inPrimary + legacy.DeleteAccount(account);
+        var inLegacy = legacy.DeleteAccount(account);  // the folder first, as in Delete
+        return primary.DeleteAccount(account) + inLegacy;
     }
 
     public IEnumerable<long> Accounts() => primary.Accounts().Union(legacy.Accounts());

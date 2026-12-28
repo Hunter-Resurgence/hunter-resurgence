@@ -17,13 +17,16 @@ public sealed class ServerGameManagementService(HttpClient http, ServerCookie co
     public async Task<Result> SaveLodgeAsync(LodgeRow lodge, string name, bool locked) =>
         await SendAsync(HttpMethod.Put, $"{ServerAccountApi.Lodges}/{Uri.EscapeDataString(lodge.Id)}/settings", new { name, locked }) is not null ? Result.Success : Result.Fail("GM.SaveFailed");
 
-    public async Task<Result<RefillReply>> RefillAsync(string id, string currency, int maxAmount, int? baitCost = null)
+    public async Task<Result<RefillReply>> RefillAsync(string id, string currency, int maxAmount, int? baitCost = null, int? price = null)
     {
         try
         {
-            if (await SendAsync(HttpMethod.Post, $"{ServerAccountApi.Feeders}/{Uri.EscapeDataString(id)}/refill", new { currency, max_amount = maxAmount, buy_bait = baitCost is not null, max_bait_price = baitCost }) is { } json
-                && System.Text.Json.JsonSerializer.Deserialize<RefillReply>(json, Web) is { Success: true } reply)
-                return Result<RefillReply>.Success(reply);
+            if (await SendAsync(HttpMethod.Post, $"{ServerAccountApi.Feeders}/{Uri.EscapeDataString(id)}/refill", new { currency, max_amount = maxAmount, buy_bait = baitCost is not null, max_bait_price = baitCost, max_price = price }) is { } json
+                && System.Text.Json.JsonSerializer.Deserialize<RefillReply>(json, Web) is { } reply)
+            {
+                if (reply.Success) return Result<RefillReply>.Success(reply);
+                if (reply.Status == "price_changed") return Result<RefillReply>.Fail("GM.PriceChanged");
+            }
         }
         catch (System.Text.Json.JsonException e)
         {

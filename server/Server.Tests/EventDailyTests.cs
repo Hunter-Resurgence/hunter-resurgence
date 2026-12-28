@@ -12,8 +12,8 @@ public class EventDailyTests : StateTestBase
     static readonly DateOnly D0 = new(2031, 3, 10);
 
     // easy: 11 spots a male deer, 12 and the event's 15 track a wolf; medium: 13 and the event's 16 harvest a female deer; hard: 14. `easy` lists the easy templates, so a pool can hold the event's alone.
-    static Facts FactsOf(string cycle, string easy, string hard = Hard, string extra = "") => Facts.Parse($$"""
-        {"format": 1,
+    static Facts FactsOf(string cycle, string easy, string hard = Hard, string extra = "", string root = "") => Facts.Parse($$"""
+        {"format": 1,{{root}}
          "reserves": [{"id": 2, "name": "Test Reserve", "species": [1]}, {"id": 1, "name": "Alpha Reserve", "species": [1, 56]}],
          "daily_missions": {
           "cycle": {{cycle}},
@@ -105,32 +105,17 @@ public class EventDailyTests : StateTestBase
     }
 
     [Fact]
-    public void TestAnEventTemplateIsNotKeptPastTheEventByAnAccountFrozenOnIt()
+    public void TestAnEventTemplateIsNotKeptPastTheEventByAStreakThatBreaks()
     {
         New(FactsOf(Full, EventEasy));  // the event's template is the only easy one
         var march = (int d) => new DateOnly(2031, 3, d);
         At(march(16), 50000);
         Assert.Equal(15, (long)Today()["mission"]!["id"]!);
         Hb(Easy());
-        At(march(19), 43200);  // two dates missed: the streak breaks and the account waits, showing the mission of the day
-        var frozen = Reply(state.DailyCalendarReply(ME)!);
-        Assert.Equal((1, 15), ((int)frozen["is_frozen"]!, (int)(long)TodayOf(frozen)["mission"]!["id"]!));
+        At(march(19), 43200);  // two dates missed: the streak breaks and a new one shows the mission of the day
+        Assert.Equal(15, (long)Today()["mission"]!["id"]!);
         At(march(27), 43200);  // the event is over: no easy template is left, so none is shown
         Assert.Null(Today()["mission"]);
-    }
-
-    [Fact]
-    public void TestAnAccountFrozenOnAYearRoundMissionBeforeTheEventGetsTheEventsOneAfterActivatingOnAnEventDay()
-    {
-        New(FactsOf(Full, Global + EventEasy));
-        Assert.Equal(0, DoDay(new DateOnly(2031, 3, 10), 43200));  // a year-round day done: a streak to break
-        At(new DateOnly(2031, 3, 13), 43200);  // two dates missed before the event: the account waits on a year-round mission
-        var frozen = Reply(state.DailyCalendarReply(ME)!);
-        Assert.Equal((1, true), ((int)frozen["is_frozen"]!, (long)TodayOf(frozen)["mission"]!["id"]! is 11 or 12));
-        At(new DateOnly(2031, 3, 17), 43200);  // the event runs now
-        Assert.Equal(1, (int)Reply(state.DailyCalendarReply(ME)!)["is_frozen"]!);
-        state.DailyActivate(ME);
-        Assert.Equal(15, (long)Today()["mission"]!["id"]!);
     }
 
     static JsonNode TodayOf(JsonNode calendar) => calendar["calendar"]!.AsArray().Single(e => (bool)e!["today"]!)!;
@@ -245,6 +230,21 @@ public class EventDailyTests : StateTestBase
         Assert.Equal(18, (long)Today()["mission"]!["id"]!);
         At(new DateOnly(2031, 3, 17), 43200);
         Assert.Null(Today()["mission"]);  // from the next pick on, nothing that needs the content
+    }
+
+    [Theory]
+    [InlineData(16, null)]  // older
+    [InlineData(0, null)]  // none reported
+    [InlineData(17, 19L)]
+    public void ATemplateOfACoatOfALaterPackageIsOfferedOnlyToAGameThatHasIt(int version, long? mission)
+    {
+        const string coat = """{"id": 19, "difficulty": 1, "title": "Blonde Deer", "event": "xmas", "needs_content": true, "giver": {"id": 16, "alias": "OTHER_GIVER"}, "objectives": ["Spot a blonde Test Deer"]}""";
+        New(FactsOf("[1]", coat, root: """ "content_coats": {"1": {"event": "xmas", "base_texture": "plain.dds", "coats": [6], "min_content_version": {"6": 17}}},"""));
+        At(new DateOnly(2031, 3, 16), 43200);
+        state.SetSpeciesContent(ME, state.Store.CreateToken(ME, launch: Store.NewLaunch()), true, new(version, ""));
+        Assert.Equal(mission, (long?)Today()["mission"]?["id"]);
+        state.SetSpeciesContent(ME, state.Store.CreateToken(ME, launch: Store.NewLaunch()), true);  // a later start without the version: the day's mission stays
+        Assert.Equal(mission, (long?)Today()["mission"]?["id"]);
     }
 
     [Fact]

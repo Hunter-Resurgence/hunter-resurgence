@@ -16,5 +16,6 @@ for v in 4 6; do
 	rule="-i $iface -p tcp -m multiport --dports 80,443 -j CLOUDFLARE"
 	# shellcheck disable=SC2086 # $rule is a list of arguments
 	$ipt -C DOCKER-USER $rule 2> /dev/null || $ipt -I DOCKER-USER $rule
+	# the only alarm for a range change (15 IPv4 and 7 IPv6 on 2026-12-13): another number means update deploy/Caddyfile and server/Server/IpBans.cs
 	echo "IPv$v: $(echo "$ranges" | wc -w) Cloudflare ranges allowed on $iface ports 80 and 443"
 done

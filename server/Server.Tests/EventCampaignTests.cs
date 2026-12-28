@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Resurgence.Server;
@@ -292,12 +293,11 @@ public class EventCampaignTests : StateTestBase
     [Fact]
     public void TestTheShippedChristmasCampaignCountsEveryReindeerOfTheEventAndPaysTheTiers()
     {
-        var shipped = Facts.Load(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json"));
         var connect = CONNECT;  // the species' own permitted list: ammunition 1 only
         var ethical = (JsonArray)connect["ethical"]!;
         while (ethical.Count <= 18) ethical.Add(new JsonArray());
         ethical[18] = new JsonArray(1);
-        state = New(facts: shipped, season: new("christmas", "CHRISTMAS", [5], Start, Start.AddSeconds(End - Start.ToUnixTimeSeconds())), connect: connect);
+        state = New(facts: FactsWithLists(connect), season: new("christmas", "CHRISTMAS", [5], Start, Start.AddSeconds(End - Start.ToUnixTimeSeconds())), connect: connect);
         foreach (var coat in new long[] { 0, 2, 5, 16, 83, 84, 85, 86, 90, 95, 96, 97 })
             Hogs(A, 1, species: 18, coat: coat);
         Hogs(A, 3, species: 18, coat: 14);  // the red nose does not spawn
@@ -767,6 +767,154 @@ public class EventCampaignTests : StateTestBase
         Assert.Equal(state.CampaignLines(true), after);
         state.SetSeasonal(state.Seasonal);  // the same rule: no refill
         Assert.Equal(after, state.CampaignLines(false));
+    }
+
+    [Fact]
+    public void TestARefillTakenOverByOneOfTheSameRuleIsASuccess()
+    {
+        state = New(40);
+        Hogs(A, 5);
+        var first = state.Seasonal!;
+        var moved = first with { End = Start.AddSeconds(86400 + 1) };
+        string Mark()
+        {
+            using var con = state.Store.Open();
+            return (string)con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = 'event_counts'")!;
+        }
+        state.SetSeasonal(moved);
+        var rule = Mark();
+        state.SetSeasonal(first);
+        using (var con = state.Store.Open())  // another process takes the fill over and writes the mark of the same rule
+            con.Script($"CREATE TRIGGER taken AFTER INSERT ON aggregate_touched WHEN NEW.account_id = 0 BEGIN UPDATE aggregate_touched SET fill = 0 WHERE account_id = 0; INSERT OR REPLACE INTO aggregate_marks (name, fingerprint) VALUES ('event_counts', '{rule.Replace("'", "''")}'); END");
+
+        state.SetSeasonal(moved);
+
+        Assert.Equal(moved, state.Seasonal);
+        Assert.Equal(rule, Mark());
+    }
+
+    [Fact]
+    public void TestAnEventThatCannotBeBuiltKeepsTheMarkAndAsksForNoRefill()
+    {
+        state = New(40, facts: Facts.Parse(CampaignFactsJson.Replace("\"events\": {", "\"events\": {\"other\": {\"title\": \"Other\", \"missions\": [], \"items\": [], \"community\": [{\"title\": \"Harvest a Test Deer\"}]}, ")));
+        Hogs(A, 5);
+        var first = state.Seasonal!;
+        using (var con = state.Store.Open())
+            con.Exec("UPDATE event_counts SET count = 99 WHERE account_id = ?", A);  // a refill would write it again
+
+        Assert.ThrowsAny<Exception>(() => state.SetSeasonal(first with { Name = "other" }));
+        Assert.Equal(first, state.Seasonal);
+        state.SetSeasonal(first);
+
+        using var after = state.Store.Open();
+        Assert.Equal(99L, after.Scalar("SELECT count FROM event_counts WHERE account_id = ?", A));
+    }
+
+    /// <summary>The panel reads the event once: an edit that locks the event while the panel is built does not put a hunter who opted out on its board.</summary>
+    [Fact]
+    public void TestThePanelsBoardIsOfTheEventThePanelStartedWith()
+    {
+        state = New(40);
+        Hogs(A, 5);
+        Hogs(C, 4);
+        state.Store.SetPlaysEvents(C, false);
+        var build = typeof(State).GetMethod("EventPanelOf", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var standing = typeof(State).GetMethod("CampaignStanding", BindingFlags.NonPublic | BindingFlags.Instance)!.CreateDelegate(build.GetParameters()[3].ParameterType, state);
+        Action<string> lap = part => { if (part == "open") state.SetSeasonal(state.Seasonal! with { OptOut = false }); };
+
+        var panel = (JsonObject)build.Invoke(state, [A, null, "", standing, lap])!;
+
+        Assert.True(state.Locked);
+        Assert.Single(panel["campaign"]!["leaderboard"]!["rows"]!.AsArray());
+    }
+
+    const string SwapFails = "BEFORE DELETE ON event_counts BEGIN SELECT RAISE(ABORT, 'broken table'); END";
+
+    /// <summary>A refill that fails (#2126) leaves the previous event in force, in memory and in `event_counts`: the watch then sets whatever the file says, the edit taken back or the same edit again.</summary>
+    [Theory]
+    [InlineData(true, SwapFails)]
+    [InlineData(false, SwapFails)]
+    [InlineData(false, "AFTER INSERT ON aggregate_touched WHEN NEW.account_id = 0 BEGIN UPDATE aggregate_touched SET fill = 0 WHERE account_id = 0; END")]  // another process's refill takes over
+    [InlineData(false, "AFTER INSERT ON aggregate_touched WHEN NEW.account_id = 0 BEGIN UPDATE aggregate_touched SET fill = 0 WHERE account_id = 0; INSERT OR REPLACE INTO aggregate_marks (name, fingerprint) VALUES ('event_counts', 'another rule'); END")]
+    [InlineData(true, "BEFORE INSERT ON aggregate_touched BEGIN SELECT RAISE(ABORT, 'locked'); END")]  // the first step: rolled back, the mark with it
+    public void TestAFailedRefillLeavesThePreviousEventAndTheNextLookSetsWhatTheFileSays(bool takenBack, string broken)
+    {
+        state = New(40);
+        Hogs(A, 5);
+        Hogs(C, 4, at: End - 1000);
+        var file = Path.Combine(tmp, "settings.json");
+        var edits = 0;
+        void Write(long end)
+        {
+            File.WriteAllText(file, SettingsJson($$$"""{"event": {"name": "season", "define": "SEASON", "reserves": [], "start": "{{{Iso(Start.ToUnixTimeSeconds())}}}", "end": "{{{Iso(end)}}}"}}"""));
+            File.SetLastWriteTimeUtc(file, new DateTime(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(++edits));
+        }
+        var moved = Start.ToUnixTimeSeconds() + 86400 + 1;  // C's hogs are out
+        Write(End);
+        var log = new List<string>();
+        var watch = new GmBonusWatch(state, file, Settings.Load(file, (long)state.Clock())) { Log = log.Add };
+        watch.Check();
+        var before = state.CampaignLines(false)!;
+        using (var con = state.Store.Open())
+            con.Exec("CREATE TRIGGER broken " + broken);
+
+        Write(moved);
+        watch.Check();
+        Assert.Contains(log, l => l.StartsWith("settings: not applied") && l.Contains("tried again at the next look"));
+        Assert.Equal(End, state.Seasonal!.End.ToUnixTimeSeconds());
+        Assert.Equal(before, state.CampaignLines(false));
+        using (var con = state.Store.Open())
+            Assert.Null(con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = 'event_counts'"));  // a start would fill again
+        Hogs(A, 1, at: End - 500);  // counts for the previous event only
+        Assert.Equal(state.CampaignLines(true), state.CampaignLines(false));
+
+        using (var con = state.Store.Open())
+        {
+            con.Exec("DROP TRIGGER broken");
+            con.Exec("UPDATE event_counts SET count = 99 WHERE account_id = ?", C);  // as a harvest counted by the other rule while the refill ran: filled again
+        }
+        if (takenBack) Write(End);  // else the next look tries the same edit again
+        watch.Check();
+        Assert.Equal(takenBack ? End : moved, state.Seasonal!.End.ToUnixTimeSeconds());
+        Assert.Equal(state.CampaignLines(true), state.CampaignLines(false));
+        Assert.Contains($"count {A} hunter2 True {(takenBack ? 6 : 5)}", state.CampaignLines(false)!);
+    }
+
+    /// <summary>A refill that fails before the table's mark is deleted (as `database is locked` on its first `BEGIN`): the community missions are the previous event's again, and the next call fills the table although its mark still matches.</summary>
+    [Fact]
+    public void TestARefillThatFailsAtItsFirstStepKeepsTheCommunityMissionsAndTheNextLookFillsAgain()
+    {
+        state = New(40, facts: Facts.Parse(CampaignFactsJson.Replace("\"community\": []", """
+            "community": [{"id": 1, "title": "Harvest a Test Deer", "target": 40, "gm": 1, "em": 0}]
+            """)));
+        Hogs(A, 5);
+        var file = Path.Combine(tmp, "settings.json");
+        var edits = 0;
+        void Write(string name)
+        {
+            File.WriteAllText(file, SettingsJson($$$"""{"event": {"name": "{{{name}}}", "define": "SEASON", "reserves": [], "start": "{{{Iso(Start.ToUnixTimeSeconds())}}}", "end": "{{{Iso(End)}}}"}}"""));
+            File.SetLastWriteTimeUtc(file, new DateTime(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(++edits));
+        }
+        Write("season");
+        var watch = new GmBonusWatch(state, file, Settings.Load(file, (long)state.Clock())) { Log = _ => { } };
+        watch.Check();
+        using (var con = state.Store.Open())
+            con.Exec("CREATE TRIGGER broken BEFORE DELETE ON aggregate_marks BEGIN SELECT RAISE(ABORT, 'locked'); END");
+
+        Write("other");
+        watch.Check();
+        Assert.Equal("season", state.Seasonal!.Name);
+        Assert.Single(state.EventPanel(A)!["community"]!.AsArray());
+
+        using (var con = state.Store.Open())
+        {
+            con.Exec("DROP TRIGGER broken");
+            con.Exec("UPDATE event_counts SET count = 99 WHERE account_id = ?", A);  // as a harvest counted by the other rule while the refill ran
+        }
+        Write("season");
+        watch.Check();
+        Assert.Equal(state.CampaignLines(true), state.CampaignLines(false));
+        Assert.Single(state.EventPanel(A)!["community"]!.AsArray());
     }
 
     /// <summary>A change of the ammunition the event permits changes which hogs count: the next start refills the table without `admin ethics`.</summary>

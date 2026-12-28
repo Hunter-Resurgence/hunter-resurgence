@@ -65,10 +65,11 @@
    ]},
   {"mission": 7, "objective": 0, "hash": "11cb9d06",
    "pass": [{"clue": "Test Elk", "kind": "footprints", "animal": "a"}, {"wait": 2}, {"clue": "Test Elk", "kind": "footprints", "animal": "b"}, {"wait": 2}, {"clue": "Test Elk", "kind": "footprints", "animal": "c"}],
+   "counts": [1, 1, 2, 2, null],
    "fail": [
-    {"why": "the third 6 minutes after the first", "set": {"wait": 4}, "step": 3},
-    {"why": "the first elk again", "set": {"animal": "a"}},
-    {"why": "droppings are no tracks", "set": {"kind": "droppings"}}
+    {"why": "the third 6 minutes after the first", "set": {"wait": 4}, "step": 3, "counts": [1, 1, 2, 1, 2]},
+    {"why": "the first elk again", "set": {"animal": "a"}, "counts": [1, 1, 2, 2, 2]},
+    {"why": "droppings are no tracks", "set": {"kind": "droppings"}, "counts": [1, 1, 2, 2, 2]}
    ]},
   {"mission": 8, "objective": 0, "hash": "eed9f761",
    "pass": [{"harvest": "Test Elk", "stand": "hunting tower"}],
@@ -97,13 +98,15 @@
    ]},
   {"mission": 11, "objective": 0, "hash": "e786a927",
    "pass": [{"harvest": "Test Fox"}, {"wait": 4}, {"harvest": "Test Fox"}],
+   "counts": [1, 1, null],
    "fail": [
-    {"why": "6 minutes apart", "set": {"wait": 6}, "step": 1},
+    {"why": "6 minutes apart", "set": {"wait": 6}, "step": 1, "counts": [1, 0, 1]},
     {"why": "one fox", "steps": [{"harvest": "Test Fox"}]},
-    {"why": "the second a wolf", "set": {"harvest": "Test Wolf"}}
+    {"why": "the second a wolf", "set": {"harvest": "Test Wolf"}, "counts": [1, 1, 1]}
    ]},
   {"mission": 11, "objective": 1, "hash": "47b0d1bf",
    "pass": [{"done": 0}, {"wait": 6}, {"harvest": "Test Fox"}, {"wait": 4}, {"harvest": "Test Fox"}],
+   "counts": [1, 0, 1, 1, null],
    "fail": [
     {"why": "6 minutes apart", "set": {"wait": 6}, "step": 3},
     {"why": "in another hunt", "steps": [{"done": 0}, {"wait": 6}, {"harvest": "Test Fox"}, {"hunt": "Test Reserve"}, {"harvest": "Test Fox"}]}
@@ -240,6 +243,7 @@
    ]},
   {"mission": 22, "objective": 0, "hash": "3641ee9d",
    "pass": [{"hunt": "Second Reserve"}, {"harvest": "Test Deer", "weapon": "12 GA Test Shotgun", "ammo": "12 GA Test Slug Shells", "shot": 1}, {"harvest": "Test Deer", "weapon": "12 GA Test Shotgun", "ammo": "12 GA Test Slug Shells", "shot": 1}],
+   "counts": [0, 1, null],
    "fail": [
     {"why": "two shots", "set": {"shot": 2}},
     {"why": "rifle ammunition", "steps": [{"hunt": "Second Reserve"}, {"harvest": "Test Deer", "weapon": "Test Bolt Rifle", "ammo": "Test Rifle Round", "shot": 1}, {"harvest": "Test Deer", "weapon": "Test Bolt Rifle", "ammo": "Test Rifle Round", "shot": 1}]},
@@ -422,6 +426,7 @@
    "pass": [{"spot": "Test Deer", "animal": "a"}]},
   {"mission": 41, "objective": 1, "hash": "fc1218c4",
    "pass": [{"spot": "Test Deer", "animal": "a"}, {"spot": "Test Deer", "animal": "b"}],
+   "counts": [1, null],
    "fail": [{"why": "the same deer again", "set": {"animal": "a"}}]},
   {"mission": 41, "objective": 2, "hash": "593f8b9b",
    "pass": [{"spot": "Test Deer", "animal": "a"}, {"spot": "Test Deer", "animal": "b"}, {"spot": "Test Deer", "animal": "c"}],
@@ -476,6 +481,7 @@
    "fail": [{"why": "7 points", "set": {"points": 7}}]},
   {"mission": 53, "objective": 0, "hash": "b209d83b",
    "pass": [{"clue": "Test Deer", "animal": "a"}, {"clue": "Test Deer", "animal": "b"}, {"clue": "Test Deer", "animal": "c"}],
+   "counts": [1, 2, null],
    "fail": [{"why": "two clues", "steps": [{"clue": "Test Deer", "animal": "a"}, {"clue": "Test Deer", "animal": "b"}]}]},
   {"mission": 54, "objective": 0, "hash": "5883878e",
    "pass": [{"harvest": "Test Deer", "hits": [{"state": "running"}]}],

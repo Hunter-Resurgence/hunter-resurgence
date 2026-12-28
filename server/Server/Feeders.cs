@@ -6,7 +6,8 @@ namespace Resurgence.Server;
 /// <summary>A feeder's metadata keeps what the model needs (`bait_amount_org`, `start_bait_ts`, `delay_start_ts`, `shot_ts`, times in Unix seconds)
 /// and the fields the game and the Bait Sites page read (`bait_amount`, `feeder_status`, `bait_attractiveness`, `penalty_remaining`);
 /// <see cref="Refresh"/> derives the second kind from the first at the time of every reply. One bait unit goes every 8,640 s (10 a day);
-/// a feeder is `Inactive` until 4 h after `delay_start_ts`, then `Active` (attractiveness 100), and `Penalty` for 30 min after `shot_ts`.</summary>
+/// a feeder is `Inactive` until 4 h after `delay_start_ts`, then `Active` (attractiveness 100), and `Penalty` for 30 min after `shot_ts`.
+/// `reserve` is the web's map number minus 1 (a location's `reserve` counts from 1): the game uses it to tell whether the feeder belongs to the bait map, so never "correct" it.</summary>
 public static class Feeders
 {
     public const long UnitSeconds = 8640, WarmupSeconds = 14400, PenaltySeconds = 1800, MaxAmount = 50;
@@ -60,7 +61,7 @@ public static class Feeders
     }
 
     /// <summary>Feeders refilled by event 23 before the refill rule existed kept their old fields: for each, the refills newer than its `start_bait_ts` are applied again, in order, at their own times
-    /// (a feeder the rule handled has `start_bait_ts` at its last refill, so it is left alone and a second run changes nothing). Runs at every start; `con` is one account's. The number of feeders changed.</summary>
+    /// (a feeder the rule handled has `start_bait_ts` at its last refill, so it is left alone and a second run changes nothing). Run by the upgrade from a schema before 37 (<see cref="Store"/>); `con` is one account's. The number of feeders changed.</summary>
     public static int Backfill(Db con)
     {
         var changed = 0;

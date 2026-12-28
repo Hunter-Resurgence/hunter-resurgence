@@ -6,7 +6,7 @@ namespace Resurgence.Launcher;
 
 /// <summary>
 /// #1256: a window that cleans up before it closes for good. The launcher's page control must end on the UI thread while the window and its message loop still run (its text-input clean-up on the thread's end crashes
-/// on Windows 10), so the first close is cancelled, the window is hidden, <paramref name="cleanUp"/> runs (at most <paramref name="timeout"/>: a hung one must not keep the launcher open) and the window closes again.
+/// on Windows 10), so the first close is cancelled, the window is hidden, <paramref name="cleanUp"/> runs (at most <paramref name="timeout"/>: a hung one must not keep the launcher open) and the window closes again. A page control disposed after the window is gone never finishes its clean-up.
 /// </summary>
 sealed class CleanClose(Window window, Func<Task> cleanUp, TimeSpan timeout, ILogger log)
 {

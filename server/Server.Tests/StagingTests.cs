@@ -214,6 +214,7 @@ public class StagingServeTests : IDisposable
         Assert.Equal(1, code);
         Assert.Contains("expired", err);
 
+        host.Open();  // the database the copy was staged with
         (code, _, err) = host.Run(["admin", "sales"]);  // the stopped copy can still be looked at
         Assert.Equal((0, ""), (code, err.Trim()));
     }

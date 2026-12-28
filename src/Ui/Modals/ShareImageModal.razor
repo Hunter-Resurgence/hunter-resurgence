@@ -7,7 +7,7 @@
     @if (CardUrl is not null) { <label class="card"><input type="checkbox" class="tick" @bind="withCard" /> @L["Prof.ShareCard"]</label> }
     <label>@L["Prof.ImageUrl"]<input readonly value="@Shown" onclick="this.select()" /></label>
     <label>@L["Prof.ImageBbcode"]<input readonly value='@($"[bigimg]{Shown}[/bigimg]")' onclick="this.select()" /></label>
-    <div class="buttons"><button class="btn btn-primary" @onclick="Modal.Close">@L["Store.Close"]</button></div>
+    <div class="buttons"><button class="btn btn-primary" autofocus @onclick="Modal.Close">@L["Store.Close"]</button></div>
 </div>
 
 @code {

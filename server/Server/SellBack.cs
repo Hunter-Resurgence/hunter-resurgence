@@ -5,10 +5,10 @@ namespace Resurgence.Server;
 
 public sealed partial class State
 {
-    /// <summary>The summary of the wallet row of a sale: this text and the item's name.</summary>
+    /// <summary>The summary of the wallet row of a sale: this text and the item's name. It stays English on purpose: a record of what happened, stored as text.</summary>
     public const string SOLD = "Sold: ";
 
-    /// <summary>The share of the price a sale pays back, in percent (rounded down).</summary>
+    /// <summary>The share of the price a sale pays back, in percent (rounded down). It is of the price really paid for the copy (the sale price if bought on sale), so buying on sale and selling back never makes a profit.</summary>
     const long SellBackPercent = 40;
 
     /// <summary>What selling a copy pays: the item, the currency of the wallet (em, gm) and the amount.</summary>
@@ -16,12 +16,12 @@ public sealed partial class State
 
     /// <summary>The offer for one inventory copy, or null and why not (the reason key `POST /account/sell` answers: `unknown`, `hunting`, `equipped`, `placed`, `ammunition`, `consumable`,
     /// `license`, `lodge`, `service`, `start_kit`, `not_sold`, `no_proof`, `no_wallet`, `too_cheap`). Only a copy in the lodge (slot 0, not placed, on no weapon rack of a lodge that may show it) that a purchase of this server (its price paid, in its currency) or a restore
-    /// (the catalogue's gm$ price; a start item only beyond the kit's count, never an item the store does not sell for gm$) tied to it in `purchases` is sold; no time limit. Call inside the account's connection.</summary>
+    /// (the catalogue's gm$ price, or `store_items`' when that is lower; a start item only beyond the kit's count, never an item the catalogue's store does not sell for gm$) tied to it in `purchases` is sold; no time limit. Call inside the account's connection.</summary>
     (SellBackOffer? Offer, string Why) SellCheck(Db con, SellReads reads, long guid, long itemId, long slot, string metadata, object? units, bool hunting)
     {
         if (hunting) return (null, "hunting");
         if (slot != 0) return (null, "equipped");
-        if (metadata.Contains(POSITION, StringComparison.Ordinal) || metadata.Contains(CLONE, StringComparison.Ordinal) || reads.OnRack(guid, itemId)) return (null, "placed");
+        if (metadata.Contains(POSITION, StringComparison.Ordinal) || metadata.Contains(CLONE, StringComparison.Ordinal) || reads.OnRack(itemId)) return (null, "placed");
         if (items.GetValueOrDefault(itemId) is not { } item) return (null, "not_sold");
         if (IsAmmo(itemId)) return (null, "ammunition");
         if (units is long || Box(itemId) is not null) return (null, "consumable");
@@ -36,9 +36,10 @@ public sealed partial class State
             // a start item sells only beyond the copies the kit gives: the player keeps the kit's count
             if (StartItems().Count(k => Py.L(k!["item_id"]) == itemId) is var kit and > 0
                 && (long)con.Scalar("SELECT COUNT(*) FROM items WHERE account_id = $a AND item_id = ?", itemId)! <= kit) return (null, "start_kit");
-            // only a catalogue gm$ price counts: the 17 x em$ one (Listed) is derived, and a restored copy was never paid for here
-            if (Whole(G(item, "silver_price", null)) < 1 || !StoreSells(item, "silver_price")) return (null, "not_sold");
-            paid = Whole(item["silver_price"]);
+            // only a catalogue gm$ price counts: the 17 x em$ one (Listed) is derived, and a restored copy was never paid for here, so a price `store_items` raised does not count either
+            var was = catalogueShelf.Items[itemId];
+            if (Whole(G(was, "silver_price", null)) < 1 || !StoreSells(was, "silver_price")) return (null, "not_sold");
+            paid = Math.Min(Whole(was["silver_price"]), Whole(item["silver_price"]));
         }
         if (!reads.HasWallet(currency)) return (null, "no_wallet");
         var refund = paid * SellBackPercent / 100;
@@ -46,9 +47,9 @@ public sealed partial class State
     }
 
     /// <summary>What <see cref="SellCheck"/> asks the database for each copy. <paramref name="all"/> (the inventory: a copy per row, thousands for a collector) reads the account's rack weapons, purchases and wallet currencies once for every row;
-    /// without it (one sale) each fact is asked for the one copy. A rack that names either the copy's guid or its item id keeps the copy: the repo cannot tell which number a slot's `weapon_id` is (the game writes it, and the tests only use
-    /// small numbers), so a mounted weapon is never sold, and a refusal by the wrong reading costs the player a sale, not an item. The rack of a lodge whose gun rack is known not to be owned keeps nothing (#2198): the game hides its weapons,
-    /// so the player cannot take them down. An id that is not a whole number that fits (decimal, text, 1e20) names no copy, as SQL compares it.</summary>
+    /// without it (one sale) each fact is asked for the one copy. A rack slot's `weapon_id` is an item type id, never a copy's guid,
+    /// so a racked type keeps every copy of it. The rack of a lodge whose gun rack is known not to be owned keeps nothing (#2198): the game hides its weapons,
+    /// so the player cannot take them down. An id that is not a whole number that fits (decimal, text, 1e20) names no item, as SQL compares it.</summary>
     sealed class SellReads(State state, Db con, bool all)
     {
         const string RackIds = "SELECT json_extract(w.value, '$.weapon_id'), CAST(l.id AS INTEGER) FROM lodges l, json_each(CASE WHEN json_valid(l.node) THEN l.node ELSE '{}' END, '$.weapon_slots') w WHERE l.account_id = $a";
@@ -74,11 +75,11 @@ public sealed partial class State
             return shows[id] = state.RackOwned(con, layout) != false;
         }
 
-        public bool OnRack(long guid, long itemId)
+        public bool OnRack(long itemId)
         {
-            if (!all) return con.Rows(RackIds + " AND json_extract(w.value, '$.weapon_id') IN (?1, ?2)", guid, itemId).Any(r => Shows(r[1]));
+            if (!all) return con.Rows(RackIds + " AND json_extract(w.value, '$.weapon_id') = ?", itemId).Any(r => Shows(r[1]));
             racked ??= [.. con.Rows(RackIds).Where(r => Shows(r[1])).Select(r => Whole(r[0])).OfType<long>()];
-            return racked.Contains(guid) || racked.Contains(itemId);
+            return racked.Contains(itemId);
         }
 
         public (string Currency, long Paid, long Restored)? Purchase(long guid, long itemId)
@@ -94,15 +95,13 @@ public sealed partial class State
             : con.Scalar("SELECT 1 FROM wallet WHERE account_id = $a AND currency = ?", currency) is not null;
     }
 
-    /// <summary>Empty the slots that name a sold copy (by its guid or its item id, as <see cref="SellReads"/> reads them). <see cref="SellCheck"/> let the sale pass, so only lodges without their gun rack have such a slot.
-    /// A number that is also the item id of something the account holds names that item, not the copy's guid.</summary>
-    static void TakeDown(Db con, long guid, long itemId)
+    /// <summary>Empty the slots that name a sold copy's item type (as <see cref="SellReads"/> reads them). <see cref="SellCheck"/> let the sale pass, so only lodges without their gun rack have such a slot.</summary>
+    static void TakeDown(Db con, long itemId)
     {
-        var byGuid = con.Scalar("SELECT 1 FROM items WHERE account_id = $a AND item_id = ? LIMIT 1", guid) is null;
         foreach (var r in con.Rows("SELECT n, node FROM lodges WHERE account_id = $a AND source IN (?, ?)", LodgeList, LodgeOne))
         {
             if (JsonNode.Parse((string)r[1]) is not JsonObject node || node["weapon_slots"] is not JsonArray slots) continue;
-            var sold = slots.OfType<JsonObject>().Where(s => WireId(s["weapon_id"], "weapon_id") is { } id && (id == itemId || byGuid && id == guid)).ToList();
+            var sold = slots.OfType<JsonObject>().Where(s => WireId(s["weapon_id"], "weapon_id") == itemId).ToList();
             if (sold.Count == 0) continue;
             foreach (var slot in sold) slots.Remove(slot);
             con.Exec("UPDATE lodges SET node = ? WHERE account_id = $a AND n = ?", Py.Dumps(node), r[0]);
@@ -132,8 +131,9 @@ public sealed partial class State
 
     /// <summary>The website's and the launcher's sale (`POST /account/sell`): the copy <paramref name="guid"/> of the account's own inventory is removed and its refund paid, with the wallet row `Sold: <item>`, and taken off the racks that hide it (<see cref="TakeDown"/>);
     /// the running game gets the new balance with its next heartbeat and the inventory at its next connect. The offer and the new balance, or null and the reason key (<see cref="SellCheck"/>; `unknown` for a copy the account does not hold).</summary>
-    public (SellBackOffer? Offer, JsonNode? Balance, string Why) WebSell(long account, long guid)
+    public (SellBackOffer? Offer, JsonNode? Balance, string Why) WebSell(long account, long guid, long? shown = null)
     {
+        using var pin = PinNow();
         using var con = Con(account);
         con.Begin();
         if (con.Rows("SELECT item_id, slot, metadata, units FROM items WHERE account_id = $a AND guid = ?", guid).FirstOrDefault() is not { } r)
@@ -141,9 +141,11 @@ public sealed partial class State
         var (offer, why) = SellCheck(con, new SellReads(this, con, all: false), guid, (long)r[0], (long)r[1], (string)r[2], r[3], HuntAlive(con));
         if (offer is null)
             return (null, null, why);
+        if (shown is { } said && said != offer.Refund)
+            return (null, null, "price_changed");  // the page asked to confirm another amount
         con.Exec("DELETE FROM items WHERE account_id = $a AND guid = ?", guid);
         con.Exec("DELETE FROM purchases WHERE account_id = $a AND guid = ?", guid);
-        TakeDown(con, guid, (long)r[0]);
+        TakeDown(con, (long)r[0]);
         var balance = AddCurrency(con, offer.Currency, offer.Refund, SOLD + Py.Str(items[offer.ItemId]["name"]), [offer.ItemId]);
         if (balance is null)
             return (null, null, "no_wallet");

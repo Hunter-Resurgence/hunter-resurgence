@@ -29,3 +29,11 @@ h4 { margin: 0 0 12px; padding: 0 0 0 10px; font-size: 18px; line-height: 26px; 
 .ethics ::deep .icon { width: 14px; height: 14px; }
 .ethics .yes { color: #7cc22a; }
 .ethics .no { color: var(--fg-muted-2); }
+
+/* phones (#1794): a wide ethics table scrolls in its box, its item names still wrap */
+@media (max-width: 899px) {
+    .web .cols { grid-template-columns: minmax(0, 1fr); }
+    .web .buy { flex-wrap: wrap; }
+    .web .buy .btn { min-height: 44px; }
+    .web .ethics th { min-width: 4.5em; white-space: normal; }
+}

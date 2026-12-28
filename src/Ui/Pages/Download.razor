@@ -5,13 +5,19 @@
 
 <div class="page-min">
     <h2 class="page-title">@L["Download.Title"].Value.ToUpper(System.Globalization.CultureInfo.CurrentCulture)</h2>
+    @* Download.Installed ("Already installed? Start it from the Start menu") is for the players the launcher detection misses *@
     <section class="box panel"><h3>@L["Download.Need.Title"]</h3><p class="plain">@L["Download.Need.Text"]</p><p class="plain">@L["Download.Installed"]</p></section>
     <section class="box panel"><h3>@L["Download.Restore.Title"]</h3><p class="plain">@L.Html("Download.Restore.Text", "<a href=\"/restore\">", "</a>")</p><p class="plain">@L["Restore.Hint"]</p></section>
     <section class="box panel">
         <h3>@L["Download.Step", 1]</h3>
         <p class="plain">@L["Download.Step1.Text"]</p>
         <p class="plain">@L["Backup.SmartScreen"]</p>
-        @if (Source is not null) { <a href="@(Source + "/releases/" + (Brand.SetupRelease is { } tag ? "download/" + tag : "latest/download") + "/HunterResurgence-win-Setup.exe")" class="btn btn-primary btn-large get">@L["Download.Click"] <Icon Name="download" /></a> }
+        @if (Source is not null)
+        {
+            <a href="@Setup(Brand.SetupRelease is { } tag ? "download/" + tag : "latest/download")" class="btn btn-primary btn-large get">@L["Download.Click"] <Icon Name="download" /></a>
+            @* a pinned Setup installs an older launcher: one that cannot update itself needs the newest *@
+            @if (Brand.SetupRelease is not null) { <p class="newest">@L.Html("Download.Newest", "<a href=\"" + System.Net.WebUtility.HtmlEncode(Setup("latest/download")) + "\">", "</a>")</p> }
+        }
     </section>
     <section class="box panel"><h3>@L["Download.Step", 2]</h3><p class="plain">@L["Download.Step2.Text"]</p></section>
     <section class="box panel"><h3>@L["Download.Step", 3]</h3><p class="plain">@L["Download.Step3.Text"]</p></section>
@@ -30,4 +36,6 @@
 @code {
     // the project's repository (LINK_SOURCE, set by every deploy): its latest release has the launcher (the release SETUP_RELEASE names, when set: docs/deploy.md#the-pinned-setup), docs/guide.md the player guide
     string? Source => Brand.Link("source");
+
+    string Setup(string release) => Source + "/releases/" + release + "/HunterResurgence-win-Setup.exe";
 }

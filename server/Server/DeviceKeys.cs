@@ -108,7 +108,7 @@ public static class DeviceKeys
     public static bool NonceOk(Store store, string hash, string? nonce, long now) => nonce?.Split('.', 2) is [var salt, var rest] && Live(store, rest, $"nonce|{hash}|{salt}|{Run}", now) == true;
 
     /// <summary>The first launcher that sends `hr_bound` (the device key). An older one never does, so its requests on a session a newer one bound (the same `session.dat`, before or after an update) count for neither side of rule E: a
-    /// player who switches launchers is never revoked, at the price that a copier naming an older launcher in its User-Agent is not either. Change it only with the release that ships the key.</summary>
+    /// player who switches launchers is never revoked, at the price that a copier naming an older launcher in its User-Agent is not either. Change it only with the release that ships the key: too low revokes a player who goes back from the key's launcher to one at or above this number that has no key; too high only leaves the first key launchers outside rule E.</summary>
     public static readonly Version FirstLauncher = new(0, 68, 0);
 
     /// <summary>What a request of a bound session carries: <see cref="Proof.None"/> only without `hr_bound` from a launcher at least <see cref="FirstLauncher"/> or from no launcher at all (curl, a script).</summary>
@@ -134,7 +134,9 @@ public static class DeviceKeys
     }
 
     /// <summary>The sessions that can be bound: an `app` session, and one made before the kinds (#1761) that no website page ever used (a website's session shows the browser the website forwards, which the guard records) and
-    /// that now asks with a launcher User-Agent of <see cref="FirstLauncher"/> or later: a launcher's own `session.dat` from before #1772. A website cookie that a copier presents is one the owner's browser has used.</summary>
+    /// that now asks with a launcher User-Agent of <see cref="FirstLauncher"/> or later: a launcher's own `session.dat` from before #1772. A website cookie that a copier presents is one the owner's browser has used.
+    /// Known gap, accepted: a website session from before the kinds that the website has not served since (every such one while `website_peers` is unset) can be bound by a copier who sends a launcher User-Agent. He gains nothing by it,
+    /// and the session is then held to rules D and E.</summary>
     static bool Bindable(Store.WebSession s, string? agent) => s.Kind == "app" || s.Kind is null && s.Browser is null && StatsApi.LauncherAtLeast(agent, FirstLauncher);
 
     /// <summary>`POST /auth/device/refresh` (<paramref name="bind"/> false) and `POST /auth/device/bind` (true), with the session cookie. Without `sig`: `{nonce}`. With the session's key (form `key`, `kind`, `nonce`, `sig` over

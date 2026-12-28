@@ -130,6 +130,7 @@ public static class AuthApi
             || (refresh ??= tokens.Sign(id, "refresh", scope, Lifetimes.Refresh, launch, under)) is null)
             return new(401, Json(), """{"error":{"code":"auth.invalid_refresh_token","message":"Invalid refresh token","details":[]}}"""u8.ToArray(), "denied");
         var life = deadline - now;  // the cookie ends with the token's last day
+        // `expires_in` and the access cookie's Max-Age are not the access JWT's real life (`Lifetimes.AccessJwt`). The reason is not known: don't change them without a check in the game
         return new(200, [("Content-Type", "application/json"), ("Cache-Control", "no-store"),
                          ("Set-Cookie", $"{ProtocolLiterals.AccessCookie}={access}; HttpOnly; Max-Age=63072000; Path=/; SameSite=lax; Secure"),
                          ("Set-Cookie", $"{ProtocolLiterals.RefreshCookie}={refresh}; HttpOnly; Max-Age={life}; Path=/auth/jwt/refresh; SameSite=lax; Secure")],

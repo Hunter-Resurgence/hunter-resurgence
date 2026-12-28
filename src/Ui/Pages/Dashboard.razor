@@ -7,6 +7,9 @@
 @inject IProfileService Profiles
 @inject IServersService Servers
 @inject ISessionService Sessions
+@inject ILauncherBridge Bridge
+@inject IGameSettingsService GameSettings
+@inject IMaintenanceService Maintenance
 
 <PageTitle>@L["Hunt.Go"]</PageTitle>
 
@@ -45,6 +48,19 @@
             </div>
         </section>
     </div>
+    @if (range is { } rangeReserve)
+    {
+        <div class="row">
+            <section class="block wide range">
+                <div>
+                    <h3>@L["Range.Title"]</h3>
+                    <p>@L["Range.Text"]</p>
+                    <p>@L["Tut.Location", reserves.GetValueOrDefault(rangeReserve, "")]</p>
+                </div>
+                <button type="button" class="btn btn-primary btn-large" id="start-range" disabled="@starting" @onclick="StartRange">@L["Range.Start"] <Icon Name="chevron-right" /></button>
+            </section>
+        </div>
+    }
     <div class="row">
         <section class="block progress">
             <h3>@L["Hunt.Progress"]</h3>
@@ -113,6 +129,8 @@
     string avatar = Avatars.Default;
     IReadOnlyList<GameServer>? games;
     Dictionary<int, string> reserves = [];
+    int? range;  // the reserve of the shooting range, only in the launcher and while the server offers a range session
+    bool starting;  // a second click while the launch runs would start a second game
 
     int Percent => progress is { Max: > 0 } p ? p.Score * 100 / p.Max : 0;
 
@@ -133,8 +151,23 @@
             Fill(async () =>
             {
                 reserves = (await Servers.ReservesAsync()).ToDictionary(r => r.Id, r => r.Name);
+                if (Mode.Launcher) range = await Servers.RangeAsync();
                 games = (await Servers.ServersAsync()).Where(g => !g.Refused).ToList();  // Quick Join offers only games the player may join (a password game asks for it)
             }));
+    }
+
+    async Task StartRange()
+    {
+        if (starting) return;
+        starting = true;
+        try
+        {
+            if (!await Modal.SetUpFirst(GameSettings) || !await Modal.ModsFirst(Bridge) || !await Modal.LowDiskFirst(Bridge, L) || !await Modal.ClockFirst(Bridge, L) || !await Modal.MaintenanceFirst(Maintenance, L)) return;
+            var r = await Servers.StartRangeAsync();
+            // a visit to the range is no hunt: as after a tutorial, a normal exit opens nothing
+            if (r.Ok) Modal.GameStarted(Bridge, tutorial: true); else Modal.StartFailed(r);
+        }
+        finally { starting = false; }
     }
 
     async Task Fill(Func<Task> load)

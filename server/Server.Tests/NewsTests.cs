@@ -333,7 +333,7 @@ public class NewsCommandTests : IDisposable
     (int Code, string Out, string Err) Run(string[] args, string stdin = "", HttpClient? http = null)
     {
         var (output, error) = (new StringWriter(), new StringWriter());
-        var code = NewsCommand.Run(args, news, cfg, output, error, new StringReader(stdin), http);
+        var code = NewsCommand.Run(args, () => news, cfg, output, error, new StringReader(stdin), http);
         return (code, output.ToString(), error.ToString());
     }
 

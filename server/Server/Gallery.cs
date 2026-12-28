@@ -2,6 +2,7 @@
 // deleted by their owner, and the picture a kill links. Only a camera photo and a trophy shot (GalleryTypes), and a picture a restore unpacked (a saved gallery entry,
 // whatever its saved type), are gallery pictures; the game's other photos (its automatic screenshots, the avatar picture) are stored and never listed or linked, and every file name carries a token nobody can guess.
 // On the website's host a picture's link (its opaque display name) opens for anyone who has it, signed in or not (<see cref="WebPhoto"/>, #1573); the original file names are served to a signed-in player only.
+// The served `client.js` also holds `profile/gallery`, `profile/galleryDownload` and `profile/profileLayout` templates that no route renders: the game has no gallery screen.
 using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
@@ -43,28 +44,25 @@ public sealed partial class State
     /// only a row with an old name does. A picture is copied to its new name before the old one is deleted, so a stop in between leaves both and the next start finishes.</summary>
     public void MigratePhotoNames()
     {
-        List<long> accounts;
+        // one query over every account's rows, as nearly none has an old name (a query of each account was nearly all this cost at a start); `OldPhotoName` decides
+        List<(long Account, long Id, string File)> rows;
         using (var all = Store.Open())
-            accounts = [.. all.Rows("SELECT id FROM accounts").Select(r => (long)r[0])];
-        foreach (var account in accounts)
+            rows = [.. all.UncheckedRows("SELECT account_id, id, file FROM photos WHERE file GLOB '[0-9]*-[0-9]*.jpg' AND file NOT GLOB '*-*-*'").Select(r => ((long)r[0], (long)r[1], (string)r[2]))];
+        foreach (var (account, id, old) in rows)
         {
+            if (OldPhotoName.Match(old) is not { Success: true } m)
+                continue;
             using var con = Con(account);
-            foreach (var r in con.Rows("SELECT id, file FROM photos WHERE account_id = $a AND file IS NOT NULL").ToList())
+            var name = PhotoName(account, id, m.Groups[1].Value);
+            lock (PhotoLock(account))
             {
-                var old = (string)r[1];
-                if (OldPhotoName.Match(old) is not { Success: true } m)
-                    continue;
-                var name = PhotoName(account, (long)r[0], m.Groups[1].Value);
-                lock (PhotoLock(account))
-                {
-                    foreach (var (from, to) in new[] { (old, name), (ThumbName(old), ThumbName(name)) })
-                        if (Photos.Read(account, from) is { } bytes)
-                        {
-                            Photos.Write(account, to, bytes);
-                            Photos.Delete(account, from);
-                        }
-                    con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", name, (long)r[0]);
-                }
+                foreach (var (from, to) in new[] { (old, name), (ThumbName(old), ThumbName(name)) })
+                    if (Photos.Read(account, from) is { } bytes)
+                    {
+                        Photos.Write(account, to, bytes);
+                        Photos.Delete(account, from);
+                    }
+                con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", name, id);
             }
         }
     }
@@ -118,7 +116,10 @@ public sealed partial class State
     List<(long Owner, JsonObject Row, double? Ts)> GalleryRows(long account, string? site = null, bool kills = false, long? viewer = null)
     {
         var others = viewer is { } seen && seen != account;
-        var rows = OwnRows(account, site, kills, others: others).Select(r => (Owner: account, r.Ts, r.Row)).ToList();
+        // a picture's time and map position (#2573) are for its owner, and for others only when he switched them on
+        var asked = new Dictionary<long, bool>();
+        bool Details(long owner) => asked.TryGetValue(owner, out var shown) ? shown : asked[owner] = (viewer ?? account) == owner || Store.PhotoDetailsShared(owner);
+        var rows = OwnRows(account, site, kills, Details(account), others: others).Select(r => (Owner: account, r.Ts, r.Row)).ToList();
         List<object[]> taken;
         using (var con = Con(account))
             taken = con.Rows("SELECT account_id, id FROM photos WHERE taker = $a AND file IS NOT NULL");
@@ -127,26 +128,32 @@ public sealed partial class State
             if (Store.Listed(owner.Key, null) is null)
                 continue;
             var handle = Store.HandleOf(owner.Key);
-            foreach (var row in OwnRows(owner.Key, site, kills, only: owner, others: others && viewer != owner.Key))  // only the shots taken: a row not shown costs no store call
+            foreach (var row in OwnRows(owner.Key, site, kills, Details(owner.Key), only: owner, others: others && viewer != owner.Key))  // only the shots taken: a row not shown costs no store call
             {
                 if (kills) row.Row["hunter"] = handle;
                 rows.Add((owner.Key, row.Ts, row.Row));
             }
         }
-        return [.. rows.OrderByDescending(r => r.Ts ?? double.MinValue).ThenByDescending(r => (long)r.Row["id"]!).Select(r => (r.Owner, r.Row, r.Ts))];
+        return [.. rows.OrderByDescending(r => r.Ts ?? double.MinValue).ThenByDescending(r => (long)r.Row["id"]!).Select(r => (r.Owner, r.Row, Details(r.Owner) ? r.Ts : null))];  // a hidden time does not leave as a zip entry's date either
     }
 
     /// <summary>The account's own gallery pictures, newest first (`photos.ts`, then `id`; a NULL `ts` last), each with its `Ts` and `{id, type, url, thumbnail, label, animal}`: an uploaded camera photo or trophy shot (<see cref="GalleryTypes"/>), or a picture a restore unpacked;
     /// `animal` is the species of the kill the photo shows (its `kill_id`, a trophy shot another member took of the kill, else the kill <see cref="ShotKillSql"/> picks; "" without one), `label` that kill's score ("" without one); an imported picture
     /// (an operator put a kept trophy shot here with no kill, <see cref="AttachShot"/>) has no kill: its `animal`, `reserve` and local `date` are as saved, its `label` is "" (the number in its file's name is not its score; the saved `label` is never sent), and the row says `imported` (true); `thumbnail` is the
     /// picture's own link: the game's thumbnail costs a store call, so only <see cref="GalleryListReply"/> looks for it, and for its page's rows alone;
-    /// with `kills`, `kill` is the id of the kill whose score sheet page the website has (<see cref="PublicSheet"/>), else null. The links are on the game's host, or on `site` (the website's) when given. `only` keeps the rows with these photo ids. ponytail: the whole gallery is read; page it in SQL if galleries grow past a few hundred photos.</summary>
-    List<(double? Ts, JsonObject Row)> OwnRows(long account, string? site, bool kills, IEnumerable<long>? only = null, bool others = false)
+    /// with `kills`, `kill` is the id of the kill whose score sheet page the website has (<see cref="PublicSheet"/>), else null. The links are on the game's host, or on `site` (the website's) when given. `only` keeps the rows with these photo ids.
+    /// Without `details` no row says when or where its picture was taken. With it and `kills`, `taken` (Unix seconds) is on a picture taken here whose upload request is stored (no other `ts` is a time: <see cref="FillPhotoTimes"/>),
+    /// and `x`, `y` (the map position, the kill's harvest `player_x` and `player_z`) on one whose kill has them; neither is ever guessed. ponytail: the whole gallery is read; page it in SQL if galleries grow past a few hundred photos.</summary>
+    List<(double? Ts, JsonObject Row)> OwnRows(long account, string? site, bool kills, bool details, IEnumerable<long>? only = null, bool others = false)
     {
         var pages = new Lazy<HashSet<string>>(() => SavedPages(account));  // listed only for a restored picture whose kill is not here
         using var con = Con(account);
         var withheld = others && Withholds(con) ? $" AND NOT (h.kill_id IS NOT NULL AND {Withheld})" : "";
-        return [.. con.Rows("SELECT p.id, p.photo_type, p.file, k.species, json_extract(h.body, '$.score'), p.saved, k.kill_id, p.ts FROM photos p"
+        var stored = details && kills
+            ? ", p.saved IS NULL AND EXISTS (SELECT 1 FROM events e WHERE e.account_id = COALESCE(p.taker, $a) AND e.event = 4 AND e.ts = p.ts AND json_extract(e.body, '$.hash') IS p.hash),"
+              + " json_extract(k.harvest, '$.player_x'), json_extract(k.harvest, '$.player_z')"
+            : ", 0, NULL, NULL";
+        return [.. con.Rows($"SELECT p.id, p.photo_type, p.file, k.species, json_extract(h.body, '$.score'), p.saved, k.kill_id, p.ts{stored} FROM photos p"
                             + " LEFT JOIN kills k ON k.account_id = $a AND k.kill_id = " + ShotKillSql
                             + " LEFT JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id"
                             + $" WHERE p.account_id = $a AND p.file IS NOT NULL AND (p.photo_type IN ({GalleryTypes}) OR p.saved IS NOT NULL){(only is null ? "" : $" AND p.id IN ({string.Join(',', only)})")}{withheld} ORDER BY p.ts DESC, p.id DESC")
@@ -168,8 +175,12 @@ public sealed partial class State
                     row["label"] = "";
                     if (Py.IsStr(saved?["species"]) && ShotSpeciesName((string)saved!["species"]!) is { } english) row["animal"] = english;  // the species' name the pages translate; else the uploader's text as stored
                     row["reserve"] = C(saved?["reserve"]) ?? "";
-                    row["date"] = C(saved?["date"]) ?? "";
+                    if (details) row["date"] = C(saved?["date"]) ?? "";
                 }
+                if (r[8] is 1L)
+                    row["taken"] = (long)(double)r[7];
+                if (r[9] is long or double && r[10] is long or double)
+                    (row["x"], row["y"]) = (Py.FromSql(r[9]), Py.FromSql(r[10]));
                 if (kills)
                     row["kill"] = r[6] is not DBNull ? (long?)(long)r[6] : long.TryParse((string?)saved?["kill_id"], out var kill) && pages.Value.Contains(SavedPageName(kill)) ? kill : (long?)null;
                 return (r[7] is double ts ? ts : (double?)null, row);
@@ -210,6 +221,7 @@ public sealed partial class State
 
     /// <summary>What a profile page's gallery tab shows of an account to `viewer`: one page of its gallery, `{page, pages, total, rows: [{id, type, url, thumbnail, label, animal, kill, hunter, share}]}`; `url` and `thumbnail` are both
     /// the picture's link (<see cref="DisplayLink"/>): the original under its opaque name, which anyone who has it opens (#1573). `hunter` (a trophy shot of another member's kill only) is that member's handle. `share` (the owner's rows only) is the same link, for the Share window,
+    /// `detailsShared` (the owner's rows only) whether others see his pictures' `taken`, `x`, `y` and `date` (<see cref="OwnRows"/>),
     /// and `cardShare` (an owner's row with a kill only) the link of the picture with the owner's harvest card on it (<see cref="CardLink"/>, #1962), its texts in `lang` (<see cref="CardLanguage"/>).</summary>
     public JsonObject PublicGallery(long account, int page, string site, long viewer, string? lang = null)
     {
@@ -219,6 +231,7 @@ public sealed partial class State
         var rows = all.Skip((page - 1) * GalleryPageSize).Take(GalleryPageSize).ToList();
         string? cardLang = null, cardKey = null;  // made for the first row that has a card
         var sheets = new Dictionary<long, HashSet<long>>();  // by owner: the kills of the page's rows that have a score sheet
+        bool? shared = null;  // read for the first row of the viewer's own
         foreach (var (owner, r, _) in rows)  // the game's square crop is not the tile: the page scales the picture, as for a restored one
         {
             var file = Path.GetFileName((string)r["url"]!);
@@ -227,6 +240,7 @@ public sealed partial class State
             r["thumbnail"] = link;
             if (viewer != owner) continue;
             r["share"] = link;
+            r["detailsShared"] = shared ??= Store.PhotoDetailsShared(owner);
             if (HasCards(owner) && r["kill"] is JsonValue kill && (sheets.TryGetValue(owner, out var have) ? have : sheets[owner] = KillsWithSheet(owner, rows.Where(x => x.Owner == owner && x.Row["kill"] is JsonValue).Select(x => (long)x.Row["kill"]!))).Contains((long)kill))
                 r["cardShare"] = CardLink(owner, (long)r["id"]!, file, site, cardLang ??= CardLanguage(lang), cardKey ??= CardKey(CardInputsOf(owner), cardLang));
         }
@@ -246,9 +260,11 @@ public sealed partial class State
 
     /// <summary>Delete the account's photo (its row and files): true, false for an id that is not one of the account's photos. Under <see cref="PhotoLock"/>, so an upload of its parts is not in flight: one that comes after finds no row and writes nothing,
     /// and its name is never served other bytes.</summary>
-    public bool DeletePhoto(long account, long photoId)
+    public bool DeletePhoto(long account, long photoId, bool request = false)
     {
-        lock (PhotoLock(account))
+        var gate = PhotoLock(account);
+        if (!request) Monitor.Enter(gate);
+        using var pictures = !request ? new Hold(gate) : PlayerHold(account, gate) ?? throw new AccountBusyException();
         {
             using var con = Con(account);
             var row = con.Rows($"SELECT file, photo_type, COALESCE(file IS NOT NULL AND (photo_type IN ({GalleryTypes}) OR saved IS NOT NULL), 0) FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();
@@ -267,13 +283,57 @@ public sealed partial class State
         }
     }
 
-    /// <summary>The account's gallery as a zip of its pictures. ponytail: built in memory; stream it if galleries grow past a few hundred MiB.</summary>
-    public byte[] GalleryZip(long account)
+    public const int ZipsAtOnce = 8;
+
+    readonly HashSet<long> zipping = [];  // the accounts with a zip that is not sent yet
+    int zipsBeingMade;
+
+    /// <summary>A zip of the account's gallery is to be made: false while one of this account is being made or sent, or <see cref="ZipsAtOnce"/> are being made.
+    /// <see cref="ZipMade"/> frees the place among those, <see cref="LeaveZip"/> the account's once its file has been sent or the client is gone.</summary>
+    public bool EnterZip(long account)
+    {
+        lock (zipping)
+        {
+            if (zipsBeingMade >= ZipsAtOnce || !zipping.Add(account)) return false;
+            zipsBeingMade++;
+            return true;
+        }
+    }
+
+    public void ZipMade()
+    {
+        lock (zipping)
+            zipsBeingMade--;
+    }
+
+    public void LeaveZip(long account)
+    {
+        lock (zipping)
+            zipping.Remove(account);
+    }
+
+    /// <summary>The account's gallery as a zip of its pictures. ponytail: built in memory; stream it if galleries grow past a few hundred MiB.
+    /// `cancel`: the request is gone, the rest of the pictures is not read (what is returned then goes to nobody).</summary>
+    public byte[] GalleryZip(long account, CancellationToken cancel = default)
+    {
+        PictureReads.TurnWait.Value = TimeSpan.FromSeconds(30);  // one refused picture fails the whole zip: it rather waits for a busy moment to pass
+        try
+        {
+            return Zipped(account, cancel);
+        }
+        finally
+        {
+            PictureReads.TurnWait.Value = null;
+        }
+    }
+
+    byte[] Zipped(long account, CancellationToken cancel)
     {
         using var ms = new MemoryStream();
         using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, true))
             foreach (var (owner, row, ts) in GalleryRows(account))
             {
+                if (cancel.IsCancellationRequested) break;
                 var name = Path.GetFileName((string)row["url"]!);
                 if (PhotoBytes($"{PHOTO_PREFIX}{owner}/{name}") is { } bytes)
                 {
@@ -377,11 +437,13 @@ public sealed partial class State
 
     /// <summary>SQL of the id of the kill a picture (a `photos` row `p`) shows, the one rule of the gallery, a kill's picture and the trophy feed (#2226): its `kill_id` (another member took the shot of the owner's kill: no spawn, the other game's
     /// animal number); else, of the kills of its animal (<see cref="MatchingKills"/>), the newest that is not newer than the picture, by when the server received the harvest (`events.ts`, the clock and unit of `photos.ts`; a harvest from before events
-    /// had a time counts as not newer); else, when each is newer (the picture arrived before its kill), the oldest. Time first, the kill id only between equal times: a kill `admin mp-harvests` moved has a new id and its old time. NULL without one.</summary>
+    /// had a time counts as not newer); else, when each is newer (the picture arrived before its kill), the oldest. Time first, the kill id only between equal times: a kill `admin mp-harvests` moved has a new id and its old time. NULL without one.
+    /// Known limit: a shot has only the time of its heartbeat, so when one heartbeat brings the harvests and shots of two animals with the same animal number, both shots show the newer kill.</summary>
     static readonly string ShotKillSql = $"COALESCE(p.kill_id, (SELECT m.kill_id {MatchingKills} AND {HarvestTime} <= p.ts ORDER BY {HarvestTime} DESC, +m.kill_id DESC LIMIT 1),"
         + $" (SELECT m.kill_id {MatchingKills} ORDER BY {HarvestTime}, +m.kill_id LIMIT 1))";
 
-    /// <summary>The link of the picture of a kill (`killId`): the newest trophy shot that shows it (<see cref="ShotKillSql"/>) among the photos asked for while its animal was the individual, or that another member took of the kill (`kill_id`); null without one. No other photo type is a kill's picture.</summary>
+    /// <summary>The link of the picture of a kill (`killId`): the newest trophy shot that shows it (<see cref="ShotKillSql"/>) among the photos asked for while its animal was the individual, or that another member took of the kill (`kill_id`); null without one. No other photo type is a kill's picture.
+    /// Newest by id, on purpose, not by `photos.ts` like the gallery: only trophy shots that have a kill are read, and an imported picture (whose time is the file's old date) has none.</summary>
     string? KillPhoto(Db con, long account, object? individual, string harvest, long killId) =>
         con.Scalar($"SELECT p.file FROM photos p WHERE p.account_id = $a AND p.file IS NOT NULL AND p.photo_type = {TrophyShot} AND (p.individual = ?1 AND p.spawn = {KillSpawn("?1", "?2")} OR p.kill_id = ?3)"
                    + $" AND {ShotKillSql} = ?3 ORDER BY p.id DESC LIMIT 1", individual, harvest, killId) is string file

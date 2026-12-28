@@ -28,6 +28,6 @@ public interface IMessagesService
     Task<Result> SendAsync(string handle, string text);
     /// <summary>Blocks the partner (what they send is dropped, they are not told) or lifts the block.</summary>
     Task<Result> BlockAsync(string handle, bool on);
-    /// <summary>Reports a message the player received (its <see cref="Message.Id"/>): the operator keeps its text.</summary>
-    Task<Result> ReportAsync(long id);
+    /// <summary>Reports a message the player received (its <see cref="Message.Id"/>): the operator keeps its text and the <paramref name="reason"/> code (<c>spam</c>, <c>abuse</c>, <c>threat</c>, <c>other</c>; null: none).</summary>
+    Task<Result> ReportAsync(long id, string? reason);
 }

@@ -51,6 +51,7 @@ public class InstallTests : IDisposable
 
     const string FACTS = """
         {"format": 1, "animals": ["deer", "turkey"], "families": {"turkey": [1], "bc_deer": [0, 100]},
+         "species_rules": {"0": {"ammo": [14, 15]}, "1": {"ammo": [15]}},
          "reserves": [{"id": 1, "name": "Test Reserve", "species": [0, 1],
            "populations": [
              {"index": 0, "animal": "deer", "endangered": false, "license": 1, "groups": [{"x": 5, "z": 6, "radius": 7, "males": 8, "females": 9}],

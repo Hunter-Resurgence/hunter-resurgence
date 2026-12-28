@@ -500,6 +500,26 @@ public class PresentsTests : StateTestBase
         Assert.Contains("Test present hediyesi 2: Test Beanie sende var: 400 gm$.", Toasts(ME));
     }
 
+    /// <summary>#2510: a gift owned already pays back 40 % of the regular gm$ price `store_items` set, also while a sale runs.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]  // a 90 % sale on it
+    public void TestAGiftOwnedAlreadyPaysBackByTheRegularPriceInForce(bool sale)
+    {
+        state = New();
+        Assert.Single(state.StoreItemsReport(JsonNode.Parse("""{"items": {"901": {"gm": 500}}}""")),
+            l => l.StartsWith("  present gift (", StringComparison.Ordinal) && l.EndsWith("): 200 gm$ when the player owns it already", StringComparison.Ordinal));
+        state.ConnectReply(ME);
+        Hb(ME, Pickup(1, 1032), Pickup(2, 1032), Pickup(3, 1034));  // the first tier: the beanie
+        state.LoadStoreItems(JsonNode.Parse("""{"items": {"901": {"gm": 500}}}"""));
+        if (sale)
+            state.LoadStoreSales(JsonNode.Parse("""[{"name": "Most", "from": "2000-01-01T00:00:00Z", "until": "2100-01-01T00:00:00Z", "percent": 90, "currencies": ["gm"], "items": [901]}]"""));
+
+        Hb(ME, Pickup(4, 1034), Pickup(5, 1034));  // the second tier: the beanie once more
+
+        Assert.Equal(200.0, state.WalletPage(ME, "gm", 0).Single(r => (string)r!["summary"]! == "Test present gift (Test Beanie)")!["amount"]!.GetValue<double>());
+    }
+
     [Fact]
     public void TestATierPassedGivesEachQualifiedContributorItsItemOnceAndTheSellBackFallbackWhenOwned()
     {
@@ -660,11 +680,11 @@ public class PresentsTests : StateTestBase
         Assert.Equal(gm, Gm(ME));
         using (var con = state.Store.Open(ME))
             Assert.Equal(1L, con.Scalar("SELECT COUNT(*) FROM event_prizes WHERE account_id = $a"));  // its row stays: a second `admin event-prizes --apply` must not pay the em$ again
-        Assert.Equal(1L, Prizes());  // the tier paid in gm$ is still recorded
+        Assert.Equal((1, 2L), (Owned(ME, 901), Prizes()));  // the beanie got here stays (#1924), so both tiers stay recorded
         Hb(ME);
         Hb(ME);
-        Assert.Equal(gm, Gm(ME));  // and is not paid again
-        Assert.Equal(2L, Prizes());
+        Assert.Equal(gm, Gm(ME));  // and neither is paid or given again
+        Assert.Equal((1, 2L), (Owned(ME, 901), Prizes()));
 
         long Prizes() { using var con = state.Store.Open(ME); return (long)con.Scalar("SELECT COUNT(*) FROM present_prizes WHERE account_id = $a")!; }
     }

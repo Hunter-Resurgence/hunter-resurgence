@@ -1,8 +1,8 @@
 <div class="multi">
-    <button type="button" class="btn" popovertarget="@uid" aria-haspopup="listbox">
+    <button type="button" class="btn" popovertarget="@uid" aria-haspopup="listbox" style="anchor-name:--@uid">
         <span>@Summary()</span><span class="caret"></span>
     </button>
-    <ul id="@uid" class="pop" popover role="listbox">
+    <ul id="@uid" class="pop" popover role="listbox" style="position-anchor:--@uid">
         @* as the old multiselect: a search box from ten options on, and a select-all entry *@
         @if (Options.Count >= 10) { <li class="find"><input type="text" class="field-light" placeholder="@L["Mis.Search"]" @bind="query" @bind:event="oninput" /></li> }
         <li><label><input type="checkbox" checked="@(shown.Count > 0 && shown.All(Selected.Contains))" @onchange="e => ToggleAll((bool)e.Value!)" /> @L["Mis.SelectAll"]</label></li>

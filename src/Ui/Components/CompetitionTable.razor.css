@@ -8,6 +8,15 @@ td { padding: 10px 8px; vertical-align: top; line-height: 20px; }
 .auto { table-layout: fixed; }
 .auto th:nth-child(2) { width: 26%; }
 .auto th:nth-child(3) { width: 22%; }
+
+/* phones (#1794): the table scrolls in its box; the name's column keeps its width and wraps */
+@media (max-width: 899px) {
+    .web .auto { min-width: 36rem; }
+    .web th { white-space: normal; }
+    .web td.name { min-width: 13em; white-space: normal; }
+    .web .btn { min-height: 44px; }
+    .web td.name a { display: flex; align-items: center; min-height: 44px; }
+}
 .auto .s { white-space: normal; }
 .what { display: flex; gap: 14px; }
 .what ::deep .asset-slot { flex: none; }

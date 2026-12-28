@@ -6,7 +6,7 @@ namespace Resurgence.Tests.ServicesTests;
 
 public class ServerReferralServiceTests
 {
-    sealed class Fake(HttpStatusCode code, string body) : HttpMessageHandler
+    sealed class Fake(HttpStatusCode code, string body, int? retryAfter = null) : HttpMessageHandler
     {
         public List<(HttpMethod Method, string Path, string? Cookie, string? Host, bool Own, string? Body)> Seen { get; } = [];
 
@@ -14,7 +14,9 @@ public class ServerReferralServiceTests
         {
             Seen.Add((request.Method, request.RequestUri!.AbsolutePath, request.Headers.TryGetValues("Cookie", out var c) ? c.Single() : null, request.Headers.Host, request.Headers.Contains("X-Requested-With"),
                 request.Content is null ? null : await request.Content.ReadAsStringAsync(ct)));
-            return new HttpResponseMessage(code) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
+            var response = new HttpResponseMessage(code) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
+            if (retryAfter is { } seconds) response.Headers.RetryAfter = new(TimeSpan.FromSeconds(seconds));
+            return response;
         }
     }
 
@@ -90,6 +92,16 @@ public class ServerReferralServiceTests
         var r = await Make(new Fake(HttpStatusCode.Conflict, $$"""{"status":"{{status}}"}""")).EnterAsync("ABCD2345");
         Assert.False(r.Ok);
         Assert.Equal("Referral.Error." + status, r.Error);
+    }
+
+    [Theory]
+    [InlineData(3600)]
+    [InlineData(null)]
+    public async Task TooManyTriesHaveTheirOwnTextKey(int? retryAfter)
+    {
+        var r = await Make(new Fake(HttpStatusCode.TooManyRequests, """{"status":"rate_limited"}""", retryAfter)).EnterAsync("ABCD2345");
+        Assert.False(r.Ok);
+        Assert.Equal("Referral.Error.rate_limited", r.Error);
     }
 
     [Fact]

@@ -1,0 +1,20 @@
+@* "steady", "▲ up 12%" or "▼ down 7%"; with By, the difference in figures and the percentage in brackets. No Percent: too few hunters for one of the two. *@
+@if (Percent is not { } p)
+{
+    <span class="flat">@L["Hs.TooFew"]</span>
+}
+else if (HuntingFigures.Direction(p) is var way && way == 0)
+{
+    <span class="flat">@L["Hs.Steady"]</span>
+}
+else
+{
+    <span class="@(way > 0 ? "up" : "down")"><span class="dir"><span aria-hidden="true">@(way > 0 ? "▲ " : "▼ ")</span>@(By is null ? L[way > 0 ? "Hs.Up" : "Hs.Down", Round(p)] : L[way > 0 ? "Hs.UpBy" : "Hs.DownBy", By])</span>@if (By is not null) {@(" ")<small class="dir">(@Round(p)%)</small>}</span>
+}
+
+@code {
+    [Parameter] public double? Percent { get; set; }
+    [Parameter] public string? By { get; set; }
+
+    static string Round(double p) => Fmt.Num(Math.Abs(p), "0");
+}

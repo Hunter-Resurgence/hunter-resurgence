@@ -12,6 +12,9 @@ public sealed record SeasonalEvents(bool Play, string? Event, IReadOnlyList<int>
     /// <summary>The player sees the event's mark on the launch map's reserve <paramref name="reserve"/>: the event runs, is on it (covers it or draws one of its animals there) and the player did not opt out.</summary>
     public bool Shows(int reserve) => Covers(reserve) || Play && Event is not null && Drawn?.Contains(reserve - 1) == true;
 
+    /// <summary>The launch map's id of the event's main map: the one reserve it covers; null for no event, or one on several reserves or on every one.</summary>
+    public int? MainMap => Event is not null && Reserves.Count == 1 ? Reserves[0] + 1 : null;
+
     /// <summary>The names of the reserves the event is on among <paramref name="all"/> (the launch map's reserves).</summary>
     public IEnumerable<string> ReserveNames(IReadOnlyList<Reserve> all) => all.Where(r => Reserves.Contains(r.Id - 1) || Drawn?.Contains(r.Id - 1) == true).Select(r => r.Name);
 
@@ -37,7 +40,7 @@ public sealed record EventPrize(int Place, long Em, long Gm, string? Trophy);
 /// <summary>A competition of the event window (<see cref="Competition"/>): a running one has the player's place and the top three, an ended one (<paramref name="Ended"/>) its final top three, an upcoming one only its start. <paramref name="Animal"/> is the key of the event's
 /// animal it is about (<see cref="EventAnimal.Key"/>), null for none; <paramref name="Metric"/> and <paramref name="Order"/> are its scoring (<c>score</c>, <c>weight</c>, <c>distance</c>; <c>highest</c>, <c>lowest</c>).</summary>
 public sealed record EventCompetition(long Id, string Name, bool Running, DateTimeOffset From, DateTimeOffset Until, Standing? Own, IReadOnlyList<EventTop> Top,
-    IReadOnlyList<EventPrize>? Prizes = null, string? Animal = null, string Metric = "score", string Order = "highest", bool Ended = false);
+    IReadOnlyList<EventPrize>? Prizes = null, string? Animal = null, string Metric = "score", string Order = "highest", bool Ended = false, string? Podium = null);
 
 /// <param name="Avatar">A picture slot or link (<see cref="Avatars.Slot"/>); <paramref name="Value"/> has its unit.</param>
 public sealed record EventTop(int Rank, string Handle, string Avatar, string Value);

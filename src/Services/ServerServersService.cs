@@ -6,13 +6,19 @@ namespace Resurgence.Services;
 /// <summary>The launch map of the community server: the reserves, their starts and the tutorials are its catalogue (<see cref="ServerCatalogApi.Reserves"/>), the loadouts are the player's
 /// (<see cref="ServerAccountApi.Loadouts"/>), and a start asks the server to open the hunt (<see cref="ServerLaunchApi.Launch"/>) and hands the launch URL it answers to
 /// <see cref="ILauncherBridge.StartGame"/>. The open multiplayer games are the server's list (<see cref="ServerCatalogApi.Games"/>); hosting and joining one are starts with <c>mp=host</c> and <c>mp=join</c>, and a
-/// refused join fails with the message of its reason. A server that does not answer is an empty map and no games, never the mock's.</summary>
+/// refused join fails with the message of its reason; the shooting range is a start with <c>range</c>, refused the same way. A server that does not answer is an empty map and no games, never the mock's.</summary>
 /// <param name="http">Base address is the server, <c>UseCookies</c> off.</param>
 /// <param name="cookie">The catalogue is the same for everyone and is asked without the session cookie; the loadouts and a start carry it.</param>
 /// <param name="settings">The game's language (<see cref="IGameSettingsService.LanguageAsync"/>) goes with every start, as the form's <c>lang</c>.</param>
 public sealed class ServerServersService(HttpClient http, ServerCookie cookie, ServerCache<ServerLaunchCatalogue> cache, ILauncherBridge bridge, IGameSettingsService settings, IAddonsService addons, ILogger<ServerServersService> log) : IServersService
 {
     const string Failed = "Launch.Failed";
+
+    /// <summary>What a placed item's <see cref="MapMarker.Until"/> is counted from.</summary>
+    public TimeProvider Clock { get; init; } = TimeProvider.System;
+
+    /// <summary>The server answered 401: the sign-in ended (expired, signed out elsewhere). Nothing here signs the player out; he is told to sign in again.</summary>
+    const string SignedOut = "Launch.SignedOut";
     /// <summary>A start or a map of a game that got no answer: the network error, not the generic failure.</summary>
     const string Unreached = "Signin.LinkFailed";
 
@@ -31,7 +37,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         (await LoadAsync()).Reserves.Where(r => r.Id == reserve).SelectMany(r => r.Starts).Select(s => Marker(s)).OfType<MapMarker>();
 
     /// <summary>The starts of the game's reserve and the host's placed items there (<see cref="ServerCatalogApi.GamePlaced"/>): the host's tents can be picked as the start (<see cref="JoinAsync"/>), its other items are shown only (<see cref="MapMarker.Only"/>). Without markers when the server does not give them, with the message key of
-    /// the reason: the 403's <c>why</c> (<see cref="ServerPlacedRefusal"/>; a password it has was not given or is wrong, <see cref="ServerCatalogApi.GamePassword"/>, percent-encoded), else the generic <c>Launch.Failed</c> (the game is gone, the player is signed out, the server does not answer).</summary>
+    /// the reason: the 403's <c>why</c> (<see cref="ServerPlacedRefusal"/>; a password it has was not given or is wrong, <see cref="ServerCatalogApi.GamePassword"/>, percent-encoded), else <c>Signin.LinkFailed</c> (no answer), <c>Launch.SignedOut</c> for an ended sign-in (401) or the generic <c>Launch.Failed</c> (a broken reply, a game that is gone, any other status).</summary>
     public async Task<JoinMap> JoinMarkersAsync(long server, int reserve, string? password)
     {
         if (cookie.Value is null) return new(null, Failed);
@@ -44,6 +50,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
             if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<ServerPlaced>() is { Items: not null } placed)
                 return new([.. await StartsAsync(reserve), .. placed.Items.Where(i => i.Reserve == reserve && i.Id is > 0 and <= int.MaxValue).Select(Placed).OfType<MapMarker>().Select(m => m.Kind == MarkerKind.Tent ? m : m with { Only = true })]);
             log.LogWarning("The server answered {Path} with {Status}: no map of the game", path, (int)response.StatusCode);
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized) return new(null, SignedOut);
             if (response.StatusCode == System.Net.HttpStatusCode.Forbidden && await response.Content.ReadFromJsonAsync<ServerPlacedRefusal>() is { Why: { } why } && PlacedRefusals.TryGetValue(why, out var key))
                 return new(null, key);
         }
@@ -129,26 +136,44 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         return [];
     }
 
-    /// <summary>A placed item's marker id is its negated guid, which no location number is.</summary>
-    static MapMarker? Placed(ServerPlacedItem i) => i.Kind switch
+    /// <summary>A placed item's marker id is its negated guid, which no location number is. A variant this launcher has no picture for is a plain item of its kind.</summary>
+    MapMarker? Placed(ServerPlacedItem i)
     {
-        "tent" => new MapMarker(-(int)i.Id, MarkerKind.Tent, i.Name, i.X, i.Y),
-        "caller" => new MapMarker(-(int)i.Id, MarkerKind.Caller, i.Name, i.X, i.Y),
-        "groundblind" => new MapMarker(-(int)i.Id, MarkerKind.GroundBlind, i.Name, i.X, i.Y),
-        "waterfowlblind" => new MapMarker(-(int)i.Id, MarkerKind.WaterfowlBlind, i.Name, i.X, i.Y),
-        "treestand" => new MapMarker(-(int)i.Id, MarkerKind.TreeStand, i.Name, i.X, i.Y),
-        "tripod" => new MapMarker(-(int)i.Id, MarkerKind.Tripod, i.Name, i.X, i.Y),
-        "deployabletower" => new MapMarker(-(int)i.Id, MarkerKind.DeployableTower, i.Name, i.X, i.Y),
-        "climbing" => new MapMarker(-(int)i.Id, MarkerKind.Climbing, i.Name, i.X, i.Y),
-        "bait" => new MapMarker(-(int)i.Id, MarkerKind.Bait, i.Name, i.X, i.Y),
-        "feeder" => new MapMarker(-(int)i.Id, MarkerKind.Feeder, i.Name, i.X, i.Y),
-        _ => null,
-    };
+        MarkerKind? kind = i.Kind switch
+        {
+            "tent" => MarkerKind.Tent,
+            "caller" => MarkerKind.Caller,
+            "groundblind" => MarkerKind.GroundBlind,
+            "waterfowlblind" => MarkerKind.WaterfowlBlind,
+            "treestand" => MarkerKind.TreeStand,
+            "tripod" => MarkerKind.Tripod,
+            "deployabletower" => MarkerKind.DeployableTower,
+            "climbing" => MarkerKind.Climbing,
+            "decoy" => MarkerKind.Decoy,
+            "bait" => MarkerKind.Bait,
+            "feeder" => MarkerKind.Feeder,
+            "tripodrest" => MarkerKind.TripodRest,
+            "target" => MarkerKind.Target,
+            "shootingmat" => MarkerKind.ShootingMat,
+            "flag" => MarkerKind.Flag,
+            _ => null,
+        };
+        if (kind is not { } k)
+            return null;
+        var variant = Known(k, i.Variant);
+        DateTimeOffset? until = variant is not null && i.Left is { } left ? Clock.GetUtcNow().AddSeconds(left) : null;  // seconds left, not the end time: the player's clock may be wrong
+        return new(-(int)i.Id, k, i.Name, i.X, i.Y, Variant: variant, Until: until);
+    }
 
     public Task<Result> StartSingleAsync(int reserve, int marker, int minutes, int loadout) =>
         LaunchAsync([("reserve", $"{reserve}"), Start(marker), ("time", $"{minutes}"), ("loadout", $"{loadout}")]);
 
     public Task<Result> StartTutorialAsync(int id) => LaunchAsync([("tutorial", $"{id}")]);
+
+    /// <summary>From the catalogue, so it shows or goes within <see cref="ServerCache{T}.Lifetime"/> of the server's switch.</summary>
+    public async Task<int?> RangeAsync() => (await LoadAsync()).Range?.Reserve;
+
+    public Task<Result> StartRangeAsync() => LaunchAsync([("range", "1")]);
 
     public Task<Result> CreateAsync(NewGame game, int reserve, int marker, int minutes, int loadout)
     {
@@ -246,7 +271,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         }
     }
 
-    static readonly Dictionary<string, string> Refusals = new() { ["launcher_too_old"] = "Launch.TooOld", ["content_missing"] = "Join.ContentMissing", ["password"] = "Join.WrongPassword", ["full"] = "Join.Full", ["not_allowed"] = "Join.NotAllowed", ["host_not_ready"] = "Join.HostNotReady", ["host_network"] = "Join.HostNetwork", ["banned"] = "Join.Banned" };
+    static readonly Dictionary<string, string> Refusals = new() { ["launcher_too_old"] = "Launch.TooOld", ["hunt_running"] = "Launch.HuntRunning", ["the shooting range is not offered"] = "Launch.NoRange", ["content_missing"] = "Join.ContentMissing", ["password"] = "Join.WrongPassword", ["full"] = "Join.Full", ["not_allowed"] = "Join.NotAllowed", ["host_not_ready"] = "Join.HostNotReady", ["host_network"] = "Join.HostNetwork", ["banned"] = "Join.Banned" };
 
     /// <summary>A placed tent's marker id is its negated guid (<see cref="Placed"/>).</summary>
     static (string, string) Start(int marker) => marker < 0 ? ("tent", $"{-marker}") : ("lodge", $"{marker}");
@@ -256,9 +281,14 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         "lodge" => new MapMarker(s.Id, MarkerKind.Lodge, s.Name, s.X, s.Y, Description: s.Description),
         "campsite" => new MapMarker(s.Id, MarkerKind.Campsite, s.Name, s.X, s.Y),
         "tower" => new MapMarker(s.Id, MarkerKind.Tower, s.Name, s.X, s.Y),
-        "interest" => new MapMarker(s.Id, MarkerKind.Interest, s.Name, s.X, s.Y),
+        "interest" => new MapMarker(s.Id, MarkerKind.Interest, s.Name, s.X, s.Y, Variant: Known(MarkerKind.Interest, s.Variant)),
+        "powerline" => new MapMarker(s.Id, MarkerKind.PowerLine, s.Name, s.X, s.Y),
+        "windturbine" => new MapMarker(s.Id, MarkerKind.WindTurbine, s.Name, s.X, s.Y),
         _ => null,
     };
+
+    /// <summary>The variant if the launcher knows it for the kind, else null: the marker is a plain one.</summary>
+    static string? Known(MarkerKind kind, string? variant) => MapMarker.Variants.TryGetValue(kind, out var known) && known.Contains(variant) ? variant : null;
 
     /// <param name="late">Fields that depend on the PC and are read as late as possible (a walk of the content folder, off the UI thread): after the refusal check, right before the request, so whatever a start prepares first (a download of the content) counts. It gets the fields that say what the content step mounted.</param>
     async Task<Result> LaunchAsync((string, string)[] form, Action<string>? urlKnown = null, Func<(string, string)[], (string, string)[]>? late = null)
@@ -289,7 +319,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
                 if (launch.DayEnd == false) game = game with { NoDayEnd = true };  // an evening start of a seasonal event: the day must not end at 19:00
                 urlKnown?.Invoke(launch.Url);
                 // off the UI thread: the launcher may wait for Steam to sign in
-                // a game with a content folder to mount tells the server whether it has the species fixes, between the patches and the game's first code (GameLaunch.SpeciesReport), so before its first connect
+                // a game whose report does not say the content folder patch is off for want of a folder (applied; refused or skipped count as not applied) tells the server whether it has the species fixes, between the patches and the game's first code (GameLaunch.SpeciesReport), so before its first connect
                 // a join of a host whose game got the content is refused by the server at the connect unless this game has the species: it does not run without them (Launch.SpeciesFixes). A server that does not say whether the host has content gets the same
                 var stops = form.Contains(("mp", "join")) && launch.HostContent != false;
                 // a game that runs without the content (not ok) has mounted no version and no add-on
@@ -299,9 +329,10 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
                 return started;
             }
             log.LogWarning("The server refused {Path} ({Status})", ServerLaunchApi.Launch, (int)response.StatusCode);
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized) return Result.Fail(SignedOut);  // the server answers 401 only to a session it does not take any more
             if (response.StatusCode == System.Net.HttpStatusCode.Forbidden && await response.Content.ReadFromJsonAsync<ServerRefusal>() is { Error: "locked" })
                 return Result.Fail("Account.Locked");  // the operator locked the account (docs/server.md#account-locks)
-            // a refused join says why; any other refusal is the generic failure
+            // a refused join or range start says why; any other refusal is the generic failure
             if (response.StatusCode == System.Net.HttpStatusCode.BadRequest && await response.Content.ReadFromJsonAsync<ServerRefusal>() is { Error: { } why } && Refusals.TryGetValue(why, out var key))
                 return Result.Fail(key, why == "launcher_too_old" && http.BaseAddress is { } site ? new Uri(site, "/download").AbsoluteUri : null);  // the website's Download page, the one place the Setup is linked
             if ((int)response.StatusCode >= 500) return Result.Fail(Unreached);  // a restart, a deploy: the server's host answers, the server does not

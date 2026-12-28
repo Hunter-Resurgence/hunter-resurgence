@@ -196,6 +196,8 @@ public class DirectHostTests : StateTestBase, IAsyncLifetime
             Assert.Equal(host, url.Host);
             var upload = await Fetch(host, "POST", url.PathAndQuery, client, Fixtures.PhotoJpeg());
             var photo = await Fetch(host, "GET", new Uri((string)JsonNode.Parse(upload.Body)!["mediaLink"]!).AbsolutePath);
+            // answered: the other host's heartbeat below is a second photo, not this one sent again (#2375)
+            await Fetch(host, "POST", ProtocolLiterals.WebRpcBase + "/heartbeat", client, Json("""{"events": []}"""));
             return [connect, beat, upload, photo];
         }
         var (canonicalHunt, directHunt) = (await Hunt(Canonical), await Hunt(Direct));
@@ -295,7 +297,7 @@ public class DirectHostTests : StateTestBase, IAsyncLifetime
     [InlineData("/static/favicon.png", "?a=1", "static/favicon.png")]
     public async Task TestTheWebsitesPathsRedirectToTheProjectsSiteOnTheDirectHostOnly(string path, string query, string file)
     {
-        var body = Encoding.ASCII.GetBytes("the website's https://" + Canonical + "/");
+        byte[] body = [0x89, 0x50, 0x4E, 0x47, .. Encoding.ASCII.GetBytes("the website's https://" + Canonical + "/")];  // a .png of the mirror is served only when it starts as one (#1498)
         var mirrored = Path.Combine(tmp, "mirror", Canonical, file);
         Directory.CreateDirectory(Path.GetDirectoryName(mirrored)!);
         File.WriteAllBytes(mirrored, body);

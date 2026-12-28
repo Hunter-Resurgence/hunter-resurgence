@@ -8,20 +8,18 @@ namespace Resurgence.Server.Tests;
 public class SheetMapTests : StateTestBase
 {
     // fictional: reserve 2's map is the 4000 x 4000 square from (-10000, 4000)
-    static readonly Facts Boxed = Facts.Parse("""{"format": 1, "reserves": [{"id": 2, "name": "Test Reserve", "map": [-10000, 4000, -6000, 8000]}]}""");
+    const string BoxedJson = """{"format": 1, "reserves": [{"id": 2, "name": "Test Reserve", "map": [-10000, 4000, -6000, 8000]}]}""";
+    static readonly Facts Boxed = Fixtures.FactsNotJudgingAmmo(BoxedJson);
     static readonly Facts Unboxed = Facts.Parse("""{"format": 1, "reserves": [{"id": 2, "name": "Test Reserve"}]}""");
 
     static JsonNode Hit(string place) => O($$"""
         {"event": 1, "individual": 81, "distance_cms": 8250, "organ1": 17, "organ2": 8388610, "weapon_id": 5, "ammunition_id": 10, "scope_id": 2, "pose": 2, "animal_state": 3{{place}}}
         """);
 
-    long Kill(Facts facts, params string[] hits) => Kill(facts, null, hits);
-
-    /// <summary>A kill of the mule deer (species 1); <paramref name="permitted"/> is the ammunition its rule permits (null: the fixture's, none listed).</summary>
-    long Kill(Facts facts, int? permitted, params string[] hits)
+    /// <summary>A kill of the mule deer (species 1).</summary>
+    long Kill(Facts facts, params string[] hits)
     {
         var connect = CONNECT;
-        if (permitted is { } ammo) ((JsonArray)connect["ethical"]!)[1] = new JsonArray(ammo);
         state = new State(Db, Py.DumpBytes(connect), BASE, ICON, APP, LOCALE, TEXTURES, facts: facts);
         state.NoteLaunch(ME, "start=101&reserve=2&oauth_access_token=x"u8.ToArray());
         Hb([O("""{"event": 7, "individual": 81, "species": 1, "gender": 0, "weight_grams": 64350, "texture": 0}"""), .. hits.Select(Hit),
@@ -101,7 +99,7 @@ public class SheetMapTests : StateTestBase
     [InlineData(99, false)]
     public void AKillShotWithAmmunitionTheRuleDoesNotPermitIsDisqualifiedWithNoScore(int permitted, bool ethical)
     {
-        var id = Kill(Boxed, permitted, """, "player_x": -9000, "player_z": 5000, "x": -8000, "z": 6000""");
+        var id = Kill(FactsWithLists(new JsonObject { ["ethical"] = new JsonArray(new JsonArray(), new JsonArray(permitted)) }, BoxedJson), """, "player_x": -9000, "player_z": 5000, "x": -8000, "z": 6000""");
         var sheet = state.PublicSheet(ME, id)!;
         Assert.Equal(ethical, (bool)sheet["ethical"]!);
         Assert.False((bool)sheet["hasScore"]!);  // this fixture has no trophy to score; the restored kill's test has a score

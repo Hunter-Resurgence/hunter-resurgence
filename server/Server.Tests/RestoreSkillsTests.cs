@@ -204,6 +204,20 @@ public class RestoreSkillsTests : StateTestBase
     }
 
     [Fact]
+    public void TestAfterARestoreThatKeptHigherRowsTheEstimateIsNotAddedToThem()
+    {
+        Online();
+        var account = Claim("Bravo");
+        MadeBeforeTheEstimate(account, ("tracking", 5, 1000));
+        using (var con = state.Store.Open(account))
+            con.Exec("UPDATE restore_audit SET report = report || 'skills: kept 1 higher rows of the account' WHERE account_id = $a");
+
+        state.RestoreSkills(true).Last();
+
+        Assert.Equal((1000.0, 200.1), (Skill(account)["tracking5"], Skill(account)["spotting5"]));
+    }
+
+    [Fact]
     public void TestAnAccountWithoutStatisticsIsCountedAndAnAccountThatEstimatedAtItsClaimIsLeftAlone()
     {
         Online();

@@ -152,7 +152,7 @@ public class GameSettingsServiceTests
         Assert.False(asked);
     }
 
-    // #1637: the Vulkan renderer's box is checked by default and survives a reload; checking it again after the launcher turned it off by itself clears the reason
+    // #1637: the Vulkan renderer's box is off by default and, once checked, survives a reload; checking it again after the launcher turned it off by itself clears the reason
     [Fact]
     public async Task TheVulkanRendererBoxIsOnByDefaultAndCheckingItAgainClearsTheFallbackReason()
     {
@@ -457,6 +457,23 @@ public class GameSettingsServiceTests
         Assert.Contains("\"game_language\": \"de_DE\"", File.ReadAllText(path));
         Assert.Equal("de_DE", Prefs.Load(path).GameLanguage);
         Assert.Null(new Prefs().GameLanguage);
+    }
+
+    // #1972: the page size is the launcher's own setting; only 100, 125 and 150 are taken
+    [Fact]
+    public async Task ThePageSizeIsSavedInLauncherJsonAndOnlyTheOfferedSizesAreTaken()
+    {
+        using var temp = new TempDir("resurgence-test-");
+        var path = Path.Combine(temp.Path, "launcher.json");
+        Write(Path.Combine(temp.Path, "g.cfg"), Gfx);
+        var (svc, prefs, _, options) = Make(temp.Path, Config());
+        Assert.Equal(100, (await svc.ReadAsync()).Options.PageSize);
+        Assert.True((await svc.SaveAsync(options with { PageSize = 150 })).Ok);
+        Assert.Equal(150, (await svc.ReadAsync()).Options.PageSize);
+        prefs.Save(path);
+        Assert.Equal(150, Prefs.Load(path).PageSize);
+        File.WriteAllText(path, "{\"page_size\": 175}");
+        Assert.Equal(100, Prefs.Load(path).PageSize);
     }
 
     // #930: the host's last choice of a game language (a launcher language code) is remembered; none before the first choice, and a code the launcher does not have is no choice

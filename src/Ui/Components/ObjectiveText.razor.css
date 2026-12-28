@@ -1,0 +1,12 @@
+.animal { position: relative; text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+.chip { display: inline-block; padding: 0 7px; border: 1px solid #666; border-radius: 9px; font-size: 12px; line-height: 17px; text-decoration: none; }
+.card { display: none; position: absolute; left: 0; top: 100%; z-index: 20; flex-direction: column; gap: 2px; width: max-content; max-width: min(260px, 80vw); padding: 8px 12px; border-radius: 8px; background: #2b2b2b; color: #eee; font-size: 13px; font-weight: 400; line-height: 17px; text-align: left; white-space: normal; box-shadow: 0 4px 16px rgba(0, 0, 0, .6); }
+.animal:hover .card, .animal:focus-within .card { display: flex; }
+.card b { color: #fff; }
+.taxi { color: #fff; font-weight: 700; }
+.card small { color: #aaa; font-size: 12px; line-height: 16px; }
+/* where anchor positioning exists, as the permitted ammunition's tooltips: the card hangs under its name, moved as far as it takes to stay on the screen, or above it when there is no room below */
+@supports (anchor-scope: --animal) {
+    .animal { position: static; anchor-scope: --animal; anchor-name: --animal; }
+    .card { position: fixed; position-anchor: --animal; position-area: bottom span-right; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline; inset: auto; }
+}

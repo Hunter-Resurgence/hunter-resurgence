@@ -31,7 +31,8 @@ public static class Skills
         return Py.Round(Threshold(level) + (number - level) * 15 * level, 1);
     }
 
-    /// <summary>Real tracking XP over its floor (`TRACK_XP[0]` per counted track), the median of 3,000 archived players that have both a Skill/list and statistics: the statistics' `tracks` counts animals tracked per hunt, not clues.</summary>
+    /// <summary>Real tracking XP over its floor (`TRACK_XP[0]` per counted track), the median of 3,000 archived players that have both a Skill/list and statistics: the statistics' `tracks` counts animals tracked per hunt, not clues.
+    /// The quartiles are 1.63 and 3.3, so a level is right on average and off either way for one player; the floor itself is at or under the real value on 97% of the rows. Spotting of older accounts sometimes reads lower than its count suggests.</summary>
     public const double TRACK_REAL_OVER_FLOOR = 2.31;
 
     /// <summary>Tracking and spotting XP estimated from one species' statistics (`data.animal.<species>`): spotting `FRESH_XP + SPOT_XP * spots` (exact on 66% of the archived rows), tracking `FRESH_XP + TRACK_XP[0] * 2.31 * tracks`

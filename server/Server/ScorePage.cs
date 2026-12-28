@@ -94,14 +94,14 @@ public static class ScorePage
     /// textures: the facts file's texture names (ids 0, 1 and unknown ones are "common", as on the site);
     /// sheet: the worked score sheet markup (Scoring.SheetHtml), null for the "no data" block.</summary>
     public static string Render(JsonObject kill, string handle, string speciesName, string cssClass, string reserveName,
-                                Dictionary<long, JsonObject> items, JsonObject locale, Dictionary<long, string> textures, string? sheet, bool carcass = false)
+                                Dictionary<long, JsonObject> items, ItemTexts itemTexts, JsonObject locale, Dictionary<long, string> textures, string? sheet, bool carcass = false)
     {
         var texture = Texture(kill["texture"], textures);
 
         string Label(string[] table, long i) => LabelOf(locale, table, i);
         string Text(string s) => Escape(s, false);  // text nodes keep quotes as-is ("Fox's Hollow")
         JsonObject? Item(JsonNode? id) => Py.IsNum(id) && Py.D(id) is var d && d == Math.Floor(d) ? items.GetValueOrDefault((long)d) : null;
-        string Name(JsonNode? id) => Item(id)?["name"] is { } n && Py.Truthy(n) ? n.GetValue<string>() : "";
+        string Name(JsonNode? id) => itemTexts.ShownName(Item(id)) ?? "";
 
         var hits = (JsonArray)kill["hits"]!;
         var rows = new List<string>();
@@ -109,8 +109,8 @@ public static class ScorePage
         foreach (var h in hits)
         {
             number++;
-            var scope = Item(h!["scope_id"])?["name"];
-            var scopeCell = Py.Truthy(scope) ? $"<span title=\"{Escape(scope!.GetValue<string>())}\">&#10003;</span>" : "";
+            var scope = Name(h!["scope_id"]);
+            var scopeCell = scope.Length > 0 ? $"<span title=\"{Escape(scope)}\">&#10003;</span>" : "";
             var d = Py.D(h["distance"]) / 1000;
             rows.Add(
                 $"<tr>\n\t<td>{number}</td>\n\t<td><a href=\"/{Escape(handle)}\">{Text(handle)}</a></td>\n" +

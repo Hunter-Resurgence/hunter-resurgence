@@ -26,16 +26,16 @@ public sealed partial class State
 
     /// <summary>What the card of the account's pictures is made of besides the picture and its kill: its settings, the owner's handle, units, date format and time zone. One snapshot is taken per request and serves for both the key and the
     /// draw, so a card is never drawn from other inputs than the ones its name says.</summary>
-    internal readonly record struct CardInputs(HarvestCardSettings Settings, string? Handle, bool Imperial, string DateFormat, string TimeZone);
+    internal readonly record struct CardInputs(HarvestCardSettings Settings, string? Handle, bool Imperial, string DateFormat, string TimeZone, string Corrections);
 
     internal CardInputs CardInputsOf(long account) =>
-        new(Store.HarvestCardOf(account), Store.HandleOf(account), Store.UsesImperial(account), Store.DateFormatOf(account), Store.TimeZoneOf(account));
+        new(Store.HarvestCardOf(account), Store.HandleOf(account), Store.UsesImperial(account), Store.DateFormatOf(account), Store.TimeZoneOf(account), ItemTexts.CorrectionsStamp);
 
     /// <summary>The card's key: 16 hex digits over the inputs and the language. A change of any of them is a new key and so a new link; the copy of another key is retired when the new one is drawn (<see cref="Publish"/>), so a picture keeps
     /// one copy per language however the inputs change. What the kill's facts are is not in it: a command that changes them replaces the account's token (<see cref="DropCardCopies"/>).</summary>
     static string CardKey(CardInputs i, string lang) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
-            $"{i.Settings.ToJson().ToJsonString()}|{lang}|{i.Handle}|{i.Imperial}|{i.DateFormat}|{i.TimeZone}|2")))[..16];
+            $"{i.Settings.ToJson().ToJsonString()}|{lang}|{i.Handle}|{i.Imperial}|{i.DateFormat}|{i.TimeZone}|2{i.Corrections}")))[..16];  // the card shows the weapon's name
 
     static string CardLinkName(long photo, string mac, string lang, string key) => $"{CardPrefix}{photo}-{mac}-{lang}-{key[..8]}.jpg";
 
@@ -115,7 +115,7 @@ public sealed partial class State
         try
         {
             // a picture whose kill is gone from the gallery (rescored out, disqualified) has no card
-            if (OwnRows(owner, null, kills: true, only: [id]).FirstOrDefault().Row?["kill"] is not JsonValue killId) return new(404, null);
+            if (OwnRows(owner, null, kills: true, details: false, only: [id]).FirstOrDefault().Row?["kill"] is not JsonValue killId) return new(404, null);
             if (PublicSheet(owner, (long)killId) is not { } sheet || Photos.Read(owner, file) is not { } original) return new(404, null);
             var (drawn, outcome) = HarvestCardPainter.Draw(original, inputs.Settings, CardLines(sheet, inputs, lang));
             return outcome switch
@@ -138,7 +138,8 @@ public sealed partial class State
     CardReply Publish(long owner, long id, string lang, string copy, string token, byte[] drawn)
     {
         var folder = CardFolder(owner);
-        lock (PhotoLock(owner))
+        using var held = PlayerHold(owner, PhotoLock(owner));
+        if (held is null) return Busy;  // a restore or delete of the account is at work: no request waits for it (#1863)
         {
             Cards.Write(folder, copy, drawn);
             using var con = Con(owner);
@@ -181,7 +182,8 @@ public sealed partial class State
 
     /// <summary>Drop the card copies of an account's pictures (its card settings changed, an admin command changed its kills, its pictures were restored or moved): the account's card token is replaced, so from this moment no copy of before is asked for,
     /// by this process or another (the token is in the database), and a draw that began before is refused at its end; then the account's card folder is swept. The sweep fails with the store: what it left is asked for by nobody, and `admin card-copies`
-    /// removes it. Returns how many copies the sweep removed. An account of id 0 has no card.</summary>
+    /// removes it. Returns how many copies the sweep removed. An account of id 0 has no card.
+    /// The bucket is not rolled back with a restored database, which hands out picture ids again, so a card there can belong to another picture: `admin card-copies` runs after every database restore, before any traffic.</summary>
     public int DropCardCopies(long account)
     {
         if (!HasCards(account)) return 0;

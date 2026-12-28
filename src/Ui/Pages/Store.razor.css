@@ -16,3 +16,11 @@
 .card .btn { position: absolute; left: 10px; right: 10px; bottom: 5px; height: 28px; padding: 0; font-size: 12px; line-height: 28px; }
 .card .btn:disabled { background: #999; color: #222; opacity: 1; }
 .none { margin: 0; padding: 10px; background: var(--surface-3); font-size: 14px; color: var(--text-3); }
+
+/* phones (#1794): two cards to a row, and fields and buttons a thumb can hit */
+@media (max-width: 899px) {
+    .web #store-category-search { height: 44px; font-size: 16px; }
+    .web .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+    .web .card { min-width: 0; padding-bottom: 59px; overflow-wrap: anywhere; }
+    .web .card .btn { height: 44px; line-height: 44px; }
+}

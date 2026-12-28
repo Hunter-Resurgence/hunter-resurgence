@@ -68,6 +68,8 @@ public class ServerServersServiceTests
         public Task<ReportSent> SendReportAsync(ProblemReport report) => Task.FromResult(new ReportSent(null, null));
         public string SaveReport(ProblemReport report) => "";
         public string ReportConsent { get; set; } = "unset";
+        public bool ReportNoticeDue => false;
+        public void AnswerReportNotice(string consent, bool withDump) { }
     }
 
     // fictional values only
@@ -137,11 +139,52 @@ public class ServerServersServiceTests
                    {"id": 509, "reserve": 2, "kind": "climbing", "name": "Test Rope", "x": 23, "y": 33},
                    {"id": 510, "reserve": 2, "kind": "bait", "name": "Test Barrel", "x": 24, "y": 34},
                    {"id": 511, "reserve": 2, "kind": "feeder", "name": "Test Feeder", "x": 25, "y": 35},
+                   {"id": 513, "reserve": 2, "kind": "decoy", "name": "Test Decoy", "x": 26, "y": 36},
                    {"id": 505, "reserve": 1, "kind": "tent", "name": "Tent of another reserve", "x": 1, "y": 2},
-                   {"id": 506, "reserve": 2, "kind": "decoy", "name": "Not on the map", "x": 1, "y": 1}]}
+                   {"id": 506, "reserve": 2, "kind": "windsock", "name": "Not on the map", "x": 1, "y": 1}]}
         """;
 
     static HttpResponseMessage AnswerWithPlaced(HttpRequestMessage r) => r.RequestUri!.AbsolutePath == ServerAccountApi.Placed ? Json(HttpStatusCode.OK, PlacedItems) : Answer(r);
+
+    // #2610: power lines and wind turbines are markers of their own, an archaeology site stays a point of interest with its picture; a symbol this launcher does not know is a plain point of interest
+    [Fact]
+    public async Task ThePlacesOfTheMapAreMarkersOfTheirKind()
+    {
+        var fake = new Fake(r => r.RequestUri!.AbsolutePath != ServerCatalogApi.Reserves ? Answer(r) : Json(HttpStatusCode.OK, """
+            {"reserves": [{"id": 2, "name": "Test Reserve", "starts": [
+               {"id": 1, "kind": "powerline", "name": "Power line 1", "x": 1, "y": 1}, {"id": 2, "kind": "windturbine", "name": "Wind turbine 1", "x": 2, "y": 2},
+               {"id": 3, "kind": "interest", "name": "Old Site", "x": 3, "y": 3, "variant": "archaeology"}, {"id": 4, "kind": "interest", "name": "Old Mill", "x": 4, "y": 4, "variant": "monolith"}]}],
+             "tutorials": []}
+            """));
+
+        var markers = await Make(fake, new Bridge()).MarkersAsync(2);
+
+        Assert.Equal(["PowerLine ", "WindTurbine ", "Interest archaeology", "Interest "], markers.Where(m => m.Id > 0).Select(m => $"{m.Kind} {m.Variant}"));
+    }
+
+    // #2548, #2610: the marker keeps which one of its kind the server names; none from an older server, and one this launcher has no picture for, are a plain marker of the kind
+    [Fact]
+    public async Task APlacedItemKeepsWhichOneOfItsKindItIsAndIsPlainWithoutAKnownOne()
+    {
+        var fake = new Fake(r => r.RequestUri!.AbsolutePath != ServerAccountApi.Placed ? Answer(r) : Json(HttpStatusCode.OK, """
+            {"items": [{"id": 601, "reserve": 2, "kind": "decoy", "name": "Test Motion", "x": 1, "y": 1, "variant": "motion-2"},
+                       {"id": 602, "reserve": 2, "kind": "decoy", "name": "Test Decoy", "x": 2, "y": 2},
+                       {"id": 603, "reserve": 2, "kind": "decoy", "name": "Test Owl", "x": 3, "y": 3, "variant": "owl"},
+                       {"id": 604, "reserve": 2, "kind": "tripodrest", "name": "Test Rest", "x": 4, "y": 4},
+                       {"id": 605, "reserve": 2, "kind": "target", "name": "Test Target", "x": 5, "y": 5},
+                       {"id": 606, "reserve": 2, "kind": "shootingmat", "name": "Test Mat", "x": 6, "y": 6},
+                       {"id": 607, "reserve": 2, "kind": "flag", "name": "Test Flag", "x": 7, "y": 7, "variant": "blue"},
+                       {"id": 608, "reserve": 2, "kind": "windsock", "name": "Test Windsock", "x": 8, "y": 8},
+                       {"id": 609, "reserve": 2, "kind": "deployabletower", "name": "Test Tower", "x": 9, "y": 9, "variant": "building", "left": 600}]}
+            """));
+        var before = DateTimeOffset.UtcNow;
+
+        var placed = (await Make(fake, new Bridge()).MarkersAsync(2)).Where(m => m.Id < 0).ToList();
+
+        Assert.Equal(["-601 Decoy motion-2", "-602 Decoy ", "-603 Decoy ", "-604 TripodRest ", "-605 Target ", "-606 ShootingMat ", "-607 Flag blue", "-609 DeployableTower building"], placed.Select(m => $"{m.Id} {m.Kind} {m.Variant}"));
+        Assert.InRange(placed[^1].Until!.Value, before.AddSeconds(600), DateTimeOffset.UtcNow.AddSeconds(600));
+        Assert.All(placed.SkipLast(1), m => Assert.Null(m.Until));
+    }
 
     [Fact]
     public async Task ThePlayersPlacedItemsOfTheReserveAreMarkersAndTheirIdIsTheNegatedGuid()
@@ -149,7 +192,7 @@ public class ServerServersServiceTests
         var fake = new Fake(AnswerWithPlaced);
         Assert.Equal(["101 Lodge Lodge 1 10.25,79.5", "102 Tower Tower 1 50,20", "103 Campsite Campsite 1 60,60", "104 Interest Old Mill 90,20",
                       "-501 Tent Test Tent 50,60.5", "-502 TreeStand Test Stand 20,30", "-503 Caller Caller 70,80", "-504 GroundBlind Test Blind 5,6", "-512 WaterfowlBlind Test Waterfowl Blind 7,8",
-                      "-507 Tripod Test Tripod 21,31", "-508 DeployableTower Test Tower 22,32", "-509 Climbing Test Rope 23,33", "-510 Bait Test Barrel 24,34", "-511 Feeder Test Feeder 25,35"],
+                      "-507 Tripod Test Tripod 21,31", "-508 DeployableTower Test Tower 22,32", "-509 Climbing Test Rope 23,33", "-510 Bait Test Barrel 24,34", "-511 Feeder Test Feeder 25,35", "-513 Decoy Test Decoy 26,36"],
             (await Make(fake, new Bridge()).MarkersAsync(2)).Select(m => FormattableString.Invariant($"{m.Id} {m.Kind} {m.Name} {m.X},{m.Y}")));
         Assert.Equal("hr_session=secret", fake.Seen.Single(s => s.Path == ServerAccountApi.Placed).Cookie);
         Assert.Equal(["-505"], (await Make(new Fake(AnswerWithPlaced), new Bridge()).MarkersAsync(1)).Select(m => m.Id.ToString()));
@@ -193,7 +236,7 @@ public class ServerServersServiceTests
         Assert.Equal("Join.WrongPassword", (await service.JoinMarkersAsync(game, 2, "wrong")).Error);
         var map = (await service.JoinMarkersAsync(game, 2, "pä ss")).Markers;
         Assert.Equal("p%C3%A4%20ss", sent);
-        Assert.Equal(["101:False", "102:False", "103:False", "104:False", "-501:False", "-502:True", "-503:True", "-504:True", "-512:True", "-507:True", "-508:True", "-509:True", "-510:True", "-511:True"],
+        Assert.Equal(["101:False", "102:False", "103:False", "104:False", "-501:False", "-502:True", "-503:True", "-504:True", "-512:True", "-507:True", "-508:True", "-509:True", "-510:True", "-511:True", "-513:True"],
             map!.Select(m => $"{m.Id}:{m.Only}"));  // the starts can be picked, the host's tent can be picked, its other items only show; the other reserve's tent is not there
         Assert.DoesNotContain(fake.Seen, s => s.Path == ServerAccountApi.Placed);  // the player's own items are not the join map's
         Assert.All(fake.Seen.Where(s => s.Path == ServerCatalogApi.GamePlaced(game)), s => Assert.Equal("hr_session=secret", s.Cookie));
@@ -467,6 +510,35 @@ public class ServerServersServiceTests
         Assert.Equal((HttpMethod.Post, ServerLaunchApi.Launch, "hr_session=secret", "reserve=2&lodge=101&time=480&loadout=4&lang=en_US"), (post.Method, post.Path, post.Cookie, post.Body));
     }
 
+    [Fact]
+    public async Task TheShootingRangeIsOfferedWhileTheCatalogueHasIt()
+    {
+        var offered = Make(new Fake(r => r.RequestUri!.AbsolutePath == ServerCatalogApi.Reserves ? Json(HttpStatusCode.OK, """{"reserves": [], "tutorials": [], "range": {"reserve": 2}}""") : Answer(r)), new Bridge());
+        Assert.Equal(2, await offered.RangeAsync());
+        Assert.Null(await Make(new Fake(Answer), new Bridge()).RangeAsync());  // switched off, or a server that does not know it
+    }
+
+    [Fact]
+    public async Task ARangeStartSendsOnlyTheRangeAndTheLanguage()
+    {
+        var fake = new Fake(Answer);
+        var bridge = new Bridge();
+        Assert.True((await Make(fake, bridge).StartRangeAsync()).Ok);
+        Assert.Equal("range=1&lang=en_US", Assert.Single(fake.Seen, s => s.Path == ServerLaunchApi.Launch).Body);
+        Assert.Single(bridge.Started);
+    }
+
+    [Theory]
+    [InlineData("hunt_running", "Launch.HuntRunning")]
+    [InlineData("the shooting range is not offered", "Launch.NoRange")]
+    public async Task ARefusedRangeStartSaysWhyAndTheGameIsNotStarted(string error, string key)
+    {
+        var bridge = new Bridge();
+        var service = Make(new Fake(r => r.RequestUri!.AbsolutePath == ServerLaunchApi.Launch ? Json(HttpStatusCode.BadRequest, $$"""{"error": "{{error}}"}""") : Answer(r)), bridge);
+        Assert.Equal(Result.Fail(key), await service.StartRangeAsync());
+        Assert.Empty(bridge.Started);
+    }
+
     // #1832: a Play the launcher refuses (another game runs, the start lock is held, already starting) leaves no trace on the server; the launcher is asked before the launch endpoint
     [Theory]
     [InlineData("Launch.OtherGame")]
@@ -612,7 +684,7 @@ public class ServerServersServiceTests
 
     [Theory]
     [InlineData(HttpStatusCode.BadRequest)]
-    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
     public async Task ARefusedStartFailsAndTheGameIsNotStarted(HttpStatusCode code)
     {
         var bridge = new Bridge();
@@ -664,7 +736,7 @@ public class ServerServersServiceTests
         Assert.Equal(int.MaxValue, games[2].Roster.Single().HunterScore);
         Assert.Equal([true, false, false], games.Select(g => g.Limited));
         Assert.Equal([null, null, "hunterscore"], games.Select(g => g.Why));  // the server's reason, none from a server that does not send one
-        Assert.Equal([true, false, false], games.Select(g => g.Joinable));  // a game with a password is not one the filter lists
+        Assert.Equal([true, false, false], games.Select(g => g.Joinable));  // a game with a password is not joinable right away
         Assert.Equal([false, false, true], games.Select(g => g.Refused));  // and its Join stays on: it asks for the password
         Assert.All(games, g => Assert.Null(g.Distance));  // an older server does not say how far a host is: no field, no dot
         Assert.Equal(["pt-BR", "", ""], games.Select(g => g.Language));  // the host's language, none for a game without one (null, or a server that does not send it)
@@ -778,6 +850,18 @@ public class ServerServersServiceTests
         var bridge = new Bridge();
         var result = await Make(new Fake(_ => Json(HttpStatusCode.BadRequest, $$"""{"error": "{{why}}"}""")), bridge).JoinAsync(4000000001, 101, null, 0);
         Assert.Equal((false, key), (result.Ok, result.Error));
+        Assert.Empty(bridge.Started);
+    }
+
+    // an ended sign-in: the server answers the launch and the join map with 401 (server/Server/Auth.cs); the player is told to sign in again and is not signed out
+    [Fact]
+    public async Task AnEndedSignInIsSaidAtTheLaunchAndAtTheJoinMap()
+    {
+        var bridge = new Bridge();
+        var service = Make(new Fake(_ => Json(HttpStatusCode.Unauthorized, """{"error": "signed out"}""")), bridge);
+        var result = await service.JoinAsync(4000000001, 101, null, 0);
+        Assert.Equal((false, "Launch.SignedOut"), (result.Ok, result.Error));
+        Assert.Equal("Launch.SignedOut", (await service.JoinMarkersAsync(4000000001, 2, null)).Error);
         Assert.Empty(bridge.Started);
     }
 

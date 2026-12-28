@@ -61,3 +61,13 @@ dd { margin: 0; padding: 4px 8px; border: 1px solid #efe6d6; text-align: right; 
 .cic tbody th { width: 34%; }
 .cic td { width: 13%; }
 .cic .heading th { background: #efe6d6; font-weight: 700; }
+
+/* phones (#1794): the side column stands under the rows; a table still too wide scrolls inside the sheet */
+@media (max-width: 899px) {
+    .web .sheet { overflow-x: auto; }
+    /* no room beside the antler diagram: the abnormal points tables go below it */
+    .web .guide:has(.abns) { height: auto; padding-top: calc(300 * var(--u)); }
+    .web .abns { position: static; width: auto; min-width: 0; padding: 0 4px 4px; }
+    .web .info { flex-direction: column; }
+    .web .aside { width: auto; }
+}

@@ -30,15 +30,13 @@
 .box { display: inline-block; width: 9px; height: 9px; margin: 0 4px 0 2px; border: 1px solid #ccc; border-radius: var(--r-1); }
 .box.ticked { box-sizing: border-box; width: 14px; height: 14px; margin: 0 4px 0 2px; font-size: 12px; line-height: 12px; text-align: center; color: #fff; vertical-align: -1px; }
 .indent { margin: 0 0 30px 15px; }
-.broken { margin: 0 0 10px; font-size: 14px; line-height: 20px; color: var(--accent-text); }
-#activate-dm { padding: 6px 12px; font-size: 14px; line-height: 20px; }
-.ribbon { position: absolute; right: -52px; top: 28px; z-index: 1; width: 220px; padding: 4px 0; transform: rotate(45deg); background: #aaa; font-size: 24px; line-height: 40px; text-align: center; color: #fff; } /* above the species picture, which comes later and is also positioned */
+.streak-note { margin: 10px 0 0; font-size: 14px; line-height: 20px; color: var(--accent-text); }
+.ribbon { position: absolute; right: -52px; top: 28px; z-index: 1; width: 220px; padding: 4px 0; transform: rotate(45deg); font-size: 24px; line-height: 40px; text-align: center; color: #fff; } /* above the species picture, which comes later and is also positioned */
 .ribbon.on { background: #4f9a1e; }
-.ribbon.done { background: #f9370d; } /* the original's Completed colour; Inactive stays grey */
+.ribbon.done { background: #f9370d; } /* the original's Completed colour */
 .resume .what { font-size: 12px; line-height: 16px; text-align: center; color: var(--text-2); }
 .resume .owned { font-size: 13px; line-height: 16px; color: #fff; }
 .resume .nothing { font-size: 12px; line-height: 16px; text-align: center; color: var(--text-3); }
-.actions { display: flex; gap: 10px; }
 .protection { margin: 6px 0 0; font-size: 14px; line-height: 20px; color: var(--text-3); }
 /* a protected day is frozen: a dark card with a glowing pale-blue frost border and a snowflake in the header, light text on both */
 .card.shielded { z-index: 1; background: #121d27; box-shadow: inset 0 0 0 2px #7fd3ff, 0 0 16px 3px rgba(127, 211, 255, .55); }
@@ -47,3 +45,25 @@
 .card.shielded .gms { color: #d8f2ff; }
 .timer { margin: 20px 0 0; font-size: 14px; line-height: 20px; color: var(--text-3); }
 .timer b { font-weight: 400; color: var(--text-1); }
+
+/* phones (#1794): Resume Streak on a line of its own, the week in rows of four; the card's parts stand below each other, so the objectives take its width */
+@media (max-width: 899px) {
+    .web .calendar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+    .web .resume { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; gap: 6px 10px; padding: 4px 0; }
+    .web .resume ::deep .asset-slot { width: 44px !important; height: 44px !important; }
+    .web .resume .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
+    .web .card h6 { display: flex; align-items: center; justify-content: center; height: auto; min-height: 38px; line-height: 15px; }
+    .web .body { height: auto; padding-bottom: 8px; }
+    .web .body ::deep .badge { max-width: 100%; height: auto !important; aspect-ratio: 100 / 111; object-fit: contain; }
+    .web .card + .card::before, .web .active::after { display: none; }
+    .web .active + .card:not(.active) { border-left: 0; }
+    .web .detail { padding: 18px 10px 14px; min-height: 0; }
+    .web .calendar + .detail { margin-top: 10px; }
+    .web .detail h2 { padding-inline-end: 64px; font-size: 24px; line-height: 30px; }
+    .web .ribbon { right: -62px; top: 20px; width: 200px; font-size: 16px; line-height: 26px; }
+    .web .detail:has(> .pic) { display: block; }
+    .web .detail ::deep .pic { display: block; width: min(250px, 100%) !important; margin: 0 auto 22px; }
+    .web .who { flex-direction: column; align-items: center; }
+    .web .who > div { align-self: stretch; }
+    .web .detail ol, .web .detail ul { padding-inline-start: 22px; }
+}

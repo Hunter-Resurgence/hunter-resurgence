@@ -68,6 +68,7 @@ public static class ClientPages
         if (r.Path == LodgePath) return Lodge.Value.Served(r);
         if (r.Path.StartsWith("/previous/", StringComparison.Ordinal)) return MirrorHasPage(game) ? null : game.Previous.Value?.FileAt(r.Path)?.Served(r);
         if (r.Path.StartsWith(InstallTexts, StringComparison.Ordinal)) return Compressed(r, FirstLoad.Apply(r, serve(r)));
+        if (FixedTexts.Serve(r, serve) is { } worded) return FirstLoad.Apply(r, worded);  // a page script asked for in the player's language (#2286)
         if (r.Path != "/client") return null;
 
         var mirror = MirrorHasPage(game);

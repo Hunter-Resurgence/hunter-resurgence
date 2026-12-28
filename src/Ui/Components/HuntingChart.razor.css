@@ -1,0 +1,59 @@
+.chart { position: relative; margin-top: 12px; touch-action: pan-y; user-select: none; -webkit-user-select: none; min-width: 0; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+
+/* the drawing is a markup string, so its elements carry no scope attribute */
+svg ::deep text { font-size: var(--hs-small); fill: var(--fg-body); font-family: var(--font-body); font-variant-numeric: tabular-nums; }
+svg ::deep text.band.strong { fill: #fff; }
+svg ::deep path { fill: none; stroke-linejoin: round; }
+svg ::deep .hat { stroke: var(--chart-hatch); stroke-width: 1.5; }
+svg ::deep rect.gap { opacity: .5; }
+svg ::deep rect.paid { fill: #fff; opacity: .045; }
+svg ::deep rect.before { fill: #fff; opacity: .06; }
+svg ::deep rect.after { fill: #fff; opacity: .13; }
+svg ::deep rect.band { fill: var(--chart-band); }
+svg ::deep rect.band.strong { fill: var(--chart-band-strong); }
+svg ::deep rect.weekend { fill: var(--dim); }
+svg ::deep path.grid { stroke: var(--chart-grid); }
+svg ::deep path.axis { stroke: var(--chart-axis); }
+svg ::deep path.mark { stroke: var(--accent); stroke-dasharray: 1 3; }
+svg ::deep path.line { stroke: var(--chart-line); stroke-width: 2; stroke-linecap: round; }
+svg ::deep path.second { stroke: var(--fg-body); stroke-width: 1.5; stroke-dasharray: 6 4; }
+svg ::deep path.line.today { stroke-width: 1.5; stroke-dasharray: 2 3; }
+svg ::deep path.second.today { stroke-width: 1.1; stroke-dasharray: 2 3; }
+svg ::deep circle.now { fill: var(--bg-block); stroke-width: 1.5; }
+svg ::deep circle.line { stroke: var(--chart-line); }
+svg ::deep circle.second { stroke: var(--fg-body); }
+svg ::deep path.level { stroke: #fff; stroke-width: 2; }
+svg ::deep path.cross { stroke: var(--fg-heading); }
+svg ::deep circle.dot { fill: var(--chart-line); stroke: var(--bg-block); stroke-width: 2; }
+
+.pick { position: absolute; top: 0; display: flex; border-radius: 4px; }
+.pick span { flex: none; height: 100%; }
+.pick:focus-visible { outline: 2px solid var(--link-blue); outline-offset: 2px; }
+
+.over > * { position: absolute; pointer-events: none; font-size: var(--hs-small); line-height: 1.25; text-align: center; }
+.over .gap { width: 92px; background: var(--bg-block); border-radius: 4px; padding: 2px 0; }
+.lvl { padding: 0 2px; box-sizing: border-box; overflow-wrap: anywhere; }
+.lvl b { display: block; font-size: 16px; font-weight: 500; color: var(--fg-heading); font-variant-numeric: tabular-nums; }
+.line2 { display: block; }
+.over .end { padding: 0 2px; color: var(--fg-body); text-align: end; box-sizing: border-box; }
+.over .none { pointer-events: auto; inset-inline: 8px; font-size: 16px; }
+.none a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent-text); text-decoration: underline; }
+
+.mk { position: absolute; top: 0; width: 44px; height: 44px; padding: 0; border: 0; background: none; transform: translateX(-50%); display: grid; place-items: center; z-index: 2; cursor: pointer; font: inherit; }
+.mk span, .cn { display: grid; place-items: center; width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%; border: 1px solid var(--accent); background: var(--bg-column); color: #fff; font-size: var(--hs-small); line-height: 1; font-variant-numeric: tabular-nums; }
+.mk:hover span, .mk.day span { background: var(--surface-6); }
+.mk.on span { background: var(--field-bd); border: 2px solid var(--fg-heading); }
+.mk.far { opacity: .75; }
+.mk span.many { width: auto; min-width: 40px; padding: 0 6px; border-radius: 12px; white-space: nowrap; }
+
+.mklist { position: absolute; z-index: 6; top: 44px; list-style: none; margin: 0; padding: 4px; width: min(300px, 100%); box-sizing: border-box; background: var(--bg-page); border: 1px solid var(--field-bd); border-radius: 6px; }
+.mklist button { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; min-height: 44px; text-align: start; background: none; border: 1px solid transparent; border-radius: 4px; color: var(--fg-heading); font: inherit; cursor: pointer; }
+.mklist button:hover { background: var(--surface-6); }
+.mklist small { color: var(--fg-body); font-size: var(--hs-small); }
+
+.tip { position: absolute; z-index: 5; box-sizing: border-box; background: var(--bg-page); border: 1px solid var(--field-bd); border-radius: 6px; padding: 8px 10px; font-size: var(--hs-small); pointer-events: none; color: var(--fg-body); }
+.tip b { font-weight: 500; color: var(--fg-heading); }
+.tip div { display: flex; justify-content: space-between; gap: 12px; }
+.tip p { margin: 4px 0 0; color: var(--fg-heading); }
+.num { font-variant-numeric: tabular-nums; }

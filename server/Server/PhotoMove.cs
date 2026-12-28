@@ -179,11 +179,19 @@ public static class PhotoMove
             total.Add(mine);
         }
 
+        // reads gigabytes and pushes state.db out of the host's memory: on `write lock held` lines stop and go on at a quiet hour, it continues where it stopped
         void Copy(long id, List<PhotoInfo> missing) => Each(missing, l =>
         {
             if (local.Read(id, l.Name) is not { } bytes) { Interlocked.Increment(ref vanished); return; }  // taken away since the listing
             if (bucket.Write(id, l.Name, bytes, overwrite: false))
             {
+                // the file went while the upload ran (an account delete, an erased picture): the upload is taken back, or the bucket would keep it (#1863). Only the bytes this run sent are deleted: the server may have written the name anew
+                if (local.Stat(id, l.Name) is null && bucket.Read(id, l.Name) is { } sent && sent.AsSpan().SequenceEqual(bytes))
+                {
+                    bucket.Delete(id, l.Name);
+                    Interlocked.Increment(ref vanished);
+                    return;
+                }
                 Interlocked.Add(ref copiedBytes, bytes.Length);
                 if (Interlocked.Increment(ref copied) is var n && n % ProgressEvery == 0) Progress("copied", n);
                 return;
@@ -210,6 +218,7 @@ public static class PhotoMove
         });
 
         /// <summary>Removes a local file only when this run's listing of the bucket, taken just before, has an object of the same name with the same size and MD5 (or bytes), or a newer object with other content (superseded), and the file is still the one that was compared.
+        /// Run it only after at least a day of live traffic on the bucket with a clean log, right after a fresh --verify.
         /// Stops at the first error. ponytail: a file replaced between the compare and the delete with the same size and modification time would go; the server does not write the local folder once the bucket is on.</summary>
         void Delete(long id, List<(PhotoInfo File, bool Superseded)> verified)
         {
@@ -227,7 +236,8 @@ public static class PhotoMove
             catch (Exception e) when (e is IOException or DirectoryNotFoundException or UnauthorizedAccessException) { }
         }
 
-        /// <summary>Objects that are in the bucket and not on the disk come back, never over a local file; the bytes must match the listing's size and MD5 when it has one.</summary>
+        /// <summary>Objects that are in the bucket and not on the disk come back, never over a local file; the bytes must match the listing's size and MD5 when it has one.
+        /// So a picture changed while on the bucket comes back in its older local version (the dry run's `superseded`).</summary>
         void Pull(long id, List<PhotoInfo> extra) => Each(extra, b =>
         {
             if (bucket.Read(id, b.Name) is not { } bytes || bytes.Length != b.Length || (b.Md5 is { } md5 && !string.Equals(Hex(bytes), md5, StringComparison.OrdinalIgnoreCase)))
@@ -300,6 +310,7 @@ public static class PhotoMove
             foreach (var p in sample.Lines) Line($"  {p}");
         }
 
+        // Only what the disk store lists: *.tmp, *.part, folders that are no account and loose files are not counted, so 0 left is no proof that the folder is empty.
         (long Files, long Bytes) Remaining()
         {
             long files = 0, bytes = 0;

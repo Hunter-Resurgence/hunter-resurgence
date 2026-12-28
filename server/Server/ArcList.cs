@@ -1,6 +1,8 @@
 // Archive tables (pcN.tab + pcN.arc in the game's archives folder). A .tab is a 4-byte header followed by 16-byte
 // little-endian entries: name hash, offset into the .arc, size, flags. The .arc holds the stored bytes; an entry that
 // starts with the zlib header 78 01 is deflated. Files are keyed by the lookup3 hash of their lowercase name.
+// The archives in install_dir may be cut down: a pair (.tab with .arc) holding only the entries the server reads works the same, as an entry is found by its hash and not by its place.
+// Models and sounds are never read, so a small server needs only a few percent of the bytes (about 3 % measured).
 using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Numerics;
@@ -77,6 +79,7 @@ public static class ArcList
     }
 
     /// <summary>Lookup by basename hash; an entry with flag 1 is keyed by the hash of the lowercase relative path (backslashes) instead.</summary>
+    // A cut-down pair must keep the name's own record with its flag too: without it the path's record is never looked for.
     public static Rec? Find(string path, Dictionary<uint, Rec> idx)
     {
         var hit = idx.GetValueOrDefault(NameHash(path));

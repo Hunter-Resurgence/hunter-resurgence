@@ -40,8 +40,15 @@ public sealed class MissionsPageTests : UiContext
 
     sealed class Answer(string body) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") });
+        public string Body = body;
+        public HttpStatusCode Status = HttpStatusCode.OK;
+        public int Reads;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Reads++;
+            return Task.FromResult(new HttpResponseMessage(Status) { Content = new StringContent(Body, System.Text.Encoding.UTF8, "application/json") });
+        }
     }
 
     // made-up: the active mission names a reserve and a species and no weapon, the available one a weapon only
@@ -56,7 +63,7 @@ public sealed class MissionsPageTests : UiContext
         """;
 
     [Fact]
-    public void OnlyALockedRowShowsAnIconTheClosedPadlock()
+    public void ALockedRowShowsTheClosedPadlockAndTheOthersNoIcon()
     {
         Services.AddSingleton(new HostMode { Live = true });
         Services.AddSingleton<IMissionsService>(new ServerMissionsService(new HttpClient(new Answer(Server)) { BaseAddress = new Uri("http://server.test") },
@@ -88,6 +95,56 @@ public sealed class MissionsPageTests : UiContext
         Assert.Single(cut.FindAll("ol.goals span.empty"));
     }
 
+    [Theory]  // the third objective is finished
+    [InlineData("""[{"count": 0, "target": 5}, null, {"count": 1, "target": 2}]""", "Progress: 0 of 5", "")]
+    [InlineData("""[{"count": 3, "target": 5}]""", "Progress: 3 of 5", "")]  // shorter than the objectives
+    [InlineData("""[null, {"count": 1, "target": 2}, null, {"count": 1, "target": 9}]""", "", "Progress: 1 of 2")]  // longer
+    [InlineData(null, "", "")]  // no member: an earlier server, or nothing counted
+    public void AnOpenCountedObjectiveShowsHowFarItIs(string? counts, string first, string second)
+    {
+        var body = Server.Replace("""{"id": 1, "title": "Test One", "desc": "", "state": "active", "objectives": []""",
+            """{"id": 1, "title": "Test One", "desc": "", "state": "active", "objectives": ["A", "B", "C"], "objectives_done": [false, false, true]"""
+            + (counts is null ? "" : $", \"objective_counts\": {counts}"));
+        Services.AddSingleton(new HostMode { Live = true });
+        Services.AddSingleton<IMissionsService>(new ServerMissionsService(new HttpClient(new Answer(body)) { BaseAddress = new Uri("http://server.test") },
+            new ServerCookie { Value = "abc" }, NullLogger<ServerMissionsService>.Instance));
+
+        var cut = Render<Missions>();
+        cut.Find("section.box > ul.rows button.row").Click();
+
+        Assert.Equal([first, second, ""], cut.FindAll("ol.goals > li").Select(l => l.QuerySelector(".progress")?.TextContent ?? ""));
+    }
+
+    [Fact]
+    public async Task AGamesEndReadsTheMissionsAgainAndKeepsWhatIsOpen()
+    {
+        static string Body(int count) => Server.Replace("""{"id": 1, "title": "Test One", "desc": "", "state": "active", "objectives": []""",
+            """{"id": 1, "title": "Test One", "desc": "", "state": "active", "objectives": ["A"], "objective_counts": [{"count": COUNT, "target": 5}]""".Replace("COUNT", $"{count}"));
+        var server = new Answer(Body(3));
+        Services.AddSingleton(new HostMode { Live = true });
+        Services.AddSingleton<IMissionsService>(new ServerMissionsService(new HttpClient(server) { BaseAddress = new Uri("http://server.test") },
+            new ServerCookie { Value = "abc" }, NullLogger<ServerMissionsService>.Instance));
+        var cut = Render<Missions>();
+        cut.Find("section.box > ul.rows button.row").Click();
+        var game = Services.GetRequiredService<RunningGame>();
+
+        server.Body = Body(4);
+        var run = game.Started();
+        Assert.Equal(1, server.Reads);  // nothing to read at a start
+        game.Ended(run);
+        cut.WaitForAssertion(() => Assert.Equal("Progress: 4 of 5", cut.Find("ol.goals .progress").TextContent));
+        Assert.Equal(2, server.Reads);
+
+        server.Status = HttpStatusCode.ServiceUnavailable;
+        game.Ended(game.Started());
+        cut.WaitForAssertion(() => Assert.Equal(3, server.Reads));
+        Assert.Equal("Progress: 4 of 5", cut.Find("ol.goals .progress").TextContent);  // no answer: the page keeps what it has
+
+        await DisposeComponentsAsync();
+        game.Ended(game.Started());
+        Assert.Equal(3, server.Reads);
+    }
+
     [Fact]
     public void AnObjectiveThatNamesWeaponsListsThemUnderWeaponsThatCountAndTheOthersListNothing()
     {
@@ -113,6 +170,49 @@ public sealed class MissionsPageTests : UiContext
         Assert.Equal(["Test Bow \"Falcon\"", "Test Rifle (Camo)"], goals[1].QuerySelectorAll(".weapons li").Select(l => l.TextContent));  // one line per weapon
         Assert.Equal("weapons-active-1-1", goals[1].QuerySelector(".weapons ul")!.Id);
         Assert.Equal("weapons-active-1-1", goals[1].QuerySelector(".weapons button.disclose")!.GetAttribute("aria-controls"));  // points at the list that exists now
+    }
+
+    const string Solo = "This mission counts in solo hunts only.";
+
+    [Theory]  // the row's mark: only before the mission is done; a locked row keeps its padlock alone
+    [InlineData("Test One", true)]  // active
+    [InlineData("Test Two", true)]  // available
+    [InlineData("Test Three", false)]  // locked, lists what to finish first
+    [InlineData("Test Four", false)]  // completed
+    public void ASinglePlayerMissionSaysItCountsInSoloHuntsOnly(string title, bool marked)
+    {
+        var body = Server.Replace($"\"title\": \"{title}\",", $"\"title\": \"{title}\", \"solo\": true,");
+        Services.AddSingleton(new HostMode { Live = true });
+        Services.AddSingleton<IMissionsService>(new ServerMissionsService(new HttpClient(new Answer(body)) { BaseAddress = new Uri("http://server.test") },
+            new ServerCookie { Value = "abc" }, NullLogger<ServerMissionsService>.Instance));
+        var cut = Render<Missions>();
+        cut.Find("button.row.pack").Click();
+        AngleSharp.Dom.IElement Row() => cut.FindAll("li[data-pack] ul.rows button.row").Single(b => b.TextContent.Contains(title));
+
+        Assert.Equal(marked, Row().QuerySelector(".solo-mark") is not null);
+        if (marked)
+        {
+            Assert.Equal(Solo, Row().QuerySelector(".solo-mark")!.GetAttribute("title"));
+            Assert.Equal(Solo, Row().QuerySelector(".solo-mark .sr")!.TextContent.Trim());
+        }
+        Row().Click();
+
+        Assert.Equal(title == "Test Three" ? [] : new[] { Solo }, cut.FindAll("li[data-pack] li.open .more p.solo").Select(p => p.TextContent));
+    }
+
+    [Fact]
+    public void ASoloMissionWithAPlacedAnimalSaysBothAndOthersSayNothing()
+    {
+        var body = Server.Replace("\"title\": \"Test One\",", "\"title\": \"Test One\", \"solo\": true, \"placed\": [\"Test Reserve\"],");
+        Services.AddSingleton(new HostMode { Live = true });
+        Services.AddSingleton<IMissionsService>(new ServerMissionsService(new HttpClient(new Answer(body)) { BaseAddress = new Uri("http://server.test") },
+            new ServerCookie { Value = "abc" }, NullLogger<ServerMissionsService>.Instance));
+        var cut = Render<Missions>();
+        cut.Find("section.box > ul.rows button.row").Click();
+
+        Assert.Equal(["The animal for this mission is in Test Reserve. It appears when a hunt starts there while the mission is active.", Solo],
+            cut.FindAll(".more p.placed, .more p.solo").Select(p => p.TextContent));
+        Assert.Single(cut.FindAll(".solo-mark"));  // no `solo` member on the others (as an earlier server): nothing said
     }
 
     [Theory]
@@ -173,33 +273,42 @@ public sealed class DailyMissionsPageTests : UiContext
 {
     sealed class Answer(string body) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") });
+        public string Body = body;
+        public HttpStatusCode Status = HttpStatusCode.OK;
+        public int Reads;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Reads++;
+            return Task.FromResult(new HttpResponseMessage(Status) { Content = new StringContent(Body, System.Text.Encoding.UTF8, "application/json") });
+        }
     }
 
-    // made-up: day 1 is today and frozen with the only mission; the other days have none
+    // made-up: day 1 is today with the only mission; the other days have none. broken: a broken streak that can be resumed
     static string Server(bool broken, int gender = 1, int? cards = null, int first = 1) => """
-        {"today": FIRST, "ends_in": 4000, "frozen": true, "broken": BROKEN,
+        {"today": FIRST, "ends_in": 4000, "resume_until": UNTIL,
          "days": [{"number": FIRST, "stars": 1, "gms": 100}, {"number": NEXT, "stars": 1, "gms": 100}],
          "missions": [{"title": "Test Daily", "desc": "Do it.", "objectives": ["Spot a Test Deer"], "reserve": "Test Reserve", "rewards": ["100 gm$"], "species": "TEST_DEER", "gender": GENDER, "giver": "test_giver", "done": false},
                       {"title": "", "desc": "", "objectives": [], "reserve": "", "rewards": [], "done": false}],
          "resume": RESUME}
-        """.Replace("BROKEN", broken ? "true" : "false").Replace("GENDER", $"{gender}").Replace("FIRST", $"{first}").Replace("NEXT", $"{first + 1}")
+        """.Replace("UNTIL", broken ? "\"2031-03-25\"" : "null").Replace("GENDER", $"{gender}").Replace("FIRST", $"{first}").Replace("NEXT", $"{first + 1}")
            .Replace("RESUME", cards is { } n ? $$"""{"id": 1051, "name": "Test Resume", "owned": {{n}}}""" : "null");
 
     IRenderedComponent<DailyMissions> Open(bool live, bool broken, int gender = 1, int? cards = null, int first = 1) => OpenJson(live, Server(broken, gender, cards, first));
 
-    IRenderedComponent<DailyMissions> OpenJson(bool live, string json)
+    IRenderedComponent<DailyMissions> OpenJson(bool live, string json) => OpenOn(live, new Answer(json));
+
+    IRenderedComponent<DailyMissions> OpenOn(bool live, Answer server)
     {
         Services.AddSingleton(new HostMode { Live = live });
-        Services.AddSingleton<IMissionsService>(new ServerMissionsService(new HttpClient(new Answer(json)) { BaseAddress = new Uri("http://server.test") },
+        Services.AddSingleton<IMissionsService>(new ServerMissionsService(new HttpClient(server) { BaseAddress = new Uri("http://server.test") },
             new ServerCookie { Value = "abc" }, NullLogger<ServerMissionsService>.Instance));
         return Render<DailyMissions>();
     }
 
     // made-up: an active streak on its 9th day; the 8th went by protected
     static string Active(string protectionFrom) => """
-        {"today": 9, "ends_in": 4000, "frozen": false, "broken": false, "protection_from": FROM,
+        {"today": 9, "ends_in": 4000, "protection_from": FROM,
          "days": [{"number": 8, "stars": 1, "gms": 100, "protected": true}, {"number": 9, "stars": 1, "gms": 100, "protected": false}],
          "missions": [{"title": "", "desc": "", "objectives": [], "reserve": "", "rewards": [], "done": false},
                       {"title": "Test Daily", "desc": "Do it.", "objectives": ["Spot a Test Deer"], "reserve": "Test Reserve", "rewards": ["100 gm$"], "species": "TEST_DEER", "gender": 0, "giver": "test_giver", "done": false}]}
@@ -227,24 +336,25 @@ public sealed class DailyMissionsPageTests : UiContext
     }
 
     [Fact]
-    public void TheLiveSiteShowsTheServersMissionWithItsSpeciesCardAndANewStreakIsNotBroken()
+    public void TheLiveSiteShowsTheServersMissionWithItsSpeciesCardAndANewStreakHasNoNote()
     {
         var cut = Open(live: true, broken: false);
 
         Assert.Equal("Test Daily", cut.Find(".detail h2").TextContent);
         Assert.Single(cut.FindAll("[aria-label='mission-giver-test-giver']"));
         Assert.Single(cut.FindAll("[aria-label='mission-species-test-deer-f']"));  // the server's gender 1: the female picture
-        Assert.Empty(cut.FindAll("p.broken").Where(p => p.TextContent.StartsWith("Your streak is broken")));
-        Assert.NotEmpty(cut.FindAll("#activate-dm"));
+        Assert.Empty(cut.FindAll(".streak-note"));
+        Assert.Equal("Active", cut.Find(".detail .ribbon").TextContent);
         Assert.Empty(cut.FindAll(".resume"));  // a catalogue without the card offers none
     }
 
     [Fact]
-    public void ABrokenStreakSaysSo()
+    public void ABrokenStreakSaysUntilWhenItCanBeResumedWhileTheNewOneRunsActive()
     {
-        var cut = Open(live: true, broken: true);
+        var cut = Open(live: true, broken: true, cards: 0);
 
-        Assert.Equal(2, cut.FindAll("p.broken").Count);  // the broken note and the notice
+        Assert.Equal("Your streak was broken and a new one is running. You can resume the old one until the end of 2031-03-25 (UTC).", cut.Find(".streak-note").TextContent);
+        Assert.Equal("Active", cut.Find(".detail .ribbon").TextContent);
         Assert.Equal(2, cut.FindAll(".calendar button.card").Count);
     }
 
@@ -278,7 +388,7 @@ public sealed class DailyMissionsPageTests : UiContext
     {
         var cut = Open(live: true, broken: false, cards: 1);
 
-        Assert.Equal(("Continues your last broken streak.", "You own: 1", "Nothing to resume"), (cut.Find(".resume .what").TextContent, cut.Find(".resume .owned").TextContent, cut.Find(".resume .nothing").TextContent));
+        Assert.Equal(("Continues your broken streak.", "You own: 1", "Nothing to resume"), (cut.Find(".resume .what").TextContent, cut.Find(".resume .owned").TextContent, cut.Find(".resume .nothing").TextContent));
         Assert.Empty(cut.FindAll("#buy-resume-streak, #bottom-block-resume-streak"));
     }
 
@@ -289,15 +399,6 @@ public sealed class DailyMissionsPageTests : UiContext
 
         Assert.Equal(("You own: 0", "BUY"), (cut.Find(".resume .owned").TextContent, cut.Find("#buy-resume-streak").TextContent));
         Assert.Empty(cut.FindAll(".resume .nothing"));
-    }
-
-    [Fact]
-    public void AnActiveStreakThatKeepsABrokenOneInfoOffersNoUseBecauseTheServerRefusesIt()
-    {
-        var cut = OpenJson(live: true, Active("null").Replace("\"broken\": false", "\"broken\": true, \"resume\": {\"id\": 1051, \"name\": \"Test Resume\", \"owned\": 2}"));
-
-        Assert.Empty(cut.FindAll("#bottom-block-resume-streak"));
-        Assert.Equal("Nothing to resume", cut.Find(".resume .nothing").TextContent);
     }
 
     [Fact]
@@ -325,15 +426,47 @@ public sealed class DailyMissionsPageTests : UiContext
     }
 
     [Fact]
-    public void AnOlderServerSendsNoObjectivesDoneAndNothingIsTicked()
+    public async Task AGamesEndReadsTodaysMissionAgain()
     {
-        Assert.Empty(OpenJson(live: true, Active("null")).FindAll(".box.ticked"));
+        static string Body(int count) => Active("null").Replace("""["Spot a Test Deer"]""",
+            """["A"], "objective_counts": [{"count": COUNT, "target": 3}]""".Replace("COUNT", $"{count}"));
+        var server = new Answer(Body(1));
+        var cut = OpenOn(live: true, server);
+        var game = Services.GetRequiredService<RunningGame>();
+
+        server.Body = Body(2);
+        var run = game.Started();
+        Assert.Equal(1, server.Reads);  // nothing to read at a start
+        game.Ended(run);
+        cut.WaitForAssertion(() => Assert.Equal("Progress: 2 of 3", cut.Find(".detail .progress").TextContent));
+        Assert.Equal(2, server.Reads);
+
+        server.Status = HttpStatusCode.ServiceUnavailable;
+        game.Ended(game.Started());
+        cut.WaitForAssertion(() => Assert.Equal(3, server.Reads));
+        Assert.Equal("Progress: 2 of 3", cut.Find(".detail .progress").TextContent);  // no answer: the page keeps what it has
+
+        await DisposeComponentsAsync();
+        game.Ended(game.Started());
+        Assert.Equal(3, server.Reads);
     }
 
     [Fact]
-    public void AFrozenStreakShowsInactiveAndNeverActive()
+    public void AnOlderServerSendsNoObjectivesDoneAndNothingIsTicked()
     {
-        Assert.Equal("Inactive", Open(live: true, broken: true).Find(".detail .ribbon").TextContent);
+        var cut = OpenJson(live: true, Active("null"));
+
+        Assert.Empty(cut.FindAll(".box.ticked"));
+        Assert.Empty(cut.FindAll(".progress"));
+    }
+
+    [Fact]
+    public void TodaysOpenCountedObjectiveShowsHowFarItIsAndAFinishedOneDoesNot()
+    {
+        var cut = OpenJson(live: true, Active("null").Replace("""["Spot a Test Deer"]""",
+            """["A", "B", "C"], "objectives_done": [false, true, false], "objective_counts": [{"count": 1, "target": 3}, {"count": 1, "target": 2}]"""));
+
+        Assert.Equal(["Progress: 1 of 3", "", ""], cut.FindAll(".detail ol > li").Select(l => l.QuerySelector(".progress")?.TextContent ?? ""));
     }
 
     [Fact]

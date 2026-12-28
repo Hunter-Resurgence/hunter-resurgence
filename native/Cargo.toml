@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["hr_core", "hr_core_probe"]
+members = ["hr_core", "hr_core_probe", "hr_dump"]
 
 [workspace.package]
 edition = "2024"

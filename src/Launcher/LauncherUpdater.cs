@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Resurgence.Services;
 using Velopack;
 using Velopack.Locators;
+using Velopack.Logging;
 using Velopack.Sources;
 
 namespace Resurgence.Launcher;
@@ -19,8 +20,6 @@ namespace Resurgence.Launcher;
 /// <param name="blockers">Names the game processes that block ("pid 41 (main, parent 1, running)"), for the log and the refusal dialog; asked only when <paramref name="gameRunning"/> says a game runs.</param>
 public sealed class LauncherUpdater(UpdateManager manager, Func<bool> gameRunning, Func<bool>? statusRunning = null, ILogger? log = null, Func<string?>? blockers = null, TimeSpan? namingWithin = null) : IPatchService
 {
-    const string Repo = "https://github.com/hunter-resurgence/hunter-resurgence";
-
     /// <summary>How long a failed or held-back check waits before the next one.</summary>
     public static readonly TimeSpan RetryEvery = TimeSpan.FromMinutes(10);
 
@@ -31,9 +30,9 @@ public sealed class LauncherUpdater(UpdateManager manager, Func<bool> gameRunnin
     Task<bool>? running;
     readonly object gate = new();
 
-    /// <summary>The updater of an installed launcher, with the releases of this repository as its feed; null when the launcher was not installed by Velopack (a dev run, the tests).</summary>
+    /// <summary>The updater of an installed launcher, with the latest release of this repository as its feed; null when the launcher was not installed by Velopack (a dev run, the tests).</summary>
     public static LauncherUpdater? Create() =>
-        VelopackLocator.IsCurrentSet && new UpdateManager(new GithubSource(Repo, null, false)) is { IsInstalled: true } m
+        VelopackLocator.IsCurrentSet && new UpdateManager(new LatestReleaseSource()) is { IsInstalled: true } m
             ? new(m, GameFiles.ClientBlocksNow, Every(TimeSpan.FromSeconds(10), GameFiles.ClientBlocksNow), LauncherLog.Default.CreateLogger(typeof(LauncherUpdater).FullName!), BlockingNow) : null;
 
     static string BlockingNow() => ClientCopies.Describe(ClientCopies.Read(Settings.Load().ClientExe).Where(c => !c.Stuck));
@@ -57,6 +56,9 @@ public sealed class LauncherUpdater(UpdateManager manager, Func<bool> gameRunnin
 
     /// <summary>The update is found, downloaded and waiting for the restart.</summary>
     public bool Pending => downloaded is not null;
+
+    /// <summary>A check, with its download, is running.</summary>
+    public bool Checking => running is { IsCompleted: false };
 
     public Task<PatchStatus> StatusAsync() => Pending ? Task.Run(() => (statusRunning ?? gameRunning)() ? PatchStatus.Idle : status) : Task.FromResult(status); // off the page's thread: the probe queries WMI while a game runs
 
@@ -128,7 +130,7 @@ public sealed class LauncherUpdater(UpdateManager manager, Func<bool> gameRunnin
         catch (Exception) { return null; }
     }
 
-    /// <summary>The failure in one line: the exception's type and message, and the HTTP status of a feed or a download that answered one (the rate limit of GitHub's API is a 403).</summary>
+    /// <summary>The failure in one line: the exception's type and message, and the HTTP status of a feed or a download that answered one.</summary>
     internal static string Failure(Exception e)
     {
         var http = Chain(e).OfType<HttpRequestException>().Select(h => h.StatusCode).FirstOrDefault(s => s is not null);
@@ -182,5 +184,56 @@ public sealed class LauncherUpdater(UpdateManager manager, Func<bool> gameRunnin
         manager.WaitExitThenApplyUpdates(downloaded.TargetFullRelease, false, true, WebViewStart.ForwardedArgs(Environment.GetCommandLineArgs().Skip(1))); // the restart keeps the arguments (Steam's %command%), but not the stale --wait-for of an earlier restart
         MainWindow.CloseForUpdate();
         return true;
+    }
+}
+
+/// <summary>
+/// The launcher's update feed: the files of the release GitHub marks Latest, which is never a draft or a pre-release. No call to GitHub's API, whose limit of 60 an hour is shared by everybody behind one address (#2598).
+/// Nothing falls back to the API: it names the same files on the same host.
+/// The release's releases.win.json holds one delta, made against the full package listed before it. Velopack would lay it over any older package too, where a file the delta calls unchanged stays old:
+/// the delta is offered only over the version it was made from, and from further behind the full package is downloaded.
+/// </summary>
+/// <param name="quiet">How long a package download may bring nothing, once the server has answered, before it is given up (default 10 minutes).</param>
+internal sealed class LatestReleaseSource(string url = LatestReleaseSource.Releases, IFileDownloader? downloader = null, TimeSpan? quiet = null)
+    : SimpleWebSource(url, downloader ?? new GivesUpWhenQuiet(quiet ?? TimeSpan.FromMinutes(10)))
+{
+    internal const string Releases = "https://github.com/hunter-resurgence/hunter-resurgence/releases/latest/download/";
+
+    public override async Task<VelopackAssetFeed> GetReleaseFeed(IVelopackLogger logger, string? appId, string channel, Guid? stagingId = null, VelopackAsset? latestLocalRelease = null)
+    {
+        var feed = await base.GetReleaseFeed(logger, appId, channel, stagingId, latestLocalRelease);
+        var before = feed.Assets.Where(a => a.Type == VelopackAssetType.Full).Select(a => a.Version).OrderDescending().ElementAtOrDefault(1);
+        if (before is null || before != latestLocalRelease?.Version) feed.Assets = [.. feed.Assets.Where(a => a.Type != VelopackAssetType.Delta)];
+        return feed;
+    }
+
+    // Velopack's time limit ends a package request only until the server answers: a body that stopped arriving was waited for without end, and the next check with it.
+    // Here every piece that arrives starts the wait anew, so a slow download has no limit. The wait is long on purpose: a proxy or virus scanner that reads the whole file
+    // before it passes any of it on is silent meanwhile, and a launcher that always gave up there would never update again.
+    sealed class GivesUpWhenQuiet(TimeSpan quiet) : HttpClientFileDownloader
+    {
+        protected override async Task DownloadToStreamInternal(HttpClient client, string requestUri, Stream destination, Action<int>? progress = null, CancellationToken cancelToken = default)
+        {
+            using var silence = CancellationTokenSource.CreateLinkedTokenSource(cancelToken);
+            try
+            {
+                using var response = await client.GetAsync(requestUri, HttpCompletionOption.ResponseHeadersRead, silence.Token); // the wait for the answer keeps Velopack's limit
+                response.EnsureSuccessStatusCode();
+                silence.CancelAfter(quiet);
+                using var body = await response.Content.ReadAsStreamAsync(silence.Token);
+                var (size, done, buffer) = (response.Content.Headers.ContentLength ?? 0, 0L, new byte[81920]);
+                for (int read; (read = await body.ReadAsync(buffer, silence.Token)) > 0;)
+                {
+                    silence.CancelAfter(quiet);
+                    await destination.WriteAsync(buffer.AsMemory(0, read), cancelToken);
+                    done += read;
+                    if (size > 0) progress?.Invoke((int)(100 * done / size));
+                }
+            }
+            catch (OperationCanceledException e) when (silence.IsCancellationRequested && !cancelToken.IsCancellationRequested)
+            {
+                throw new TimeoutException($"The download stopped: nothing arrived for {quiet.TotalSeconds:0} seconds.", e);
+            }
+        }
     }
 }

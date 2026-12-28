@@ -52,6 +52,7 @@ impl AnimationList {
     };
 
     /// The places of each list.
+    /// About 270 to 290 animals alive near the player fill a list: ordinary hunts are far from it, a large herd can come close.
     pub const PLACES: u32 = 256;
     /// The bytes replaced at each site.
     pub const REPLACED: u32 = 11;
@@ -85,6 +86,7 @@ impl AnimationList {
         c.extend(h("8BC2 E9"));
         c.extend(to(site.at + Self::REPLACED, 32));
         // the list is full: jmp to the function's exit, with no job queued
+        // harmless to look at: the game keeps each one's last animation result, so it shows its last pose for this frame
         c.extend(h("E9"));
         c.extend(to(site.exit, 37));
         c

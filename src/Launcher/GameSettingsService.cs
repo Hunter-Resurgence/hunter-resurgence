@@ -14,7 +14,7 @@ namespace Resurgence.Launcher;
 /// </summary>
 public sealed class GameSettingsService(Settings settings, Prefs prefs, string appData, Action savePrefs, Func<string?>? plannedMode = null, Func<(int W, int H, int Hz)?>? monitor = null, Func<string?>? clientExe = null, RegistryKey? compat = null, RegistryKey? machineCompat = null, ILogger? log = null, Func<string?, bool>? clientBlocks = null, Func<VulkanCheck>? vulkan = null, Func<bool>? dxvkOn = null) : IGameSettingsService
 {
-    static readonly GameOptions None = new(DisplayMode.Borderless, false, new(0, 0, 0), 0, 0, 0, 0, 0, null, null, true, true, true);
+    static readonly GameOptions None = new(DisplayMode.Borderless, false, new(0, 0, 0), 0, 0, 0, 0, 0, null, null, true, true, true, 100);
 
     /// <summary>The graphics files the game may start with, the one of <c>/steam</c> first.</summary>
     IEnumerable<string> GraphicsPaths(bool withSteam) => settings.StartGraphicsFiles(withSteam ? plannedMode?.Invoke() : "nosteam").Select(f => Path.Combine(appData, f));
@@ -35,7 +35,7 @@ public sealed class GameSettingsService(Settings settings, Prefs prefs, string a
         // before the player's choice a file that says fullscreen shows Borderless: the exclusive full screen only by choice
         var mode = Mode(g);
         g ??= GameFiles.DefaultGraphics();  // the game never writes this file: Save creates it
-        var options = Native(ToOptions(g, mode)) with { StartWithSteam = prefs.StartWithSteam, MinimizeLauncher = prefs.MinimizeWhileRunning, Dxvk = prefs.Dxvk };
+        var options = Native(ToOptions(g, mode)) with { StartWithSteam = prefs.StartWithSteam, MinimizeLauncher = prefs.MinimizeWhileRunning, Dxvk = prefs.Dxvk, PageSize = prefs.PageSize };
         if (!modes.Contains(options.Resolution)) modes = [.. modes.Append(options.Resolution).OrderBy(m => (m.Width, m.Height, m.Hz))];
         return Task.FromResult(new GameSettings(options, modes, VideoMemoryMb()));
     }
@@ -51,7 +51,7 @@ public sealed class GameSettingsService(Settings settings, Prefs prefs, string a
 
     /// <summary>
     /// Before a start (<c>/steam</c> or not): the mode before the player's choice becomes his choice (a file written windowed below must not read as Windowed next time), and in Borderless the start's graphics file is
-    /// written windowed at the monitor's size (created when missing). When the start runs on DXVK (<paramref name="dxvkOn"/>) a file that says 8x is written as 4x, in every display mode (#1679). Borderless and Windowed also mark the exe DPI-aware (<see cref="DpiCompat"/>), so scaling above 100% does not stretch the window; Fullscreen (Exclusive) leaves the exe's flags alone. True when the game's window is to be made borderless (<see cref="Borderless"/>). A file that could not be written gives its error and false: the game
+    /// written windowed at the primary monitor's size and refresh rate (created when missing), also when the game's window opens on another monitor (#1509). Drawn at that size from the start, the game need not resize, which left a shaded band along the bottom edge of the picture (seen at 1920x1080; other sizes untested). When the start runs on DXVK (<paramref name="dxvkOn"/>) a file that says 8x is written as 4x, in every display mode (#1679). Borderless and Windowed also mark the exe DPI-aware (<see cref="DpiCompat"/>), so scaling above 100% does not stretch the window; Fullscreen (Exclusive) leaves the exe's flags alone. True when the game's window is to be made borderless (<see cref="Borderless"/>). A file that could not be written gives its error and false: the game
     /// then starts as that file says (perhaps in its exclusive full screen), which is left alone; the start goes on.
     /// </summary>
     public (bool Borderless, string? Error) PrepareStart(bool withSteam)
@@ -111,6 +111,7 @@ public sealed class GameSettingsService(Settings settings, Prefs prefs, string a
             // checking the box again clears the reason the launcher gave when it turned the renderer off by itself (#1637)
             if (options.Dxvk) prefs.DxvkFallback = null;
             prefs.Dxvk = options.Dxvk;
+            prefs.PageSize = options.PageSize;
             savePrefs();
             return Result.Success;
         }
@@ -148,10 +149,10 @@ public sealed class GameSettingsService(Settings settings, Prefs prefs, string a
         return Task.CompletedTask;
     }
 
-    // the file's anisotropic filtering has Default before Off: the dialog has no Default, it shows Off. The launcher's two boxes are not in the game's files: ReadAsync sets them from launcher.json
+    // the file's anisotropic filtering has Default before Off: the dialog has no Default, it shows Off. The launcher's own settings are not in the game's files: ReadAsync sets them from launcher.json
     public static GameOptions ToOptions(GraphicsSettings g, DisplayMode display) =>
         new(display, g.Vsync, new(g.Width, g.Height, g.Hz), g.Scene, g.Texture, g.Shadow, g.Msaa, Math.Max(g.Aniso - 1, 0), g.ContextualHelp is { } h ? h != 0 : null, g.ExtendedAudio is { } a ? a != 0 : null,
-            StartWithSteam: true, MinimizeLauncher: true, Dxvk: false);
+            StartWithSteam: true, MinimizeLauncher: true, Dxvk: false, PageSize: 100);
 
     /// <summary>Only Fullscreen writes the file's fullscreen flag; Borderless runs windowed. Untouched anisotropic filtering stays as the file has it (Default is not turned into Off).</summary>
     public static GraphicsSettings ToGraphics(GraphicsSettings g, GameOptions o) => g with

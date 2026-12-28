@@ -96,7 +96,7 @@ public sealed class LaunchMapTests : UiContext
         string Go() => kind == 1 ? "button.go" : ".start button.btn-primary";
         cut.WaitForAssertion(() => Assert.Null(cut.Find(Go()).GetAttribute("disabled")));
 
-        cut.Find(".loadout .pop li:nth-child(2) button").Click();
+        Click(cut, ".loadout .pop li:nth-child(2) button");
         Assert.Equal("My hunt", Shown());
         cut.Find(Go()).Click();
         cut.WaitForAssertion(() => Assert.Equal([4], service.Loadouts));
@@ -130,6 +130,75 @@ public sealed class LaunchMapTests : UiContext
         Assert.Contains("Far lodge 2", cut.Find(".start-label").TextContent);
         Assert.Equal("07:00", cut.Find("#start-time .text").TextContent);
     }
+
+    // the event window's Hunt now opens the page on the event's main map; a reserve the server does not list leaves the last start's
+    [Theory]
+    [InlineData("?map=4", 4)]
+    [InlineData("?map=9", 2)]
+    [InlineData("", 2)]
+    public async Task ALinkOpensThePageOnItsMap(string query, int shown)
+    {
+        Services.AddSingleton<IServersService>(TwoReserves());
+        await Services.GetRequiredService<IGameSettingsService>().SetLastStartAsync(new(2, 101, 7));
+        Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo($"/launch-map/1{query}");
+        var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
+
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find($"button[data-reserve='{shown}']").GetAttribute("aria-pressed")));
+        Assert.Equal("07:00", cut.Find("#start-time .text").TextContent);
+    }
+
+    // the window can be opened over the page itself: the same page then only gets another map
+    [Fact]
+    public async Task TheMapOfALinkIsTakenWhileThePageIsOpen()
+    {
+        Services.AddSingleton<IServersService>(TwoReserves());
+        await Services.GetRequiredService<IGameSettingsService>().SetLastStartAsync(new(2, 101, 7));
+        var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("button[data-reserve='2']").GetAttribute("aria-pressed")));
+
+        await cut.InvokeAsync(() => Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo("/launch-map/1?map=4"));
+
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("button[data-reserve='4']").GetAttribute("aria-pressed")));
+        Assert.Contains("Far lodge 1", cut.Find(".start-label").TextContent);
+    }
+
+    // "Hunt now" on the page its link already opened: the address stays, the link's reserve comes back
+    [Fact]
+    public async Task TheSameLinkOpenedAgainTakesItsReserveBack()
+    {
+        Services.AddSingleton<IServersService>(TwoReserves());
+        var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
+        var nav = Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>();
+        await cut.InvokeAsync(() => nav.NavigateTo("/launch-map/1?map=4"));
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("button[data-reserve='4']").GetAttribute("aria-pressed")));
+        cut.Find("button[data-reserve='2']").Click();
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("button[data-reserve='2']").GetAttribute("aria-pressed")));
+
+        await cut.InvokeAsync(() => nav.NavigateTo("/launch-map/1?map=4"));
+
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("button[data-reserve='4']").GetAttribute("aria-pressed")));
+    }
+
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("99999999999")]
+    public async Task ALinkWithAMapThatIsNoNumberOpensOnTheLastStart(string map)
+    {
+        Services.AddSingleton<IServersService>(TwoReserves());
+        await Services.GetRequiredService<IGameSettingsService>().SetLastStartAsync(new(4, -501, 18));
+        Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo($"/launch-map/1?map={map}");
+
+        var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
+
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("button[data-reserve='4']").GetAttribute("aria-pressed")));
+    }
+
+    [Theory]
+    [InlineData("christmas", new[] { 5 }, 6)]
+    [InlineData("halloween_2026", new[] { 0, 1 }, null)]
+    [InlineData("everywhere", new int[0], null)]
+    [InlineData(null, new[] { 5 }, null)]
+    public void TheMainMapIsTheOneReserveTheEventCovers(string? name, int[] reserves, int? map) => Assert.Equal(map, new SeasonalEvents(true, name, reserves).MainMap);
 
     // a tent is a start too
     [Fact]
@@ -433,15 +502,127 @@ public sealed class LaunchMapTests : UiContext
         var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("button.marker")));
 
-        IElement Second() => cut.FindAll("a").Single(a => a.TextContent == "Lodge 2");  // found again after each redraw
-        Second().Click();
+        // found again after each redraw, and raised on the renderer's own thread: raised from here while the page still redraws, the event is only queued and the next line comes before it
+        void Second(Action<IElement> raise) => cut.InvokeAsync(() => raise(cut.FindAll("a").Single(a => a.TextContent == "Lodge 2"))).GetAwaiter().GetResult();
+        Second(a => a.Click());
         Assert.Contains("Lodge 2", cut.Find(".start-label").TextContent);
         Assert.Empty(cut.FindAll(".tip"));
-        Second().MouseEnter();
+        Second(a => a.MouseEnter());
         Assert.Equal("Lodge 2", cut.Find(".tip .head").TextContent);
         Assert.Equal("Two.", cut.Find(".tip p").TextContent);
-        Second().MouseLeave();
+        Second(a => a.MouseLeave());
         Assert.Empty(cut.FindAll(".tip"));
+    }
+
+    [Fact]
+    public void ASpreadOfDecoysIsOneMarkerAndOneIconInTheStrip()
+    {
+        Services.AddSingleton<IServersService>(new Recording { Markers = [new(101, MarkerKind.Lodge, "Lodge 1", 10, 80), new(-601, MarkerKind.Decoy, "Test Decoy", 50, 50), new(-602, MarkerKind.Decoy, "Other Decoy", 50.05, 50)] });
+        var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
+
+        cut.WaitForAssertion(() => Assert.Equal(["Other Decoy x1, Test Decoy x1"], cut.FindAll(".strip button").Select(b => b.GetAttribute("aria-label"))));
+        Assert.Equal(["Other Decoy x1, Test Decoy x1"], cut.FindAll("button.marker.k-decoy").Select(b => b.GetAttribute("aria-label")));
+    }
+
+    // #2610: the strip has one entry for all flags, not one a flag, and none of them is a start
+    [Fact]
+    public void TheStripHasOneEntryForTheFlagsOfTheReserve()
+    {
+        Services.AddSingleton<IServersService>(new Recording { Markers = [new(101, MarkerKind.Lodge, "Lodge 1", 10, 80), new(-601, MarkerKind.Flag, "Red flag", 40, 40, Variant: "red"), new(-602, MarkerKind.Flag, "Blue flag", 60, 60, Variant: "blue")] });
+        var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
+
+        cut.WaitForAssertion(() => Assert.Equal(["Marker flags (2)"], cut.FindAll(".strip button").Select(b => b.GetAttribute("aria-label"))));
+    }
+
+    // #2610: each group's clicks go through its own markers from the first, whatever was clicked in between
+    [Fact]
+    public void AGroupsEntryGoesThroughItsOwnMarkersFromTheFirst()
+    {
+        Services.AddSingleton<IServersService>(new Recording
+        {
+            Markers = [new(-1, MarkerKind.Flag, "Flag A", 1, 1), new(-2, MarkerKind.Flag, "Flag B", 2, 2), new(-3, MarkerKind.Target, "Target A", 3, 3), new(-4, MarkerKind.Target, "Target B", 4, 4)],
+        });
+        var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll(".strip button").Count));
+
+        foreach (var (entry, shown) in new[] { ("Marker flags (2)", "Flag A"), ("Targets (2)", "Target A"), ("Marker flags (2)", "Flag B"), ("Targets (2)", "Target B") })
+        {
+            cut.Find($".strip button[aria-label='{entry}']").Click();
+            cut.WaitForAssertion(() => Assert.Equal(shown, cut.Find("button.marker.hover").GetAttribute("aria-label")));
+        }
+    }
+
+    // #2585, #2610: a tower whose taking down ends while the page is open leaves the strip
+    [Fact]
+    public void ATowerThatIsGoneLeavesTheStripOfTheOpenPage()
+    {
+        var time = new MapPlaceholderTests.Hand();
+        Services.AddSingleton<IServersService>(new Recording
+        {
+            Markers = [new(-1, MarkerKind.DeployableTower, "Removed", 1, 1, Variant: "removing", Until: time.Now.AddMinutes(1)), new(2, MarkerKind.Tower, "Tower 1", 2, 2)],
+        });
+        var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1).Add(m => m.Clock, time));
+        IEnumerable<string?> Shown() => cut.FindAll(".strip button").Select(b => b.GetAttribute("aria-label"));
+        cut.WaitForAssertion(() => Assert.Equal(["Tower 1", "Removed"], Shown()));
+        cut.WaitForAssertion(() => Assert.NotNull(time.Wait));
+
+        time.Ring();
+
+        cut.WaitForAssertion(() => Assert.Equal(["Tower 1"], Shown()));
+    }
+
+    // #2610: an entry of the strip shows the picture its marker has on the map (a variant's own, else the kind's; a group the kind's), the active one under the pointer, and the icon without one
+    [Fact]
+    public void TheStripShowsTheMarkersPicturesAndTheIconOnlyWithoutOne()
+    {
+        Services.AddSingleton(new AssetImages(new[] { "marker-treestand", "marker-treestand-dual", "marker-treestand-dual-active", "marker-tower", "marker-flag", "marker-flag-blue" }.ToDictionary(k => k + ".png", _ => "1")));
+        Services.AddSingleton<IServersService>(new Recording
+        {
+            Markers = [new(-1, MarkerKind.TreeStand, "Two stand", 1, 1, Variant: "dual"), new(2, MarkerKind.Tower, "Tower 1", 2, 2), new(3, MarkerKind.Interest, "Old Mill", 3, 3),
+                new(-4, MarkerKind.Flag, "Blue flag", 4, 4, Variant: "blue")],
+        });
+        var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
+        IEnumerable<string> Shown() => cut.FindAll(".strip button").Select(b => $"{b.GetAttribute("aria-label")}: {b.QuerySelector("img")?.GetAttribute("src")?.Split('?')[0].Split('/')[^1] ?? "icon"}");
+
+        cut.WaitForAssertion(() => Assert.Equal(["Tower 1: marker-tower.png", "Old Mill: icon", "Two stand: marker-treestand-dual.png", "Marker flags (1): marker-flag.png"], Shown()));
+        cut.Find(".strip button[aria-label='Two stand']").MouseEnter();
+        cut.WaitForAssertion(() => Assert.Contains("Two stand: marker-treestand-dual-active.png", Shown()));
+    }
+
+    // #2610: archaeology sites have their own entry, apart from the other points of interest; power lines and wind turbines one each
+    [Fact]
+    public void TheStripHasOneEntryForEachGroupOfMapPlaces()
+    {
+        Services.AddSingleton(new AssetImages(new[] { "marker-interest", "marker-interest-archaeology" }.ToDictionary(k => k + ".png", _ => "1")));
+        Services.AddSingleton<IServersService>(new Recording
+        {
+            Markers = [new(101, MarkerKind.Lodge, "Lodge 1", 10, 80), new(1, MarkerKind.Interest, "Old Mill", 1, 1),
+            new(2, MarkerKind.Interest, "Old Site", 2, 2, Variant: "archaeology"), new(3, MarkerKind.PowerLine, "Power line 1", 3, 3), new(4, MarkerKind.PowerLine, "Power line 2", 4, 4), new(5, MarkerKind.WindTurbine, "Wind turbine 1", 5, 5)]
+        });
+        var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
+
+        cut.WaitForAssertion(() => Assert.Equal(["Old Mill", "Archaeology sites (1)", "Power lines (2)", "Wind turbines (1)"], cut.FindAll(".strip button").Select(b => b.GetAttribute("aria-label"))));
+        Assert.Contains("marker-interest-archaeology.png", cut.Find(".strip button[aria-label='Archaeology sites (1)'] img").GetAttribute("src"));
+    }
+
+    // #1660: the chosen reserve's animals, by their names in the player's language; the mock's reserve 2 (the first shown) and reserve 3 differ, reserve 5 has none
+    [Fact]
+    public void TheAnimalListIsThatOfTheChosenReserveInThePlayersLanguage()
+    {
+        var ui = System.Globalization.CultureInfo.CurrentUICulture;
+        System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("de");
+        try
+        {
+            var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
+            IEnumerable<string> Listed() => cut.FindAll("ul.animals li").Select(i => i.TextContent);
+
+            cut.WaitForAssertion(() => Assert.Equal(["Grauer Wolf", "Maultierhirsch", "Rotfuchs", "Verwildertes Schwein"], Listed()));
+            cut.Find("button[data-reserve=\"3\"]").Click();
+            cut.WaitForAssertion(() => Assert.Equal(["Grauer Wolf", "Truthahn", "Verwildertes Schwein", "Waldkaninchen"], Listed()));
+            cut.Find("button[data-reserve=\"5\"]").Click();
+            cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".animals")));
+        }
+        finally { System.Globalization.CultureInfo.CurrentUICulture = ui; }
     }
 
     // the player's placed items are markers of the reserve: a tent is listed and can be picked as the start, a stand or a caller is only shown
@@ -583,7 +764,7 @@ public sealed class LaunchMapTests : UiContext
 
         var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#play-events-inline")));
-        cut.Find("#play-events-inline").Change(false);
+        Change(cut, "#play-events-inline", false);
         cut.Render();
         Assert.False(cut.Find("#play-events-inline").HasAttribute("checked"));
         gate.SetResult();
@@ -599,7 +780,7 @@ public sealed class LaunchMapTests : UiContext
     [Theory]
     [InlineData("Lodge 2", 102)]
     [InlineData("Test Tent", -501)]
-    public void AStartClickedOnTheWorldViewSwitchesToItsReserveAndIsTheStart(string start, int id)
+    public async Task AStartClickedOnTheWorldViewSwitchesToItsReserveAndIsTheStart(string start, int id)
     {
         var service = new Recording
         {
@@ -623,9 +804,11 @@ public sealed class LaunchMapTests : UiContext
         Assert.Contains("/images/map-05.png", cut.Find(".frame").GetAttribute("style"));
         Assert.Equal("8.0235", cut.Find(".map").GetAttribute("data-s"));  // zoomed into the reserve's box
         Assert.Equal($"Starting at {start}", cut.Find(".start-label").TextContent);
-        cut.Find("button.go").Click();
-        cut.WaitForAssertion(() => Assert.Equal((5, id), service.Started));
-        cut.WaitForAssertion(() => Assert.Equal(new LastStart(5, id, 9), Services.GetRequiredService<IGameSettingsService>().LastStartAsync().Result));  // the start that was clicked is the one remembered
+        var settings = Services.GetRequiredService<IGameSettingsService>();
+        EventHandler drawn = null!;  // the checks before a start run on the thread pool: the page draws again when it is through
+        await Until(() => { Click(cut, "button.go"); return null; }, () => settings.LastStartAsync().Result is not null, h => cut.OnAfterRender += drawn = (_, _) => h(), _ => cut.OnAfterRender -= drawn);
+        Assert.Equal((5, id), service.Started);
+        Assert.Equal(new LastStart(5, id, 9), await settings.LastStartAsync());  // the start that was clicked is the one remembered
     }
 
     // the map opens on the remembered reserve's own picture filling the map, not on the whole world

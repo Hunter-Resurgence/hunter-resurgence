@@ -23,7 +23,7 @@ public sealed record PlayerModel(Identity Identity, Profile Profile, AccountDefa
 /// <summary>Mode: "my-account" or "public". Format: 1 for a manifest without one (every release before format 2), 0 for another tool's zip (no manifest). ClaimHash is a hint only: the key is per PC, not per account; null with no manifest claim hash (another tool's zip, an archive claim), as is SteamId64.</summary>
 public sealed record Identity(string Uid, string? Handle, string? SteamId64, string Mode, int Format, string? ToolVersion, string? ClaimHash, DateTime? StartedUtc, DateTime? CompletedUtc);
 
-public sealed record Profile(long Id, string? Handle, string? Hostname, int Gender, int Hunterscore, string? AvatarUrl, string? MembershipType, int MembershipInt,
+public sealed record Profile(long Id, string? Handle, int Gender, int Hunterscore, string? AvatarUrl, string? MembershipType, int MembershipInt,
     string? Uuid, string? Locale, string? Timezone, string? Country, long? MemberSince, int UserGroup, int? Rank);
 
 /// <summary>Fields of the game's login reply that no web reply holds: the importer's defaults. `Face` is the avatar the catalogue's list gives the profile's picture address (the default without a match); the account id is assigned by the server.</summary>

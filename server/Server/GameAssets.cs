@@ -1,4 +1,4 @@
-// Files the in-game pages used to load from third-party hosts, served by the server itself (docs/server.md, "The in-game pages load Roboto from this server" and "The lodge editor's map style comes from this server too"):
+// Files the in-game pages used to load from third-party hosts, served by the server itself (docs/server/current-build.md#fonts and #leaflet):
 // Roboto's variable fonts (upright and italic, every weight in one file each, SIL Open Font License 1.1) in the subsets of Google's own CSS for those pages that the game's languages need (cyrillic-ext, cyrillic, latin-ext, latin; the
 // `unicode-range` of each is Google's), and Leaflet 0.7.1's style sheet with its two pictures (BSD 2-clause); each family with its licence text. Embedded in the server (`fonts/`, `leaflet/`), so no folder has to be deployed.
 using System.Reflection;

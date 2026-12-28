@@ -1,0 +1,29 @@
+@* A mission objective's text, the animals it names (and, after it, the ones its rule asks for that it does not) opening their card on hover, tap and keyboard focus (#1959): the figures are the server's, the taxidermy score its suggestion *@
+@{ var at = 0; }
+@foreach (var mention in Objective.Animals ?? [])
+{
+    if (Data.Animal(mention.Species) is not { } animal) continue;
+    var before = Objective.Title[at..mention.At];
+    var name = Objective.Title.Substring(mention.At, mention.Length);
+    at = mention.At + mention.Length;
+    @before@Named(name, animal, "animal")
+}
+@Objective.Title[at..]
+@foreach (var species in Objective.Unnamed ?? [])
+{
+    if (Data.Animal(species) is not { } animal) continue;
+    @(" ")@Named(animal.Name, animal, "animal chip")
+}
+
+@code {
+    [Parameter, EditorRequired] public NeedObjective Objective { get; set; } = null!;
+
+    /// <summary>The list the objective is of: it holds the animals' cards.</summary>
+    [Parameter, EditorRequired] public MissionNeeds Data { get; set; } = null!;
+
+    // one objective can be on the page twice (a mission's card and the agenda): each instance names its cards its own way
+    readonly string id = $"animal-{Guid.NewGuid():n}";
+
+    // a name in the title, or after it, with its card
+    RenderFragment Named(string name, AnimalStats animal, string css) => @<span class="@css" tabindex="0" aria-describedby="@($"{id}-{animal.Id}")">@name<span id="@($"{id}-{animal.Id}")" role="tooltip" class="card"><b>@animal.Name</b><span>@L["MI.CardScore", Fmt.Raw(animal.Min), Fmt.Raw(animal.Max)]</span><span class="taxi">@L["MI.CardTaxidermy", Fmt.Raw(animal.Taxidermy)]</span><small>@L["MI.CardHint"]</small></span></span>;
+}

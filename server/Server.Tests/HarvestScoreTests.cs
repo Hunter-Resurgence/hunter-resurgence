@@ -22,7 +22,7 @@ public class HarvestScoreTests : StateTestBase
         var connect = CONNECT;
         connect["species"] = new JsonArray(Enumerable.Range(0, 59).Select(i => (JsonNode?)new JsonObject { ["scale_factor"] = 1.0, ["variant_id"] = i }).ToArray());
         connect["ethical"] = new JsonArray(Enumerable.Range(0, 59).Select(_ => (JsonNode?)new JsonArray(Ammo)).ToArray());
-        state = new State(Db, Py.DumpBytes(connect), BASE, ICON, APP, Facts.Default.Labels, Facts.Default.Textures);
+        state = new State(Db, Py.DumpBytes(connect), BASE, ICON, APP, Facts.Default.Labels, Facts.Default.Textures, facts: FactsWithLists(connect));
         Scoring.Load(O("""{"game_web_host": "static.test"}"""));
         state.NoteLaunch(ME, "start=100&reserve=2"u8.ToArray());
     }

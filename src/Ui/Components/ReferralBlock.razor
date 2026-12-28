@@ -10,6 +10,7 @@
         <div class="group">
             <ReferralCopy Id="referral-code" Label="@L["Referral.Code"].Value" Value="@data.Code" />
             <ReferralCopy Value="@data.Link" Text="@L["Referral.CopyLink"].Value" />
+            @* asks to share the code with friends, not in other players' games: a text only, no server rule enforces it *@
             <p class="note">@L["Referral.FriendsOnly"]</p>
         </div>
         <div class="group">
@@ -54,8 +55,8 @@
 
     string Summary(Referral r) => r.Tiers.FirstOrDefault(t => !t.Reached) switch
     {
-        { } next => L["Referral.Summary", r.QualifiedCount, next.Recruits].Value,
-        null when r.Tiers.Length > 0 => L["Referral.SummaryAll", r.QualifiedCount].Value,
+        { } next when next.Recruits - r.CountedCount is var missing => L["Referral.MoreTo." + Fmt.Plural(Languages.Current.Code, missing), missing, next.Recruits].Value,
+        null when r.Tiers.Length > 0 => L["Referral.TierAll"].Value,
         _ => L["Referral.SummaryNone", r.QualifiedCount].Value,
     };
 

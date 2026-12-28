@@ -1,0 +1,7 @@
+/* the button follows the heading with no line between them: keep them apart */
+h2 { margin-block-end: 1rem; }
+
+/* the heading wraps on phones (#1794): its two lines must not touch */
+@media (max-width: 899px) {
+    .web h2 { line-height: 1.25; }
+}

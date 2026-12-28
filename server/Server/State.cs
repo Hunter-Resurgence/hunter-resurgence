@@ -13,6 +13,7 @@ public sealed partial class State
 {
     public const string UPLOAD_PATH = "/upload/storage/v1/b/photos/o";  // object-storage upload shape the client uses
     public const string PHOTO_PREFIX = "/photos/";
+    // Two short lines so that it fits the game's toast: a translation or a longer sentence is cut.
     public const string TOAST_TEXT = "Hunter Resurgence community server\nProgress is saved on the community server";
     public const long SHOT_EVIDENCE = 14;  // photo_type of the automatic shot screenshot
     /// <summary>The largest photo upload (<see cref="UPLOAD_PATH"/>, its route refuses a longer body unread): the game's pictures are the local trophy shots' (<see cref="ShotJpeg"/>), so the same as <see cref="ShotMaxBytes"/>.</summary>
@@ -104,6 +105,32 @@ public sealed partial class State
         all.Commit();
     }
 
+    /// <summary>The longest a hunting tower takes to build or to come down, in real seconds. It must equal the build time of the tower in the signed content: the game sends the end it computed from that value, and content
+    /// from before the change sends 24 hours.</summary>
+    const long TowerSeconds = 4 * 60 * 60;
+
+    /// <summary>The deployable hunting towers (`DEPLOYABLE_HUNTING_TOWER_01` and `_02`).</summary>
+    static readonly long[] TowerItems = [357, 526];
+
+    /// <summary>A start's pass: a stored tower that is building (`is_constructing` 1) or coming down (-1) and ends more than <see cref="TowerSeconds"/> from now ends then instead. Reports are cut to the same length, so only towers
+    /// stored before that change; no end ever moves later.</summary>
+    void ShortenTowerTimes()
+    {
+        var latest = (long)Clock() + TowerSeconds;
+        var late = $"item_id IN ({string.Join(", ", TowerItems)}) AND json_extract(metadata, '$.is_constructing') IN (1, -1) AND json_extract(metadata, '$.deployable_timestamp') > ";
+        List<long> accounts;
+        using (var all = Store.Open())  // one read over every account (`Unchecked`: Db refuses a per-player table without `$a`; it takes no parameters), so only an account that has such a tower takes the write lock
+            accounts = [.. all.UncheckedRows($"SELECT DISTINCT account_id FROM items WHERE {late}{latest.ToString(CultureInfo.InvariantCulture)}").Select(r => (long)r[0])];
+        var shortened = 0;
+        foreach (var id in accounts)
+        {
+            using var con = Store.Open(id);
+            shortened += con.Exec($"UPDATE items SET metadata = json_set(metadata, '$.deployable_timestamp', ?1) WHERE account_id = $a AND {late}?1", latest);
+        }
+        if (shortened > 0)
+            Console.WriteLine($"hunting towers: {shortened} end time(s) shortened");
+    }
+
     /// <summary>The next id of a table keyed (account_id, id): ids are per account, and restored rows keep the zip's.
     /// Call inside a transaction.</summary>
     static long NextId(Db con, string table, string column) =>
@@ -112,7 +139,10 @@ public sealed partial class State
     /// <summary>Rows in the connect reply's inventory.items shape (guid as a string). A placed item keeps its
     /// `position` and `direction` in the metadata under <see cref="POSITION"/> and <see cref="DIRECTION"/>; they leave it
     /// here as the row's own members. The row has no reserve: <see cref="RESERVE"/> is dropped. A hidden lodge stack (<see cref="HIDDEN"/>) is left out unless <paramref name="all"/>.
-    /// A feeder's shown fields are those of the time <paramref name="now"/> (<see cref="Feeders.Refresh"/>).</summary>
+    /// A feeder's shown fields are those of the time <paramref name="now"/> (<see cref="Feeders.Refresh"/>).
+    /// The game reads a `guid` sent as a number, and an integer field or metadata value sent as a float or string, as 0, so keep the JSON types. Rows of all maps are sent: the game skips those outside the loaded one.
+    /// Metadata it needs on a placed item, all integers (other classes have none), so a restore or an edit must keep it: tree stand `tree_shape_key`, `tree_shape_position_x/y/z`; rifle rest `erect_stance`;
+    /// tower `deployable_timestamp`, `is_constructing`; feeder `bait_amount`, `bait_attractiveness`, `penalty_remaining`, `reserve`.</summary>
     public static JsonArray Items(Db con, double now, bool all = false) => new(con.Rows($"SELECT guid, item_id, slot, metadata, units FROM items WHERE account_id = $a AND {(all ? "1" : Shown)} ORDER BY guid").Select(r =>
     {
         var metadata = JsonNode.Parse((string)r[3])!.AsObject();
@@ -135,8 +165,7 @@ public sealed partial class State
     /// <summary>Add amount (negative: spend) to a wallet currency (call inside a transaction); return the new balance, or
     /// null when the currency is missing or the balance would drop below 0. A change is logged (`wallet_log`, the wallet history) with its
     /// summary and the item ids it bought, its `base` (baseAmount: what it would have been without a bonus; default amount) and the bonus event
-    /// (an events_log id; default none). A reward under a bonus passes both: the harvest gm$ does; the mission, daily and community rewards will
-    /// when #830's mission bonus exists (its event comes from <see cref="RewardEvents"/>), until then they are paid as they are, base = amount.</summary>
+    /// (an events_log id; default none). A reward under a bonus passes both: the harvest, mission, daily and community rewards do.</summary>
     public static JsonNode? AddCurrency(Db con, string currency, object amount, string summary, IReadOnlyCollection<long>? itemIds = null,
                                         double? baseAmount = null, long? bonusEvent = null)
     {
@@ -203,7 +232,7 @@ public sealed partial class State
     /// Updates queued by earlier heartbeats come first. A harvest (event 3) gets its trophy score (update 6) in the
     /// *next* heartbeat and its gold (update 15, new balance) in this one; a photo request (event 4) gets its upload URL
     /// (update 11) right away. An item consumed (event 6) loses `quantity` units (a negative quantity
-    /// refills); at 0 (a consumable never goes below it) a stack moves to slot 0 like the client's record and stays until the next connect: the game's own report of it with quantity 0 deletes it when <paramref name="dropsWhenUsedUp"/> names it (<see cref="DropUsedUp"/>).
+    /// refills); at 0 (a consumable or an ammunition never goes below it: -1 is an unlimited stack to the game) a stack moves to slot 0 like the client's record and stays until the next connect: the game's own report of it with quantity 0 deletes it when <paramref name="dropsWhenUsedUp"/> names it, or it is a spare ammunition box (<see cref="DropUsedUp"/>).
     /// uploadUrl(photo_id, part) builds the local upload URL. harvestPage(con, event3, spawn_event7, expedition_id,
     /// reserve_id, score, score_type) builds the /game/user/harvest/&lt;kill_id&gt; reply stored for the kill, in the
     /// latest expedition. trophy(event3, spawn_event7, event22, last_hit) returns (score, score_type, css).
@@ -226,20 +255,21 @@ public sealed partial class State
                                       Func<JsonObject, JsonObject, JsonObject, JsonObject?, (JsonNode? Score, string? Type, double Css)> trophy,
                                       Func<JsonObject, JsonNode?, JsonNode?, HuntRule, (JsonObject Toast, string Message, Unethical Why)?> ammoCheck,
                                       Func<Db, JsonObject, JsonObject?, (List<JsonObject> Toasts, double? HitXp)> skillUpdates, JsonNode? dogSkills, Func<long, bool> isDog,
-                                      Action<Db, JsonObject, JsonArray> mission, Func<JsonObject, bool, (double Score, string Text)> pickupScore, Func<long, long?> box, Func<long, bool> dropsWhenUsedUp,
+                                      Action<Db, JsonObject, JsonArray> mission, Func<JsonObject, bool, (double Score, string Text)> pickupScore, Func<long, long?> box, Func<long, bool> dropsWhenUsedUp, Func<long, bool> isAmmo,
                                       double gmMultiplier = 1, (double X, double Z)? standingAt = null, long? gmEvent = null,
                                       Func<Db, JsonObject, long, JsonArray, bool>? credit = null, Func<long, bool>? isFeeder = null, Action<Db>? parkMisfits = null,
                                       Action<string>? photosRefused = null, Action<Db, HitJudged>? recordHit = null, KillRecorder? recordKill = null, string? settings = null,
-                                      HarvestCheck? checkHarvest = null, Action<Db, JsonObject, long>? checkPickup = null, Action<Db>? beforeCommit = null)
+                                      HarvestCheck? checkHarvest = null, Action<Db, JsonObject, long>? checkPickup = null, Action<Db>? beforeCommit = null, Func<bool>? otherRunMayHold = null)
     {
         // a harvest's kill id reads all the account's restored photos and payments (NextKillId): read them once before the lock, so the disk reads are not made while the
         // heartbeats of every player wait for it (#1159); the transaction reads them again, from memory
         if (events.OfType<JsonObject>().Any(e => Is(e["event"], 3)))
             NextKillId(con);
         con.Begin();
-        // a late heartbeat reopens the hunt a stale close ended at its last heartbeat, or at its start when it had none (every other close ends elsewhere);
+        // a late heartbeat reopens the hunt a stale close ended (SilentClose; every other close ends elsewhere);
         // its statistics are counted again when it closes, and its distance is the walk measured up to then, which goes on
-        con.Exec("UPDATE expeditions SET end_ts = NULL, stats = NULL, distance = NULL WHERE account_id = $a AND (end_ts = last_seen OR last_seen IS NULL AND end_ts = start_ts)"
+        // held_reported: a hunt an older server stored (NULL) goes on under this one, so it may get its hunt line (HoldReport.cs)
+        con.Exec("UPDATE expeditions SET end_ts = NULL, stats = NULL, distance = NULL, held_reported = COALESCE(held_reported, 0) WHERE account_id = $a AND " + SilentClose
                  + " AND id = (SELECT MAX(id) FROM expeditions WHERE account_id = $a)");
         if (standingAt is { } at)
             Walk(con, now, at);
@@ -250,12 +280,27 @@ public sealed partial class State
         var huntEvent = HuntEvent(con);  // the heartbeat's events are the latest hunt's
         long? asked = null;  // the hunt's photo requests so far: counted once, then on through the batch (each event is stored as it comes)
         var equippedMoved = false;  // an item moved in or out of an equipped slot: one line for the heartbeat (#932)
+        var bodies = new string[events.Count];  // as stored
+        for (var i = 0; i < bodies.Length; i++)
+            bodies[i] = Py.Dumps(events[i]);
+        var repeated = MarkEvents(con, events, bodies);  // the first events, stored by the heartbeat before: its answer was lost (#2375)
+        var (index, again) = (-1, 0);  // `again`: the scores given once more, which go before the queued updates, whose harvests are newer
         foreach (var node in events)
         {
+            index++;
             if (node is not JsonObject e) continue;
+            // a pickup is counted once a hunt anyway, and the game waits for its update 7
+            if (index < repeated && !Is(e["event"], 24) && !Is(e["event"], 36))
+            {
+                if (Is(e["event"], 4))
+                    updates.Add(PhotoAgain(con, e, uploadUrl));
+                else if (Is(e["event"], 3) && ScoreAgain(con, e, bodies[index], updates) is { } scored)
+                    updates.Insert(again++, scored);
+                continue;
+            }
             JsonNode? species = null;
             long? killed = null;  // the kill this event made: its missions are recorded in its context (CountedBy)
-            var eventId = con.Insert("INSERT INTO events (account_id, event, body, ts) VALUES ($a, ?, ?, ?)", e["event"], Py.Dumps(e), now);
+            var eventId = con.Insert("INSERT INTO events (account_id, event, body, ts) VALUES ($a, ?, ?, ?)", e["event"], bodies[index], now);
             // a picked-up carcass, or a spot or clue of one seen in this hunt: on the hunt page, and counted nowhere
             // a spot or a clue is a carcass's only when no living animal with its number was sighted before it in the hunt
             var carcass = Is(e["event"], 3) ? Facts.IsCarcass(e)
@@ -293,15 +338,16 @@ public sealed partial class State
                     var cap = con.Scalar("SELECT item_id FROM items WHERE account_id = $a AND guid = ?", guid) is long itemId ? box(itemId) ?? 0 : 0;
                     con.Exec("UPDATE items SET units = CASE WHEN units - ?1 > units THEN MAX(units, MIN(units - ?1, ?3)) ELSE units - ?1 END, slot = CASE WHEN units - ?1 <= 0 THEN 0 ELSE slot END"
                              + $" WHERE account_id = $a AND guid = ?2 AND units IS NOT NULL AND {Shown}", G(e, "quantity", 0), guid, cap);
-                    // a spent consumable stops at 0 (the game reports exactly 0 at a connect, not a negative count); the row and its guid stay until then
-                    if (con.Scalar("SELECT item_id FROM items WHERE account_id = $a AND guid = ? AND units < 0", guid) is long spent && dropsWhenUsedUp(spent))
+                    // a spent consumable or ammunition box stops at 0 (the game reports exactly 0 at a connect, not a negative count); the row and its guid stay until then
+                    if (con.Scalar("SELECT item_id FROM items WHERE account_id = $a AND guid = ? AND units < 0", guid) is long spent && (dropsWhenUsedUp(spent) || isAmmo(spent)))
                         con.Exec("UPDATE items SET units = 0 WHERE account_id = $a AND guid = ?", guid);
                 }
                 else if (Py.IsNum(e["quantity"]))
-                    DropUsedUp(con, guid, dropsWhenUsedUp);  // the game's explicit 0: it holds no units of this row, its guid can go (a missing or null quantity is no report)
+                    DropUsedUp(con, guid, dropsWhenUsedUp, isAmmo, otherRunMayHold);  // the game's explicit 0: it holds no units of this row, its guid can go (a missing or null quantity is no report)
             }
             else if (Is(e["event"], 23) && Py.IsDigit(Py.Str(G(e, "item", ""))) && e["metadata"] is JsonObject hit && hit.ContainsKey("bear_baited"))
             {
+                // The game checks the feeder's range itself before sending it and the value does not matter, so neither is checked here. Open: whether a host's game can name another player's feeder; ignored for now.
                 // a hit on an animal a feeder is baiting: the game reports it on the feeder and the penalty starts now (the metadata is not saved); on any other item nothing happens
                 var guid = long.Parse(Py.Str(e["item"]));
                 if (con.Scalar($"SELECT item_id FROM items WHERE account_id = $a AND guid = ? AND slot = {PLACED_SLOT} AND {Shown}", guid) is long feederId && isFeeder?.Invoke(feederId) == true)
@@ -311,12 +357,20 @@ public sealed partial class State
             else if (Is(e["event"], 23) && Py.IsDigit(Py.Str(G(e, "item", ""))) && e["metadata"] is JsonObject metadata)
             {
                 var dog = con.Rows("SELECT item_id, json_extract(metadata, '$.experience') FROM items WHERE account_id = $a AND guid = ?", long.Parse(Py.Str(e["item"]))).FirstOrDefault();
+                if (dog is not null && TowerItems.Contains(Convert.ToInt64(dog[0]))
+                    && metadata["is_constructing"] is { } constructing && Py.IsNum(constructing) && Py.L(constructing) is 1 or -1
+                    && metadata["deployable_timestamp"] is { } end && Py.IsNum(end) && Py.D(end) > (long)now + TowerSeconds)
+                {
+                    metadata = metadata.DeepClone().AsObject();
+                    metadata["deployable_timestamp"] = (long)now + TowerSeconds;
+                }
                 if (dog is not null && isDog(Convert.ToInt64(dog[0])) && metadata.ContainsKey("experience"))
                 {
                     metadata = metadata.DeepClone().AsObject();
                     if (metadata["experience"] is not { } xp || !Py.IsNum(xp)) metadata.Remove("experience");  // null or text would erase the stored value
                     else
                     {
+                        // Only gm$: the ribbon trophy and skills are not stored, the game and website show them from the experience (adding them as rewards would give them twice).
                         // a dog's levels pay once: the stored experience only grows, and each level with a SILVER reward crossed is paid
                         var old = dog[1] is long or double ? Convert.ToDouble(dog[1]) : 0;
                         var paid = Arr(dogSkills).OfType<JsonObject>().Where(r => Py.IsNum(r["xp"]) && Py.D(r["xp"]) > old && Py.D(r["xp"]) <= Py.D(xp))
@@ -355,6 +409,7 @@ public sealed partial class State
             else if (Is(e["event"], 8) && ItemGuid(e["item"]) is { } moved && Py.IsInt(e["slot"]))
             {
                 var was = con.Scalar($"SELECT slot FROM items WHERE account_id = $a AND guid = ? AND {Shown}", moved);
+                // (without the removal a picked-up item would be placed again at the next connect)
                 // a slot other than 23 is a pick-up: the item keeps no placement
                 con.Exec("UPDATE items SET slot = ?1, metadata = CASE WHEN ?1 = 23 THEN metadata"
                          + $" ELSE json_remove(metadata, '$.__position', '$.__direction', '$.__reserve') END WHERE account_id = $a AND guid = ?2 AND {Shown}",
@@ -382,20 +437,14 @@ public sealed partial class State
                 if (link is not null)
                     con.Exec("DELETE FROM harvest_links WHERE account_id = $a AND id = ?", link[0]);
                 var newId = NextPhotoId(con);
+                // `spawn` is the latest sighting of either kind: SightingId's living-animal-over-carcass rule does not apply to photos (on purpose).
                 var photoId = link is null
                     ? con.Insert($"INSERT INTO photos (id, account_id, hash, photo_type, shot_id, individual, spawn, ts)"
                                  + $" VALUES ({newId}, $a, ?, ?, ?, ?, (SELECT MAX(id) FROM events WHERE account_id = $a AND event = 7 AND individual = ?5), ?6)",
                                  e["hash"], e["photo_type"], e["shot_id"], e["individual"], e["individual"], now)
                     : con.Sharing((long)link[1]).Insert($"INSERT INTO photos (id, account_id, hash, photo_type, shot_id, individual, kill_id, taker, ts) VALUES ({newId}, $a, ?, ?, ?, ?, ?, ?, ?)",
                                                          e["hash"], e["photo_type"], e["shot_id"], e["individual"], link[2], con.Account, now);
-                var update = new JsonObject
-                {
-                    ["url"] = uploadUrl(photoId, ""), ["photo_type"] = C(e["photo_type"]), ["hash"] = C(e["hash"]), ["update"] = 11,
-                };
-                if (!Is(e["photo_type"], SHOT_EVIDENCE))
-                    // ponytail: trophy-photo update 11 shape is a guess; thumb_url is a guess too
-                    update["thumb_url"] = uploadUrl(photoId, "thumb");
-                updates.Add(update);
+                updates.Add(PhotoLink(e, photoId, uploadUrl));
             }
             else if (Is(e["event"], 24) || Is(e["event"], 36))  // a pickup or shed antler: the game asks every second until update 7 answers it
             {
@@ -487,6 +536,7 @@ public sealed partial class State
         long credited = 0;  // the gm$ the wallet took: none when the amount is not above 0 (a score below the minimum) or the wallet refused it
         if (Py.RoundInt(css) > 0)
         {
+            // The row's amount can differ by one gm$ from base x multiplier: the CSS is rounded to one decimal before it is paid.
             var balance = AddCurrency(con, "gm", Py.RoundInt(css), $"CSS Reward (Animal Id: {killId})", null,
                                       gmMultiplier == 1 ? null : Py.RoundInt(Py.Round(baseCss, 1)), gmMultiplier == 1 ? null : gmEvent);
             if (balance is not null)
@@ -530,21 +580,35 @@ public sealed partial class State
         con.Exec("UPDATE items SET units = units - ?1, slot = CASE WHEN units - ?1 <= 0 THEN 0 ELSE slot END WHERE account_id = $a AND guid = ?2", quantity, fromGuid);
     }
 
-    /// <summary>Deletes the account's row <paramref name="guid"/> when it has 0 units or fewer (event 6 can take more than the stack holds) and <paramref name="dropsWhenUsedUp"/> names its item (<see cref="DropsWhenUsedUp"/>): the one place a used-up stack goes, for
-    /// the game's own event 6 report with quantity 0 and the feeders' refill outside a hunt (#1802). Never for a use in a running hunt (event 6 with a quantity, event 33, a refill during a hunt): the game still holds the stack's units, and the guid (the account's MAX(guid) + 1) would go to
+    /// <summary>An `items` row with no units that may go while the account keeps another row of the item: one with units (or unlimited), or else one with a lower guid; a row bought here goes only for another
+    /// row bought here, and any row goes for a bought one. So one empty row bought here stays when there is one, and of several empty rows without a full one exactly the oldest stays,
+    /// whatever order they go in. The last ammunition row of a kind is the proof that the account owns it (unlimited ammunition, the start kit).</summary>
+    const string SpareRow = "EXISTS (SELECT 1 FROM items o WHERE o.account_id = $a AND o.item_id = items.item_id AND (" + BoughtO + " > " + BoughtRow
+        + " OR " + BoughtO + " = " + BoughtRow + " AND (o.units IS NULL OR o.units > 0 OR o.guid < items.guid)))";
+
+    /// <summary>1 for a row bought in the store here: the copies a restore or a claim puts back (RestoreKeep), so the box that stays as proof is one of them when there is one.</summary>
+    const string BoughtO = "EXISTS (SELECT 1 FROM purchases p WHERE p.account_id = $a AND p.guid = o.guid AND p.item_id = o.item_id AND p.restored = 0)",
+        BoughtRow = "EXISTS (SELECT 1 FROM purchases p WHERE p.account_id = $a AND p.guid = items.guid AND p.item_id = items.item_id AND p.restored = 0)";
+
+    /// <summary>Deletes the account's row <paramref name="guid"/> when it has 0 units or fewer (event 6 can take more than the stack holds) and <paramref name="dropsWhenUsedUp"/> names its item (<see cref="DropsWhenUsedUp"/>), or it is
+    /// ammunition (<paramref name="isAmmo"/>, #1746) and a <see cref="SpareRow"/>: the one place a used-up stack goes, for the game's own event 6 report with quantity 0 and the feeders' refill outside a hunt (#1802).
+    /// Never for a use in a running hunt (event 6 with a quantity, event 33, a refill during a hunt): the game still holds the stack's units, and the guid (the account's MAX(guid) + 1) would go to
     /// the next item delivered, which the game's next use of the old stack would then spend. A row with units, with null units or of a kept item is never touched.</summary>
-    internal static void DropUsedUp(Db con, long guid, Func<long, bool> dropsWhenUsedUp)
+    internal static void DropUsedUp(Db con, long guid, Func<long, bool> dropsWhenUsedUp, Func<long, bool>? isAmmo = null, Func<bool>? otherRunMayHold = null)
     {
-        if (con.Scalar("SELECT item_id FROM items WHERE account_id = $a AND guid = ? AND units <= 0", guid) is long itemId && dropsWhenUsedUp(itemId))
+        if (con.Scalar("SELECT item_id FROM items WHERE account_id = $a AND guid = ? AND units <= 0", guid) is long itemId
+            && (dropsWhenUsedUp(itemId) || isAmmo?.Invoke(itemId) == true && con.Scalar($"SELECT 1 FROM items WHERE account_id = $a AND guid = ? AND {SpareRow}", guid) is not null
+                && otherRunMayHold?.Invoke() != true))
         {
             con.Exec("DELETE FROM items WHERE account_id = $a AND guid = ?", guid);
             con.Exec("DELETE FROM purchases WHERE account_id = $a AND guid = ?", guid);  // as a sale does: a reused guid must not look bought
         }
     }
 
-    /// <summary>Whether a stack of this item is deleted when its last unit goes (#1802): an item with a stack size that is not ammunition (unlimited ammunition reads an owned row as the proof of ownership, #1746 decides
-    /// the rest) and not a free item (<see cref="Facts.FreeItems"/>: its oldest row is the one the launch refills, so deleting a used-up one would make the launch refill a bought copy). The original removed used-up
+    /// <summary>Whether a stack of this item is deleted when its last unit goes (#1802): an item with a stack size that is not ammunition (an ammunition box goes only as a <see cref="SpareRow"/>, see <see cref="DropUsedUp"/>
+    /// (#1746)), and not a free item (<see cref="Facts.FreeItems"/>: its oldest row is the one the launch refills, so deleting a used-up one would make the launch refill a bought copy). The original removed used-up
     /// consumables too (docs/server.md, "Placed items and stacks").</summary>
+    // The original kept non-stack rows at 0 on event 6's quantity-0 alone: deleting a used-up consumable on that report is this server's choice.
     bool DropsWhenUsedUp(long itemId) => Box(itemId) is not null && !IsAmmo(itemId) && !facts.FreeItems().Contains(itemId);
 
     /// <summary>Hit events (event 1) on the animal of a kill since its latest spawn (individual ids are reused across
@@ -617,25 +681,31 @@ public sealed partial class State
         return (e7.Body, e22.Body);
     }
 
+    /// <summary>SQL of one of the individual `?1`'s rows of kind `?3` before its harvest (the event 3 whose body is `?2`), picked by <paramref name="filter"/> and <paramref name="order"/>. CROSS JOIN fixes the join
+    /// order: the harvest is found once and the rows are read before it. Turned round (the planner does, for a filter on the row id), the harvest is searched again for every later row of the animal number.
+    /// The harvest is looked for under its own number only, taken from `?2` by the expression of the column `individual`, so the index narrows the search and it finds the same row: not `?1`, which
+    /// is a stored kill's number with the column's INTEGER affinity (a body's "5" is 5 there).</summary>
+    internal static string KillRowSql(string filter, string order) =>
+        "WITH k AS (SELECT MAX(id) AS id FROM events WHERE account_id = $a AND event = 3 AND individual IS json_extract(?2, '$.individual') AND body = ?2)"
+        + " SELECT events.id, body FROM k CROSS JOIN events WHERE account_id = $a AND event = ?3 AND individual = ?1 AND events.id < k.id"
+        + filter + $" ORDER BY {order} LIMIT 1";
+
     /// <summary><see cref="KillEvents"/> with each event's row id (0 when the event is missing).</summary>
     public static ((long Id, JsonObject Body) E7, (long Id, JsonObject Body) E22) KillEventRows(Db con, JsonNode? individual, string harvest)
     {
         var pickUp = con.Scalar($"SELECT NOT ({Facts.NotCarcass("?1")})", harvest) is 1L;
-        var sighting = SightingId("?1", "k.id");
-        (long, JsonObject) Latest(long ev)
+        // `filter` and `order` pick the row among the individual's before the harvest; `after` is the `?4` of a filter that has one
+        (long, JsonObject) Latest(long ev, string filter, string order = "events.id DESC", long? after = null)
         {
-            var row = con.Rows(
-                "WITH k AS (SELECT MAX(id) AS id FROM events WHERE account_id = $a AND event = 3 AND body = ?2)"
-                + " SELECT events.id, body FROM events, k WHERE account_id = $a AND event = ?3 AND individual = ?1 AND events.id < k.id"
-                // a carcass's sighting before a living animal's (`+`: after a comma, a bare `events.id` reads as a table to Db's account check)
-                + (pickUp ? $" ORDER BY ({Facts.AnimalSighting}), +events.id DESC LIMIT 1"
-                    : $" AND (?3 = 7 AND events.id = {sighting} OR ?3 <> 7 AND events.id > COALESCE({sighting}, 0)) ORDER BY events.id DESC LIMIT 1"),
-                individual, harvest, ev).FirstOrDefault();
+            var row = con.Rows(KillRowSql(filter, order), after is null ? [individual, harvest, ev] : [individual, harvest, ev, after]).FirstOrDefault();
             return row is null ? (0, new JsonObject()) : ((long)row[0], Parse(row[1]));
         }
+        // a carcass's sighting before a living animal's (`+`: after a comma, a bare `events.id` reads as a table to Db's account check)
         if (pickUp)
-            return (Latest(7), (0, new JsonObject()));
-        return (Latest(7), Latest(22));
+            return (Latest(7, "", $"({Facts.AnimalSighting}), +events.id DESC"), (0, new JsonObject()));
+        // the sighting is looked up once per kill, and the event 22 then follows its row: tested against each of the individual's rows, it was looked up for each of them
+        var sighting = Latest(7, $" AND events.id = {SightingId("?1", "k.id")}");
+        return (sighting, Latest(22, " AND events.id > ?4", after: sighting.Item1));
     }
 
     /// <summary>The metres of the hunt's measured walk (<see cref="Walk"/>) as a whole distance: what a hunt closed with no disconnect has; NULL when no heartbeat position came.</summary>
@@ -656,6 +726,7 @@ public sealed partial class State
 
     /// <summary>Add the step from the open hunt's last heartbeat position to <paramref name="at"/> to its `walked`, and keep <paramref name="at"/> as its last position (call inside the heartbeat's transaction,
     /// before last_seen moves). The first position of a hunt, one after a gap longer than HEARTBEAT_TIMEOUT (the hunt had closed) and a step faster than <see cref="MaxSpeed"/> over the gap add nothing.</summary>
+    // A straight line between heartbeats: a cut corner makes the distance a little short, accepted.
     static void Walk(Db con, double now, (double X, double Z) at)
     {
         if (con.Rows("SELECT id, last_x, last_z, last_seen FROM expeditions WHERE account_id = $a AND end_ts IS NULL ORDER BY id DESC LIMIT 1").FirstOrDefault() is not { } hunt)
@@ -673,6 +744,12 @@ public sealed partial class State
     /// <summary>The time a heartbeat (or start) must reach not to be silent for <paramref name="timeout"/> seconds at <paramref name="now"/>: silence is measured from the later of the heartbeat and <see cref="MarkReady"/>, so a hunt gets a full timeout after a start; until then nothing is silent (MinValue). Every reader of the stale rule takes its cut-off here (the stale close, the "in a hunt" checks behind the rename refusal, `online`, the store's sell refusal, the inventory's sell offers and the refill barrel, all via HuntAlive, and the daily missions).</summary>
     double SilenceCut(double now, int timeout) => now - timeout is var cut && readyAt is { } ready && cut <= ready ? double.MinValue : cut;
 
+    /// <summary>Whether another game run of the account may still hold an ammunition box that the request's run (the launch of <paramref name="under"/>) reports as empty: one used the game in the last <see cref="HEARTBEAT_TIMEOUT"/>,
+    /// or the server has not been up that long and cannot tell. The box then stays; a later connect reports it again (#1746).</summary>
+    // Known limit of the 120 s: a run silent for longer (menu, pause, cut off) is not seen; its late use or put-back of a deleted box is lost (up to its rounds) or charged to the item that took the box's number.
+    bool OtherRunMayHold(long account, Store.Credential? under) =>
+        readyAt is { } ready && Clock() - ready < HEARTBEAT_TIMEOUT || Guard.OtherRunLive(account, Store.LaunchOf(under), HEARTBEAT_TIMEOUT);
+
     /// <summary>End the open expedition at its last heartbeat if none came for HEARTBEAT_TIMEOUT before <paramref name="now"/>, with the walk measured as its distance; one that never had a heartbeat, started
     /// <see cref="NoHeartbeatTimeout"/> ago, ends at its start with distance 0 (an empty hunt, #1861)
     /// (call inside a transaction); true when it closed one (credit the hunterscore after the commit). A daily streak that started in it has it judged (<see cref="DailyHuntEnded"/>).</summary>
@@ -688,6 +765,7 @@ public sealed partial class State
     /// <summary>Close and credit the stale hunts of every account (the timer's work: the game often leaves without a disconnect).</summary>
     public void CloseStaleHunts()
     {
+        Store.ForgetRangeLaunches();
         List<long> ids;
         using (var all = Store.Open())
             ids = all.Rows("SELECT id FROM accounts").Select(r => (long)r[0]).ToList();
@@ -732,6 +810,7 @@ public sealed partial class State
     /// type's range, f the share the game drew for this pickup: `scale` / 100 (event 24) or `antlers_score_percentage` (event 36). The
     /// original servers' scores of restored hunts spread over the range as the game's scale does. The text follows the site's
     /// collectableScore: grams for a mushroom, millimetres for a feather, years for an artifact or fossil, points for event items.</summary>
+    // The game draws `scale` as half-normal: small shares are common and large ones rare, so many low scores are no fault.
     public (double Score, string Text) PickupScore(JsonObject e, bool antler)
     {
         var type = PickupType(e, antler);
@@ -853,6 +932,91 @@ public sealed partial class State
     /// It is held over store calls, so a slow store delays that account's own pictures only. The account is the owner of the folder written, also for a trophy shot another member's game took of his kill.</summary>
     // ponytail: one lock object per account ever seen, never pruned; a few thousand objects
     internal object PhotoLock(long account) => photoLocks.GetOrAdd(account, _ => new());
+
+    /// <summary>How long a game's photo upload is held open while the account's pictures are locked, before it is answered `429`.</summary>
+    // Held instead of refused at once so a picture taken in a hunt is not lost meanwhile.
+    public TimeSpan UploadWait { get; set; } = TimeSpan.FromSeconds(20);
+
+    /// <summary>The uploads held open for that now, by account: each holds its body in memory, so there are only so many, and only a few of one account.</summary>
+    readonly Dictionary<long, int> heldUploads = [];
+
+    /// <summary>A place to hold an upload of the account open in; false when the account or the server has no more.</summary>
+    internal bool HoldUpload(long account)
+    {
+        lock (heldUploads)
+        {
+            var mine = heldUploads.GetValueOrDefault(account);
+            if (mine >= 3 || heldUploads.Values.Sum() >= 16) return false;
+            heldUploads[account] = mine + 1;
+            return true;
+        }
+    }
+
+    bool UploadHeld(long account)
+    {
+        lock (heldUploads)
+            return heldUploads.ContainsKey(account);
+    }
+
+    internal void ReleaseUpload(long account)
+    {
+        lock (heldUploads)
+            if (--heldUploads[account] == 0) heldUploads.Remove(account);
+    }
+
+    readonly System.Collections.Concurrent.ConcurrentDictionary<long, AccountGate> restoreLocks = new();
+
+    /// <summary>Held, for the whole of it, by whatever restores, revokes or deletes an account (#1863): one of them at a time for one account, while other accounts go on. A restore takes it for the account and for the user id it restores,
+    /// the lower number first. Taken before <see cref="PhotoLock"/> and before the decision locks of <see cref="Uploads"/> and <see cref="Claims"/>, which are never held over a call of the picture store or of a picture link.
+    /// Only the operator's commands wait for it: a request of a player never does (<see cref="PlayerHold"/>).</summary>
+    internal AccountGate RestoreLock(long account) => restoreLocks.GetOrAdd(account, _ => new());
+
+    /// <summary>A restore, revoke or delete of the account is at work (on another thread).</summary>
+    internal bool Restoring(long account) => RestoreLock(account).Held;
+
+    /// <summary>A lock of the account that a restore or delete can hold (the picture lock, the shot lock), for a request of a player: null, at once, while one is at work, so that no request waits for it.
+    /// Another writer's short hold is waited out, looking again for a restore meanwhile.</summary>
+    internal Hold? PlayerHold(long account, object gate)
+    {
+        if (Restoring(account) || !TryLockPictures(account, gate))
+            return null;
+        if (!Restoring(account))
+            return new Hold(gate);
+        Monitor.Exit(gate);  // one began between the look and the lock
+        return null;
+    }
+
+    /// <summary>The requests that wait for another writer of an account's pictures now: each waits on a server thread, so only a few of one account do, and the next is turned away at once.</summary>
+    readonly Dictionary<long, int> waitingRequests = [];
+
+    /// <summary>Take the lock for a request of a player: false when a restore or delete of the account holds it, or too many of the account's requests wait for it already.</summary>
+    internal bool TryLockPictures(long account, object gate)
+    {
+        if (Monitor.TryEnter(gate)) return true;
+        lock (waitingRequests)
+        {
+            var waiting = waitingRequests.GetValueOrDefault(account);
+            if (waiting >= 2) return false;
+            waitingRequests[account] = waiting + 1;
+        }
+        try
+        {
+            while (!Monitor.TryEnter(gate, 20))  // short: a restore leaves only a gap between two pictures (OfPictures)
+                if (Restoring(account))
+                    return false;
+            return true;
+        }
+        finally
+        {
+            lock (waitingRequests)
+                if (--waitingRequests[account] == 0) waitingRequests.Remove(account);
+        }
+    }
+
+    internal readonly struct Hold(object gate) : IDisposable
+    {
+        public void Dispose() => Monitor.Exit(gate);
+    }
 
     /// <summary>Store an upload in <see cref="Photos"/> as <see cref="PhotoName"/>, once; return the file name, null if the id is unknown, the part (the picture or its thumbnail) is stored already with other bytes, or `admit` says no.
     /// All under <see cref="PhotoLock"/> of the photo's owner: the row is read, a part stored already with these very bytes (the game's retry of an upload whose reply it lost, or the upload of the same part that got there first) returns its name,
@@ -1015,7 +1179,7 @@ public sealed partial class State
     /// token resolves gets while offline.</summary>
     public readonly long LocalAccount;
     // installItems: the install's items the store catalogue does not list (a restored inventory may still hold one), for their definitions only
-    readonly Dictionary<long, JsonObject> species = new(), items = new(), installItems = new(), infos = new(), ballistics = new();
+    readonly Dictionary<long, JsonObject> species = new(), installItems = new(), infos = new(), ballistics = new();
     readonly Dictionary<long, long[]> installFit = new();  // weapon id -> the ids its install definition lists as attachments (the ammunition among them)
     readonly Dictionary<long, string?> reserves = new();
     readonly Dictionary<long, JsonNode?> locations = new();
@@ -1024,10 +1188,10 @@ public sealed partial class State
     readonly Dictionary<int, JsonObject> reserveData = new();
     /// <summary>Admin spawner entries (spawn.json), added to the connect reply.</summary>
     public readonly Spawner Spawns;
-    readonly JsonArray ethicalAmmo;
+    readonly JsonArray ethicalAmmo;  // the facts file's permitted ammo by species id (Facts.AmmoTable), the connect's `ethical`
+    readonly System.Collections.Concurrent.ConcurrentDictionary<long, bool> unruled = new();  // species without a `species_rules` row that were logged
     /// <summary>The seasonal event the operator set (settings.json `event`); null: none. <see cref="SetSeasonal"/> changes it.</summary>
-    public SeasonalEvent? Seasonal => seasonal;
-    volatile SeasonalEvent? seasonal;
+    public SeasonalEvent? Seasonal => eventInForce.Event;
     /// <summary>settings.json `all_licenses`: every species is licensed on connect and every license item of the catalogue is owned without end
     /// (<see cref="UnlimitedLicenses"/>); it cannot be bought. Off: licenses are items like any other.</summary>
     public bool AllLicenses { get; set; }
@@ -1040,20 +1204,55 @@ public sealed partial class State
     sealed record ScheduledBonus(GmBonus Bonus, long? Event);
 
     /// <summary>settings.json `harvest_gm_bonus`, periods that do not overlap. Setting them (at the start, and again by <see cref="GmBonusWatch"/> when the file changes) records each one that has not ended
-    /// in the events log (<see cref="RewardEvents"/>) as soon as it is known, a coming one too, once per distinct bonus, so the payments made under it name it. The list is swapped whole.</summary>
-    public void SetHarvestGmBonuses(IEnumerable<GmBonus> bonuses, string? text = null)
-    {
-        var items = Schedule(bonuses, "Harvest gm$", RewardEvents.GmBonus, RewardEvents.HarvestGm, endedToo: false);
-        text ??= string.Join(';', items.Select(s => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{s.Bonus.Multiplier}/{s.Bonus.From}/{s.Bonus.Until}/{s.Bonus.Name}/{s.Bonus.Community}/{s.Bonus.DailiesOnly}")));
-        scheduled = new(items, text, Stamp(settingsStart, text));
-    }
+    /// in the events log (<see cref="RewardEvents"/>) as soon as it is known, a coming one too, once per distinct bonus, so the payments made under it name it. The list is swapped whole.
+    /// Returns a line per row of the log it corrected (<see cref="CorrectsBonusRows"/>).</summary>
+    public List<string> SetHarvestGmBonuses(IEnumerable<GmBonus> bonuses, string? text = null) =>
+        Schedule(bonuses, "Harvest gm$", RewardEvents.GmBonus, RewardEvents.HarvestGm, endedToo: false, scheduled.Loaded ? scheduled.Items : null, items =>
+        {
+            var version = text ?? string.Join(';', items.Select(s => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{s.Bonus.Multiplier}/{s.Bonus.From}/{s.Bonus.Until}/{s.Bonus.Name}/{s.Bonus.Community}/{s.Bonus.DailiesOnly}")));
+            scheduled = new(items, version, Stamp(settingsStart, version), Loaded: true);
+        });
 
-    /// <summary>`endedToo`: a period already over is recorded too, unless it has no `from` and so no known start (a mission completion confirmed at a start pays by the time of its harvest, which may lie in a period that ended before the start).</summary>
-    ScheduledBonus[] Schedule(IEnumerable<GmBonus> bonuses, string namePrefix, string kind, string appliesTo, bool endedToo)
+    /// <summary>Set for the state that serves (<see cref="Replay.LoadState"/>): putting bonus settings in force then also corrects the rows of the events log that stand for no period of them
+    /// (<see cref="RewardEvents.Correct"/>). Never for an admin command, which may read another settings file than the server's.</summary>
+    public bool CorrectsBonusRows { get; set; }
+
+    /// <summary>Records the periods and hands them to `publish`. `endedToo`: a period already over is recorded too, unless it has no `from` and so no known start (a mission completion confirmed at a start pays by the time of its harvest, which may lie in a period that ended before the start).
+    /// `was`: the periods in force until now, null at the start.</summary>
+    List<string> Schedule(IEnumerable<GmBonus> bonuses, string namePrefix, string kind, string appliesTo, bool endedToo, ScheduledBonus[]? was, Action<ScheduledBonus[]> publish)
     {
-        using var con = Store.Open();
-        return [.. bonuses.Select(b => new ScheduledBonus(b, b.Multiplier != 1 && b.From < b.Until && (endedToo || b.Until > Clock())
-            ? RewardEvents.Record(con, Named(b, namePrefix), kind, (long)b.From, (long)b.Until, b.Multiplier, appliesTo) : null))];
+        GmBonus[] periods = [.. bonuses.Where(b => b.From < b.Until)];
+        var lines = new List<string>();
+        var correct = CorrectsBonusRows;
+        if (correct) Monitor.Enter(harvestGate);  // a harvest decides its bonus before its transaction: none is between the two while a row goes
+        try
+        {
+            using var con = Store.Open();
+            if (correct) con.Begin();
+            var now = (long)Clock();
+            if (correct)
+                RewardEvents.Correct(con, kind, appliesTo, periods, (was ?? []).Select(s => s.Event).OfType<long>().ToHashSet(), now, lines);
+            publish([.. bonuses.Select(b => new ScheduledBonus(b, b.Multiplier != 1 && b.From < b.Until && (endedToo || b.Until > Clock()) ? RecordPeriod(b) : null))]);  // before the commit: a payment that waits for the lock reads the new periods
+            if (correct) con.Commit();
+
+            long RecordPeriod(GmBonus b)
+            {
+                var from = (long)b.From;
+                // a running period that gets a new row starts where it came into force, so it does not overlap the row it replaces: now at a reload; at the start, after the end of a corrected one
+                if (correct && from <= now && now < (long)b.Until)
+                    from = was is not null ? now
+                        : con.Scalar("SELECT MAX(end_ts) FROM events_log WHERE kind = ? AND applies_to = ? AND multiplier IS NOT NULL AND end_ts > ? AND end_ts <= ?", kind, appliesTo, from, now) as long? ?? from;
+                var id = RewardEvents.Record(con, Named(b, namePrefix), kind, from, (long)b.Until, b.Multiplier, appliesTo);
+                if (correct) con.Exec("UPDATE events_log SET start_ts = ? WHERE id = ? AND start_ts > ?", from, id, now);  // a coming period whose start was moved
+                if (correct && (long)b.From <= now && now < (long)b.Until) RewardEvents.StartAtPeriod(con, id, (long)b.From, lines);
+                return id;
+            }
+        }
+        finally
+        {
+            if (correct) Monitor.Exit(harvestGate);
+        }
+        return lines;
     }
 
     /// <summary>The name of a bonus: the setting's `name`, else `Harvest gm$ x` and the multiplier; what a sale's `event` calls it.</summary>
@@ -1062,9 +1261,9 @@ public sealed partial class State
     static string Named(GmBonus b, string prefix) => b.Name ?? $"{prefix} x{b.Multiplier.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
 
     /// <summary>The harvest gm$ bonuses in force with the settings text they were read from, one value: a decision reads the bonus and the version of the settings that gave it from the same snapshot (<see cref="GmAt"/>).</summary>
-    sealed record Bonuses(ScheduledBonus[] Items, string Text, string? Stamp);
+    sealed record Bonuses(ScheduledBonus[] Items, string Text, string? Stamp, bool Loaded);
 
-    volatile Bonuses scheduled = new([], "", null);
+    volatile Bonuses scheduled = new([], "", null, Loaded: false);
 
     string settingsStart = "";
 
@@ -1086,18 +1285,21 @@ public sealed partial class State
         start == "" && bonuses == "" ? null : Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(start + "\n" + bonuses)))[..8];
 
     /// <summary>settings.json `game_direct`: GET /stats/game announces `game_direct_host` (docs/server.md#the-game-without-the-player-kit). Set at the start and again by <see cref="GmBonusWatch"/>.</summary>
+    // The switch and the minimum only decide what GET /stats/game announces: requests to the direct host are answered anyway, so a game started directly keeps working. Do not add a guard: it would end running hunts.
     public volatile bool GameDirect;
 
     /// <summary>settings.json `game_direct_min_launcher`: GET /stats/game announces `game_direct_host` only to a launcher of at least this version; null: to every requester. Set at the start and again by <see cref="GmBonusWatch"/>.</summary>
     public volatile Version? GameDirectMinLauncher;
 
     /// <summary>settings.json `min_launcher`: <c>POST /auth/launch</c> refuses a launcher below this version, or one that names none (docs/server.md#the-minimum-launcher); null: every launcher may start a hunt. Set at the start and again by <see cref="GmBonusWatch"/>.</summary>
+    // Only the start of a hunt: sign-in, store, news and website ignore it on purpose so an old launcher's player can read the news and get the Setup. A local `dotnet build` reports 0.0.0-dev and any minimum refuses it.
     public volatile Version? MinLauncher;
 
     /// <summary>settings.json `donate_*` (<see cref="Donate"/>): what GET /account/donate answers from. Replaced whole, never changed in place; set at the start and again by <see cref="GmBonusWatch"/>.</summary>
     public volatile JsonObject Donation = Donate.Of([]);
 
     /// <summary>settings.json `game_compression`: false makes GET /stats/game answer `"compression": false`, which turns the launcher's decompression patch off. Set at the start and again by <see cref="GmBonusWatch"/>.</summary>
+    // The emergency switch for that patch, for everyone without a launcher release; the launcher reads it at game start.
     public volatile bool GameCompression = true;
 
     public const int DefaultRenameCooldownDays = 30;
@@ -1106,7 +1308,7 @@ public sealed partial class State
     public volatile int RenameCooldownDays = DefaultRenameCooldownDays;
 
     /// <summary>Sets the bonuses from the settings' `harvest_gm_bonus` (Settings.cs); a period with no `from` starts now.</summary>
-    public void LoadHarvestGmBonuses(JsonNode? cfg) => SetHarvestGmBonuses(Periods(cfg), cfg?.ToJsonString() ?? "");
+    public List<string> LoadHarvestGmBonuses(JsonNode? cfg) => SetHarvestGmBonuses(Periods(cfg), cfg?.ToJsonString() ?? "");
 
     GmBonus[] Periods(JsonNode? cfg) =>
         [.. (cfg as JsonArray ?? []).Select(n => new GmBonus(Py.D(n!["multiplier"]), n["from"] is { } start ? Py.D(start) : Clock(), Py.D(n["until"]), (string?)n["name"], (bool?)n["community"] ?? false, (bool?)n["dailies_only"] ?? false,
@@ -1139,6 +1341,7 @@ public sealed partial class State
     /// <summary>The original's default backpack capacity in grams is 10000; this community server gives everyone 20000.</summary>
     public const long DefaultInventoryCapacity = 20000;
     /// <summary>The Increased Capacity item: each owned row adds its 10000 g to the capacity, so the connect sends one.</summary>
+    // The game takes an item's capacity from its inventory row, not from the connect's boost entry.
     const long BackpackItem = 92;
     /// <summary>The five duck callers the game hangs on the Duck Caller Lanyard, at slots 35 to 39.</summary>
     static readonly long[] LanyardCallers = [779, 234, 549, 235, 569];
@@ -1171,10 +1374,10 @@ public sealed partial class State
                  Dictionary<long, string> textures, JsonArray? sampleInfos = null,
                  Dictionary<int, byte[]>? reserveConnects = null, JsonArray? itemDefs = null, bool offline = true,
                  Facts? facts = null, JsonArray? avatars = null, JsonArray? challenges = null, SeasonalEvent? seasonal = null, JsonObject? missionRules = null, bool spawnNamedAnimals = false, bool writeNamedAnimals = true, bool upkeep = true,
-                 bool recount = true, bool migrate = true, JsonArray? missionAreas = null)
+                 bool recount = true, bool migrate = true, JsonArray? missionAreas = null, StartLog? startLog = null)
     {
         this.facts = facts ?? Facts.Default;
-        this.seasonal = seasonal;
+        eventInForce = new(seasonal, []);
         this.avatars = avatars ?? [];
         this.offline = offline;
         Spawns = new Spawner(Path.Combine(Path.GetDirectoryName(dbPath) ?? "", "spawn.json"));
@@ -1190,8 +1393,10 @@ public sealed partial class State
             if (Py.IsStr(s["define"]))
                 speciesIds[(string)s["define"]!] = Py.L(s["id"]);
         }
+        var read = new Dictionary<long, JsonObject>();
         foreach (var i in Arr(G(application, "items", null)))
-            items[Py.L(i!["id"])] = i.AsObject();
+            read[Py.L(i!["id"])] = i.AsObject();
+        catalogueShelf = inForce = CatalogueStore(read);
         foreach (var r in Arr(G(application, "reserves", null)))
             reserves[Py.L(r!["id"])] = (string?)r["name"];
         foreach (var loc in Arr(G(application, "locations", null)))
@@ -1233,15 +1438,17 @@ public sealed partial class State
             if (info["fitItems"] is JsonArray listed && (items.GetValueOrDefault(id) ?? installItems.GetValueOrDefault(id))?["fit"] is JsonObject catalogued)
                 foreach (var weapon in catalogued.SelectMany(g => Arr(g.Value)).Select(w => w!["id"]).Where(w => !listed.Any(l => Py.Eq(l, w))).ToList())
                     listed.Add(C(weapon));
-        // permitted ammo per species id, all species (species_ammo is the reserve's subset)
-        ethicalAmmo = G(connect, "ethical", null) as JsonArray ?? new JsonArray();
-        // a species the connect lists with no ammo (the event creatures, in a sample from before the event) is permitted what the facts file says, not every ammo
-        foreach (var (id, ammo) in this.facts.SpeciesAmmo)
-        {
-            if (!this.facts.HasSpecies(id, [])) continue;  // an add-on's species: only the connect of a hunt that has it lists it (AddAddonSpecies)
-            while (ethicalAmmo.Count <= id) ethicalAmmo.Add(new JsonArray());
-            if (!Py.Truthy(ethicalAmmo[id])) ethicalAmmo[id] = new JsonArray([.. ammo.Select(a => (JsonNode?)a)]);
-        }
+        // permitted ammo per species id, all species (species_ammo is the reserve's subset): the facts file's, whatever the sample lists or lacks
+        ethicalAmmo = this.facts.AmmoTable();
+        // an add-on's species: only the connect of a hunt that has it lists it (AddAddonSpecies), wherever its id stands
+        var told = (JsonArray)ethicalAmmo.DeepClone();
+        foreach (var addon in this.facts.Addons.Values.Where(a => a.Species < told.Count))
+            told[addon.Species] = new JsonArray();
+        while (told.Count > 0 && !this.facts.HasSpecies(told.Count - 1, [])) told.RemoveAt(told.Count - 1);
+        connect["ethical"] = told;
+        // a species of the catalogue the facts file has no row for is named now, not at its first kill
+        foreach (var id in species.Keys.Order())
+            HasAmmoRow(this.facts.Folded(id) % 100);
         var avatarUrl = Py.Str(G(AccountTemplate(), "avatar_url", ""));
         var (scheme, netloc) = SchemeNetloc(avatarUrl);
         // the sample account's picture is `<base>/256/<id>.png`: where an uploaded avatar is fetched from when `avatar_uploads` is unset (AvatarFetchUrl); every picture this server hands out is on its own host (MediaUrl)
@@ -1271,12 +1478,12 @@ public sealed partial class State
                 if (named.Add(Py.L(i["id"])))
                     names.Add(new JsonObject { ["define"] = C(i["define"]), ["item_id"] = C(i["id"]), ["name"] = C(i["name"]), ["variationName"] = C(i["variationname"]) });
         }
-        Store = new Store(dbPath, this, upkeep, migrate);  // the aggregates of its connections, and the fill of the schema step, judge the campaign's harvests by this state's ammunition rule (EventCountsTable)
+        startLog?.Step("items and facts");
+        Store = new Store(dbPath, this, upkeep, migrate, startLog);  // the aggregates of its connections, and the fill of the schema step, judge the campaign's harvests by this state's ammunition rule (EventCountsTable)
         games.Hidden = Store.HiddenAmong;
         games.Solo = Solo;
-        if (upkeep)
+        if (upkeep)  // what has expired is deleted by the purges after the ports open (ServerApp.Build): every read tests expiry itself
         {
-            Store.PurgeExpired();
             if (Store.RetireLegacyRefresh() is var (gone, live) && gone > 0)  // #1764, once: an older server's 30-day refresh tokens
                 Console.WriteLine($"tokens: {gone} refresh tokens of older launches deleted, {live} live refresh tokens kept");
         }
@@ -1287,7 +1494,7 @@ public sealed partial class State
             Store.CreateAccount(LocalAccount, Py.Str(G(local, "handle", "")), (JsonObject)local.DeepClone(), seed: con => Seed(con, connect));
         // an account whose kit is older than the facts file's (0: from before the start kit, schema 22) gets the start items it lacks, once (not a banned one: it gets them at
         // its first start after the ban is lifted)
-        // `upkeep` false (an admin command, #1199): the passes of the server's start that write (this one, the expired rows above, the hunterscores below, the store's data passes) are left to `serve`, which
+        // `upkeep` false (an admin command, #1199): the passes of the server's start that write (this one, the old refresh tokens above, the hunterscores below, the store's data passes) are left to `serve`, which
         // holds the write lock a player's request waits for only in short transactions; the command opens the database and writes only what it was asked to
         var kit = this.facts.StartVersion();  // the field: the parameter may be null
         using (var all = Store.Open())
@@ -1296,8 +1503,12 @@ public sealed partial class State
                 using (var con = Store.Open(id))
                 {
                     con.Begin();
-                    var added = PlayerRows.AddMissingStart(con, StartItems(), con.Rows("SELECT item_id, slot FROM items WHERE account_id = $a").Select(r => (Convert.ToInt64(r[0]), Convert.ToInt64(r[1]))),
-                                                           (long)con.Scalar("SELECT COALESCE(MAX(guid), 0) FROM items WHERE account_id = $a")!);
+                    var last = (long)con.Scalar("SELECT COALESCE(MAX(guid), 0) FROM items WHERE account_id = $a")!;
+                    var added = PlayerRows.AddMissingStart(con, StartItems(), con.Rows("SELECT item_id, slot FROM items WHERE account_id = $a").Select(r => (Convert.ToInt64(r[0]), Convert.ToInt64(r[1]))), last);
+                    // after a restore that kept what was got here no kit copy is taken off again (KitCopies): a kit item a later version adds is marked, so it is not taken for one got here
+                    if (added > 0 && con.Scalar("SELECT 1 FROM restore_audit WHERE account_id = $a AND report LIKE ?", $"%{GotHerePutBack}%") is not null)
+                        foreach (var r in con.Rows("SELECT guid, item_id FROM items WHERE account_id = $a AND guid > ?", last))
+                            PlayerRows.MarkRestored(con, (long)r[0], (long)r[1]);
                     if (added > 0 && SettleEquipped(con) is var moved and > 0)
                         Console.WriteLine($"start kit of account {id}: {added} item(s) added, {moved} equipped item(s) that did not fit put in the lodge");
                     con.Exec("UPDATE accounts SET start_kit = ? WHERE id = ?", kit, id);
@@ -1306,9 +1517,14 @@ public sealed partial class State
         }
         if (upkeep)  // accounts older than an add-on have no skill row for its species
             AddMissingAddonSkills();
+        if (upkeep)
+            MarkHardDaysPaidByHand();
+        if (upkeep)
+            ShortenTowerTimes();
         // `recount` false (the serving start, which runs it after it listens, or not at all while nothing it reads changed: <see cref="StartPasses"/>): the hunterscores are left as stored
         if (upkeep && recount)
             RecountHunterscores();
+        startLog?.Step("accounts: tokens, start items, add-on skills");
     }
 
     /// <summary>Every closed hunt has its statistics, and the stored hunterscores follow the rank table and the counts of today, also after a server update: each account in a transaction of its own (a start pass, <see cref="StartPasses"/>).</summary>
@@ -1361,6 +1577,7 @@ public sealed partial class State
     {
         var wallet = keepWallet ? con.Rows("SELECT currency, amount FROM wallet WHERE account_id = $a").Select(r => ((string)r[0], Convert.ToDouble(r[1], CultureInfo.InvariantCulture))).ToList() : [];
         PlayerRows.ClearModel(con, keepPrizes: keepWallet);
+        con.Exec("INSERT OR REPLACE INTO restore_repairs (account_id, payment, ts, given) VALUES ($a, 0, ?, 0)", Store.Now());  // what was given before this is taken for good (State.RevokedAt)
         Seed(con, start);
         foreach (var (currency, amount) in wallet) PlayerRows.SetWallet(con, currency, amount);
         con.Exec("UPDATE accounts SET handle = ?, account = ?, start_kit = ? WHERE id = ?", handle, Py.Dumps(NewAccount(id, handle)), facts.StartVersion(), id);
@@ -1375,17 +1592,23 @@ public sealed partial class State
 
         public bool HasUnits(int itemId) => items.TryGetValue(itemId, out var item) && item["units"] is JsonObject;
 
+        static string? PathOf(string? url) =>
+            Uri.TryCreate(url?.StartsWith("//") == true ? "https:" + url : url, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" ? u.AbsolutePath : null;
+
+        // the list's paths, read once per catalogue: a pass over every account's picture asks for them again and again
+        (string Path, JsonObject Avatar)[]? listed;
+
         /// <summary>The id of the listed avatar whose picture <paramref name="address"/> names: its path ends with the list's path (an account names it on the web host,
         /// under a longer path, `…/media/avatar/256/&lt;id&gt;.png`, where the list has `…/256/&lt;id&gt;.png`); null for none.</summary>
         public int? AvatarId(string? address)
         {
-            static string? PathOf(string? url) =>
-                Uri.TryCreate(url?.StartsWith("//") == true ? "https:" + url : url, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" ? u.AbsolutePath : null;
             var path = PathOf(address);
-            return path is null ? null
-                : avatars.OfType<JsonObject>().FirstOrDefault(a => a["url"] is JsonValue v && v.TryGetValue<string>(out var s) && PathOf(s) is { } listed
-                    && path.EndsWith(listed, StringComparison.Ordinal)) is { } hit
-                  && hit["id"] is JsonValue id && id.TryGetValue<int>(out var n) ? n : null;
+            if (path is null) return null;
+            listed ??= [.. avatars.OfType<JsonObject>().Select(a => (Path: a["url"] is JsonValue v && v.TryGetValue<string>(out var s) ? PathOf(s) : null, Avatar: a)).Where(a => a.Path is not null).Select(a => (a.Path!, a.Avatar))];
+            foreach (var (end, avatar) in listed)
+                if (path.EndsWith(end, StringComparison.Ordinal))
+                    return avatar["id"] is JsonValue id && id.TryGetValue<int>(out var n) ? n : null;
+            return null;
         }
     }
 
@@ -1438,12 +1661,24 @@ public sealed partial class State
         : (null, "hunt");
 
     /// <summary>The permitted ammo of a species by its id (a non-typical id uses the typical one's list): the event's list for an animal that event possesses (<paramref name="possessedBy"/>, <see cref="KindOf"/>,
-    /// <see cref="Facts.EventEthical"/>), else its connect `ethical` list (an add-on species past that list: its `species_rules`); null if it has none (the dogs): no rule.</summary>
-    JsonArray? Allowed(JsonNode? sp, string? possessedBy) =>
-        sp is null ? null
-        : possessedBy is not null && facts.EventEthical(possessedBy) is { } ev ? ev.Ammo
-        : Mod100(sp) < ethicalAmmo.Count && ethicalAmmo[(int)Mod100(sp)] is JsonArray { Count: > 0 } a ? a
-        : !facts.HasSpecies(Mod100(sp), []) && facts.SpeciesAmmo.GetValueOrDefault((int)Mod100(sp)) is { } own ? new JsonArray([.. own.Select(x => (JsonNode?)x)]) : null;
+    /// <see cref="Facts.EventEthical"/>), else the facts file's list of the species. Null if the species has none by design (`no_rule`: the dogs, ...): the ammunition is not judged. Empty if the file has no row for it (<see cref="HasAmmoRow"/>): nothing is permitted.</summary>
+    JsonArray? Allowed(JsonNode? sp, string? possessedBy)
+    {
+        if (sp is null) return null;
+        if (possessedBy is not null && facts.EventEthical(possessedBy) is { } ev) return ev.Ammo;
+        var id = Mod100(sp);
+        if (!HasAmmoRow(id)) return [];  // a gap in the file refuses, it never permits everything
+        return ethicalAmmo[(int)id] is JsonArray { Count: > 0 } a ? a : null;
+    }
+
+    /// <summary>Whether the facts file has a `species_rules` row for the species; one it lacks is logged, once, to stderr (a command's stdout is its JSON). No ammunition is permitted on it (<see cref="Allowed"/>).</summary>
+    bool HasAmmoRow(long id)
+    {
+        if (facts.SpeciesAmmo.ContainsKey((int)id)) return true;
+        if (unruled.TryAdd(id, true))
+            Console.Error.WriteLine($"harvest rule: species {id} {SpeciesName(JsonValue.Create(id))} has no row in the facts file (species_rules): no ammunition is permitted on it");
+        return false;
+    }
 
     /// <summary>Whether <paramref name="ammo"/> is in <paramref name="allowed"/>. The one rule the kills are judged by and the store shows.</summary>
     static bool Permits(JsonArray allowed, JsonNode? ammo) => allowed.Any(a => Py.Eq(a, ammo));
@@ -1474,7 +1709,7 @@ public sealed partial class State
         };
         // ponytail: one message template for every species
         var names = string.Join(", ", allowed.Select(i => Lookup(items, i) is JsonObject permitted ? Py.Str(ItemTexts.Name(lang, permitted) ?? "") : ""));
-        var message = InboxTexts.Say(lang, "ammo", SpeciesName(sp) is { } species ? ItemTexts.Species(lang, Py.L(sp), species).Split(" (")[0] : name, names);
+        var message = InboxTexts.Say(lang, "ammo", SpeciesName(sp) is { } species ? ItemTexts.Species(lang, Py.L(sp), species).Split(" (")[0] : name, names.Length > 0 ? names : "-");  // "-": a species nothing is permitted on
         return (toast, message, new(reason, Py.IsInt(hit["ammunition_id"]) ? Py.L(hit["ammunition_id"]) : null, basis));
     }
 
@@ -1593,6 +1828,7 @@ public sealed partial class State
     }
 
     /// <summary>The skills key of a weapon item: its family's representative, so a weapon type keeps one row; an item of no family (not in the catalogue) is its own key.</summary>
+    // XP is kept once per weapon type, not copied to each member (copies drifted as soon as a member had no row). Achievements, `weapon.<define>` counters, hunt weapon rows and rank weapons stay per variant.
     long SkillKey(long item) => Weapons.Of(item)?.Representative ?? item;
 
     /// <summary>One (key, xp) per weapon type from weapon skill rows (item id, xp): the highest xp any item of the family holds, under the representative, ascending by key.
@@ -1707,7 +1943,7 @@ public sealed partial class State
                 var finishes = w.Finishes.Select(m => FinishText(item, Item(m), m));
                 return (JsonNode?)new JsonObject
                 {
-                    ["id"] = w.Item, ["name"] = C(item?["name"]) ?? "#" + w.Item, ["variation"] = C(item?["variationname"]), ["group"] = C(item?["subcat"]?["name"]),
+                    ["id"] = w.Item, ["name"] = (item is null ? null : ItemTexts.Name(null, item)) ?? "#" + w.Item, ["variation"] = item is null ? null : ItemTexts.Variant(null, item), ["group"] = C(item?["subcat"]?["name"]),
                     ["value"] = Skills.Value(w.Xp), ["finishes"] = new JsonArray([.. finishes.Select(f => (JsonNode?)f)]),
                 };
             })]),
@@ -1733,10 +1969,10 @@ public sealed partial class State
     }
 
     /// <summary>What the Skills tab lists under a weapon type for one of its other items: the finish alone when the item has the representative's name, else its name and its finish in parentheses.</summary>
-    static string FinishText(JsonObject? representative, JsonObject? item, long id)
+    string FinishText(JsonObject? representative, JsonObject? item, long id)
     {
-        var (name, finish) = (item?["name"] is { } n && Py.IsStr(n) ? (string)n! : "#" + id, item?["variationname"] is { } v && Py.IsStr(v) ? (string)v! : null);
-        var same = representative?["name"] is { } r && Py.IsStr(r) && NameWords((string)r!) == NameWords(name);
+        var (name, finish) = (ItemTexts.ShownName(item) ?? "#" + id, ItemTexts.ShownVariant(item));
+        var same = ItemTexts.ShownName(representative) is { } r && NameWords(r) == NameWords(name);
         return same ? finish ?? name : finish is null ? name : $"{name} ({finish})";
     }
 
@@ -1794,7 +2030,7 @@ public sealed partial class State
             var skills = new JsonArray([.. listed.Select(x => (JsonNode?)new JsonObject { ["skill"] = x.Skill, ["title"] = Words(x.Skill, ""), ["type"] = x.Type, ["level"] = x.Level })]);
             dogs.Add(new JsonObject
             {
-                ["id"] = Py.L(row["item_id"]), ["name"] = C(G(metadata, "dog_name", null)) ?? "", ["type"] = C(item["name"]), ["variation"] = C(G(item, "variationname", null)),
+                ["id"] = Py.L(row["item_id"]), ["name"] = C(G(metadata, "dog_name", null)) ?? "", ["type"] = ItemTexts.Name(null, item), ["variation"] = ItemTexts.Variant(null, item),
                 ["level"] = level, ["percent"] = percent, ["skills"] = skills, ["ribbons"] = ribbons,
             });
         }
@@ -2028,9 +2264,12 @@ public sealed partial class State
     /// the token of a multiplayer session (<see cref="Games"/>) gets that session's `network`, any other a single-player one. `connection` is how the game reached the server, `direct` or `kit` (null: not recorded): it is logged and
     /// kept on the open hunt (`expeditions.connection`, #1489). `country` and `asn` are the request's (<see cref="Req.Country"/>, <see cref="Req.Asn"/>); they and `ip` are kept on the open hunt too (`expeditions.country`, `ip`, `asn`, #1613): the game's own connection, over what the launch
     /// recorded, a null one leaves the launch's.</summary>
-    public byte[] ConnectReply(long account, string? session = null, string? ip = null, string? connection = null, string? country = null, string? asn = null, string? clientVersion = null)
+    public byte[] ConnectReply(long account, string? session = null, string? ip = null, string? connection = null, string? country = null, string? asn = null, string? clientVersion = null, bool range = false)
     {
+        if (range)  // the launch of the request's token is a range session (Store.InRange): it opens no hunt and writes nothing (RangeSession.cs)
+            return RangeConnectReply(account);
         if (connection is not null) Console.WriteLine($"connect account {account} via {connection}");
+        var shop = GameShop(account, session);
         var tutorial = session is not null && latestTutorial.TryGetValue(account, out var latest) && latest.Session == session ? Tutorial(latest.Id) : null;
         var inventory = connect["inventory"]!.AsObject();
         JsonArray rows;
@@ -2042,6 +2281,7 @@ public sealed partial class State
             rows = EnsureFuel(con, Items(con, Clock()));
             if (AllLicenses)
                 UnlimitedLicenses(rows);
+            // Only the reply moves it: the stored row, which the website and the operator's view show, keeps slot 35 to 39. Also without the lanyard, which is harmless as only it uses those slots.
             // a game starting with a caller already on the lanyard cannot equip it; from the backpack it hangs them there itself (#1752)
             foreach (var held in rows)
                 if (Py.L(held!["slot"]) is >= 35 and <= 39 && LanyardCallers.Contains(Py.L(held["item_id"]))) held["slot"] = 1;
@@ -2052,6 +2292,7 @@ public sealed partial class State
                 else if (Py.L(bag!["item_id"]) == BackpackItem) seenBackpack = true;
             // Send one definition per distinct owned item id, in order of first appearance, as the game's server does; a list longer than
             // the items stops the game after connect, so never the whole catalogue
+            // An owned item with no definition is left out of the infos and the game then closes after the connect: every path that gives an item needs a definition.
             var infosOut = new JsonArray(rows.Select(r => Py.L(r!["item_id"])).Distinct()
                 .Select(ItemInfo).Where(i => Py.Truthy(i)).Select(i => C(i)).ToArray());
             var inv = (JsonObject)inventory.DeepClone();
@@ -2078,7 +2319,7 @@ public sealed partial class State
             // the hunt the launch selected, closed at its start because the game's connect came more than NoHeartbeatTimeout after it (a slow start; the timer may have done it): this connect is its own, so it is taken
             // back as the open hunt it was before #1861, with its reserve and start. One that had connected before (`connection` set) was a game that died while loading: the connect is a new start
             if (tutorial is null)  // a tutorial opens no hunt: the timed-out one stays closed at its start
-                con.Exec("UPDATE expeditions SET end_ts = NULL, stats = NULL, distance = NULL WHERE account_id = $a AND last_seen IS NULL AND end_ts = start_ts AND connection IS NULL"
+                con.Exec("UPDATE expeditions SET end_ts = NULL, stats = NULL, distance = NULL, held_reported = COALESCE(held_reported, 0) WHERE account_id = $a AND last_seen IS NULL AND end_ts = start_ts AND connection IS NULL"
                          + " AND id = (SELECT MAX(id) FROM expeditions WHERE account_id = $a)");
             // bought or granted between hunts: this reply carries the items; the balance (update 15) still comes
             // with the first heartbeat
@@ -2092,7 +2333,7 @@ public sealed partial class State
             else
             {
                 var lodge = connect["expedition"]!["lodge"];
-                expeditionId = con.Insert("INSERT INTO expeditions (account_id, location_id, start_ts, first_event) VALUES ($a, ?, ?, ?)",
+                expeditionId = con.Insert("INSERT INTO expeditions (account_id, location_id, start_ts, first_event, held_reported) VALUES ($a, ?, ?, ?, 0)",
                                           lodge, Clock(), LastEvent(con));
                 (locationId, reserve) = (C(lodge), null);
             }
@@ -2146,6 +2387,93 @@ public sealed partial class State
         if (TryKey(reserve, out var r) && reserveData.TryGetValue((int)r, out var data))
             foreach (var (k, v) in data)
                 reply[k] = C(v);
+        PlayerReply(reply, account, inventory, expedition);
+        // a player of a multiplayer session: who the host is and how to reach it
+        var mpSession = Online && session is not null ? games.Connect(Clock(), session, ip) : null;
+        if (mpSession is { } mp)
+            reply["network"] = Network(mp.Game, mp.Me, Store.HandleOf(mp.Me.Account), Store.HandleOf(mp.Game.Host));
+        var clientReserve = (int)(Py.L(expedition["lodge"]) / 100);  // the game's own reserve number, as it reads it
+        // the hunt's event decision (EventDecision), made once by its first connect and kept to the hunt's end: every later connect of the hunt (the game started again inside it, a guest's after the session ended or
+        // the server restarted, the host's after the window closed or he changed his setting) sends what it says, the event itself and its content, and never the setting, the window or the session. A first
+        // connect of a joiner takes his host's decision (HostDecision), whatever the joiner's own setting is; any other first connect decides by the player's own.
+        // The decision's `Event` is the hunt's event, the fallback of its kills whose coat proves nothing (KindOf, HuntEvent): this reply's `ethical` carries that event's list (silver) for the species it names, its possessed
+        // versions and its creatures, until a tutorial ends the hunt's judging by it; a species the event does not name (a roe deer) keeps its normal list, and without the event no species but the creatures
+        // gets silver. So the game's hints agree with the fallback of its animals for the whole hunt
+        SeasonalEvent? sent = null;  // the event the hunt sent
+        var thisLaunch = session is null ? null : Store.LaunchOf(session);
+        var hasContent = HasSpeciesContent(account, thisLaunch);  // the launcher reported the game: it has the event's content (ClientSpecies.cs)
+        var gameContent = LaunchReport(account, thisLaunch);  // and what it reported for the add-ons (Addons.cs)
+        var version = VersionShown(gameContent.Version, hasContent);  // its content version: what of the event's content it shows (facts `min_content_version`)
+        string[] addons = [];  // the hunt's add-ons; a tutorial has none
+        var guestHunt = false;  // its set is its host's, whatever the guest's game was started with
+        if (tutorial is null)
+        {
+            using var con = Con(account);
+            long? host = mpSession is { } game && game.Game.Host != account ? game.Game.Host : null;  // a guest's first connect takes his host's decision
+            // what decides first (the hunt's own record, the host's, the player's or the host's setting), then one clock reading: the event's window is checked at the instant `event_at` records, which for a guest
+            // adopting his host's decision is his own adoption time, never before the host's
+            var recordedRow = con.Rows("SELECT event, event_sent, addons, event_source FROM expeditions WHERE account_id = $a AND id = ?", expeditionId).FirstOrDefault();
+            var recorded = EventDecision.Of(recordedRow, huntBlocks.GetValueOrDefault((account, Py.L(expeditionId))));
+            var hostRecorded = recorded is null && host is { } h ? HostRecorded(h) : null;
+            var configured = Seasonal;  // read once: whether the player plays it and what is decided are about the same event
+            var plays = recorded is null && hostRecorded is null && PlaysEvent(configured, host ?? account);
+            if (host is { } capping)  // a guest is sent no newer event content than its host's game has: the hunt's, pinned at his first connect
+                version = Math.Min(version, mpSession is { Game.ContentPinned: true } pinnedGame ? pinnedGame.Game.HostVersion : NewestContentVersion(capping));
+            var decidedAt = Clock();
+            var decision = recorded ?? hostRecorded ?? Decide(configured, plays, host is { } h2 ? AccountHasSpeciesContent(h2) : hasContent || LaunchPredatesReports(account, session), clientReserve, decidedAt);
+            sent = EventOf(decision);  // the event as it was when the hunt decided: an edit of settings.json since reaches new hunts only
+            if (sent is not null) huntBlocks.TryAdd((account, Py.L(expeditionId)), sent);  // pinned at the first connect of this run that sends one: after a restart, the block in force then
+            // the hunt's add-ons, decided with its event and kept like it (`expeditions.addons`): a guest's are his host's, whatever his own switches say; a hunt that sends an event whose game cannot show them has none
+            var hidden = HidesAddons(decision.Sent);
+            guestHunt = host is not null || recordedRow?[3] as string == "host";
+            addons = hidden ? [] : recorded is not null ? AddonIds(recordedRow![2] as string)
+                : host is not { } owner ? AddonsFor(gameContent, clientReserve)
+                : mpSession is { Game.ContentPinned: true } hosted ? hosted.Game.Addons : HostAddons(owner, clientReserve, decidedAt);
+            if (mpSession is { } hosting && hosting.Game.Host == account && session is not null)  // the host's first connect pins the game's mode, plain included: later connects are served the same
+            {
+                var pinned = games.Pin(account, session, hasContent && SendsContent(sent, clientReserve, version), addons, Math.Max(VersionFor(addons), hasContent ? EventVersion(sent, clientReserve, version) : 0), hasContent ? version : 0);
+                (hasContent, addons) = (pinned.Content, hidden ? [] : pinned.Addons);
+            }
+            if (sent is not null)
+                AddSeasonal(reply, sent, clientReserve, hasContent);
+            if (sent is { } presents && facts.PresentsOf(presents.Name)?.On(presents, clientReserve) == true && presents.Running(decidedAt))  // the event's presents (#1977): by the event the hunt sent, as its animals are, and only while the event runs (a pickup after its end pays nothing)
+                PlacePresents(con, reply, presents, Py.L(expeditionId));
+            con.Exec("UPDATE expeditions SET event = ?, event_sent = ?, event_source = ?, event_at = ?, addons = ? WHERE account_id = $a AND id = ? AND event IS NULL",
+                     decision.Event, decision.Sent, host is null ? "connect" : "host", decidedAt, string.Join(',', addons), expeditionId);
+            if (con.Scalar("SELECT event FROM expeditions WHERE account_id = $a AND id = ? AND event_until IS NULL", expeditionId) is string huntEvent && facts.EventEthical(huntEvent) is { } list
+                && reply["ethical"] is JsonArray ethical)
+                foreach (var sp in list.Species)
+                {
+                    while (ethical.Count <= sp) ethical.Add(new JsonArray());
+                    ethical[(int)sp] = list.Ammo.DeepClone();
+                }
+        }
+        // a game is never sent an animal it cannot load: the hunt keeps its set, a game with older content, or one started again without an add-on (its own hunt), is sent less
+        var startedWith = AddonIds(gameContent.Addons);
+        addons = [.. addons.Where(id => CanLoad(id, gameContent.Version) && (guestHunt || startedWith.Contains(id)))];
+        DropAddonRows(reply, addons);
+        TrimAddonSkills(reply["skills"], addons);
+        AddAddonSpecies(reply, addons);
+        // 1 (licensed) is what stops the game's "need license" notice and its refusal of a kill.
+        if (AllLicenses && reply["spawn_licenses"] is JsonArray licensed)  // 2 (not available) stays; 0 and 1 are licensed
+            for (var i = 0; i < licensed.Count; i++)
+                if (Py.L(licensed[i]) != 2)
+                    licensed[i] = 1;
+        if (tutorial is null)
+            AddNamedAnimals(account, clientReserve + 1L, reply, version);
+        Spawns.Apply(account, reply, TryKey(reserve, out var launched) && reserve is not null ? launched : null,
+                     animal => facts.Addons.Values.All(a => facts.Animals[a.Species] != animal || addons.Contains(a.Id)));
+        if (sent is not null && hasContent)  // only a game whose launcher reported the content (the connect of any other is the one without it)
+            AddClientSpecies(reply, sent, clientReserve, version);
+        if (reply["ingame_store"] is JsonArray)
+            reply["ingame_store"] = shop;
+        return Py.DumpBytes(reply, utf8: true);  // the game draws item, lodge and location names from it, and reads a \uXXXX escape as nothing (#1395); the original sent UTF-8
+    }
+
+    /// <summary>What every connect reply says of its player, hunt or not: the inventory and expedition given, the game's language, the account, wallet, boosts, skills and statistics; no seasonal event
+    /// (the reserve's permitted ammunition is the ethical list's) and no event's creature from the sample. Reads only.</summary>
+    void PlayerReply(JsonObject reply, long account, JsonObject inventory, JsonObject expedition)
+    {
         reply["inventory"] = inventory;
         reply["expedition"] = expedition;
         if (reply["localization"]?["languages"] is JsonArray languages)  // the game finds its language in this list by the launch URL's spelling (#2173)
@@ -2154,7 +2482,9 @@ public sealed partial class State
         var gameLanguage = LaunchLanguageOf(account);  // the item texts the game shows in its inventory and when it places an item, in the language it started in
         ItemTexts.ApplyInfos(reply["items_locale"], gameLanguage);
         ItemTexts.ApplyInfos(inventory["infos"], gameLanguage);
+        ItemTexts.ApplyPlaces(reply["locations_descr"], gameLanguage);
         var own = Store.AccountJson(account);
+        // The game reads its own gender, face and avatar_url from this block only: a website change shows at its next start (another player's game once the owner restarted); the website at the next page load.
         own["use_imperial"] = Store.UsesImperial(account) ? 1 : 0;  // the game converts yards and pounds when it is non-zero
         if (AvatarSite is { } site && AvatarUrl(account, site) is { } shared) own["avatar_url"] = shared;  // the other players' Teams page draws this link: one every PC reaches
         reply["account"] = own;
@@ -2181,10 +2511,6 @@ public sealed partial class State
                     network["ip"] = null;  // single player sends none
             }
         }
-        // a player of a multiplayer session: who the host is and how to reach it
-        var mpSession = Online && session is not null ? games.Connect(Clock(), session, ip) : null;
-        if (mpSession is { } mp)
-            reply["network"] = Network(mp.Game, mp.Me, Store.HandleOf(mp.Me.Account), Store.HandleOf(mp.Game.Host));
         // no seasonal event unless one runs for this player, whatever the sample carries: the reserve's ammo is the ethical list's, an event's only below
         reply["ingame_event"] = null;
         if (reply["species_ammo"] is JsonArray ammo)
@@ -2197,79 +2523,14 @@ public sealed partial class State
                 for (var i = present.Count - 1; i >= 0; i--)
                     if (present[i] is JsonObject row && Py.L(row["index"]) == index && Py.Str(row["animal"]) == animal)
                         present.RemoveAt(i);
-        // the hunt's event decision (EventDecision), made once by its first connect and kept to the hunt's end: every later connect of the hunt (the game started again inside it, a guest's after the session ended or
-        // the server restarted, the host's after the window closed or he changed his setting) sends what it says, the event itself and its content, and never the setting, the window or the session. A first
-        // connect of a joiner takes his host's decision (HostDecision), whatever the joiner's own setting is; any other first connect decides by the player's own.
-        // The decision's `Event` is the hunt's event, the fallback of its kills whose coat proves nothing (KindOf, HuntEvent): this reply's `ethical` carries that event's list (silver) for the species it names, its possessed
-        // versions and its creatures, until a tutorial ends the hunt's judging by it; a species the event does not name (a roe deer) keeps its normal list, and without the event no species but the creatures
-        // (`species_rules`) gets silver. So the game's hints agree with the fallback of its animals for the whole hunt
-        SeasonalEvent? sent = null;  // the event the hunt sent
-        var thisLaunch = session is null ? null : Store.LaunchOf(session);
-        var hasContent = HasSpeciesContent(account, thisLaunch);  // the launcher reported the game: it has the event's content (ClientSpecies.cs)
-        var gameContent = LaunchReport(account, thisLaunch);  // and what it reported for the add-ons (Addons.cs)
-        string[] addons = [];  // the hunt's add-ons; a tutorial has none
-        var guestHunt = false;  // its set is its host's, whatever the guest's game was started with
-        if (tutorial is null)
-        {
-            using var con = Con(account);
-            long? host = mpSession is { } game && game.Game.Host != account ? game.Game.Host : null;  // a guest's first connect takes his host's decision
-            // what decides first (the hunt's own record, the host's, the player's or the host's setting), then one clock reading: the event's window is checked at the instant `event_at` records, which for a guest
-            // adopting his host's decision is his own adoption time, never before the host's
-            var recordedRow = con.Rows("SELECT event, event_sent, addons, event_source FROM expeditions WHERE account_id = $a AND id = ?", expeditionId).FirstOrDefault();
-            var recorded = EventDecision.Of(recordedRow, huntBlocks.GetValueOrDefault((account, Py.L(expeditionId))));
-            var hostRecorded = recorded is null && host is { } h ? HostRecorded(h) : null;
-            var plays = recorded is null && hostRecorded is null && PlaysEvent(host ?? account);
-            var decidedAt = Clock();
-            var decision = recorded ?? hostRecorded ?? Decide(plays, host is { } h2 ? AccountHasSpeciesContent(h2) : hasContent || LaunchPredatesReports(account, session), clientReserve, decidedAt);
-            sent = EventOf(decision);  // the event as it was when the hunt decided: an edit of settings.json since reaches new hunts only
-            if (sent is not null) huntBlocks.TryAdd((account, Py.L(expeditionId)), sent);  // pinned at the first connect of this run that sends one: after a restart, the block in force then
-            // the hunt's add-ons, decided with its event and kept like it (`expeditions.addons`): a guest's are his host's, whatever his own switches say; a hunt that sends an event whose game cannot show them has none
-            var hidden = HidesAddons(decision.Sent);
-            guestHunt = host is not null || recordedRow?[3] as string == "host";
-            addons = hidden ? [] : recorded is not null ? AddonIds(recordedRow![2] as string)
-                : host is not { } owner ? AddonsFor(gameContent, clientReserve)
-                : mpSession is { Game.ContentPinned: true } hosted ? hosted.Game.Addons : HostAddons(owner, clientReserve, decidedAt);
-            if (mpSession is { } hosting && hosting.Game.Host == account && session is not null)  // the host's first connect pins the game's mode, plain included: later connects are served the same
-            {
-                var pinned = games.Pin(account, session, hasContent && SendsContent(sent, clientReserve), addons, VersionFor(addons));
-                (hasContent, addons) = (pinned.Content, hidden ? [] : pinned.Addons);
-            }
-            if (sent is not null)
-                AddSeasonal(reply, sent, clientReserve, hasContent);
-            if (sent is { } presents && facts.PresentsOf(presents.Name)?.On(presents, clientReserve) == true && presents.Running(decidedAt))  // the event's presents (#1977): by the event the hunt sent, as its animals are, and only while the event runs (a pickup after its end pays nothing)
-                PlacePresents(con, reply, presents, Py.L(expeditionId));
-            con.Exec("UPDATE expeditions SET event = ?, event_sent = ?, event_source = ?, event_at = ?, addons = ? WHERE account_id = $a AND id = ? AND event IS NULL",
-                     decision.Event, decision.Sent, host is null ? "connect" : "host", decidedAt, string.Join(',', addons), expeditionId);
-            if (con.Scalar("SELECT event FROM expeditions WHERE account_id = $a AND id = ? AND event_until IS NULL", expeditionId) is string huntEvent && facts.EventEthical(huntEvent) is { } list
-                && reply["ethical"] is JsonArray ethical)
-                foreach (var sp in list.Species)
-                {
-                    while (ethical.Count <= sp) ethical.Add(new JsonArray());
-                    ethical[(int)sp] = list.Ammo.DeepClone();
-                }
-        }
-        // a game is never sent an animal it cannot load: the hunt keeps its set, a game with older content, or one started again without an add-on (its own hunt), is sent less
-        var startedWith = AddonIds(gameContent.Addons);
-        addons = [.. addons.Where(id => CanLoad(id, gameContent.Version) && (guestHunt || startedWith.Contains(id)))];
-        DropAddonRows(reply, addons);
-        TrimAddonSkills(reply["skills"], addons);
-        AddAddonSpecies(reply, addons);
-        if (AllLicenses && reply["spawn_licenses"] is JsonArray licensed)  // 2 (not available) stays; 0 and 1 are licensed
-            for (var i = 0; i < licensed.Count; i++)
-                if (Py.L(licensed[i]) != 2)
-                    licensed[i] = 1;
-        if (tutorial is null)
-            AddNamedAnimals(account, clientReserve + 1L, reply);
-        Spawns.Apply(account, reply, TryKey(reserve, out var launched) && reserve is not null ? launched : null,
-                     animal => facts.Addons.Values.All(a => facts.Animals[a.Species] != animal || addons.Contains(a.Id)));
-        if (sent is not null && hasContent)  // only a game whose launcher reported the content (the connect of any other is the one without it)
-            AddClientSpecies(reply, sent, clientReserve);
-        return Py.DumpBytes(reply, utf8: true);  // the game draws item, lodge and location names from it, and reads a \uXXXX escape as nothing (#1395); the original sent UTF-8
     }
 
     /// <summary>The event's `ingame_event` and, on the reserves it covers, what the facts file has for it there: its populations (their window the event's) and, as the ammo
     /// every species of the reserve lists, the event's. The game reads the event once per start, so nothing of it changes a hunt that is running. <paramref name="hasContent"/>: the launcher reported the game has the event's content
     /// (<see cref="HasSpeciesContent"/>); an event with content (<see cref="Facts.NeedsContent"/>) adds no population of its own to any other game.</summary>
+    // The game reads `ingame_event` once per start, so an event beginning or ending never changes a running hunt. Its `species_ammo` and `ethical` lists are only for the game's hints and counters: the server alone judges a kill.
+    // By itself (not from here), on reading the Halloween event the game freezes the clock at night (1.25 h; 4.7 h on game reserve 8), worsens the weather (severity 1.25; Whiterime Ridge has its own block), decorates the lodges,
+    // changes the ambient sounds, and the event's own animal files give coats and behaviour.
     void AddSeasonal(JsonObject reply, SeasonalEvent seasonal, int reserve, bool hasContent)
     {
         reply["ingame_event"] = seasonal.Json();
@@ -2297,23 +2558,31 @@ public sealed partial class State
     public bool Locked => Seasonal is { OptOut: false };
 
     /// <summary>Whether the account plays the configured event: always while it is <see cref="Locked"/>, else what the player chose (on unless he opted out).</summary>
-    public bool PlaysEvent(long account) => Locked || Store.PlaysEvents(account);
+    public bool PlaysEvent(long account) => PlaysEvent(Seasonal, account);
+
+    /// <summary><see cref="PlaysEvent(long)"/> for the event <paramref name="e"/> the caller read once: its opt-out is that event's, also when the settings change meanwhile.</summary>
+    bool PlaysEvent(SeasonalEvent? e, long account) => e is { OptOut: false } || Store.PlaysEvents(account);
 
     /// <summary>The player's seasonal events setting and the event that runs now: `{play, locked, event}` (`play`: the player's own choice, kept while the event is locked; `locked`: the setting cannot be changed now;
     /// event: `ingame_event`'s object, or null outside the window or with no event set).</summary>
-    public JsonObject EventStatus(long account) => new()
+    // A launcher from before the lock reads only `play: false` for an opted-out player: it shows normal pictures and hours although his game gets the event.
+    public JsonObject EventStatus(long account)
     {
-        ["play"] = Store.PlaysEvents(account),
-        ["locked"] = Locked,
-        ["event"] = Seasonal is { } e && e.Running(Clock()) ? WithDrawn(WithHours(e.Json(), e), e) : null,
-    };
+        var configured = Seasonal;  // read once: `locked` and `event` are of the same event
+        return new()
+        {
+            ["play"] = Store.PlaysEvents(account),
+            ["locked"] = configured is { OptOut: false },
+            ["event"] = configured is { } e && e.Running(Clock()) ? WithDrawn(WithHours(e.Json(), e), e) : null,
+        };
+    }
 
     // the reserves beside the event's own where one of its animals is: a client species drawn there, or an animal the event window names there (`events.<name>.animals`, a normal species with the event's coat too; none listed: every reserve).
     // The launch map's star and the event window's "Where" list them too; the start hours stay on `reserves`, and the games list keeps the client-species rule (EventReserve).
     JsonObject WithDrawn(JsonObject status, SeasonalEvent e)
     {
         var animals = Arr(facts.EventOf(e.Name)?["animals"]).Select(a => Arr(a!["reserves"])).ToArray();
-        var drawn = facts.Reserves.Select(id => id - 1).Where(r => !e.Covers(r) && (EventReserve(e, r) || animals.Any(on => on.Count == 0 || on.Any(x => Py.L(x) == r)))).Order().ToArray();
+        var drawn = facts.Reserves.Select(id => id - 1).Where(r => !e.Covers(r) && (EventReserve(e, r, int.MaxValue) || animals.Any(on => on.Count == 0 || on.Any(x => Py.L(x) == r)))).Order().ToArray();
         if (drawn.Length > 0) status["drawn_reserves"] = new JsonArray([.. drawn.Select(r => (JsonNode?)r)]);
         return status;
     }
@@ -2326,10 +2595,12 @@ public sealed partial class State
     }
 
     /// <summary>Whether a hunt started now on the launch map's reserve <paramref name="reserve"/> starts in the running event's start hours (the player plays events): its game must not end the day at 19:00 (`day_end: false` in the launch reply).</summary>
-    public bool EventHoursOn(long account, long reserve) => Seasonal is { StartHours: not null } e && e.Running(Clock()) && reserve is > 0 and <= 100 && e.Covers((int)reserve - 1) && PlaysEvent(account);
+    // `day_end` is made before the launcher reports the game's content, so it follows the player's setting even when the hunt then turns out plain (known limit).
+    public bool EventHoursOn(long account, long reserve) => Seasonal is { StartHours: not null } e && e.Running(Clock()) && reserve is > 0 and <= 100 && e.Covers((int)reserve - 1) && PlaysEvent(e, account);
 
     /// <summary>update 10 definition: the connect sample's, else the install sample's, else built from the
     /// Application/application record (or, for an item that record lacks, the install's item definitions); null for an unknown item.</summary>
+    // The install's fallback covers restored inventories with items the store no longer sells.
     public JsonObject? ItemInfo(long itemId)
     {
         if (infos.TryGetValue(itemId, out var info))
@@ -2370,7 +2641,7 @@ public sealed partial class State
     /// only the taxidermy services (10 em$ = 2,000 gm$, 12 em$ = 2,200 gm$) differ, and they keep their own prices (they have a `silver_price`).</summary>
     public const long GmPerEm = 17;
 
-    /// <summary>The item's list price in a currency before any sale: the catalogue's `price` (em$); for gm$ the catalogue's `silver_price` when it is at least 1, else <see cref="GmPerEm"/> × the em$ price when that is at least 1 (not for a service or an item that is `notbuyable`), else 0 (not sold in gm$).</summary>
+    /// <summary>The item's list price in a currency before any sale (of the items in force, `store_items`' prices included): its `price` (em$); for gm$ its `silver_price` when it is at least 1, else <see cref="GmPerEm"/> × the em$ price when that is at least 1 (not for a service or an item that is `notbuyable`), else 0 (not sold in gm$).</summary>
     static long Listed(JsonObject item, string key)
     {
         var listed = Whole(G(item, key, null));
@@ -2395,7 +2666,7 @@ public sealed partial class State
         return body;
     }
 
-    /// <summary>What the store charges for the item in a currency (<c>price</c> em$, <c>silver_price</c> gm$): the catalogue's price, or the sale price while a sale of the operator
+    /// <summary>What the store charges for the item in a currency (<c>price</c> em$, <c>silver_price</c> gm$): its price in force (<see cref="Listed"/>), or the sale price while a sale of the operator
     /// (settings.json `store_sales`, StoreSales.cs) applies to that currency, the larger discount when two do (<see cref="Discounted"/>). The original's Application/discounts is not read.</summary>
     long Price(JsonObject item, string key)
     {
@@ -2406,19 +2677,24 @@ public sealed partial class State
     /// <summary>The store as the website shows it (GET /catalog/store): categories by their address key (a top-level one by its default
     /// sub-category, as the store's links; one without items, the store's link to its bundles, is left out), the items that are not hidden with
     /// today's prices (<see cref="Price"/>; <c>was</c> and <c>gwas</c> the prices before a sale, <c>sale</c> the one that applies) and the bundles. A catalogue from the
-    /// install has no categories or bundles: empty lists. No game data is made up: every name and price is the catalogue's; what belongs to one item
+    /// install has no categories or bundles: empty lists. No game data is made up: every name is the catalogue's and every price the catalogue's or the operator's (`store_items`); what belongs to one item
     /// (the inventory weight, what fits it) is <see cref="StoreItemPage"/>'s.</summary>
+    // An item page's details are a call of their own (StoreItemPage): in this list they would make it ten times larger.
     public JsonObject StoreCatalogue(string? lang = null)
     {
         lang = MissionTexts.Code(lang);  // the request's language, read once: each text asks for it again
         var items = new JsonArray();
         var keys = new HashSet<string>();
         var names = new Dictionary<long, JsonNode?>();
-        foreach (var i in Arr(G(application, "items", null)))
+        var takenOut = new Dictionary<long, JsonObject>();  // hidden by `store_items` alone: a bundle still says what one is worth
+        foreach (var item in Shop.Rows)
         {
-            var item = i!.AsObject();
             names[Py.L(item["id"])] = ItemTexts.Name(lang, item);  // a bundle may list an item the store does not show
-            if (Py.Truthy(G(item, "hidden", null))) continue;
+            if (Py.Truthy(G(item, "hidden", null)))
+            {
+                if (StillExists(Py.L(item["id"]))) takenOut[Py.L(item["id"])] = item;
+                continue;
+            }
             var (full, gfull, now) = (Whole(G(item, "price", null)), Listed(item, "silver_price"), Clock());
             SaleHit? emSale = SaleOn(item, "price", now), gmSale = SaleOn(item, "silver_price", now);
             long ems = emSale is null ? full : Discounted(full, emSale.Percent), gms = gmSale is null ? gfull : Discounted(gfull, gmSale.Percent);
@@ -2447,9 +2723,9 @@ public sealed partial class State
             categories.Add(new JsonObject { ["key"] = key, ["name"] = C(c["title"]), ["children"] = new JsonArray(children) });
         }
         var bundles = new JsonArray();
-        foreach (var b in Arr(G(application, "bundles", null)).Where(x => !LeftOut(x!)))
+        foreach (var b in Shop.Bundles.Where(x => !LeftOut(x)))
         {
-            var (list, price, glist, gprice) = (Whole(b!["price"]), BundlePrice(b), BundleGmList(b), BundlePrice(b, true));
+            var (list, price, glist, gprice) = (Whole(b["price"]), BundlePrice(b), BundleGmList(b), BundlePrice(b, true));
             SaleHit? emOn = price < list ? BundleSaleOn(b, Clock()) : null, gmOn = gprice < glist ? BundleSaleOn(b, Clock(), "silver_price") : null;
             var sale = emOn is not null && (gmOn is null || emOn.Percent >= gmOn.Percent) ? emOn : gmOn;  // the larger discount, as for an item
             bundles.Add(new JsonObject
@@ -2457,7 +2733,13 @@ public sealed partial class State
                 ["id"] = C(b["id"]), ["name"] = ItemTexts.BundleName(lang, b.AsObject()), ["description"] = ItemTexts.BundleDescription(lang, b.AsObject()) ?? "",
                 ["price"] = price, ["was"] = price < list ? list : null, ["gms"] = gprice, ["gwas"] = gprice < glist ? glist : null, ["buyable"] = BundleSale(b) is not null,
                 ["sale"] = sale is null ? null : new JsonObject { ["name"] = sale.Sale.Name, ["percent"] = (int)sale.Percent, ["until"] = RewardEvents.Iso(sale.Until) },
-                ["items"] = new JsonArray([.. Arr(b["items"]).Select(id => (JsonNode?)new JsonObject { ["id"] = C(id), ["name"] = names.TryGetValue(Py.L(id), out var n) ? C(n) : "" })]),
+                ["items"] = new JsonArray([.. Arr(b["items"]).Select(id =>
+                {
+                    var line = new JsonObject { ["id"] = C(id), ["name"] = names.TryGetValue(Py.L(id), out var n) ? C(n) : "" };
+                    if (takenOut.TryGetValue(Py.L(id), out var item))
+                        (line["ems"], line["variant"], line["limit"]) = (Whole(G(item, "price", null)), ItemTexts.Variant(lang, item) ?? "", LimitOf(item) ?? 0);
+                    return (JsonNode?)line;
+                })]),
             });
         }
         return new JsonObject { ["categories"] = categories, ["items"] = items, ["bundles"] = bundles };
@@ -2472,7 +2754,7 @@ public sealed partial class State
             facts.Proves(sp!["id"], null, out var creature);
             if (eventName is null ? creature : facts.Possessing(sp["id"], eventName) is null) continue;
             if (!facts.HasSpecies(Py.L(sp["id"]) % 100, OfferedAddons)) continue;  // an add-on that is not on offer is on no page
-            if (Allowed(sp["id"], KindOf(sp["id"], null, new HuntRule(eventName)).Event) is { } allowed)
+            if (Allowed(sp["id"], KindOf(sp["id"], null, new HuntRule(eventName)).Event) is { Count: > 0 } allowed)
                 yield return (sp, allowed);
         }
     }
@@ -2483,6 +2765,7 @@ public sealed partial class State
     /// says whether the ammo is permitted by <see cref="Permits"/>, the rule the kills are judged by; a species with no list (the dogs) has no row. `ethics` is the normal animals' (the species' own list, no creature), `eventEthics` the animals
     /// <see cref="Facts.Possessing"/> names, each by its own rule (<see cref="KindOf"/>: a possessed animal the event's list, a creature its own); it is null when no event runs and none owns the item (`events.<name>.items`).
     /// Neither depends on the player (#1205). Null for an item the store does not show.</summary>
+    // Known limit of the event table: a hunt on a reserve the event does not cover, or decided before it began, still permits normal ammunition on those species.
     public JsonObject? StoreItemPage(long id, string? lang = null)
     {
         lang = MissionTexts.Code(lang);
@@ -2524,7 +2807,9 @@ public sealed partial class State
     /// <summary>The signed-in player's own items, `GET /account/inventory`: `{items: [{guid, id, name, variant, category, categoryName, units, slot, equipped, expires, sell}]}`, a row per owned copy oldest first, then (guid 0, no sale) a row per lodge of a lodge item that has no item row.
     /// Name, variant and category (the store's sub-category key and title) are the catalogue's, "" for an item it lacks; `units` is null for an item that is not counted; `equipped` is a slot above 0;
     /// `sell` is null, or `{currency, refund}` when <see cref="WebSell"/> would sell the copy now (never during a hunt: `hunting` is true then, so the page can say why no copy offers a sale).
+    /// An event item of a known kind also has `kindCategory` and `kindCategoryName`, the sub-category of its kind (<see cref="EventKinds"/>); both are left out otherwise.
     /// The account's rack weapons, purchases and wallet are read once for all rows (<see cref="SellReads"/>), not once per row (#1290).</summary>
+    // `hunting` stays: without it a player opening the page during a hunt took the missing Sell buttons for a bug (#1100).
     public JsonObject WebInventory(long account, string? lang = null)
     {
         lang = MissionTexts.Code(lang);
@@ -2535,6 +2820,7 @@ public sealed partial class State
         using var con = Con(account);
         var hunting = HuntAlive(con);
         var reads = new SellReads(this, con, all: true);
+        // Nothing here writes `expires` (a purchase stores empty metadata): null is normal.
         var rows = con.Rows("SELECT item_id, slot, units, json_extract(metadata, '$.expires'), guid, metadata FROM items WHERE account_id = $a ORDER BY guid")
             .Select(r => (Id: (long)r[0], Slot: (long)r[1], Units: Py.FromSql(r[2]), Expires: r[3] is long or double ? (JsonNode)(long)Math.Floor(Convert.ToDouble(r[3])) : null, Item: items.GetValueOrDefault((long)r[0]),
                           Guid: (long)r[4], Meta: (string)r[5], Raw: (object?)r[2]));
@@ -2545,6 +2831,7 @@ public sealed partial class State
         var held = rows.ToList();
         rows = held.Concat(LodgeTypeCounts(con).Where(t => facts.LodgeOfItem(t.Key) is not null).SelectMany(t => Enumerable.Repeat(
             (Id: t.Key, Slot: 0L, Units: (JsonNode?)null, Expires: (JsonNode?)null, Item: items.GetValueOrDefault(t.Key), Guid: 0L, Meta: "{}", Raw: (object?)null), Math.Max(0, t.Value - held.Count(r => r.Id == t.Key)))));
+        var kinds = EventKinds;
         return new JsonObject
         {
             ["hunting"] = hunting,
@@ -2552,15 +2839,49 @@ public sealed partial class State
             {
                 var key = r.Item?["subcat"] is JsonObject sub && sub["id"] is { } id ? Py.Str(id) : "";
                 var offer = r.Guid > 0 ? SellCheck(con, reads, r.Guid, r.Id, r.Slot, r.Meta, r.Raw, hunting).Offer : null;
-                return (JsonNode?)new JsonObject
+                var row = new JsonObject
                 {
                     ["guid"] = r.Guid, ["id"] = r.Id, ["name"] = (r.Item is null ? null : ItemTexts.Name(lang, r.Item)) ?? "", ["variant"] = (r.Item is null ? null : ItemTexts.Variant(lang, r.Item)) ?? "",
                     ["category"] = key, ["categoryName"] = C(titles.GetValueOrDefault(key)) ?? "", ["units"] = r.Units, ["slot"] = r.Slot, ["equipped"] = r.Slot > 0, ["expires"] = r.Expires,
                     ["sell"] = offer is null ? null : new JsonObject { ["currency"] = offer.Currency, ["refund"] = offer.Refund },
                 };
+                if (kinds.GetValueOrDefault(r.Id) is { } kind)
+                {
+                    row["kindCategory"] = kind;
+                    row["kindCategoryName"] = C(titles.GetValueOrDefault(kind)) ?? "";
+                }
+                return (JsonNode?)row;
             })]),
         };
     }
+
+    Lazy<Dictionary<long, string>>? eventKinds;
+
+    /// <summary>The sub-category of the kind of each catalogue event item (one of the store's category "Event Items", default 57) that has one, so the inventory page can list an event rifle with the rifles (#1581). The first of these that gives one:
+    /// the standard finish's (the items of the same name outside the event sub-categories, when they agree); for ammunition, that of the other ammunition its weapons take (when they agree); the sub-category that at least three in four of the standard items of its type are in.
+    /// Built once, from the catalogue in memory.</summary>
+    Dictionary<long, string> EventKinds => LazyInitializer.EnsureInitialized(ref eventKinds, () => new(() =>
+    {
+        var events = Arr(G(application, "categories", null)).Where(c => c!["default"] is { } d && Py.Str(d) == "57")
+            .SelectMany(c => Arr(c!["subcategories"])).Select(s => Py.Str(s!["id"])).ToHashSet();
+        var subs = items.Where(i => i.Value["subcat"] is JsonObject s && s["id"] is not null).ToDictionary(i => i.Key, i => Py.Str(i.Value["subcat"]!["id"]));
+        var standard = items.Where(i => subs.TryGetValue(i.Key, out var s) && !events.Contains(s)).ToList();
+        var byName = standard.ToLookup(i => ItemName(i.Key), i => subs[i.Key]);
+        var byType = standard.Where(i => i.Value["type"] is not null).ToLookup(i => Py.Str(i.Value["type"]), i => subs[i.Key]);
+        static string? Agreed(IEnumerable<string> of) => of.Distinct().ToArray() is [var one] ? one : null;
+        static string? Most(IReadOnlyCollection<string> of) => of.GroupBy(s => s).MaxBy(g => g.Count()) is { } top && top.Count() * 4 >= of.Count * 3 ? top.Key : null;
+        long[] Ammo(JsonObject weapon) => [.. Arr((weapon["fit"] as JsonObject)?["3"]).Select(f => Py.L(f!["id"]))];
+        var weapons = items.Values.Where(i => Is(i["cat"], WeaponCategory)).Select(Ammo).ToList();
+        string? Kind(long id, JsonObject item) =>
+            Agreed(byName[ItemName(id)])
+            ?? (Is(item["cat"], AmmoCategory) ? Agreed(weapons.Where(a => a.Contains(id)).SelectMany(a => a).Where(a => subs.TryGetValue(a, out var s) && !events.Contains(s)).Select(a => subs[a])) : null)
+            ?? (item["type"] is { } type ? Most([.. byType[Py.Str(type)]]) : null);
+        var kinds = new Dictionary<long, string>();
+        foreach (var (id, item) in items)
+            if (subs.TryGetValue(id, out var sub) && events.Contains(sub) && Kind(id, item) is { } kind)
+                kinds[id] = kind;
+        return kinds;
+    })).Value;
 
     /// <summary>Whether the catalogue item is a license (type <see cref="LICENSE"/>).</summary>
     static bool IsLicense(JsonObject? item) => item is not null && Is(item["type"], LICENSE);
@@ -2597,7 +2918,7 @@ public sealed partial class State
     long[]? BundleSale(JsonNode b)
     {
         long[] ids = [.. Arr(b["items"]).Select(x => Py.L(x))];
-        return Whole(b["price"]) > 0 && ids.Length > 0 && ids.All(items.ContainsKey) && !(AllLicenses && ids.Any(i => IsLicense(items[i]))) && !ids.Any(i => IsUnlimitedAmmo(items[i])) && !ids.Any(IsUnlimitedFuel) ? ids : null;
+        return Whole(b["price"]) > 0 && !Py.Truthy(b["hidden"]) && ids.Length > 0 && ids.All(items.ContainsKey) && !(AllLicenses && ids.Any(i => IsLicense(items[i]))) && !ids.Any(i => IsUnlimitedAmmo(items[i])) && !ids.Any(IsUnlimitedFuel) ? ids : null;
     }
 
     /// <summary>The catalogue's ammunition (category 3), the item type <see cref="UnlimitedAmmo"/> makes unlimited.</summary>
@@ -2620,8 +2941,9 @@ public sealed partial class State
     /// <summary>Takes price from the currency and delivers the items in one transaction: the items (update 10) and the new balance
     /// (update 15) come with the next heartbeat, also mid-hunt. The new balance, or null (nothing changed) when it would drop below 0
     /// or the player would own more of an item than its limit (<see cref="OverOwnLimit"/>). For a <paramref name="bundle"/> the price and the items are the server's own offer for this account
-    /// (<see cref="Offer"/>), inside the transaction: <paramref name="price"/> and <paramref name="itemIds"/> are not read.</summary>
-    JsonNode? Charge(long account, string currency, long price, IEnumerable<long> itemIds, JsonNode? bundle = null)
+    /// (<see cref="Offer"/>), inside the transaction: <paramref name="price"/> and <paramref name="itemIds"/> are not read. A price above <paramref name="shown"/> (what the page showed) is not
+    /// charged: null with <c>Rose</c>.</summary>
+    (JsonNode? Balance, bool Rose) Charge(long account, string currency, long price, IEnumerable<long> itemIds, JsonNode? bundle = null, long? shown = null)
     {
         long[] ids = [.. itemIds];
         using var con = Con(account);
@@ -2629,16 +2951,18 @@ public sealed partial class State
         if (bundle is not null)
         {
             if (Offer(con, bundle) is not { Give.Length: > 0 } offer)
-                return null;
+                return default;
             (price, ids) = (currency == "gm" ? offer.GmPrice : offer.Price, offer.Give);
         }
+        if (price > shown)
+            return (null, true);
         if (ids.Contains(MissionResetItem) && ids.Length != 1)  // one reset per purchase, never inside a bundle
-            return null;
+            return default;
         if (ids.GroupBy(i => i).Any(g => OverOwnLimit(con, g.Key, g.Count())))
-            return null;
+            return default;
         var balance = AddCurrency(con, currency, -price, PAYMENT, ids);
         if (balance is null)
-            return null;
+            return default;
         if (ids is [MissionResetItem])  // a service done at once: no copy is delivered (nothing to use, nothing to sell back)
             ResetMissions(con);
         else
@@ -2650,7 +2974,7 @@ public sealed partial class State
         }
         con.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", Py.Dumps(new JsonObject { ["amount"] = C(balance), ["type"] = currency, ["update"] = 15 }));
         con.Commit();
-        return balance;
+        return (balance, false);
     }
 
     /// <summary>Whether n more copies of the item put the player over its limit (<see cref="OwnLimit(long)"/>: the facts file's `own_limits`, the catalogue's `ownLimit` and `ownMultiple`):
@@ -2666,19 +2990,22 @@ public sealed partial class State
     }
 
     /// <summary>Inventory/buy item_id, wallet and amount: charge now, see <see cref="Charge"/>. The website sends `GOLD`/`SILVER` and an amount; the game sends `gold`/`silver`, no amount (one)
-    /// and `add_to_backpack` flags, which are ignored.</summary>
-    public byte[] BuyReply(long account, byte[] formBody)
+    /// and `add_to_backpack` flags, which are ignored. The request names no price: an item dearer than in the store the account's game started with is refused (<see cref="DearerThanShown"/>).</summary>
+    // The game uses this for the salesman's pose packs and the contextual help's offers. Unlike POST /account/buy it also sells a hidden item.
+    public byte[] BuyReply(long account, byte[] formBody, string? launch = null)
     {
+        using var pin = PinNow();
         var form = Py.ParseQs(Encoding.UTF8.GetString(formBody), keepBlank: true);
         var (itemId, amount, wallet) = (Form1(form, "item_id"), form.ContainsKey("amount") ? Form1(form, "amount") : "1", Form1(form, "wallet"));
         var item = Py.IsDigit(itemId) ? items.GetValueOrDefault(long.Parse(itemId)) : null;
         var (currency, key) = WALLETS.TryGetValue(wallet, out var w) ? w : (null!, null!);
         // an item without a gm$ price is not given away: only an em$ price may be 0 (the free ammunition licence)
         if (!(Py.Truthy(item) && currency is not null && Sellable(item!, key) && (key == "price" || Listed(item!, key) > 0)
-              && int.TryParse(amount, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n is >= 1 and <= MaxBuyAmount))
+              && int.TryParse(amount, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n is >= 1 and <= MaxBuyAmount)
+            || DearerThanShown(account, launch, Py.L(item!["id"]), key))
             return BUY_FAILED;
         var price = Price(item!, key) * n;
-        return Charge(account, currency, price, Enumerable.Repeat(Py.L(item!["id"]), n)) is null
+        return Charge(account, currency, price, Enumerable.Repeat(Py.L(item!["id"]), n)).Balance is null
             ? BUY_FAILED
             : Py.DumpBytes(new JsonObject { ["price"] = (double)price, ["success"] = true });
     }
@@ -2686,16 +3013,20 @@ public sealed partial class State
     /// <summary>The website's store (POST /account/buy): count of an item the store sells (<see cref="StoreSells"/>) at today's em$ price, or
     /// at its gm$ price (<paramref name="gms"/>), or one bundle it sells (<see cref="BundleSale"/>) at the em$ or gm$ price <see cref="Offer"/> works out for this account, with the items it gives.
     /// The new balance of the currency paid, or null (nothing changed) for something not for sale, a balance too low or an own limit reached.</summary>
-    public JsonNode? WebBuy(long account, long id, bool bundle, int count, bool gms = false)
+    public JsonNode? WebBuy(long account, long id, bool bundle, int count, bool gms = false) => WebBuy(account, id, bundle, count, gms, null).Balance;
+
+    /// <summary><see cref="WebBuy(long, long, bool, int, bool)"/> for a page that says the price it showed, for all of it (<paramref name="shown"/>): one that costs more now is not charged (<c>Rose</c>), one that costs less is.</summary>
+    public (JsonNode? Balance, bool Rose) WebBuy(long account, long id, bool bundle, int count, bool gms, long? shown)
     {
+        using var pin = PinNow();
         var (currency, key) = WALLETS[gms ? "SILVER" : "GOLD"];
         if (bundle)
-            return count == 1 && Arr(G(application, "bundles", null)).FirstOrDefault(x => Py.Eq(x!["id"], id)) is { } b
-                ? Charge(account, currency, 0, [], b)
-                : null;
+            return count == 1 && Shop.Bundles.FirstOrDefault(x => Py.Eq(x["id"], id)) is { } b
+                ? Charge(account, currency, 0, [], b, shown)
+                : default;
         return items.GetValueOrDefault(id) is { } item && StoreSells(item, key) && count is >= 1 and <= MaxBuyAmount
-            ? Charge(account, currency, Price(item, key) * count, Enumerable.Repeat(id, count))
-            : null;
+            ? Charge(account, currency, Price(item, key) * count, Enumerable.Repeat(id, count), shown: shown)
+            : default;
     }
 
     /// <summary>The `wallet_log` reason of the items of an admin grant.</summary>
@@ -2728,6 +3059,8 @@ public sealed partial class State
     public sealed record BoundsRow(long Species, long Gender, int Harvests, int Outside, double Min, double Max, double Lowest, double Highest);
 
     /// <summary>The species and genders (in that order) with a scored harvest outside their `Scoring.Variants` bounds; a species with no row is skipped.</summary>
+    // The only check of the five scoring females with no recorded sheet (pheasant, wild boar, Dall sheep, water buffalo, roebit): after a rescore, look for them here.
+    // A female of a scored species a little under min_score is expected, not a scoring fault.
     public static IEnumerable<BoundsRow> BoundsReport(IEnumerable<(long Species, long Gender, double Score)> scores) =>
         scores.GroupBy(s => (s.Species, s.Gender)).OrderBy(g => g.Key.Species).ThenBy(g => g.Key.Gender)
               .Where(g => Scoring.Variants.ContainsKey((int)g.Key.Species))
@@ -2825,6 +3158,7 @@ public sealed partial class State
     /// <summary>Heartbeat update 5: the running client activates a dormant population group (`group` = its 1-based
     /// record index). In a multiplayer game it goes to the host: a guest's game builds every group active from the host's
     /// population message, so the update does nothing there, and it never shows the animals of a group that slept at the start.</summary>
+    // The game does not check the group number and reads past its list: send only a pair GET /admin/spawn lists for the account.
     public void WakeGroup(long account, long populationId, int group)
     {
         using var con = Con(WakeTarget(account));
@@ -2876,11 +3210,13 @@ public sealed partial class State
 
     /// <summary>The launcher saw the game exit that it started for the launch of <paramref name="session"/> (#1970): end the account's open hunt now, with the stale close (the same close, credit and daily judgement; the multiplayer game is left as the timer leaves it).
     /// Only while that launch is still the account's latest: a quick restart's new launch is never ended by the old game's late call. False: no hunt was ended.</summary>
+    // The launcher calls it because the game leaves without a disconnect on a menu quit or closed window; after a disconnect the hunt is already closed and nothing happens (`none`).
     public bool EndHunt(long account, string session)
     {
         using var con = Con(account);
         con.Begin();  // the launch check and the close in one transaction. A solo or join start writes its hunt just before its launch token exists, so a call in that gap can still close it; the first connect reopens it
-        var closed = Store.IsLatestLaunch(con, account, session) && CloseStale(con, double.PositiveInfinity);  // every open hunt counts as stale: the timer's own rule closes it
+        // every open hunt counts as stale: the timer's own rule closes it. The exit of a range game closes none: it played no hunt
+        var closed = Store.IsLatestLaunch(con, account, session) && !Store.IsRangeLaunch(con, session) && CloseStale(con, double.PositiveInfinity);
         con.Commit();
         if (closed)
             UpdateHunterscore(con, account);
@@ -2920,12 +3256,15 @@ public sealed partial class State
     static readonly Dictionary<string, (string Kind, string Word)> StartKinds = new()
     {
         ["LODGE"] = ("lodge", "Lodge"), ["CAMPSITE"] = ("campsite", "Campsite"), ["HUNTING_TOWER"] = ("tower", "Tower"), ["INTEREST"] = ("interest", "Point of interest"),
+        ["POWERLINE"] = ("powerline", "Power line"), ["WIND_TURBINE"] = ("windturbine", "Wind turbine"),
     };
 
     Dictionary<long, string>? placeTexts;
 
     /// <summary>A start's own name: the catalogue's `name`, else the game's text for it (`locations_descr` of the connect, which the game's own screens read by location id); null with neither.</summary>
-    string? PlaceName(JsonObject l)
+    string? PlaceName(JsonObject l) => CataloguePlaceName(l) is { } name ? ItemTexts.Shown("l", Py.L(l["id"]), "name", name) : null;
+
+    string? CataloguePlaceName(JsonObject l)
     {
         if (Py.IsStr(l["name"]) && ((string)l["name"]!).Length > 0)
             return (string)l["name"]!;
@@ -2943,6 +3282,7 @@ public sealed partial class State
 
     /// <summary>The world box (left, top, right, bottom: x and z) of a reserve's map picture: the facts file's `reserves[].map`; a reserve without one is the square around its starts
     /// with 10% left free on each side.</summary>
+    // The picture is not cut to that square, so there the starts are right only relative to each other: add a `map` box to the facts file.
     (double Left, double Top, double Right, double Bottom) MapBox(long reserve, List<JsonObject> starts)
     {
         if (facts.Map(reserve) is [var l0, var t0, var r0, var b0])
@@ -2958,17 +3298,20 @@ public sealed partial class State
 
     static double Percent(double world, double from, double to) => Math.Round((world - from) / (to - from) * 100, 2);
 
-    /// <summary>`GET /catalog/reserves`: the catalogue's reserves, each with its starts of <see cref="StartKinds"/> by id, and its tutorials. A start's `x` and `y` are percent
-    /// (two decimals) of the reserve's map picture, world x to the right and z down (<see cref="MapBox"/>). A lodge's start also has its `description`, the catalogue's text with its `&lt;br/&gt;` and `&lt;b&gt;` markup (none when the catalogue has none).</summary>
+    /// <summary>`GET /catalog/reserves`: the catalogue's reserves, each with its starts of <see cref="StartKinds"/> by id, then the places only the maps draw (<see cref="Facts.MapOnlyLocations"/>), and its tutorials. A start's `x` and `y` are percent
+    /// (two decimals) of the reserve's map picture, world x to the right and z down (<see cref="MapBox"/>). A lodge's start also has its `description`, the catalogue's text with its `&lt;br/&gt;` and `&lt;b&gt;` markup (none when the catalogue has none).
+    /// A place with its own symbol (<see cref="Facts.LocationSymbols"/>) keeps its kind, so an older launcher shows it as before, and names the symbol as `variant`.</summary>
     public JsonObject LaunchCatalogue()
     {
         var starts = StartLocations();
+        var mapOnly = facts.MapOnlyLocations().OfType<JsonObject>().ToLookup(l => Py.L(l["reserve"]));
+        var symbols = facts.LocationSymbols();
         JsonArray Starts(long reserve)
         {
             var list = starts.GetValueOrDefault(reserve) ?? [];
             var (left, top, right, bottom) = MapBox(reserve, list);
             var seen = new Dictionary<string, int>();
-            return new(list.Select(l =>
+            return new(list.Concat(mapOnly[reserve]).Select(l =>
             {
                 var (kind, word) = StartKinds[(string)l["type"]!];
                 seen[kind] = seen.GetValueOrDefault(kind) + 1;
@@ -2978,17 +3321,22 @@ public sealed partial class State
                     ["x"] = Percent(Py.D(l["pos"]!["x"]), left, right), ["y"] = Percent(Py.D(l["pos"]!["z"]), top, bottom),
                 };
                 if (kind == "lodge" && Py.IsStr(l["description"]) && ((string)l["description"]!).Length > 0)
-                    start["description"] = (string)l["description"]!;
+                    start["description"] = ItemTexts.Shown("l", Py.L(l["id"]), "desc", (string)l["description"]!);
+                if (symbols.TryGetValue(Py.L(l["id"]), out var symbol))
+                    start["variant"] = symbol;
                 return (JsonNode?)start;
             }).ToArray());
         }
-        return new JsonObject
+        var catalogue = new JsonObject
         {
             ["reserves"] = new JsonArray([.. Arr(G(application, "reserves", null)).OfType<JsonObject>().Where(r => TryKey(r["id"], out _))
                 .Select(r => (JsonNode?)new JsonObject { ["id"] = Py.L(r["id"]), ["name"] = Py.IsStr(r["name"]) ? (string)r["name"]! : "", ["starts"] = Starts(Py.L(r["id"])) })]),
             ["tutorials"] = new JsonArray([.. Arr(G(application, "tutorials", null)).OfType<JsonObject>().Where(t => TryKey(t["id"], out _) && TryKey(t["reserve_id"], out _))
                 .Select(t => (JsonNode?)new JsonObject { ["id"] = Py.L(t["id"]), ["name"] = Py.IsStr(t["name"]) ? (string)t["name"]! : "", ["reserve"] = Py.L(t["reserve_id"]) })]),
         };
+        if (RangeOffered)  // a key of its own, not a row of `tutorials`: a launcher that does not know it shows nothing (#2574)
+            catalogue["range"] = new JsonObject { ["reserve"] = Py.L(facts.Range!["location"]) / 100 + 1 };
+        return catalogue;
     }
 
     /// <summary>A tent's catalogue `define`: `TENT` and digits (`TENT06`). It is also the `loctype` a hunt at a placed tent is started with.</summary>
@@ -2999,25 +3347,38 @@ public sealed partial class State
     [
         ("tent", "Tent", TentDefine), ("caller", "Caller", new("ELECTRONIC_CALLER")), ("waterfowlblind", "Blind", new("WATERFOWL_BLIND")), ("groundblind", "Blind", new("GROUND_BLIND")),
         ("treestand", "Stand", new("TREE_STAND")), ("tripod", "Tripod", new("TRIPOD_STAND")), ("deployabletower", "Tower", new("DEPLOYABLE_HUNTING_TOWER")),
-        ("climbing", "Rope", new("CLIMBING_GEAR")),
+        ("climbing", "Rope", new("CLIMBING_GEAR")), ("decoy", "Decoy", new("_DECOY")),
+        ("tripodrest", "Rifle rest", new("^TRIPOD_REST")), ("target", "Target", new("DEPLOYABLE_TARGET")), ("shootingmat", "Shooting mat", new("SHOOTING_MAT")),
+        ("flag", "Flag", new(@"^MARKER_FLAG")),  // not a distance marker, which the original's map had no symbol for, nor a goose flag, which is a caller
+    ];
+
+    /// <summary>The placed items with a map picture of their own within their kind, by catalogue define (the first pattern of the kind that matches): the item's `variant`. A spinning decoy is its bird, and the wood grouse has
+    /// the turkey's picture, the nearest shape. The heated tents are the nine the catalogue names so. An item of no pattern has no variant; a tower's is told by its state (<see cref="PlacedItems"/>).</summary>
+    static readonly (string Kind, string Variant, System.Text.RegularExpressions.Regex Rx)[] Variants =
+    [
+        ("tent", "heated", new(@"^TENT(09|10|11|16|17|21|22|25|27)$")), ("treestand", "dual", new("^DUAL_")), ("tripod", "dual", new("^DUAL_")), ("feeder", "mineral", new("MINERAL_FEEDER")),
+        ("decoy", "duck", new("MALLARD|PINTAIL|BLACK_DUCK|GADWALL")), ("decoy", "goose", new("GOOSE")), ("decoy", "turkey", new("TURKEY|WOOD_GROUSE")),
+        ("decoy", "motion-1", new("MOTION_PREDATOR_DECOY_1")), ("decoy", "motion-2", new("MOTION_PREDATOR_DECOY_2")),
+        ("flag", "red", new("_01$")), ("flag", "blue", new("_02$")), ("flag", "black", new("_03$")), ("flag", "orange", new("_04$")), ("flag", "yellow", new("_05$")), ("flag", "white", new("_06$")),
     ];
 
     /// <summary>The map kind of a catalogue item (or an install definition), or null for an item the map does not show.</summary>
-    (string Kind, string Word)? PlacedKind(long itemId)
+    (string Kind, string Word, string Define)? PlacedKind(long itemId)
     {
         if ((items.GetValueOrDefault(itemId) ?? installItems.GetValueOrDefault(itemId)) is not { } item || item["define"] is not { } define || !Py.IsStr(define))
             return null;
         if (Py.IsStr(item["bait_item"]))  // a bait site, as Feeders tells one: the barrel has a picture of its own, the other feeders share one
-            return ((string)define!).Contains("BAIT_BARREL") ? ("bait", "Bait barrel") : ("feeder", "Feeder");
+            return ((string)define!).Contains("BAIT_BARREL") ? ("bait", "Bait barrel", (string)define!) : ("feeder", "Feeder", (string)define!);
         foreach (var (kind, word, rx) in PlacedKinds)
             if (rx.IsMatch((string)define!))
-                return (kind, word);
+                return (kind, word, (string)define!);
         return null;
     }
 
-    /// <summary>`GET /account/placed`: the player's own placed tents, callers, blinds, stands, tripods, towers, climbing ropes and bait sites (barrels and feeders) that have a position and a reserve, `{items: [{id, reserve, kind, name, x, y}]}`: `id` the
+    /// <summary>`GET /account/placed`: the player's own placed tents, callers, blinds, stands, tripods, towers, climbing ropes, bait sites (barrels and feeders), decoys, rifle rests, targets, shooting mats and marker flags that have a position and a reserve, `{items: [{id, reserve, kind, name, x, y, variant?, left?}]}`: `id` the
     /// item's guid, `reserve` the web's number, `kind` one of <see cref="PlacedKinds"/>, `bait` (a bait barrel) or `feeder` (another bait site), `name` the catalogue's (else the kind's word), `x` and `y` percent of the reserve's
-    /// map picture as in <see cref="LaunchCatalogue"/>. With `onlyReserve` (the web's number) the items of that reserve only.</summary>
+    /// map picture as in <see cref="LaunchCatalogue"/>, `variant` which one of its kind it is (<see cref="Variants"/>; a tower `building` or `removing`, with `left` the seconds until its stored end, 0 for one already taken down,
+    /// and no variant for one already built). With `onlyReserve` (the web's number) the items of that reserve only.</summary>
     public JsonObject PlacedItems(long account, long? onlyReserve = null)
     {
         List<object[]> rows;
@@ -3033,12 +3394,22 @@ public sealed partial class State
                 continue;
             if (!boxes.TryGetValue(reserve, out var box))
                 boxes[reserve] = box = MapBox(reserve, starts.GetValueOrDefault(reserve) ?? []);
-            var name = (items.GetValueOrDefault((long)r[1]) ?? installItems.GetValueOrDefault((long)r[1]))?["name"];
-            placed.Add(new JsonObject
+            var name = ItemTexts.ShownName(items.GetValueOrDefault((long)r[1]) ?? installItems.GetValueOrDefault((long)r[1]));
+            var row = new JsonObject
             {
-                ["id"] = (long)r[0], ["reserve"] = reserve, ["kind"] = shown.Kind, ["name"] = Py.IsStr(name) && ((string)name!).Length > 0 ? (string)name! : shown.Word,
+                ["id"] = (long)r[0], ["reserve"] = reserve, ["kind"] = shown.Kind, ["name"] = name is { Length: > 0 } ? name : shown.Word,
                 ["x"] = Percent(Py.D(at["x"]) / 1000, box.Left, box.Right), ["y"] = Percent(Py.D(at["z"]) / 1000, box.Top, box.Bottom),  // millimetres stored
-            });
+            };
+            if (Variants.FirstOrDefault(v => v.Kind == shown.Kind && v.Rx.IsMatch(shown.Define)).Variant is { } variant)
+                row["variant"] = variant;  // a field of its own: an older launcher reads the kind
+            else if (shown.Kind == "deployabletower" && metadata["is_constructing"] is { } state && Py.IsNum(state) && Py.L(state) is 1 or -1
+                     && metadata["deployable_timestamp"] is { } end && Py.IsNum(end))
+            {
+                var left = Math.Max(0, (long)(Py.D(end) - Clock()));
+                if (left > 0 || Py.L(state) == -1)  // a tower whose building time is over is a plain tower
+                    (row["variant"], row["left"]) = (Py.L(state) == 1 ? "building" : "removing", left);
+            }
+            placed.Add(row);
         }
         return new JsonObject { ["items"] = placed };
     }
@@ -3087,6 +3458,7 @@ public sealed partial class State
     internal static long EquippedCount(Db con) => Convert.ToInt64(con.Scalar("SELECT COUNT(*) FROM items WHERE account_id = $a AND slot NOT IN (0, ?)", PLACED_SLOT));
 
     /// <summary>One line for a write of the equipped slots that is not a launch's loadout (#932): the account, where the write came from (`inventory-save`, `move`, `restore`) and how many items are equipped after it. No item, no handle.</summary>
+    // With `loadout applied at start`, these lines trace a report of equipment that changed by itself to the save, the game's move or the restore.
     internal static void LogEquipped(Db con, string source) =>
         Console.WriteLine($"equipped set changed: account {con.Account} source {source} items {EquippedCount(con)}");
 
@@ -3153,13 +3525,15 @@ public sealed partial class State
             var gm = GmDecision(now);
             var session = new Lazy<Games.Game?>(() => games.SnapshotOf(account));  // the account's game, read at most once for the whole heartbeat, for the context of every hit and miss (never for a credit: each harvest reads its own)
             (bool Read, Games.Game? Game) harvest = default;  // the session the latest harvest's credit decision read (<see cref="TryCredit"/>): the context of its kill is of that one
+            bool? held = null;  // asked once, and only when a spare box would be deleted
             updates = Heartbeat(con, now, events, UploadUrl, HarvestPage, Trophy, (hit, sp, coat, hunt) => AmmoCheck(hit, sp, coat, hunt, LanguageOf(con)), SkillUpdates, G(connect, "dog_skills", null),
                                 id => items.GetValueOrDefault(id) is { } item && Is(G(item, "cat", null), DogCategory) && Is(G(item, "type", null), DogType),
                                 (c, e, u) => { PresentEvent(c, e, u); MissionEvent(c, e, u, () => (Is(e["event"], 3) && harvest.Read ? harvest.Game : session.Value) is not null); ChallengeEvent(c, e); },  // a harvest's session is the one its credit decision read, as its kill's context
-                                PickupScore, Box, DropsWhenUsedUp, gm.Multiplier, position, gm.Event,
+                                PickupScore, Box, DropsWhenUsedUp, IsAmmo, gm.Multiplier, position, gm.Event,
                                 (c, e, id, u) => TryCredit(c, e, id, u, shooters, x => (harvested, creditedTo) = (true, x), g => harvest = (true, g)), id => items.GetValueOrDefault(id)?["bait_item"] is not null, ParkMisfits,
                                 limit => photoCap = limit, recordHit: (c, j) => RecordHit(c, j, session.Value), recordKill: (c, e, id, o) => RecordKill(c, e, id, o, harvest.Read ? harvest.Game : session.Value), settings: gm.Settings,
-                                checkHarvest: CheckHarvest, checkPickup: CheckPickup, beforeCommit: beat is null ? null : c => beat.Read(c, account, under));
+                                checkHarvest: CheckHarvest, checkPickup: CheckPickup, beforeCommit: beat is null ? null : c => beat.Read(c, account, under),
+                                otherRunMayHold: () => held ??= OtherRunMayHold(account, under));
             if (harvested)
                 NoteHarvestScreen(account, creditedTo);
         }
@@ -3182,6 +3556,8 @@ public sealed partial class State
             UpdateHunterscore(con, account);
         else if (events.OfType<JsonObject>().Any(e => HuntEvents.Any(k => Is(e["event"], k))))  // the open hunt's counts so far: the hunterscore and the profile's statistics follow each heartbeat
             UpdateHunterscore(con, account, closing: false);
+        foreach (var bought in updates.OfType<JsonObject>().Where(u => Is(u["update"], 10)))
+            ItemTexts.ApplyInfos(bought["items"]?["infos"], null);  // stored with the catalogue's texts, shown with the corrected English
         return Py.DumpBytes(new JsonObject { ["updates"] = updates, ["err"] = 0 }, utf8: true);  // the toasts' letters as they are: the game reads a \uXXXX escape as nothing (#1395)
     }
 
@@ -3216,7 +3592,8 @@ public sealed partial class State
             // lodges) crashes the game while it places them (#1706), so the hunt starts at the reserve's first location, as a tent's does
             location = Py.IsDigit(reserve) && long.TryParse(reserve, out var inReserve) && inReserve > 0 && lodge / 100 != inReserve - 1 ? (inReserve - 1) * 100 : lodge;
         var inSession = games.SnapshotOf(account) is not null;  // a hunt that opens a session or joins one (#2000: no `Start at` objective of a single-player mission)
-        con.Exec("INSERT INTO expeditions (account_id, reserve, location_id, start_ts, first_event, start_time, tent, host_tent, launcher, connection_why, country, ip, asn, hand) VALUES ($a, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        // held_reported = 0: a hunt of this server may get a hunt line of a held account (HoldReport.cs); a row without it (an older server) never does
+        con.Exec("INSERT INTO expeditions (account_id, reserve, location_id, start_ts, first_event, start_time, tent, host_tent, launcher, connection_why, country, ip, asn, hand, held_reported) VALUES ($a, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
                  Py.IsDigit(reserve) ? long.Parse(reserve) : null, location, now, LastEvent(con),
                  Py.IsDigit(time) && long.TryParse(time, out var minutes) && minutes < 24 * 60 ? minutes : null, tent, hostTent ? 1 : null, launcher, why, from?.Country, from?.Ip, from?.Asn, inSession ? 1 : 0);  // out of one day: the recorded time stays; the request's country and address (#1613: the launcher's or the game's, the connect's replaces them)
         MissionLaunch(con, tent is null && !hostTent ? location : null, inSession);  // a tent is no lodge: no `Start at` objective
@@ -3234,6 +3611,7 @@ public sealed partial class State
 
     /// <summary>At every hunt's start: the free copy of each free item (<see cref="Facts.FreeItems"/>, the water bottle) is filled to a full stack, the item's stack size (a fuller one is not lowered);
     /// an account with no copy gets one in the lodge. The free copy is the account's oldest (the start kit's, or a restored account's first, the one the original refilled); the others (bought) are left as they are.</summary>
+    // The one non-ammunition refill, because the store text promises it: "All players get 3 bottles free, every hunt."
     void RefillFreeItems(Db con)
     {
         foreach (var id in facts.FreeItems())
@@ -3267,7 +3645,8 @@ public sealed partial class State
         {
             if (Box(id) is not { } box)
                 continue;
-            var rows = con.Rows("SELECT guid, units FROM items WHERE account_id = $a AND item_id = ? AND units IS NOT NULL ORDER BY guid", id)
+            // the boxes the hunter carries first, those in an ammunition slot before all: the loadout may have put a part-used one there, and the rounds belong in it (#2344)
+            var rows = con.Rows("SELECT guid, units FROM items WHERE account_id = $a AND item_id = ?1 AND units IS NOT NULL ORDER BY CASE WHEN slot IN (8, 9, 10, 40, 41, 42) THEN 0 WHEN slot NOT IN (0, ?2) THEN 1 ELSE 2 END, guid", id, PLACED_SLOT)
                 .Select(r => (Guid: Convert.ToInt64(r[0]), Units: Math.Max(0, Convert.ToInt64(r[1])))).ToList();
             var missing = box * boxes - rows.Sum(r => r.Units);
             foreach (var (guid, units) in rows.Where(r => r.Units < box))
@@ -3295,6 +3674,7 @@ public sealed partial class State
 
     /// <summary>The combination slots of a built ammunition (#1680): the game's page treats an empty list as "fits every ammunition slot of the weapon", so a shell was offered in a combination gun's rifle slot. The list of a
     /// combination gun's ammunition (a sample weapon with `usesCombinationSlots`) is copied from the defined ammunition of the same catalogue sub-category that fits the same weapon (a real, equal sub-category; the install-only catalogue has none, and then the list stays empty).</summary>
+    // E.g. the 16 GA slug, a combination gun's ammunition that the install's sample lacks.
     JsonArray CombinationSlots(long ammo)
     {
         if (!IsAmmo(ammo))
@@ -3328,6 +3708,7 @@ public sealed partial class State
 
     /// <summary>Moves every ammunition stack of the account that sits beside a weapon or barrel it does not fit (<see cref="Misfits"/>, anywhere on the account, not only what the request moved) to the lodge (slot 0), whole, inside the account's transaction,
     /// after an inventory save or a heartbeat's item move (#1680). One console line per stack: account, slot and item id.</summary>
+    // A running game shows the parked stack where it was until its next connect, so the same line can repeat.
     void ParkMisfits(Db con)
     {
         foreach (var m in Misfits(con))
@@ -3411,12 +3792,116 @@ public sealed partial class State
         return lines;
     }
 
+    /// <summary>A hunt the silence rule closed: at its last heartbeat, or at its start when it had none. A late heartbeat reopens such a hunt, however old (the account's latest one only).</summary>
+    const string SilentClose = "(end_ts = last_seen OR last_seen IS NULL AND end_ts = start_ts)";
+
+    /// <summary>How long after a game run's last stored sign its account stays out of <see cref="DeleteEmptyAmmo"/>: a chosen window for a run no hunt shows.</summary>
+    const double RecentRunSeconds = 3600;
+
+    /// <summary>How long after its last heartbeat a hunt closed for silence (<see cref="SilentClose"/>) keeps its account out of <see cref="DeleteEmptyAmmo"/>: a chosen limit for how long a game may sleep
+    /// and still wake, as <c>Heartbeat</c> itself reopens such a hunt at any age.</summary>
+    // Accepted risk: a game suspended over a week that wakes puts rounds back into a deleted box, or they are charged to the item that took the box's number.
+    const int ReopenDays = 7;
+
+    /// <summary>`admin empty-ammo` (#1746): the ammunition rows with 0 rounds that are a <see cref="SpareRow"/>, wherever they sit, for every account (or `only`): the rows <see cref="DropUsedUp"/> would delete at the
+    /// account's next connect. An account is skipped and counted when its game may still hold those boxes and put rounds back into one: it has an open hunt, its latest hunt was closed for silence
+    /// (<see cref="SilentClose"/>, last heard within <see cref="ReopenDays"/>), or it has a hunt started, heard or closed, or an event, in the last <see cref="RecentRunSeconds"/>. Its next connect removes the boxes. Without `apply` nothing is written. With it each account is one
+    /// transaction, and one JSON line per row, `{account, guid, item, slot, metadata, units, purchase}` (its payment row, null without one), is written to <paramref name="undo"/> and flushed BEFORE the commit (the
+    /// record <see cref="RestoreEmptyAmmo"/> undoes the step with); a second run finds none. The returned lines are those lines and then a total line `{rows, accounts, openHunts, items: [{item, name, rows}], applied}`
+    /// (`openHunts`: the accounts skipped).</summary>
+    // Many skips are no failure: a hunt is also closed for silence when the launcher sees the game exit or a new start replaces it; the next connect removes their boxes, no second stop needed.
+    // Rows below 0 (an older version's; the game reads -1 as unlimited) are left: their next use sets 0 and a quantity-0 report then deletes a spare one.
+    public List<string> DeleteEmptyAmmo(bool apply, long? only = null, TextWriter? undo = null)
+    {
+        if (apply && undo is null) throw new ArgumentException("--apply needs a file for the undo record", nameof(undo));
+        var (lines, accounts, running, kinds) = (new List<string>(), 0, 0, new SortedDictionary<long, int>());
+        foreach (var account in only is { } one ? [one] : Store.AccountIds())
+        {
+            using var con = Con(account);
+            con.Begin(apply);  // a dry run only reads: it never holds the write lock (#1199)
+            var rows = con.Rows($"SELECT guid, item_id, slot, metadata, units FROM items WHERE account_id = $a AND units = 0 AND {SpareRow} ORDER BY guid")
+                .Where(r => IsAmmo((long)r[1])).ToList();
+            if (rows.Count == 0)
+                continue;
+            // an open hunt, a latest hunt closed for silence that was last heard within <see cref="ReopenDays"/>, or a stored sign of a game run lately: a hunt's start, heartbeat or close, or the latest event.
+            // Not `HuntAlive`: a hunt outlasts a stopped server
+            if (con.Scalar("SELECT 1 FROM expeditions WHERE account_id = $a AND (end_ts IS NULL OR MAX(start_ts, COALESCE(last_seen, 0), end_ts) > ?1"
+                           + " OR " + SilentClose + " AND COALESCE(last_seen, start_ts) > ?2 AND id = (SELECT MAX(id) FROM expeditions WHERE account_id = $a))"
+                           + " UNION ALL SELECT 1 WHERE (SELECT ts FROM events WHERE account_id = $a ORDER BY id DESC LIMIT 1) > ?1", Clock() - RecentRunSeconds, Clock() - ReopenDays * 86400) is not null)
+            {
+                running++;
+                continue;
+            }
+            var mine = rows.Select(r => new JsonObject
+            {
+                ["account"] = account, ["guid"] = (long)r[0], ["item"] = (long)r[1], ["slot"] = (long)r[2], ["metadata"] = Py.FromSql(r[3]), ["units"] = (long)r[4],
+                ["purchase"] = con.Rows("SELECT item_id, currency, paid, ts, restored FROM purchases WHERE account_id = $a AND guid = ?", r[0]).FirstOrDefault() is { } p
+                    ? new JsonObject { ["item"] = (long)p[0], ["currency"] = (string)p[1], ["paid"] = (long)p[2], ["ts"] = (long)p[3], ["restored"] = (long)p[4] } : null,
+            }.ToJsonString()).ToList();
+            if (apply)
+            {
+                foreach (var line in mine)
+                    undo!.WriteLine(line);
+                undo!.Flush();  // the record is on its way to the disk before the rows change
+                foreach (var r in rows)
+                {
+                    con.Exec("DELETE FROM items WHERE account_id = $a AND guid = ?", r[0]);
+                    con.Exec("DELETE FROM purchases WHERE account_id = $a AND guid = ?", r[0]);
+                }
+                con.Commit();
+            }
+            lines.AddRange(mine);
+            foreach (var r in rows)
+                kinds[(long)r[1]] = kinds.GetValueOrDefault((long)r[1]) + 1;
+            accounts++;
+        }
+        lines.Add(new JsonObject
+        {
+            ["rows"] = kinds.Values.Sum(), ["accounts"] = accounts, ["openHunts"] = running,
+            ["items"] = new JsonArray([.. kinds.Select(k => (JsonNode?)new JsonObject { ["item"] = k.Key, ["name"] = ItemName(k.Key), ["rows"] = k.Value })]), ["applied"] = apply,
+        }.ToJsonString());
+        return lines;
+    }
+
+    /// <summary>`admin empty-ammo --restore <file>`: gives back what <see cref="DeleteEmptyAmmo"/> recorded, each row (and its payment) under its old guid. A row whose guid the account holds again, or whose account is gone,
+    /// is skipped and counted, so a second run restores none. Without `apply` it only counts. One transaction per account. Returns `{restored, skipped, applied}` as one line.</summary>
+    // To undo for real: restore with this version's image, then start the older server: this one deletes the rows again at the next connect. A number given to a new item meanwhile is skipped.
+    public string RestoreEmptyAmmo(IEnumerable<string> undoLines, bool apply)
+    {
+        var (restored, skipped) = (0, 0);
+        foreach (var group in undoLines.Where(l => l.Trim().Length > 0).Select(l => JsonNode.Parse(l)!.AsObject()).GroupBy(o => (long)o["account"]!))
+        {
+            using var con = Con(group.Key);
+            if (apply)
+                con.Begin();
+            else
+                con.BeginRead();
+            var known = con.Scalar("SELECT 1 FROM accounts WHERE id = $a") is not null;
+            foreach (var o in group)
+            {
+                var guid = (long)o["guid"]!;
+                if (!known || con.Scalar("SELECT 1 FROM items WHERE account_id = $a AND guid = ?", guid) is not null) { skipped++; continue; }
+                restored++;
+                if (!apply)
+                    continue;
+                con.Exec("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, ?, ?, ?, ?, ?)", guid, (long)o["item"]!, (long)o["slot"]!, (string?)o["metadata"], (long)o["units"]!);
+                if (o["purchase"] is JsonObject p)
+                    con.Exec("INSERT OR REPLACE INTO purchases (account_id, guid, item_id, currency, paid, ts, restored) VALUES ($a, ?, ?, ?, ?, ?, ?)",
+                             guid, (long)p["item"]!, (string)p["currency"]!, (long)p["paid"]!, (long)p["ts"]!, (long)p["restored"]!);
+            }
+            if (apply)
+                con.Commit();
+        }
+        return new JsonObject { ["restored"] = restored, ["skipped"] = skipped, ["applied"] = apply }.ToJsonString();
+    }
+
     /// <summary>`admin empty-hunts` (#1861): every closed hunt that never had a heartbeat (`last_seen` null) and does not end at its start ends there now, with distance 0 and the `duration` and `distance` of its stored statistics 0 (any
     /// stats that exist, also one still flagged `open`: its `open` and `data` stay for the recount), so it counts 0 s (the hunt time of the statistics) like the ones <see cref="CloseStale"/> closes from now on. Nothing else is written: no
     /// other hunt, no hunterscore, wallet or referral row (its kills and pickups, if any, stay counted). One JSON line per hunt before the change, `{account, hunt, start, oldEnd, oldDistance, oldStatsDuration, oldStatsDistance}` with the
     /// times as stored: the record <see cref="RestoreEmptyHunts"/> undoes the step with. Without `apply` nothing is written and no write lock is taken; `apply` needs <paramref name="undo"/>, to which each account's lines are written
     /// and flushed inside its transaction BEFORE the commit, so a run that stops half way leaves the record of every account it changed (and, at worst, lines of one it did not: a restore skips a hunt that is not in the state the
     /// step makes). Each account is one transaction that reads its hunts again; a second run finds none. An open hunt is left to the timer. The returned lines are the same lines and then a total line `{hunts, accounts, hoursRemoved, applied}`.</summary>
+    // No recount on purpose: the hunterscore counts kills and pickups, not hours, and referral hours already count such a hunt as 0.
     public List<string> EmptyNoHeartbeatHunts(bool apply, long? only = null, TextWriter? undo = null)
     {
         if (apply && undo is null) throw new ArgumentException("--apply needs a file for the undo record", nameof(undo));
@@ -3530,6 +4015,8 @@ public sealed partial class State
 
     /// <summary>The coat number a harvest is stored with: the spawn's, except where the game's own layer table reports a wrong one (#1952), which its base texture corrects: the Dall sheep's normal look (`dall_sheep_dif.dds`) is
     /// coat 0 and the look with no texture name 1 (the game swaps them); the wild boar's tset4 look is coat 3 (the game gives it tset2's 1). A sighting has no base texture and keeps the game's number; stored harvests are not migrated.</summary>
+    // The Dall sheep direction is from the game's files, not checked in a game: check it first if coats look swapped. Sighting checks (hit ammunition, mission coats, challenges) read the game's number; no verdict differs today (0 and 1 are
+    // in one list of the Halloween event), but an event list separating them would judge a credited multiplayer harvest differently at harvest time and later. A launcher patch of the game's coat rows, like the hare's (#1018), would fix sightings too.
     static JsonNode? CoatOf(JsonObject e3, JsonObject spawn) => (Py.IsNum(e3["extended_species"]) ? Py.L(e3["extended_species"]) : -1, e3["base_texture"] is JsonValue t && t.TryGetValue<string>(out var name) ? name.ToLowerInvariant() : null) switch
     {
         (41, "dall_sheep_dif.dds") => 0,
@@ -3549,7 +4036,7 @@ public sealed partial class State
     JsonObject HarvestPageOf(JsonObject e3, JsonObject spawn, JsonNode? expeditionId, JsonNode? reserveId, JsonNode? score, string? scoreType) => new()
     {
         // ponytail: source of `holed` unknown
-        ["antlers_score_percentage"] = C(e3["antlers_score_percentage"]), ["antlers_seed"] = C(e3["antlers_seed"]),
+        ["antlers_score_percentage"] = C(e3["antlers_score_percentage"]), ["antlers_seed"] = UsableAntlerSeed(e3["antlers_seed"]) ? C(e3["antlers_seed"]) : FallbackAntlerSeed,  // the kill and its event keep what the client sent
         ["base_texture"] = C(e3["base_texture"]), ["expedition_id"] = C(expeditionId),
         ["expedition_is_closed"] = false, ["fur_texture"] = C(e3["fur_texture"]), ["gender"] = C(spawn["gender"]),
         ["holed"] = 0, ["is_skull"] = false, ["reserve_id"] = C(reserveId), ["scale"] = C(e3["scale"]),
@@ -3581,9 +4068,15 @@ public sealed partial class State
         using var con = Con(account);
         var row = con.Rows("SELECT body FROM harvests WHERE account_id = $a AND kill_id = ?", killId).FirstOrDefault();
         if (row is null)
-            return Online ? RowReply(account, "trophies", "/game/user/harvest", killId.ToString()) : null;
+        {
+            // a restored harvest record is the player's file, sent as it is but for the seed (#1946)
+            if (!Online || Restored(account, "trophies", "/game/user/harvest", killId.ToString()).FirstOrDefault() is not { } saved) return null;
+            if (saved is JsonObject restored) FixAntlerSeed(restored);
+            return Py.DumpBytes(saved);
+        }
         var page = Parse(row[0]);
         page.Remove(ContentKey);  // the operator's record, not the game's page
+        FixAntlerSeed(page);
         return Py.DumpBytes(AsTypical(page));
     }
 
@@ -3652,7 +4145,7 @@ public sealed partial class State
         if (LoadKill(account, killId) is not { } k)
             return null;
         var sheet = k.Features is not null ? Scoring.SheetHtml((int)Py.L(k.Sp), k.Define, k.SpeciesName, k.Features, k.Weight, k.Gender) : null;
-        return Encoding.UTF8.GetBytes(ScorePage.Render(k.Kill, k.Handle, k.SpeciesName, k.Define.ToLowerInvariant(), k.ReserveName, items, locale, textures, sheet, k.Carcass));
+        return Encoding.UTF8.GetBytes(ScorePage.Render(k.Kill, k.Handle, k.SpeciesName, k.Define.ToLowerInvariant(), k.ReserveName, items, ItemTexts, locale, textures, sheet, k.Carcass));
     }
 
     /// <summary>What a kill's score sheet (the page and the website's JSON) is made of: the page's `killData`, the owner's handle, the species' name and define, the reserve's name (and its web number, null without one),
@@ -3714,7 +4207,7 @@ public sealed partial class State
                 ["distance"] = Times10(G(h, "distance_cms", 0)), ["pose"] = C(h["pose"]), ["handle"] = handle,
                 ["weapon_id"] = C(h["weapon_id"]), ["organ"] = C(G(h, "organ2", 0)),
                 ["animal_effects"] = C(G(h, "animal_effects", new JsonArray())), ["player_z"] = C(h["player_z"]),
-                ["hostname"] = handle, ["ammo_id"] = C(h["ammunition_id"]), ["bodypart"] = C(G(h, "organ1", 0)), ["platform"] = 0,
+                ["hostname"] = handle.ToLowerInvariant(), ["ammo_id"] = C(h["ammunition_id"]), ["bodypart"] = C(G(h, "organ1", 0)), ["platform"] = 0,
                 ["player_y"] = C(h["player_y"]), ["scope_id"] = C(h["scope_id"]), ["animal_state"] = C(G(h, "animal_state", 0)),
                 ["shot_id"] = C(h["shot_id"]), ["animal_y"] = C(h["y"]), ["animal_x"] = C(h["x"]),
                 ["player_x"] = C(h["player_x"]), ["animal_z"] = C(h["z"]),
@@ -3801,6 +4294,7 @@ public sealed partial class State
                                           DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
         // The original showed 0 for a bird of the A/G species shot on the ground; the game sends a value all the same (#1108).
         var lastState = hits.LastOrDefault()?["animal_state"];
+        // The game does not apply that rule, so it is applied as the page is made. Turkey and wood grouse are not in it, a kill with no recorded hit or state keeps the value, and missions still read the value sent.
         var groundBird = Py.IsNum(page["species"]) && Scoring.BIRDS_AG.Contains((int)Py.L(page["species"])) && Py.IsNum(lastState) && !Scoring.InFlying(lastState);
         return new JsonObject
         {
@@ -3859,12 +4353,24 @@ public sealed partial class State
                 taken = con.Rows("SELECT account_id FROM photos WHERE id = ? AND taker = $a", id).FirstOrDefault();
             if (taken is not null)
                 owner = (long)taken[0];
-            using (var con = Con(owner))
-                name = SavePhoto(con, id, data, Admit, part);
+            // a restore writing the account's pictures, or a delete, holds the lock: this does not wait it out on a thread. The route asks again (GameApi): a 429 sent to the game at once could cost a picture taken in a hunt.
+            // another upload's short hold is waited out
+            var pictures = PhotoLock(owner);
+            if (!TryLockPictures(owner, pictures))
+                return (429, "{\"error\": {\"code\": 429, \"message\": \"Try again\"}}"u8.ToArray());
+            try
+            {
+                using (var con = Con(owner))
+                    name = SavePhoto(con, id, data, Admit, part);
+                if (part == "thumb" && !string.IsNullOrEmpty(name) && owner == account)
+                    AdoptGamePicture(account, id, data);  // a look-at-self picture's thumbnail is the player's avatar (#1782)
+            }
+            finally
+            {
+                Monitor.Exit(pictures);
+            }
             if (part == "" && !string.IsNullOrEmpty(name) && TrophyFeed is { } feed) QueueTrophySafely(owner, id, feed);  // #2053
         }
-        if (part == "thumb" && !string.IsNullOrEmpty(name))
-            AdoptGamePicture(account, id, data);  // a look-at-self picture's thumbnail is the player's avatar (#1782)
         if (capped)
             Refused(account, $"{PhotoDayCaps.Uploads} photo uploads or {PhotoDayCaps.Bytes >> 20} MiB a day");
         if (string.IsNullOrEmpty(name))

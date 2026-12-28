@@ -115,5 +115,5 @@ public sealed class MockMessagesService(string? mock = null) : IMessagesService
         return Task.FromResult(Result.Success);
     }
 
-    public Task<Result> ReportAsync(long id) => Task.FromResult(Result.Success);
+    public Task<Result> ReportAsync(long id, string? reason) => Task.FromResult(Result.Success);
 }

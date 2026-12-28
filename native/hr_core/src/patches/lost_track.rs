@@ -1,6 +1,7 @@
 use crate::game::{Game, Outcome, check_all};
 
 /// How many points the ground marks of one kind may have in a frame; the game's own limit is 2048. The widest footprints but one species' need at most about 10200 for all 600 marks of the pool.
+/// It does not hold all 600 marks of a blood trail or of the species with the largest footprints. Raising it takes about 7 MB of the game's memory, and drawing the extra marks 0.1 to 0.4 ms a frame.
 const POINTS: u32 = 16_384;
 const LIMIT: [u8; 4] = POINTS.to_le_bytes();
 /// The same limit in bytes: a point takes 36.
@@ -15,6 +16,7 @@ const SIZE: [u8; 4] = (POINTS * 36).to_le_bytes();
 /// this needs the suspended start every fix has.
 /// Every value is checked before anything is written. The order keeps every first part of the writes harmless alone: the larger buffer comes before the test that lets more points into it, and the no-op before the jump (the no-op alone
 /// keeps the track in use outside that index, where the game still draws, ages and ends it; the jump alone would leave a deleted track in the index).
+/// Alone it still leaves a gentle blink when more than 600 marks are wanted near the player (`track_jam` stops that). The HunterMate's crosses are copies, so a cross with no print was the sign of the fault.
 pub struct LostTrack {
     /// The bytes written, in order: the offset from the image base and the new bytes (each one lies in a check). The jump is relative, so they do not depend on the image base.
     pub writes: &'static [(u32, &'static [u8])],

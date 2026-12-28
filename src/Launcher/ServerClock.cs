@@ -12,7 +12,7 @@ namespace Resurgence.Launcher;
 /// <param name="uptime">A monotonic time (it does not follow the clock being set); a test passes its own.</param>
 public sealed class ServerClock(Func<DateTimeOffset>? now = null, Func<TimeSpan>? uptime = null)
 {
-    /// <summary>A difference up to this is a clock in step (time zones and daylight saving never differ by minutes). It is also how long before its token ends the game asks for a new one, by the PC's clock: further behind, it asks too late.</summary>
+    /// <summary>A difference up to this is a clock in step (time zones and daylight saving never differ by minutes). It is also how long before its token ends the game asks for a new one, by the PC's clock: further behind, it asks too late. The server's access token lives 900 s, so a clock more than 10 minutes ahead makes even a new one look stale and the game rejects every one.</summary>
     public static readonly TimeSpan Tolerance = TimeSpan.FromMinutes(5);
 
     (DateTimeOffset Server, TimeSpan At)? seen;

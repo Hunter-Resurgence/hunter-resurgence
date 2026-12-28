@@ -32,12 +32,154 @@ public sealed class MapPlaceholderTests : UiContext
     [Fact]
     public void EveryPlacedKindDrawsItsOwnSlot()
     {
-        var kinds = new[] { MarkerKind.Tent, MarkerKind.TreeStand, MarkerKind.Tripod, MarkerKind.DeployableTower, MarkerKind.GroundBlind, MarkerKind.WaterfowlBlind, MarkerKind.Climbing, MarkerKind.Caller, MarkerKind.Bait, MarkerKind.Feeder };
+        var kinds = new[] { MarkerKind.Tent, MarkerKind.TreeStand, MarkerKind.Tripod, MarkerKind.DeployableTower, MarkerKind.GroundBlind, MarkerKind.WaterfowlBlind, MarkerKind.Climbing, MarkerKind.Caller, MarkerKind.Bait, MarkerKind.Feeder, MarkerKind.Decoy };
         Services.AddSingleton(new AssetImages(kinds.ToDictionary(k => $"marker-{k.ToString().ToLowerInvariant()}.png", _ => "1")));
         var cut = Render<MapPlaceholder>(p => p.Add(m => m.Markers, kinds.Select((k, i) => new MapMarker(-i, k, k.ToString(), 10 + i, 10)).ToArray()).Add(m => m.Reserve, 5));
 
-        Assert.Equal(["marker-tent", "marker-treestand", "marker-tripod", "marker-deployabletower", "marker-groundblind", "marker-waterfowlblind", "marker-climbing", "marker-caller", "marker-bait", "marker-feeder"],
+        Assert.Equal(["marker-tent", "marker-treestand", "marker-tripod", "marker-deployabletower", "marker-groundblind", "marker-waterfowlblind", "marker-climbing", "marker-caller", "marker-bait", "marker-feeder", "marker-decoy"],
             cut.FindAll("button.marker img").Select(i => i.GetAttribute("alt")));
+    }
+
+    [Fact]
+    public void ADecoyWithoutAPictureIsItsIconAndTheSlotIsListedAsMissing()
+    {
+        var images = new AssetImages(new Dictionary<string, string>());
+        Services.AddSingleton(images);
+        var cut = Render<MapPlaceholder>(p => p.Add(m => m.Markers, [new MapMarker(-1, MarkerKind.Decoy, "Test Decoy", 10, 10)]).Add(m => m.Reserve, 5));
+
+        Assert.Contains("#dove", cut.Find("button.k-decoy use").GetAttribute("href"));
+        Assert.Contains("marker-decoy", images.Missing.Keys);
+    }
+
+    // #2548: each kind of decoy has its own picture, the selected one its red row
+    [Theory]
+    [InlineData("duck")]
+    [InlineData("goose")]
+    [InlineData("turkey")]
+    [InlineData("motion-1")]
+    [InlineData("motion-2")]
+    public void ADecoyOfAKnownKindDrawsItsOwnSlotNormalAndActive(string kind)
+    {
+        Services.AddSingleton(new AssetImages(new[] { "marker-decoy", $"marker-decoy-{kind}", $"marker-decoy-{kind}-active" }.ToDictionary(k => k + ".png", _ => "1")));
+        var cut = Render<MapPlaceholder>(p => p.Add(m => m.Markers, [new MapMarker(-1, MarkerKind.Decoy, "Test Decoy", 10, 10, Variant: kind), new MapMarker(-2, MarkerKind.Decoy, "Test Decoy", 20, 10, Variant: kind)])
+            .Add(m => m.Selected, -2).Add(m => m.Reserve, 5));
+
+        Assert.Equal([$"marker-decoy-{kind}", $"marker-decoy-{kind}-active"], cut.FindAll("button.marker img").Select(i => i.GetAttribute("alt")));
+    }
+
+    // a decoy of no known kind, or whose kind has no picture, is the picture of all decoys (and with none, the icon: below)
+    [Theory]
+    [InlineData(null)]
+    [InlineData("turkey")]
+    public void ADecoyWithoutAPictureOfItsKindDrawsTheDecoySlot(string? kind)
+    {
+        var images = new AssetImages(new Dictionary<string, string> { ["marker-decoy.png"] = "1" });
+        Services.AddSingleton(images);
+        var cut = Render<MapPlaceholder>(p => p.Add(m => m.Markers, [new MapMarker(-1, MarkerKind.Decoy, "Test Decoy", 10, 10, Variant: kind)]).Add(m => m.Selected, -1).Add(m => m.Reserve, 5));
+
+        Assert.Equal("marker-decoy", cut.Find("button.k-decoy img").GetAttribute("alt"));
+        Assert.Equal(kind is null ? [] : ["marker-decoy-turkey"], images.Missing.Keys.Where(k => k.StartsWith("marker-", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void ASpreadHasThePictureOfItsMostFrequentKindAndOfTheFirstKindAmongEquals()
+    {
+        static string? Of(params string?[] kinds) =>
+            Assert.Single(MapPlaceholder.Spreads(2, [.. kinds.Select((k, i) => Decoy(-1 - i, i) with { Variant = k })])).Variant;
+
+        Assert.Equal("motion-1", Of("duck", "motion-1", "motion-1"));
+        Assert.Equal("goose", Of("motion-2", "turkey", "goose", "goose", "turkey"));  // two geese, two turkeys
+        Assert.Equal("turkey", Of(null, null, "turkey"));
+        Assert.Null(Of(null, null));
+    }
+
+    // #2610: an item with a variant and no picture of it shows the picture of its kind, as before; with none either, the icon
+    [Theory]
+    [InlineData("marker-tent-heated", "marker-tent", "marker-tent-heated")]
+    [InlineData("marker-tent", null, "marker-tent")]
+    [InlineData(null, null, null)]
+    public void AVariantFallsBackToThePictureOfItsKindThenToTheIcon(string? first, string? second, string? shown)
+    {
+        Services.AddSingleton(new AssetImages(new[] { first, second }.OfType<string>().ToDictionary(k => k + ".png", _ => "1")));
+        var cut = Render<MapPlaceholder>(p => p.Add(m => m.Markers, [new MapMarker(-1, MarkerKind.Tent, "Test Tent", 10, 10, Variant: "heated")]).Add(m => m.Reserve, 5));
+
+        Assert.Equal(shown, cut.FindAll("button.k-tent img").SingleOrDefault()?.GetAttribute("alt"));
+        if (shown is null) Assert.NotEmpty(cut.FindAll("button.k-tent svg"));
+    }
+
+    // #2610: flags, targets and mats are drawn first, so that nothing is under them, and none of them is a start
+    [Fact]
+    public void TheSmallThingsAreDrawnUnderTheOthersAndAreNoStarts()
+    {
+        var cut = Render<MapPlaceholder>(p => p.Add(m => m.Markers,
+            [new MapMarker(1, MarkerKind.Lodge, "Lodge", 10, 10), new(-2, MarkerKind.Tent, "Tent", 10, 10), new(-3, MarkerKind.Flag, "Flag", 10, 10, Variant: "red"),
+             new(-4, MarkerKind.Target, "Target", 10, 10), new(-5, MarkerKind.ShootingMat, "Mat", 10, 10), new(-6, MarkerKind.TripodRest, "Rest", 10, 10),
+             new(7, MarkerKind.PowerLine, "Line", 10, 10), new(8, MarkerKind.WindTurbine, "Turbine", 10, 10)]));
+
+        Assert.Equal(["Flag", "Target", "Mat", "Rest", "Line", "Turbine", "Lodge", "Tent"], cut.FindAll("button.marker").Select(b => b.GetAttribute("aria-label")));
+        Assert.Equal(["Lodge", "Tent"], cut.FindAll("button.marker:not([disabled])").Select(b => b.GetAttribute("aria-label")));
+    }
+
+    /// <summary>A clock the test moves, with the one timer the map waits on.</summary>
+    internal sealed class Hand : TimeProvider
+    {
+        public DateTimeOffset Now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+        public TimeSpan? Wait;
+        TimerCallback? callback;
+        public override DateTimeOffset GetUtcNow() => Now;
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            (this.callback, Wait) = (callback, dueTime);
+            return System.CreateTimer(_ => { }, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        }
+        public void Ring() { Now += Wait!.Value; callback!(null); }
+    }
+
+    // #2610: the time of a tower runs out while the page is open: a tower that was being built is a plain tower then, one that was being taken down is gone
+    [Fact]
+    public void ATowerChangesWhenItsTimeRunsOutWhileTheMapIsOpen()
+    {
+        Services.AddSingleton(new AssetImages(new[] { "marker-deployabletower", "marker-deployabletower-building", "marker-deployabletower-removing" }.ToDictionary(k => k + ".png", _ => "1")));
+        var time = new Hand();
+        var changed = 0;
+        var cut = Render<MapPlaceholder>(p => p.Add(m => m.Clock, time).Add(m => m.Changed, () => changed++).Add(m => m.Reserve, 5).Add(m => m.Markers,
+            [new MapMarker(-1, MarkerKind.DeployableTower, "Built", 10, 10, Variant: "building", Until: time.Now.AddMinutes(1)),
+             new(-2, MarkerKind.DeployableTower, "Removed", 20, 10, Variant: "removing", Until: time.Now.AddMinutes(2))]));
+        IEnumerable<string> Shown() => cut.FindAll("button.marker").Select(b => $"{b.GetAttribute("aria-label")} {b.QuerySelector("img")!.GetAttribute("alt")}");
+
+        Assert.Equal(["Built marker-deployabletower-building", "Removed marker-deployabletower-removing"], Shown());
+        Assert.Equal(TimeSpan.FromMinutes(1), time.Wait);
+        time.Ring();
+        cut.WaitForAssertion(() => Assert.Equal(["Built marker-deployabletower", "Removed marker-deployabletower-removing"], Shown()));
+        cut.WaitForAssertion(() => Assert.Equal(1, changed));
+        time.Ring();
+        cut.WaitForAssertion(() => Assert.Equal(["Built marker-deployabletower"], Shown()));
+    }
+
+    // #1925: a spread of decoys is one marker. Reserve 2's picture is 5076 m a side, so a metre is 100/5076 percent of it
+    static MapMarker Decoy(int id, double metresEast, string name = "Test Decoy") => new(id, MarkerKind.Decoy, name, 50 + metresEast / 5076 * 100, 50);
+
+    static IEnumerable<string> Spread(params MapMarker[] markers) =>
+        MapPlaceholder.Spreads(2, markers).Select(m => FormattableString.Invariant($"{m.Name} {(m.X - 50) * 50.76:0.#}"));  // name and metres east of the middle
+
+    [Fact]
+    public void DecoysAFewMetresApartAreOneMarkerAtTheirAveragePlaceNamedWithTheirCount() =>
+        Assert.Equal(["Test Decoy x2 2.5"], Spread(Decoy(-1, 0), Decoy(-2, 5)));
+
+    [Fact]
+    public void DecoysThirtyMetresApartStayTwoMarkers() =>
+        Assert.Equal(["Test Decoy 0", "Test Decoy 30"], Spread(Decoy(-1, 0), Decoy(-2, 30)));
+
+    // each near the next, the ends 24 m apart: one spread, in whatever order the items come
+    [Fact]
+    public void AChainOfDecoysEachNearTheNextIsOneSpread() =>
+        Assert.Equal(["Test Decoy x4 12"], Spread(Decoy(-1, 0), Decoy(-2, 24), Decoy(-3, 8), Decoy(-4, 16)));
+
+    [Fact]
+    public void DecoysOfSeveralNamesAtOneSpotAreOneMarkerListingEveryNameInNameOrderAndOtherKindsKeepTheirOwn()
+    {
+        var blind = new MapMarker(-9, MarkerKind.WaterfowlBlind, "Test Blind", 50, 50);
+        Assert.Equal(["Test Blind 0", "Other Decoy x1, Test Decoy x2 0"], Spread(Decoy(-1, 0), blind, Decoy(-2, 0, "Other Decoy"), Decoy(-3, 0)));
     }
 
     // a decimal percent is written with a point in a culture that writes a comma
@@ -298,6 +440,36 @@ public sealed class MapPlaceholderTests : UiContext
 
     // a lodge with a text shows it above its marker while it is hovered; the text is drawn by hand: its line breaks and bold stay, any other markup is shown as text
     [Fact]
+    public void APointedMarkersNameIsDrawnOverTheMapWhereTheZoomedPlaneCannotCutIt()
+    {
+        var cut = Render<MapPlaceholder>(p => p.Add(m => m.Markers, [new MapMarker(-1, MarkerKind.Decoy, "Test Decoy x2", 98, 2)]).Add(m => m.Reserve, 5));
+
+        cut.Find("button.k-decoy").MouseEnter();
+
+        Assert.Equal("Test Decoy x2", cut.Find(".namewrap [role=tooltip]").TextContent);
+        Assert.Empty(cut.FindAll(".plane [role=tooltip]"));
+        cut.Find("button.k-decoy").MouseLeave();
+        Assert.Empty(cut.FindAll("[role=tooltip]"));
+    }
+
+    // the preview's wide map shows the middle of a picture taller than itself; a label keeps clear of its marker, which grows with the zoom, and a picked marker near the top has it below
+    [Fact]
+    public void ALabelIsPlacedByWhereItsMarkerIsOnTheScreen()
+    {
+        var wide = Render<MapPlaceholder>(p => p.Add(m => m.Markers, [new MapMarker(-1, MarkerKind.Decoy, "Test Decoy", 50, 59)]).Add(m => m.Reserve, 5).Add(m => m.Wide, true));
+        wide.Find("button.k-decoy").MouseEnter();
+        Assert.Equal("flex-basis:calc(66% + 20px)", wide.Find(".namewrap .gap").GetAttribute("style"));  // 50 + 9 * 16 / 9
+
+        var cut = Render<MapPlaceholder>(p => p.Add(m => m.Markers, [new MapMarker(-1, MarkerKind.Decoy, "Test Decoy", 50, 5), new MapMarker(-2, MarkerKind.Decoy, "Other Decoy", 50, 50)])
+            .Add(m => m.Reserve, 5).Add(m => m.Zoom, true).Add(m => m.Hover, -1));
+        Assert.Equal("top:calc(5% + 14px)", cut.Find(".popwrap").GetAttribute("style"));
+        cut.Render(p => p.Add(m => m.Hover, -2));
+        Assert.Equal("height:calc(50% - 12px)", cut.Find(".popwrap").GetAttribute("style"));
+        cut.Find(".zoom button").Click();  // to 1.5: the marker is half as large again
+        Assert.Equal("height:calc(50% - 18px)", cut.Find(".popwrap").GetAttribute("style"));
+    }
+
+    [Fact]
     public void AHoveredLodgeShowsItsNameAndItsTextWithOnlyLineBreaksAndBold()
     {
         MapMarker[] markers =
@@ -340,8 +512,7 @@ public sealed class MapPlaceholderTests : UiContext
 
         cut.FindAll("button.k-lodge")[1].MouseEnter();  // no text: the name as before
         Assert.Empty(cut.FindAll(".tip"));
-        Assert.Equal("Lodge 2", cut.FindAll("button.k-lodge")[1].GetAttribute("data-tip"));
-        Assert.Null(cut.FindAll("button.k-lodge")[0].GetAttribute("data-tip"));  // the tooltip has the name
+        Assert.Equal("Lodge 2", cut.Find("[role=tooltip]").TextContent);
     }
 
     // the text of a lodge the catalogue knows is the launcher's own in its language (Term.lodge.<id>); the server's text stays for a lodge without one

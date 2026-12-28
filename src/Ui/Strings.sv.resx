@@ -11,7 +11,6 @@
   <data name="NotFound.Title" xml:space="preserve"><value>Sidan hittades inte</value></data>
   <data name="NotFound.Lead" xml:space="preserve"><value>Den här sidan finns inte.</value></data>
   <data name="SignIn.Required" xml:space="preserve"><value>Logga in för att se den här sidan</value></data>
-  <data name="SignIn.Required.Why" xml:space="preserve"><value>Spelarnas data, butiken, uppdragen och tävlingarna är bara för inloggade jägare.</value></data>
   <data name="Menu.HuntNow" xml:space="preserve"><value>JAGA</value></data>
   <data name="Online.Player" xml:space="preserve"><value>{0} spelare</value></data>
   <data name="Online.Players" xml:space="preserve"><value>{0} spelare</value></data>
@@ -29,7 +28,9 @@
   <data name="Menu.GetEms" xml:space="preserve"><value>SKAFFA EM$</value></data>
   <data name="Menu.News" xml:space="preserve"><value>NYHETER</value></data>
   <data name="Menu.Competitions" xml:space="preserve"><value>TÄVLINGAR</value></data>
+  <data name="Menu.Rankings" xml:space="preserve"><value>RANKNINGAR</value></data>
   <data name="Menu.Leaderboards" xml:space="preserve"><value>TOPPLISTOR</value></data>
+  <data name="Menu.Statistics" xml:space="preserve"><value>STATISTIK</value></data>
   <data name="Menu.Missions" xml:space="preserve"><value>UPPDRAG</value></data>
   <data name="Feed.LatestNews" xml:space="preserve"><value>SENASTE NYTT</value></data>
   <data name="Feed.News" xml:space="preserve"><value>NYHETER</value></data>
@@ -60,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Sälj</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Sälja {0} tillbaka till butiken för {1} {2}? Föremålet tas bort från ditt förråd. Det går inte att ångra.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Föremålet kunde inte säljas tillbaka. Försök igen.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Priset har ändrats. Kontrollera det nya beloppet och sälj igen.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Du är på jakt: inget kan säljas tillbaka förrän du lämnar jakten, eftersom spelet håller ditt lager. Lämna jakten och ladda om sidan.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Logga ut</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Din HunterScore</value></data>
@@ -102,7 +104,6 @@
   <data name="Settings.SeasonalEvents" xml:space="preserve"><value>Säsongshändelser</value></data>
   <data name="Events.Info" xml:space="preserve"><value>Medan en säsongshändelse pågår lägger gemenskapsservern till dess djur i spelet och launchern visar dess bilder. Stäng av detta för att spela utan händelsen. Ändringen gäller nästa gång du startar spelet.</value></data>
   <data name="Events.Play" xml:space="preserve"><value>Spela säsongshändelser</value></data>
-  <data name="Events.Off" xml:space="preserve"><value>Händelsen är avstängd för dig: dina jakter har inget av dess innehåll. Slå på "Spela säsongshändelser" för att delta från din nästa jakt.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Inställningen kunde inte sparas. Försök igen.</value></data>
   <data name="Addons.Title" xml:space="preserve"><value>Tillägg</value></data>
   <data name="Addons.NextStart" xml:space="preserve"><value>En ändring gäller från nästa gång spelet startas.</value></data>
@@ -114,46 +115,13 @@
   <data name="Events.Locked" xml:space="preserve"><value>Den här händelsen kan inte stängas av.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Öppna eventet {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Öppna</value></data>
-  <data name="Events.Until" xml:space="preserve"><value>till {0}</value></data>
-  <data name="Events.halloween.Rule" xml:space="preserve"><value>Fäll Halloween Feral Hogs i vilket reservat som helst, själv eller med vänner. Varje svin räknas för hela communityn. Nå {0} svin för att kvalificera dig för communityns priser, som delas ut när eventet slutar.</value></data>
-  <data name="Events.CommunityTitle" xml:space="preserve"><value>Communitymål</value></data>
-  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Community: {0} svin · {1} kvar till nästa nivå</value></data>
-  <data name="Events.AllReached" xml:space="preserve"><value>Alla priser är nådda! De delas ut när eventet slutar.</value></data>
-  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Belöning för nivå {0}: {1} svin, {2} em$, lykta</value></data>
-  <data name="Events.TierReached" xml:space="preserve"><value>nådd</value></data>
-  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Ditt resultat: {0} svin · {1} kvar för att kvalificera dig</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Kvalificerad för communityns priser!</value></data>
-  <data name="Events.Board" xml:space="preserve"><value>Topplista</value></data>
-  <data name="Events.YourRank" xml:space="preserve"><value>Din placering: {0}</value></data>
-  <data name="Events.NoRank" xml:space="preserve"><value>Du har ingen placering än.</value></data>
   <data name="Events.Competitions" xml:space="preserve"><value>Tävlingar</value></data>
   <data name="Events.CompEnds" xml:space="preserve"><value>Slutar {0}</value></data>
-  <data name="Events.CompStarts" xml:space="preserve"><value>Startar {0}</value></data>
-  <data name="Events.CompOwn" xml:space="preserve"><value>Din placering: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Uppdrag</value></data>
-  <data name="Events.halloween.Count" xml:space="preserve"><value>{0} svin</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Fäll eventets djur i vilket av dess reservat som helst, själv eller med vänner. Varje fällning räknas för hela communityn. Nå {0} fällningar för att kvalificera dig för communityns priser, som delas ut när eventet slutar.</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Community: {0} fällningar · {1} till nästa nivå</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Ditt resultat: {0} fällningar · {1} kvar för att kvalificera dig</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Belöning för nivå {0}: {1} fällningar, {2} em$, trofé</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>priset delas inte ut: en högre nivå är nådd</value></data>
-  <data name="Events.Count" xml:space="preserve"><value>{0} fällningar</value></data>
-  <data name="Events.PresentsTitle" xml:space="preserve"><value>Hitta presenterna!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Presenter ligger utspridda på alla kartor. Plocka upp ett så betalar det direkt, efter färg.</value></data>
-  <data name="Events.PresentsLine" xml:space="preserve"><value>Community: {0} presenter hittade · {1} kvar till nästa present</value></data>
-  <data name="Events.PresentsAll" xml:space="preserve"><value>Alla presenter är upplåsta!</value></data>
-  <data name="Events.PresentsOwn" xml:space="preserve"><value>Dina presenter: {0} av {1} · {2} till för att få del av presenterna</value></data>
-  <data name="Events.PresentsQualified" xml:space="preserve"><value>Dina presenter: {0} · du får del av varje present som communityn låser upp!</value></data>
-  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Upplåsta presenter läggs i ditt förråd medan du jagar; spelet visar ett meddelande när en kommer.</value></data>
-  <data name="Events.GiftLocked" xml:space="preserve"><value>Låst</value></data>
-  <data name="Events.GiftNext" xml:space="preserve"><value>Nästa</value></data>
-  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Upplåst</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>I händelsens reservat gör en enda träff med annan ammunition än silver fällningen oetisk (diskvalificerad), även på småvilt och även om silvret avslutar den. Alla besatta djur, även prärievargen och svartsvanshjorten, dör bara av silver i hjärtat eller huvudet, eller genom båda lungorna. Efter andra träffar kan de leva skadade länge, och ett svårt träffat djur stannar och blir stående: avliva det med ett skott i hjärtat eller huvudet.</value></data>
   <data name="Events.GiftReceived" xml:space="preserve"><value>Mottagen</value></data>
-  <data name="Events.PresentsGifts" xml:space="preserve"><value>Varje jägare med {0} egna presenter får varje present som communityn låser upp.</value></data>
   <data name="Events.Left" xml:space="preserve"><value>{0} kvar</value></data>
-  <data name="Events.LastDay" xml:space="preserve"><value>Sista dagen: slutar {0}</value></data>
-  <data name="Events.Where" xml:space="preserve"><value>Var: {0}</value></data>
-  <data name="Events.AnimalsTitle" xml:space="preserve"><value>Julens djur</value></data>
   <data name="Events.Animal.reindeer" xml:space="preserve"><value>Julren</value></data>
   <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
   <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Julräv: Eldstad</value></data>
@@ -164,13 +132,11 @@
   <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Julälg: Rimfrost</value></data>
   <data name="Events.Animal.roe" xml:space="preserve"><value>Julrådjur</value></data>
   <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Julrådjur: Snöig gran</value></data>
-  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Ungefär {0} % av renkor</value></data>
-  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Ungefär {0} % av rödrävar</value></data>
-  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Ungefär {0} % av lodjur</value></data>
-  <data name="Events.Rarity.moose" xml:space="preserve"><value>Ungefär {0} % av älgar</value></data>
-  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Ungefär {0} % av rådjursbockar</value></data>
-  <data name="Events.When" xml:space="preserve"><value>Jakten kan starta mellan {0} och {1}.</value></data>
-  <data name="Events.WhenAt" xml:space="preserve"><value>Jakter startar kl. {0}.</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>{0} % av renkor</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>{0} % av rödrävar</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>{0} % av lodjur</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>{0} % av älgar</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>{0} % av bockar</value></data>
   <data name="Events.christmas.Dailies" xml:space="preserve"><value>Ett nytt dagligt uppdrag varje dag. Medan julen pågår är varje dagligt uppdrag ett julärende, i Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Slutför det dagliga uppdraget under 10 dagar av evenemanget för att få trofén ”Christmas 2026 Daily”.</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Röd</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Grön</value></data>
@@ -178,13 +144,6 @@
   <data name="Events.Colour.Silver" xml:space="preserve"><value>Silver</value></data>
   <data name="Events.Colour.Purple" xml:space="preserve"><value>Lila</value></data>
   <data name="Events.Colour.Golden" xml:space="preserve"><value>Guld</value></data>
-  <data name="Events.christmas.Rule" xml:space="preserve"><value>Fäll Christmas Reindeer i Hemmeldal, själv eller med vänner. Varje ren räknas för hela communityn. Nå {0} renar för att kvalificera dig för communityns priser, som delas ut när eventet slutar.</value></data>
-  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Community: {0} renar · {1} till nästa nivå</value></data>
-  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Ditt resultat: {0} renar · {1} kvar för att kvalificera dig</value></data>
-  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Belöning för nivå {0}: {1} renar, {2} em$, trofé</value></data>
-  <data name="Events.christmas.Count" xml:space="preserve"><value>{0} renar</value></data>
-  <data name="Events.Items" xml:space="preserve"><value>Eventets butiksartiklar</value></data>
-  <data name="Events.AmmoOff" xml:space="preserve"><value>Stäng av ”Spela säsongshändelser” för att jaga de vanliga djuren från din nästa jakt. I flerspelarläge gäller värdens inställning.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Händelse pågår: {0}, i {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>alla reservat</value></data>
   <data name="Event.Mark" xml:space="preserve"><value>Säsongshändelse</value></data>
@@ -208,7 +167,15 @@
   <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Stäng spelet först och töm sedan dess cache.</value></data>
   <data name="Settings.CacheFailed" xml:space="preserve"><value>Vissa filer kunde inte tas bort. Försök igen senare.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Vänner ({0})</value></data>
-  <data name="Friends.Search" xml:space="preserve"><value>Hitta andra jägare...</value></data>
+  <data name="Friends.Requests" xml:space="preserve"><value>Vänförfrågningar ({0})</value></data>
+  <data name="Friends.Filter" xml:space="preserve"><value>Filtrera vänner, hitta jägare...</value></data>
+  <data name="Friends.Online" xml:space="preserve"><value>Online ({0})</value></data>
+  <data name="Friends.Offline" xml:space="preserve"><value>Offline ({0})</value></data>
+  <data name="Friends.Yours" xml:space="preserve"><value>Dina vänner ({0})</value></data>
+  <data name="Friends.Others" xml:space="preserve"><value>Andra jägare ({0})</value></data>
+  <data name="Friends.SendMessageTo" xml:space="preserve"><value>Skicka meddelande till {0}</value></data>
+  <data name="Friends.More" xml:space="preserve"><value>Fler åtgärder för {0}</value></data>
+  <data name="Friends.ViewProfile" xml:space="preserve"><value>Visa profil</value></data>
   <data name="Friends.SendMessage" xml:space="preserve"><value>Skicka meddelande</value></data>
   <data name="Friends.Remove" xml:space="preserve"><value>Ta bort</value></data>
   <data name="Friends.RemoveConfirm" xml:space="preserve"><value>Är du säker på att du vill ta bort {0} från din vänlista?</value></data>
@@ -218,12 +185,8 @@
   <data name="Friends.SearchLimit" xml:space="preserve"><value>Du har sökt för ofta. Försök igen om en timme.</value></data>
   <data name="Friends.SendRequest" xml:space="preserve"><value>Skicka vänförfrågan</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Vänförfrågan skickad</value></data>
-  <data name="Friends.Request" xml:space="preserve"><value>Vänförfrågan {0} av {1}</value></data>
-  <data name="Friends.WantsToBe" xml:space="preserve"><value>{0} vill vara din vän!</value></data>
   <data name="Friends.Accept" xml:space="preserve"><value>Acceptera</value></data>
   <data name="Friends.Decline" xml:space="preserve"><value>Avböj</value></data>
-  <data name="Friends.Previous" xml:space="preserve"><value>Föregående förfrågan</value></data>
-  <data name="Friends.Next" xml:space="preserve"><value>Nästa förfrågan</value></data>
   <data name="Language.Title" xml:space="preserve"><value>Välj språk</value></data>
   <data name="Language.English" xml:space="preserve"><value>Engelska</value></data>
   <data name="Language.French" xml:space="preserve"><value>Franska</value></data>
@@ -282,7 +245,15 @@
   <data name="Launch.Patching" xml:space="preserve"><value>Patchar</value></data>
   <data name="Launch.Lodges" xml:space="preserve"><value>Stugor:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Tält:</value></data>
+  <data name="Launch.Group.TripodRest" xml:space="preserve"><value>Gevärsstöd ({0})</value></data>
+  <data name="Launch.Group.Target" xml:space="preserve"><value>Måltavlor ({0})</value></data>
+  <data name="Launch.Group.ShootingMat" xml:space="preserve"><value>Skyttemattor ({0})</value></data>
+  <data name="Launch.Group.Flag" xml:space="preserve"><value>Markeringsflaggor ({0})</value></data>
+  <data name="Launch.Group.PowerLine" xml:space="preserve"><value>Kraftledningar ({0})</value></data>
+  <data name="Launch.Group.WindTurbine" xml:space="preserve"><value>Vindkraftverk ({0})</value></data>
+  <data name="Launch.Group.Archaeology" xml:space="preserve"><value>Fornlämningar ({0})</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Du har inga tält i det här jaktområdet. Tält som du placerar ut i ett jaktområde fungerar som bärbara startpunkter och åtkomstpunkter till ditt förråd. Skaffa tält i {0}butiken{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Djur:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Zooma in</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Zooma ut</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Karta: dra för att flytta, använd mushjulet eller + / − för att zooma, piltangenterna flyttar kartan</value></data>
@@ -305,6 +276,8 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>start upplägg</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>senast använd utrustning</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Något gick fel när din spelsession skulle skapas. Ladda om serverlistan och försök gå med i ett annat spel.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>En av dina jakter, eller ett spel som du är värd för, pågår fortfarande. Stäng det spelet och försök igen. Om det redan är stängt, vänta upp till 10 minuter.</value></data>
+  <data name="Launch.NoRange" xml:space="preserve"><value>Servern erbjuder inte skjutbanan just nu.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Spelet körs redan.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>En kopia av spelet körs fortfarande i bakgrunden utan fönster, troligen efter en krasch. Stäng den och starta igen.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>En kopia av spelet körs som den här launchern inte startade (en annan launcher, Steam, en genväg eller den här launchern före omstarten), eller så startar en annan launcher spelet just nu. Stäng det spelet själv eller vänta ett ögonblick och starta sedan igen.</value></data>
@@ -317,7 +290,13 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Spelet körs med administratörsrättigheter. Stäng det i Aktivitetshanteraren eller starta launchern som administratör.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Stänger spelet…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Stänger det föregående spelet…</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Hämtar spelinnehåll… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Hämtar spelinnehåll… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentFirst" xml:space="preserve"><value>Gemenskapens innehåll har inte hämtats än. Utan det spelar du utan händelsedjur och andra tillägg och kan inte gå med i jakter som använder dem.</value></data>
+  <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Spela utan det</value></data>
+  <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Spela nu, hämta senare</value></data>
+  <data name="Content.Title" xml:space="preserve"><value>Nytt spelinnehåll</value></data>
+  <data name="Content.Paused" xml:space="preserve"><value>Pausad medan spelet körs.</value></data>
+  <data name="Launch.ContentCheck" xml:space="preserve"><value>Kontrollerar spelinnehållet…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Spelet hittades inte. Kontrollera dess mapp i inställningarna.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Spelet kunde inte startas.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Spelet kunde inte startas: Windows kräver administratörsrättigheter för det. Öppna Egenskaper för spelets programfil, fliken Kompatibilitet, avmarkera "Kör det här programmet som administratör" (även under "Ändra inställningar för alla användare") och starta igen.</value></data>
@@ -334,6 +313,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Uppdatera</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Visa bara spel jag får gå med i</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Spel som visas: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Dolda spel: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Spelnamn</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Jaktområde</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Spelare</value></data>
@@ -392,6 +372,9 @@
   <data name="Tut.Intro" xml:space="preserve"><value>Vi rekommenderar att du går igenom de grundläggande guiderna innan du ger dig ut på din första riktiga jakt i det första jaktområdet. I guiderna träffar du områdets uppsyningsman, som går igenom grunderna och lär dig det du behöver veta för att lyckas som jägare.</value></data>
   <data name="Tut.Start" xml:space="preserve"><value>Starta guide</value></data>
   <data name="Tut.Location" xml:space="preserve"><value>Plats: {0}</value></data>
+  <data name="Range.Title" xml:space="preserve"><value>Skjutbana</value></data>
+  <data name="Range.Text" xml:space="preserve"><value>Prova butikens vapen, sikten och ammunition innan du köper. Du får låna dem under det här besöket: ställ dig på en skyttematta och öppna inventariet för att ta dem. Inget räknas och inget förbrukas. Stäng spelet för att lämna.</value></data>
+  <data name="Range.Start" xml:space="preserve"><value>Gå till skjutbanan</value></data>
   <data name="GameSettings.Title" xml:space="preserve"><value>Spelinställningar</value></data>
   <data name="GameSettings.Initial" xml:space="preserve"><value>Grundinställning</value></data>
   <data name="GameSettings.Save" xml:space="preserve"><value>Spara</value></data>
@@ -403,6 +386,7 @@
   <data name="GameSettings.Windowed" xml:space="preserve"><value>I fönster</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Vertikal synkronisering</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Skärmupplösning</value></data>
+  <data name="GameSettings.PageSize" xml:space="preserve"><value>Sidstorlek i spelet</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Scenkomplexitet</value></data>
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Styr hur långt du ser (Låg 220 m, Medel 270 m, Hög och Mycket hög 320 m) och hur tät vegetationen är.</value></data>
@@ -699,18 +683,17 @@
   <data name="Mis.Objectives" xml:space="preserve"><value>Mål</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Vapen som räknas:</value></data>
   <data name="Mis.Placed" xml:space="preserve"><value>Djuret för det här uppdraget finns i {0}. Det dyker upp när en jakt börjar där medan uppdraget är aktivt.</value></data>
+  <data name="Mis.Solo" xml:space="preserve"><value>Det här uppdraget räknas bara i jakter i enspelarläge.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>Du måste slutföra följande uppdrag för att låsa upp {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Jaktområden</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Belöningar</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Inaktivt</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Avklarat</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Aktiv</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Fortsätter din senast brutna svit.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Fortsätter din brutna svit.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Du har: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Inget att återuppta</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>AKTIVERA</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Din svit är bruten. Tryck på AKTIVERA för att starta en ny eller KÖP/ANVÄND Återuppta svit för att fortsätta din senaste svit.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Dagliga uppdrag förblir inaktiva tills du väljer att aktivera eller återuppta en svit.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Din svit bröts och en ny pågår. Du kan återuppta den gamla till och med {0} (UTC).</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Aktiveringen är klar!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Njut av din tjänst!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Aktivera alla</value></data>
@@ -893,6 +876,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Köpet är klart!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Njut av {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Hoppsan.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Priset har ändrats. Kontrollera det nya priset och köp igen.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Det här föremålet säljs inte längre.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Stäng</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Du sparar</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Min plånbok</value></data>
@@ -1000,6 +985,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Du har blockerat den här spelaren: meddelanden som hen skickar till dig levereras inte.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Rapportera</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Rapporterat. Serverns operatör läser meddelandet.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Rapportera det här meddelandet?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Anledning (valfritt)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Ingen angiven</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Skräppost eller reklam</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Förolämpningar eller trakasserier</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Hot</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Annat</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Meddelanden från servern kan inte besvaras här.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Kontoinställningar</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>
@@ -1259,9 +1251,13 @@
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Ladda ner galleriet</value></data>
   <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Galleriet förbereds för nedladdning</value></data>
   <data name="Prof.GalleryReady" xml:space="preserve"><value>Ditt galleri är klart för nedladdning!</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Ditt galleri förbereds fortfarande för nedladdning, eller så är servern upptagen. Försök igen om en minut.</value></data>
   <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Stäng inte fönstret</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Är du säker på att du vill ta bort den här bilden? Det går inte att ångra!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Fälld av {0}</value></data>
+  <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Poängblad</value></data>
+  <data name="Prof.GalleryPosition" xml:space="preserve"><value>Position på kartan: {0}, {1}</value></data>
+  <data name="Prof.GalleryShareDetails" xml:space="preserve"><value>Visa tid och kartposition för mina bilder för andra</value></data>
   <data name="Prof.DogLvl" xml:space="preserve"><value>Nv:</value></data>
   <data name="Prof.DogSkills" xml:space="preserve"><value>Färdigheter</value></data>
   <data name="Prof.DogNoSkills" xml:space="preserve"><value>Den här hunden har inte låst upp några färdigheter ännu.</value></data>
@@ -1473,7 +1469,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Community-servern drivs av frivilliga. Det finns ingen officiell support och inget ärendesystem: spelare och de som driver servern svarar när de kan.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Var du får hjälp</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: fråga i #🆘-help, eller rapportera ett fel med ett inlägg i forumet #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>Öppna {0} i startprogrammet och sedan {1}. Det skapar en zip med spelets loggar och inställningar och några uppgifter om din dator. Lösenord och token tas bort ur loggarna; en kraschdump, om Windows gjorde en, läggs till som den är. Zip-filen skickas direkt till community-servern, som ger dig en referens att uppge; du kan också spara en kopia i Hämtade filer.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>Öppna {0} i startprogrammet och sedan {1}. Det skapar en zip med spelets loggar och inställningar och några uppgifter om din dator. Lösenord och token tas bort ur loggarna; en kraschdump, om Windows gjorde en, läggs till som den är. Om spelet frös läggs även en liten kopia av dess minne till. Zip-filen skickas direkt till community-servern, som ger dig en referens att uppge; du kan också spara en kopia i Hämtade filer.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: du kan också anmäla ett fel eller en idé i projektets ärendehanterare. Det är ingen supportdisk.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Frågor om din säkerhetskopia eller ditt konto? Fråga på Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1501,7 +1497,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Varje dag får varje spelare ett nytt dagligt uppdrag att klara. Olika spelare får olika dagliga uppdrag.</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Varje avklarat dagligt uppdrag ökar din svit med 1. En {0}svit{1} är en serie avklarade dagliga uppdrag i följd.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Om du hoppar över ett dagligt uppdrag eller misslyckas med det ”bryts din svit” och du är tillbaka på dag ett.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Om du bryter din svit blir de dagliga uppdragen inaktiva tills du antingen aktiverar dem för att starta en ny svit eller återupptar din senaste svit. En bruten svit kan räddas med tjänsten {0}Återuppta svit{1} i butiken, så att du fortsätter från ditt senast avklarade dagliga uppdrag.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Om du bryter din svit startar en ny av sig själv. I 14 dagar kan du fortfarande få tillbaka den brutna med tjänsten {0}Återuppta svit{1} i butiken: den fortsätter från ditt senast avklarade dagliga uppdrag, och den nya svitens dagar läggs till.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Svitskydd</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>Var 14:e dag bryter ett missat dagligt uppdrag inte din svit: dagen räknas som skyddad, ger ingen belöning och räknas inte som slutförd, och din svit fortsätter med nästa dag. Två missade dagar i rad, eller en andra missad dag inom 14 dagar efter en skyddad, bryter sviten som beskrivits ovan. Sidan Dagliga uppdrag visar om ditt skydd är redo och, om inte, från vilket datum.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Svårighetsgrader</value></data>
@@ -1554,20 +1550,21 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Unik trofé ({0} svåra dagliga uppdrag)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Unik trofé (1 år)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Som namnet antyder låter den här tjänsten dig återuppta en svit. Om du till exempel har en lång svit av avklarade dagliga uppdrag och sedan missar eller misslyckas med ett, kan du använda tjänsten för att återuppta din svit och fortsätta från ditt senast avklarade dagliga uppdrag.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Det fina är att det inte spelar någon roll hur lång tid som har gått sedan du bröt din svit, du kan alltid återuppta den – även om du bröt den för, säg, ett år sedan.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Du har 14 dagar räknat från den dag då den nya sviten börjar, den dagen inräknad; därefter är den brutna sviten borta. Om även den nya sviten bryts inom den tiden är det den längre av de två brutna sviterna som du kan återuppta.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Tjänsten kan köpas i förväg och aktiveras när det behövs. Det finns ingen gräns för hur många av de här korten du kan köpa eller äga.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Du kan köpa tjänsten direkt på sidan för dagliga uppdrag: så fort du bryter din svit visas en knapp till vänster om ditt dagliga uppdrag ”Dag 1” som uppmanar dig att köpa den (eller använda den, om du redan äger minst en).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Du kan köpa tjänsten direkt på sidan för dagliga uppdrag: knappen till vänster om radens första dagliga uppdrag uppmanar dig att köpa den (eller använda den, om du redan äger minst en).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Du kan också köpa den i {0}butiken{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>När du har köpt den kan du använda tjänsten direkt på sidan för dagliga uppdrag:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Så spelar du på Hunter Resurgence</value></data>
   <data name="Download.Need.Title" xml:space="preserve"><value>Det här behöver du</value></data>
-  <data name="Download.Need.Text" xml:space="preserve"><value>En dator med Windows 10 eller 11, Steam och ditt eget exemplar av spelet, installerat från ditt Steam-bibliotek. Hunter Resurgence innehåller inga spelfiler: dess launcher kopplar ditt exemplar till gemenskapsservern.</value></data>
+  <data name="Download.Need.Text" xml:space="preserve"><value>En dator med Windows 10 eller 11, Steam och ditt eget exemplar av spelet, installerat från ditt Steam-bibliotek. Hunter Resurgence-launchern kopplar ditt exemplar till gemenskapsservern.</value></data>
   <data name="Download.Installed" xml:space="preserve"><value>Redan installerat? Starta Hunter Resurgence från Start-menyn.</value></data>
   <data name="Download.Step1.Text" xml:space="preserve"><value>Ladda ner Hunter Resurgence-launchern och kör den. Den installeras bara för din användare (ingen administratörsfråga), lägger till en genväg och uppdaterar sig själv.</value></data>
   <data name="Download.Restore.Title" xml:space="preserve"><value>Har du spelat förut? Få tillbaka din profil</value></data>
   <data name="Download.Restore.Text" xml:space="preserve"><value>Logga in på den här webbplatsen och öppna {0}Återställ din säkerhetskopia{1}. Har du en zip med säkerhetskopia? Ladda upp den där: operatören kontrollerar den för hand och återställer den sedan. Ingen zip med säkerhetskopia? Använd ”Hämta din gamla profil” där med ditt gamla jägarnamn.</value></data>
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Spelarguide: varje steg och lösningar på vanliga problem</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Ladda ner launchern</value></data>
+  <data name="Download.Newest" xml:space="preserve"><value>Kan launchern inte uppdatera sig själv? Stäng den och {0}installera den senaste versionen ovanpå{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Steg {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Inget behöver ställas in: launchern kopplar själv spelet till community-servern. Den erbjuder sig att ta över Spela-knappen i Steam, högst en gång om dagen, tills du accepterar eller kryssar i ”Fråga inte igen”: välj ”Stäng Steam och ställ in” (Steam startar om av sig självt). Spelets filer ändras aldrig.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Tryck på ”Logga in med Steam” i launchern och logga in i webbläsaren som öppnas, med det Steam-konto du spelar med. Välj ett reservat och en startpunkt och tryck på Starta spel. Första gången frågar Windows-brandväggen om spelet: välj Tillåt. Låt launchern vara öppen medan du spelar.</value></data>
@@ -1576,7 +1573,7 @@
   <data name="Footer.YourData" xml:space="preserve"><value>Dina uppgifter</value></data>
   <data name="Restore.Title" xml:space="preserve"><value>Återställ din säkerhetskopia</value></data>
   <data name="Restore.Intro" xml:space="preserve"><value>Ladda upp zip-filen som säkerhetskopieringsverktyget skapade. En operatör granskar den manuellt och återställer, om allt ser bra ut, ditt inventarie, din plånbok, dina färdigheter, din statistik, dina prestationer, dina troféer, dina sparade utrustningsuppsättningar och dina uppdrag på den här servern.</value></data>
-  <data name="Restore.Hint" xml:space="preserve"><value>Att ladda upp en säkerhetskopia ersätter din profil på den här servern: föremål, plånbok, färdigheter, statistik, prestationer, troféer, jaktstugor, sparade utrustningsuppsättningar och uppdrag. Jakter du har spelat här finns kvar, liksom föremål du har köpt i butiken här.</value></data>
+  <data name="Restore.Hint" xml:space="preserve"><value>Att ladda upp en säkerhetskopia ersätter din profil på den här servern: föremål, plånbok, statistik, prestationer, troféer, jaktstugor, sparade utrustningsuppsättningar och uppdrag. Jakter du har spelat här finns kvar, liksom föremål du har köpt, vunnit eller fått här och troféer du har vunnit här. Ingen färdighet sänks: varje behåller det högsta av ditt värde här och säkerhetskopians.</value></data>
   <data name="Restore.Rule1" xml:space="preserve"><value>Använd en säkerhetskopia som gjorts i läget ”My account”. Operatören ser om den gjordes för det Steam-konto du loggade in med; det är en ledtråd, inte ett bevis.</value></data>
   <data name="Restore.Rule2" xml:space="preserve"><value>En säkerhetskopia kan återställas en gång. Om du inte har spelat på den här servern än tar ditt konto sedan över användar-id och namn från säkerhetskopian.</value></data>
   <data name="Restore.Rule3" xml:space="preserve"><value>Varje zip-fil sparas så att en operatör kan granska den manuellt. Inget återställs automatiskt, så det kan ta en stund.</value></data>
@@ -1663,11 +1660,13 @@
   <data name="Restore.Next.claimRejected" xml:space="preserve"><value>Du kan bara hämta en profil. Har du en säkerhetskopia som zip, ladda upp den i stället.</value></data>
   <data name="Restore.Next.empty" xml:space="preserve"><value>Välj din zip med säkerhetskopian och ladda upp den.</value></data>
   <data name="Restore.Delete.Title" xml:space="preserve"><value>Radera mina uppgifter</value></data>
-  <data name="Restore.Delete.Text" xml:space="preserve"><value>Detta raderar ditt konto på den här servern och allt som lagrats med det: ditt namn, dina speldata, de sparade zip-filerna med säkerhetskopior och dina foton. Bara ditt Steam-id och tidpunkten för raderingen finns kvar i 24 timmar, så att ett nytt konto inte direkt kan ta över en gammal profil; om operatören för en säkerhetspost om ditt Steam-id (en avstängning, en övervakning eller en låsning) finns även posten kvar. Du loggas ut och inloggningen i launchern slutar fungera. Det går inte att ångra.</value></data>
-  <data name="Restore.Delete.Discord" xml:space="preserve"><value>Om du har länkat Discord finns en sak till kvar: en nyckelhash av ditt Discord-id, utan konto, namn eller datum, så att belöningen för länkningen aldrig betalas ut två gånger. Ditt Discord-id och dina token raderas.</value></data>
-  <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Jag förstår, radera allt</value></data>
+  <data name="Restore.Delete.Text" xml:space="preserve"><value>Detta raderar ditt konto på den här servern: ditt namn, dina speldata, dina backup-zip och dina bilder.</value></data>
+  <data name="Restore.Delete.SignedOut" xml:space="preserve"><value>Du loggas ut. Det går inte att ångra.</value></data>
+  <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Jag förstår, radera mina uppgifter</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Radera mina uppgifter</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Uppgifterna kunde inte raderas. Försök igen.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Ditt konto är stängt</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Dina uppgifter raderas. När det är klart kan du registrera dig igen.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Ditt konto och allt du har gjort på den här servern (jakter, troféer, stugor, pengar, foton) raderas för alltid.&#10;Det kan inte ångras.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Hämta din gamla profil</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Ditt gamla jägarnamn</value></data>
@@ -1681,27 +1680,39 @@
   <data name="Claim.Yes" xml:space="preserve"><value>ja</value></data>
   <data name="Claim.No" xml:space="preserve"><value>nej</value></data>
   <data name="Claim.UseName" xml:space="preserve"><value>Använd mitt gamla namn</value></data>
-  <data name="Claim.Warning" xml:space="preserve"><value>Detta ersätter dina föremål, färdigheter, prestationer, troféer, stugor och sparade utrustningsuppsättningar på den här servern med den gamla profilen. Uppdrag du har gjort här blir kvar. Den gamla profilen har varken sparade utrustningsuppsättningar eller uppdrag: gamla kommer bara från din egen säkerhetskopia som zip. Föremål du har köpt i butiken här, och föremål och troféer du har vunnit här, blir kvar. Om du redan har återställt din egen säkerhetskopia ersätts inget av den: anspråket lägger bara till det som kopian saknar. Jakter, fällda djur och foton du gjort här blir kvar. Du kan bara hämta en profil.</value></data>
+  <data name="Claim.Warning" xml:space="preserve"><value>Detta ersätter dina föremål, prestationer, troféer, stugor och sparade utrustningsuppsättningar på den här servern med den gamla profilen. Din plånbok och uppdrag du har gjort här blir kvar. Den gamla profilen har varken sparade utrustningsuppsättningar eller uppdrag: gamla kommer bara från din egen säkerhetskopia som zip. Föremål du har köpt, vunnit eller fått här, och troféer du har vunnit här, blir kvar. Ingen färdighet sänks: varje behåller det högsta av ditt värde här och den gamla profilens. Om du redan har återställt din egen säkerhetskopia ersätts inget av den: anspråket lägger bara till det som kopian saknar. Jakter, fällda djur och foton du gjort här blir kvar. Du kan bara hämta en profil.</value></data>
   <data name="Claim.Button" xml:space="preserve"><value>Hämta den här profilen</value></data>
   <data name="Claim.State.waiting" xml:space="preserve"><value>Din begäran för {0} (gjord {1}) väntar på en operatör.</value></data>
   <data name="Claim.State.restored" xml:space="preserve"><value>Din gamla profil {0} återställdes ({1}).</value></data>
   <data name="Claim.State.rejected" xml:space="preserve"><value>Din begäran för {0} (gjord {1}) avslogs.</value></data>
   <data name="Claim.Result.restored" xml:space="preserve"><value>Din gamla profil är återställd.</value></data>
   <data name="Claim.Result.review" xml:space="preserve"><value>En operatör granskar begäran; du får ett meddelande i inkorgen.</value></data>
+  <data name="Page.Updated" xml:space="preserve"><value>Senast uppdaterad: {0}</value></data>
   <data name="Data.Title" xml:space="preserve"><value>Dina uppgifter</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>Vad den här servern sparar om dig och hur du blir av med det.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Vad som lagras</value></data>
-  <data name="Data.Stored.Text" xml:space="preserve"><value>Ditt konto och dina speldata (jakter, poäng, meddelanden), dina bilder (och kopior av dem med ditt fällningskort för delningslänkar, raderade från vår lagring tillsammans med bilden; förhandsvisningar som andra webbplatser har cachat går ut där av sig själva), de backup-zip och problemrapporter du skickar, ditt Discord-id om du länkar det och anslutningsdata. Andra jägare ser ditt handle, dina jakter, poäng och bilder.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>Ditt Steam-id, ditt jägarnamn, dina speldata (jakter, poäng, meddelanden, vänner), dina bilder, de backup-zip och problemrapporter du skickar och ditt Discord-id om du länkar det. Även anslutningsdata: din IP-adress, ditt land och webbläsaren eller datorn du loggar in med.</value></data>
+  <data name="Data.Stored.Others" xml:space="preserve"><value>Andra inloggade jägare kan se ditt namn, dina jakter, poäng och bilder. Vem som helst kan öppna din avatar och de bilder som du delar med en länk. Särskilda troféer läggs upp på vår Discord-server; du kan stänga av det i inställningarna för ditt fällningskort. I en flerspelarjakt kan spelarnas spel se varandras IP-adresser.</value></data>
+  <data name="Data.Stored.Photos" xml:space="preserve"><value>Andra ser tid och kartposition för en bild i galleriet bara om du slår på det i ditt galleri. Fällningskortet och poängbladet visar alla datumet för det fällda djuret, poängbladet även tid och plats.</value></data>
+  <data name="Data.Stored.Report" xml:space="preserve"><value>En problemrapport innehåller loggar och uppgifter om din dator. Efter en krasch kan den också innehålla en del av spelets minne, som kan innehålla privata uppgifter, till exempel din inloggning. Du kan stänga av automatiska rapporter i launchern. Spelet skickar oss även sina egna kraschrapporter. Reglaget för automatiska rapporter stoppar inte dem. Rapporter raderas efter 30 dagar; så länge ett konto är avstängt eller övervakat sparas de längre.</value></data>
+  <data name="Data.Stored.Archive" xml:space="preserve"><value>Vi har också ett arkiv med offentliga profiler från originalspelet, så att spelare kan ta över sin gamla.</value></data>
+  <data name="Data.Stored.Cookies" xml:space="preserve"><value>Kakor håller dig inloggad och kommer ihåg dina inställningar. Vi använder inga för spårning.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Radera dina uppgifter</value></data>
-  <data name="Data.Delete.Text" xml:space="preserve"><value>Logga in, öppna Återställ din säkerhetskopia och använd Radera mina uppgifter. Det raderar ditt konto, dina speldata, bilder och zip, och loggar ut dig. Några få poster finns kvar en kort tid eller av säkerhetsskäl (till exempel en avstängning), och dina uppgifter försvinner ur våra säkerhetskopior när gamla raderas.</value></data>
+  <data name="Data.Delete.Text" xml:space="preserve"><value>Logga in, öppna Återställ din säkerhetskopia och använd Radera mina uppgifter.</value></data>
+  <data name="Data.Delete.Records" xml:space="preserve"><value>Vissa poster finns kvar: ditt Steam-id i 24 timmar, eller för alltid om du någon gång har angett en hänvisningskod; märken utan ditt namn, så att ingen belöning betalas ut två gånger; säkerhetsposter; serverloggar med ditt namn, i upp till 30 dagar; och varningar på Discord med ditt namn och Steam-id, tills operatören raderar dem. En bild som du har tagit av en annan spelares djur stannar hos den spelaren, utan ditt namn. Uppgifter om ett avstängt eller övervakat konto kan sparas som bevis, endast för operatören. Säkerhetskopior och testkopior innehåller fortfarande dina uppgifter tills de ersätts eller raderas.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Användarvillkor</value></data>
   <data name="Terms.Intro" xml:space="preserve"><value>Hunter Resurgence är ett gratis, inofficiellt fanprojekt. Det har ingen koppling till spelets utgivare.</value></data>
   <data name="Terms.AsIs" xml:space="preserve"><value>Tjänsten tillhandahålls i befintligt skick, utan garanti för att den fungerar, förblir tillgänglig eller behåller dina uppgifter.</value></data>
-  <data name="Terms.Change" xml:space="preserve"><value>Tjänsten och dess konton kan ändras eller upphöra när som helst.</value></data>
+  <data name="Terms.Change" xml:space="preserve"><value>Tjänsten, dess konton och dessa villkor kan när som helst ändras eller upphöra. Datumet på den här sidan visar när de senast ändrades.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Uppföranderegler</value></data>
   <data name="Terms.Conduct.Text" xml:space="preserve"><value>Trakassera eller förolämpa inte andra jägare, använd inte någon annans konto och låt inte någon annan använda ditt (det gäller även att dela din inloggning, dina cookies eller dina tokens), hämta inte någon annans arkiverade profil och ladda inte upp någon annans säkerhetskopia, och attackera eller överbelasta inte tjänsten.</value></data>
-  <data name="Terms.Cheats" xml:space="preserve"><value>Använd inte fusk, minnesredigering eller modifierade spelfiler.</value></data>
-  <data name="Terms.Suspend" xml:space="preserve"><value>Operatören kan tillfälligt eller permanent stänga av alla inblandade konton när dessa regler bryts.</value></data>
+  <data name="Terms.Cheats" xml:space="preserve"><value>Använd inte fusk, minnesredigering eller modifierade spelfiler. Det vår egen launcher ändrar är tillåtet.</value></data>
+  <data name="Terms.Suspend" xml:space="preserve"><value>Operatören kan tillfälligt eller permanent stänga av alla inblandade konton när dessa regler bryts. Om du tror att det var ett misstag, skriv till oss på Discord eller till kontaktadressen.</value></data>
+  <data name="Terms.Trade" xml:space="preserve"><value>Sälj eller köp inte konton eller spelpengar.</value></data>
+  <data name="Terms.Abuse" xml:space="preserve"><value>Missbruka inte buggar eller hänvisningsbelöningar. Rapportera buggar i stället.</value></data>
+  <data name="Terms.Offensive" xml:space="preserve"><value>Använd inte stötande namn eller bilder.</value></data>
+  <data name="Terms.Money" xml:space="preserve"><value>Em$ och gm$ är låtsaspengar. De har inget verkligt värde och kan inte betalas ut. En donation köper ingenting.</value></data>
+  <data name="Terms.Uploads" xml:space="preserve"><value>Namn och bilder som du laddar upp är fortfarande dina. Vi får visa dem på webbplatsen, i launchern, i spelet och på vår Discord-server.</value></data>
   <data name="Terms.Game" xml:space="preserve"><value>Själva spelet omfattas av sin egen licens; dessa villkor ändrar inte den.</value></data>
   <data name="Terms.Data" xml:space="preserve"><value>Hur dina uppgifter hanteras förklaras på sidan {0}.</value></data>
   <data name="Data.Who.Title" xml:space="preserve"><value>Vem som driver tjänsten</value></data>
@@ -1709,12 +1720,9 @@
   <data name="Data.Why.Title" xml:space="preserve"><value>Varför det sparas</value></data>
   <data name="Data.Why.Text" xml:space="preserve"><value>För att driva spelservern och webbplatsen och hålla dem säkra. Inget säljs eller används för reklam.</value></data>
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Vem hjälper oss</value></data>
-  <data name="Data.Helpers.Text" xml:space="preserve"><value>Våra leverantörer av hosting, nätverk, lagring och felspårning. De behandlar uppgifterna bara åt oss.</value></data>
+  <data name="Data.Helpers.Text" xml:space="preserve"><value>Våra leverantörer av hosting, nätverk, lagring och felspårning. Steam loggar in dig. Discord får de troféer som läggs upp där och varningarna till operatören. Om du länkar Discord får det även ditt jägarnamn, din HunterScore och dina roller.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Hur länge det sparas</value></data>
-  <data name="Data.Keep.Text" xml:space="preserve"><value>Tills du raderar dem. Anslutnings-, säkerhets- och feldata raderas automatiskt efter några veckor, högst tre månader, om de inte sparas av säkerhetsskäl (till exempel en avstängning).</value></data>
-  <data name="Data.Keep.Holds" xml:space="preserve"><value>Operatören kan föra en säkerhetspost om ett Steam-id: en avstängning, eller en övervakning (hold) som används för att hålla ett konto under uppsikt för missbruk utan att stänga av det. En övervakningspost är Steam-id:t, tidpunkten och operatörens skäl; den finns kvar tills operatören upphäver den och finns kvar när kontot raderas. För ett övervakat konto får operatörens privata larmkanal en rad för varje inloggning, spelstart och profilsökning, med kontot, tidpunkten och IP-adressen; de meddelandena rensas inte efter 14 eller 30 dagar, de finns kvar tills operatören raderar dem.</value></data>
-  <data name="Data.Keep.Bounty" xml:space="preserve"><value>Om en av dina felrapporter belönades sparar vi ett förvrängt märke av rapporten, så att den inte kan belönas två gånger. Märket innehåller inget konto, namn eller belopp och kan inte göras om till rapporten igen utan serverns hemliga nyckel.</value></data>
-  <data name="Data.Keep.Terms" xml:space="preserve"><value>Uppgifter som behövs för att hantera ett brott mot Användarvillkoren kan sparas efter en radering, endast för operatören.</value></data>
+  <data name="Data.Keep.Text" xml:space="preserve"><value>Tills du raderar dem. IP-adresser, inloggningsuppgifter och feldata raderas automatiskt, senast tre månader efter senaste användningen, om de inte sparas av säkerhetsskäl (till exempel en avstängning). Operatören raderar varningar för hand.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Din webbläsare är öppen. Logga in med Steam där.</value></data>
   <data name="Signin.LinkCopy" xml:space="preserve"><value>Öppnades inte webbläsaren? Kopiera den här adressen till din webbläsare.</value></data>
   <data name="Signin.LinkNotOpened" xml:space="preserve"><value>Din webbläsare kunde inte öppnas: kopiera den här adressen till din webbläsare.</value></data>
@@ -1800,11 +1808,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Det här Steam-kontot är avstängt och kan inte logga in.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Det här formuläret kommer inte från den här servern.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Den här inloggningen är redan bekräftad.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Ditt konto håller på att raderas. När det är klart kan du registrera dig igen. Försök igen senare.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Det här kontot är låst. Kontakta oss på Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Länkad</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Ditt Discord-konto är länkat till din jägare och du fick 5000 gm$ och 250 em$. Dina roller på Discord-servern följer din HunterScore.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Ditt Discord-konto är länkat till din jägare. Du har redan fått de 5000 gm$ och 250 em$ för länkningen, så det blir ingen ny belöning. Dina roller på Discord-servern följer din HunterScore.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Det här Discord-kontot är länkat till en annan jägare. Ett Discord-konto kan bara länkas till en jägare.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Det här Discord-kontot är fortfarande länkat till ett konto som raderas. Försök igen senare.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Din jägare är redan länkad till ett annat Discord-konto. En jägare kan bara länkas till ett Discord-konto.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Länkningen misslyckades. Gå tillbaka till Discord och försök igen.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Din roll på Discord: {0}</value></data>
@@ -1818,7 +1828,8 @@
   <data name="WebView.NotLoaded" xml:space="preserve"><value>Launcherns fönster har inte visats efter 20 sekunder. Vill du starta om launchern utan hårdvaruacceleration? Launchern kommer ihåg ditt val. Ja startar om den, Nej fortsätter vänta.</value></data>
   <data name="WebView.Last" xml:space="preserve"><value>Launcherns fönster visades inte heller utan hårdvaruacceleration. Uppdatera grafikdrivrutinen och Microsoft Edge WebView2 och starta launchern igen. Det som hände står i launcher.log i mappen %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Rapportera ett problem</value></data>
-  <data name="Report.Info" xml:space="preserve"><value>Skickar loggar och kraschhändelser för spelet och launchern (inklusive WebView2) till gemenskapsservern så att vi kan hjälpa till. Sparas i 30 dagar.</value></data>
+  <data name="Report.Info" xml:space="preserve"><value>Skickar loggar och kraschhändelser för spelet och launchern (inklusive WebView2) till gemenskapsservern så att vi kan hjälpa till. Om spelet frös skickas även en liten kopia av dess minne med. Sparas i 30 dagar; längre så länge ett konto är avstängt eller under övervakning (hold).</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Ska även registreringen av hängningen skickas? Om du väljer Nej skickas rapporten utan den.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Samlar in filerna…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Rapporten innehåller dessa filer:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Dessa kunde inte läsas och är utelämnade:</value></data>
@@ -1834,10 +1845,16 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Problemrapporten kunde inte skickas: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Gick något fel? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Skicka problemrapporter?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Om spelet inte startar kan launchern skicka oss sin egen logg, spelets loggar, Windows kraschhändelser för spelet, launchern och WebView2 och spelets senaste kraschdump så att vi kan åtgärda det.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Om spelet inte startar kan launchern skicka oss sin egen logg, spelets loggar, Windows kraschhändelser för spelet, launchern och WebView2 och spelets senaste kraschdump så att vi kan åtgärda det. Om spelet frös kan den också skicka en liten kopia av spelets minne.</value></data>
+  <data name="Report.Dump" xml:space="preserve"><value>En kraschdump kan innehålla privata uppgifter, till exempel din inloggning.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Visa filer</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Skicka automatiskt</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Fråga mig varje gång</value></data>
+  <data name="Report.NoticeTitle" xml:space="preserve"><value>Nytt i automatiska problemrapporter</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Du låter launchern skicka problemrapporter av sig själv. Nytt: om spelet frös innehåller en sådan rapport nu också en liten minnesdump av spelet. Den visar bland annat vilka delar av spelet som kördes och namnen på programfilerna som var inlästa. Den är gjord för att utelämna dina texter, namn och lösenord. Sidan ”{0}” säger hur länge rapporter sparas.</value></data>
+  <data name="Report.NoticeWith" xml:space="preserve"><value>Skicka den också</value></data>
+  <data name="Report.NoticeWithout" xml:space="preserve"><value>Skicka rapporter utan den</value></data>
+  <data name="Report.NoticeOff" xml:space="preserve"><value>Stoppa automatiska rapporter</value></data>
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Du är inte inloggad. Logga in igen och försök på nytt.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Gemenskapsservern accepterade inte rapporten.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Rapporten är för stor för att skickas. Spara den i stället.</value></data>
@@ -1963,6 +1980,7 @@ Använder mer grafikminne än den vanliga renderaren. Stäng av om bilden ser fe
 Helskärm: spelet har skärmen för sig själv. Att växla bort tar längre tid.
 I fönster: spelet körs i ett vanligt fönster.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Hur många pixlar spelet ritar och hur ofta per sekund skärmen uppdateras. En lägre upplösning går snabbare men är mindre skarp.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Gör spelets egna sidor större: inventarie, uppdrag, karta, alternativ, Trophy Lodge, poängblad och laddningssidan. Jaktvyn och skärmvisningen ändras inte. I ett litet spelfönster förstoras sidorna bara så mycket att de förblir hela. Gäller från nästa gång spelet startas.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Ställer in scenkomplexitet, texturkvalitet och skuggkvalitet tillsammans. Lägre går snabbare, högre ser bättre ut.
 Anpassad: de tre är inställda var för sig i de avancerade inställningarna.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Avstånd och vikter i spelet, startprogrammet och på webbplatsen: meter och kilogram, eller yard och pund.</value></data>
@@ -1988,6 +2006,7 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Inte nåbar än</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Du kan inte gå med i det här spelet: värdens anslutning stöds inte (spelet kan inte ansluta via IPv6). Be värden uppdatera launchern och starta spelet igen.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>Den här jakten använder innehåll som din launcher inte har laddat ner än. Starta om launchern för att få det.</value></data>
+  <data name="Launch.SignedOut" xml:space="preserve"><value>Din inloggning har gått ut. Logga in igen.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Kartan och värdens utrustning visas bara för spelare som får gå med i det här spelet.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ till normal taxa, bonusar ej inräknade.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bonushändelser under perioden:</value></data>
@@ -1995,6 +2014,7 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Det här spelet spelas utan säsongshändelsen.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>I flerspelarläge följer spelet värdens jakt, oavsett din egen inställning eller händelsens datum.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Bannlyst av värden</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Kan ej delta</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Du kan inte gå med i det här spelet: värden har bannlyst dig från sina spel.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Spelare du bannlyser med knappen Bannlys på spelarsidan i spelet kan inte gå med i dina flerspelarspel förrän du hävt bannlysningen.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>Du har inte bannlyst någon spelare.</value></data>
@@ -2050,8 +2070,6 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Skicka länken till en vän. När vännen har registrerat sig och angett din kod ser du hens framsteg här.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Dela din kod med vänner, inte i andra spelares spel.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Se dina rekryters framsteg</value></data>
-  <data name="Referral.Summary" xml:space="preserve"><value>Kvalificerade rekryter: {0} · nästa belöningsnivå: {1}</value></data>
-  <data name="Referral.SummaryAll" xml:space="preserve"><value>Kvalificerade rekryter: {0} · alla belöningsnivåer är nådda</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Kvalificerade rekryter: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Har du en väns kod?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Hänvisningskod</value></data>
@@ -2077,7 +2095,7 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="Referral.OfScore" xml:space="preserve"><value>{0} av {1}</value></data>
   <data name="Referral.Rewards" xml:space="preserve"><value>Belöningsnivåer</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Alla nivåer är nådda.</value></data>
-  <data name="Referral.TierHead" xml:space="preserve"><value>Kvalificerade rekryter</value></data>
+  <data name="Referral.TierHead" xml:space="preserve"><value>Rekryter</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Nådd</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Belöning meddelas senare</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Varje ytterligare rekryt: {0}</value></data>
@@ -2089,6 +2107,7 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Tiden för att ange en kod är slut.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Den här koden kan inte användas.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Servern svarade inte. Försök igen senare.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>För många försök. Vänta en stund och försök igen.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Trofékoja</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Åtelplatser</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Val av trofékoja</value></data>
@@ -2109,6 +2128,7 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Fyll på för {0} em$ +{1} (köp {2} {3} för {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Fyll på för {0} gm$ +{1} (köp {2} {3} för {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Foderautomaten kunde inte fyllas på. Försök igen.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Priset har ändrats. Kontrollera det nya priset och fyll på igen.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Aktiv</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inaktiv</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Straff</value></data>
@@ -2402,6 +2422,9 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Behövs för dessa uppdrag</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Dina föremål och ditt uppdragsframsteg uppdateras medan sidan är öppen.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Bästa nästa köp: {0} (ger {1} gm$, kostar {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Poäng: {0} till {1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>Värt att stoppa upp från {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>Ett förslag: 90 % av vägen från lägsta till högsta poäng, ingen regel i spelet.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Ta bort den gamla anslutningsinställningen</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Den gamla anslutningsinställningen tas bort</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>Startprogrammet behöver inte längre den gamla anslutningsinställningen (rader i Windows hosts-fil och certifikatet ”Hunter Resurgence local CA”). Det tar bort dem nu. Om Windows ber dig bekräfta, välj Ja.</value></data>
@@ -2436,12 +2459,12 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="Referral.Linked" xml:space="preserve"><value>Länkad</value></data>
   <data name="Referral.NotLinked" xml:space="preserve"><value>Inte länkad</value></data>
   <data name="Referral.NotQualified" xml:space="preserve"><value>Inte kvalificerad än</value></data>
+  <data name="Referral.NotCounted" xml:space="preserve"><value>Kvalificerad, men räknas inte</value></data>
   <data name="Referral.Money" xml:space="preserve"><value>Pengar</value></data>
   <data name="Referral.Gear" xml:space="preserve"><value>Utrustning</value></data>
   <data name="Referral.Further" xml:space="preserve"><value>Varje ytterligare rekryt</value></data>
   <data name="Referral.WithDiscord" xml:space="preserve"><value>med länkad Discord</value></data>
-  <data name="Referral.DiscordCount" xml:space="preserve"><value>Rekryter med länkad Discord: {0}</value></data>
-  <data name="Referral.OfRecruits" xml:space="preserve"><value>Kvalificerade rekryter: {0} av {1}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Rekryter: {0} av {1}</value></data>
   <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>{0} hämtade</value></data>
   <data name="Referral.MoreTo.One" xml:space="preserve"><value>{0} rekryt till för nivå {1}</value></data>
   <data name="Referral.MoreTo.Two" xml:space="preserve"><value>{0} rekryter till för nivå {1}</value></data>
@@ -2493,51 +2516,337 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="Card.Shadow" xml:space="preserve"><value>Textskugga</value></data>
   <data name="Card.Drag" xml:space="preserve"><value>Dra kortet på bilden eller flytta det med piltangenterna.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Kortet kunde inte sparas eller laddas ned. Försök igen.</value></data>
-  <data name="Events.AllChances" xml:space="preserve"><value>Alla chanser</value></data>
-  <data name="Events.AllComps" xml:space="preserve"><value>Alla {0} tävlingar</value></data>
   <data name="Events.AllMaps" xml:space="preserve"><value>Alla kartor</value></data>
-  <data name="Events.AllObjectives" xml:space="preserve"><value>Alla {0} mål</value></data>
-  <data name="Events.AnimalsLede" xml:space="preserve"><value>Särskilda djur lever på händelsens kartor. En chans gäller djuren av den arten.</value></data>
-  <data name="Events.CompWhole" xml:space="preserve"><value>Hela händelsen</value></data>
-  <data name="Events.GiftAt" xml:space="preserve"><value>Också en gemenskapspresent vid {0} presenter</value></data>
-  <data name="Events.GiftsTitle" xml:space="preserve"><value>Gemenskapens presenter</value></data>
-  <data name="Events.HideDone" xml:space="preserve"><value>{0} mål klara · dölj</value></data>
-  <data name="Events.ShowDone" xml:space="preserve"><value>{0} mål klara · visa</value></data>
-  <data name="Events.HighestOnly" xml:space="preserve"><value>Endast den högsta uppnådda nivån betalas ut, inte summan av nivåerna.</value></data>
-  <data name="Events.LiveComps" xml:space="preserve"><value>Pågående tävlingar</value></data>
-  <data name="Events.MissionNo" xml:space="preserve"><value>Uppdrag {0}</value></data>
-  <data name="Events.MyCampaign" xml:space="preserve"><value>Kampanj</value></data>
-  <data name="Events.MyEvent" xml:space="preserve"><value>Min händelse</value></data>
-  <data name="Events.MyNone" xml:space="preserve"><value>ännu ingen</value></data>
-  <data name="Events.christmas.MyCount" xml:space="preserve"><value>Renar</value></data>
-  <data name="Events.halloween.MyCount" xml:space="preserve"><value>Svin</value></data>
-  <data name="Events.MyCount" xml:space="preserve"><value>Fällningar</value></data>
   <data name="Events.DailyDays" xml:space="preserve"><value>{0} av {1} dagar</value></data>
-  <data name="Events.MyQualified" xml:space="preserve"><value>kvalificerad</value></data>
   <data name="Events.CompEndsIn" xml:space="preserve"><value>Slutar om {0}</value></data>
-  <data name="Events.CoatChance" xml:space="preserve"><value>Sällsyntast – {0}: {1} %</value></data>
-  <data name="Events.TopThree" xml:space="preserve"><value>Topp 3</value></data>
-  <data name="Events.MyPresents" xml:space="preserve"><value>Presenter</value></data>
-  <data name="Events.MyReward" xml:space="preserve"><value>Belöning nu</value></data>
+  <data name="Events.NavPresents" xml:space="preserve"><value>Presenter</value></data>
   <data name="Events.Of" xml:space="preserve"><value>{0} av {1}</value></data>
+  <data name="Events.HuntNow" xml:space="preserve"><value>Jaga nu</value></data>
+  <data name="Events.NavCampaign" xml:space="preserve"><value>Kampanj</value></data>
+  <data name="Events.BestPlace" xml:space="preserve"><value>bästa plats {0}</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>{0}: börja mellan {1} och {2}</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>{0}: börja kl. {1}</value></data>
+  <data name="Events.Settings" xml:space="preserve"><value>Händelseinställningar</value></data>
+  <data name="Events.OffHint" xml:space="preserve"><value>Stäng av för att jaga de vanliga djuren från nästa jakt. I flerspelarläge gäller värdens inställning.</value></data>
+  <data name="Events.OffShort" xml:space="preserve"><value>Händelsen är avstängd för dig.</value></data>
+  <data name="Events.CampaignLede" xml:space="preserve"><value>Ensam eller med vänner.</value></data>
+  <data name="Events.YourHunt" xml:space="preserve"><value>Din jakt</value></data>
+  <data name="Events.Won" xml:space="preserve"><value>Du vann {0}</value></data>
+  <data name="Events.Win" xml:space="preserve"><value>Du vinner {0}</value></data>
+  <data name="Events.PaidAtEnd" xml:space="preserve"><value>Betalas ut när händelsen slutar</value></data>
+  <data name="Events.TopHunters" xml:space="preserve"><value>Toppjägare</value></data>
+  <data name="Events.AllTiers" xml:space="preserve"><value>Alla nivåer är nådda</value></data>
+  <data name="Events.SoFar" xml:space="preserve"><value>{0} hittills</value></data>
+  <data name="Events.Reached" xml:space="preserve"><value>Nådd</value></data>
+  <data name="Events.PickUp" xml:space="preserve"><value>Plocka upp presenter på alla kartor</value></data>
+  <data name="Events.PickUpOn" xml:space="preserve"><value>Plocka upp presenter i {0}</value></data>
+  <data name="Events.PaysAtOnce" xml:space="preserve"><value>Varje present betalar direkt.</value></data>
+  <data name="Events.YourPresents" xml:space="preserve"><value>Dina presenter</value></data>
+  <data name="Events.ColourPays" xml:space="preserve"><value>Vad varje färg betalar</value></data>
+  <data name="Events.CommunityPresents" xml:space="preserve"><value>Communityns presenter</value></data>
+  <data name="Events.GetEvery" xml:space="preserve"><value>Du får alla gemenskapspresenter</value></data>
+  <data name="Events.GotEvery" xml:space="preserve"><value>Du fick alla gemenskapspresenter</value></data>
+  <data name="Events.GiftsArrive" xml:space="preserve"><value>Gåvorna kommer till ditt inventarie medan du jagar.</value></data>
+  <data name="Events.MissionsTitle" xml:space="preserve"><value>Klara uppdragen</value></data>
+  <data name="Events.MissionsDone" xml:space="preserve"><value>Du har klarat uppdragen</value></data>
+  <data name="Events.Next" xml:space="preserve"><value>Nästa</value></data>
+  <data name="Events.AlsoGet" xml:space="preserve"><value>Du får också</value></data>
+  <data name="Events.AlsoGot" xml:space="preserve"><value>Du fick också</value></data>
+  <data name="Events.MissionTrophy" xml:space="preserve"><value>Uppdragstrofé</value></data>
+  <data name="Events.DaysLabel" xml:space="preserve"><value>Dagar med dagligt uppdrag</value></data>
+  <data name="Events.Today" xml:space="preserve"><value>I dag: {0} i {1}, {2}</value></data>
+  <data name="Events.RewardPerDay" xml:space="preserve"><value>Belöning per dag, i gm$</value></data>
+  <data name="Events.OpenDaily" xml:space="preserve"><value>Öppna dagliga uppdrag</value></data>
+  <data name="Events.CompTitle" xml:space="preserve"><value>Slå tredjeplatsen och vinn ett pris</value></data>
+  <data name="Events.CompLede" xml:space="preserve"><value>Varje fällt djur som passar räknas.</value></data>
+  <data name="Events.CompRunning" xml:space="preserve"><value>Pågår nu</value></data>
+  <data name="Events.CompLater" xml:space="preserve"><value>Kommande och avslutade</value></data>
+  <data name="Events.ColCompetition" xml:space="preserve"><value>Tävling</value></data>
+  <data name="Events.ColThird" xml:space="preserve"><value>Tredje plats</value></data>
+  <data name="Events.ColPrizeEm" xml:space="preserve"><value>Pris för 1 / 2 / 3, i em$</value></data>
+  <data name="Events.ColPrize" xml:space="preserve"><value>Pris för 1 / 2 / 3</value></data>
+  <data name="Events.ColEnds" xml:space="preserve"><value>Slutar om</value></data>
+  <data name="Events.ColWhat" xml:space="preserve"><value>Vad som räknas</value></data>
+  <data name="Events.ColDate" xml:space="preserve"><value>Datum</value></data>
+  <data name="Events.ColResult" xml:space="preserve"><value>Pris eller resultat</value></data>
+  <data name="Events.EndsInAfter" xml:space="preserve"><value>slutar om {0}</value></data>
+  <data name="Events.StartsOn" xml:space="preserve"><value>startar {0}</value></data>
+  <data name="Events.EndedOn" xml:space="preserve"><value>slutade {0}</value></data>
+  <data name="Events.Pair" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="Events.PlaceValue" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="Events.YouCame" xml:space="preserve"><value>Du kom {0}: {1}</value></data>
+  <data name="Events.YouCameOnly" xml:space="preserve"><value>Du kom {0}</value></data>
+  <data name="Events.PickMap" xml:space="preserve"><value>Välj en karta och se dess djur</value></data>
+  <data name="Events.MapsLabel" xml:space="preserve"><value>Karta</value></data>
+  <data name="Events.Chances" xml:space="preserve"><value>Chanser</value></data>
+  <data name="Events.ChanceNote" xml:space="preserve"><value>Chansen är den andel djuret har på sina kartor.</value></data>
+  <data name="Events.Classic" xml:space="preserve"><value>Klassisk</value></data>
+  <data name="Events.Every.moose" xml:space="preserve"><value>varje älg</value></data>
+  <data name="Events.Every.roe" xml:space="preserve"><value>varje rådjur</value></data>
+  <data name="Events.StoreNote" xml:space="preserve"><value>Till salu så länge händelsen pågår.</value></data>
+  <data name="Events.AlsoMission" xml:space="preserve"><value>Också uppdragsbelöning</value></data>
+  <data name="Events.AndGift" xml:space="preserve"><value>och gemenskapspresent</value></data>
+  <data name="Events.AlsoGift" xml:space="preserve"><value>Också en gemenskapspresent</value></data>
+  <data name="Events.Ordinal.One" xml:space="preserve"><value>{0}:a</value></data>
+  <data name="Events.Ordinal.Two" xml:space="preserve"><value>{0}:e</value></data>
+  <data name="Events.Ordinal.Few" xml:space="preserve"><value>{0}:e</value></data>
+  <data name="Events.Ordinal.Other" xml:space="preserve"><value>{0}:e</value></data>
+  <data name="Events.CampaignTitle" xml:space="preserve"><value>Jaga händelsens djur i {0}</value></data>
+  <data name="Events.CampaignTitleAnywhere" xml:space="preserve"><value>Jaga händelsens djur</value></data>
+  <data name="Events.christmas.CampaignTitle" xml:space="preserve"><value>Jaga julrenar i {0}</value></data>
+  <data name="Events.christmas.CampaignTitleAnywhere" xml:space="preserve"><value>Jaga julrenar</value></data>
+  <data name="Events.halloween.CampaignTitle" xml:space="preserve"><value>Jaga Halloween Feral Hogs i {0}</value></data>
+  <data name="Events.halloween.CampaignTitleAnywhere" xml:space="preserve"><value>Jaga Halloween Feral Hogs</value></data>
+  <data name="Events.CommunityLabel" xml:space="preserve"><value>Communityns djur</value></data>
+  <data name="Events.christmas.CommunityLabel" xml:space="preserve"><value>Communityns renar</value></data>
+  <data name="Events.YourLabel" xml:space="preserve"><value>Dina djur</value></data>
+  <data name="Events.christmas.YourLabel" xml:space="preserve"><value>Dina renar</value></data>
+  <data name="Events.StoreTitle" xml:space="preserve"><value>Köp händelsens föremål</value></data>
+  <data name="Events.christmas.StoreTitle" xml:space="preserve"><value>Köp julföremålen</value></data>
+  <data name="Events.halloween.StoreTitle" xml:space="preserve"><value>Köp Halloween-föremålen</value></data>
+  <data name="Events.TrophyWon" xml:space="preserve"><value>Du vann trofén</value></data>
+  <data name="Events.christmas.TrophyWon" xml:space="preserve"><value>Du vann rävtrofén</value></data>
+  <data name="Events.Animals.One" xml:space="preserve"><value>{0} djur</value></data>
+  <data name="Events.Animals.Two" xml:space="preserve"><value>{0} djur</value></data>
+  <data name="Events.Animals.Few" xml:space="preserve"><value>{0} djur</value></data>
+  <data name="Events.Animals.Many" xml:space="preserve"><value>{0} djur</value></data>
+  <data name="Events.Animals.Other" xml:space="preserve"><value>{0} djur</value></data>
+  <data name="Events.christmas.Animals.One" xml:space="preserve"><value>{0} ren</value></data>
+  <data name="Events.christmas.Animals.Two" xml:space="preserve"><value>{0} renar</value></data>
+  <data name="Events.christmas.Animals.Few" xml:space="preserve"><value>{0} renar</value></data>
+  <data name="Events.christmas.Animals.Many" xml:space="preserve"><value>{0} renar</value></data>
+  <data name="Events.christmas.Animals.Other" xml:space="preserve"><value>{0} renar</value></data>
+  <data name="Events.ToWin.One" xml:space="preserve"><value>{0} djur till för att vinna {1}</value></data>
+  <data name="Events.ToWin.Two" xml:space="preserve"><value>{0} djur till för att vinna {1}</value></data>
+  <data name="Events.ToWin.Few" xml:space="preserve"><value>{0} djur till för att vinna {1}</value></data>
+  <data name="Events.ToWin.Many" xml:space="preserve"><value>{0} djur till för att vinna {1}</value></data>
+  <data name="Events.ToWin.Other" xml:space="preserve"><value>{0} djur till för att vinna {1}</value></data>
+  <data name="Events.christmas.ToWin.One" xml:space="preserve"><value>{0} ren till för att vinna {1}</value></data>
+  <data name="Events.christmas.ToWin.Two" xml:space="preserve"><value>{0} renar till för att vinna {1}</value></data>
+  <data name="Events.christmas.ToWin.Few" xml:space="preserve"><value>{0} renar till för att vinna {1}</value></data>
+  <data name="Events.christmas.ToWin.Many" xml:space="preserve"><value>{0} renar till för att vinna {1}</value></data>
+  <data name="Events.christmas.ToWin.Other" xml:space="preserve"><value>{0} renar till för att vinna {1}</value></data>
+  <data name="Events.ToQualify.One" xml:space="preserve"><value>{0} djur till för att kvalificera dig</value></data>
+  <data name="Events.ToQualify.Two" xml:space="preserve"><value>{0} djur till för att kvalificera dig</value></data>
+  <data name="Events.ToQualify.Few" xml:space="preserve"><value>{0} djur till för att kvalificera dig</value></data>
+  <data name="Events.ToQualify.Many" xml:space="preserve"><value>{0} djur till för att kvalificera dig</value></data>
+  <data name="Events.ToQualify.Other" xml:space="preserve"><value>{0} djur till för att kvalificera dig</value></data>
+  <data name="Events.christmas.ToQualify.One" xml:space="preserve"><value>{0} ren till för att kvalificera dig</value></data>
+  <data name="Events.christmas.ToQualify.Two" xml:space="preserve"><value>{0} renar till för att kvalificera dig</value></data>
+  <data name="Events.christmas.ToQualify.Few" xml:space="preserve"><value>{0} renar till för att kvalificera dig</value></data>
+  <data name="Events.christmas.ToQualify.Many" xml:space="preserve"><value>{0} renar till för att kvalificera dig</value></data>
+  <data name="Events.christmas.ToQualify.Other" xml:space="preserve"><value>{0} renar till för att kvalificera dig</value></data>
+  <data name="Events.Raise.One" xml:space="preserve"><value>{0} djur till höjer priset till {1}</value></data>
+  <data name="Events.Raise.Two" xml:space="preserve"><value>{0} djur till höjer priset till {1}</value></data>
+  <data name="Events.Raise.Few" xml:space="preserve"><value>{0} djur till höjer priset till {1}</value></data>
+  <data name="Events.Raise.Many" xml:space="preserve"><value>{0} djur till höjer priset till {1}</value></data>
+  <data name="Events.Raise.Other" xml:space="preserve"><value>{0} djur till höjer priset till {1}</value></data>
+  <data name="Events.christmas.Raise.One" xml:space="preserve"><value>{0} ren till höjer priset till {1}</value></data>
+  <data name="Events.christmas.Raise.Two" xml:space="preserve"><value>{0} renar till höjer priset till {1}</value></data>
+  <data name="Events.christmas.Raise.Few" xml:space="preserve"><value>{0} renar till höjer priset till {1}</value></data>
+  <data name="Events.christmas.Raise.Many" xml:space="preserve"><value>{0} renar till höjer priset till {1}</value></data>
+  <data name="Events.christmas.Raise.Other" xml:space="preserve"><value>{0} renar till höjer priset till {1}</value></data>
+  <data name="Events.OfCount.One" xml:space="preserve"><value>{0} av {1} djur</value></data>
+  <data name="Events.OfCount.Two" xml:space="preserve"><value>{0} av {1} djur</value></data>
+  <data name="Events.OfCount.Few" xml:space="preserve"><value>{0} av {1} djur</value></data>
+  <data name="Events.OfCount.Many" xml:space="preserve"><value>{0} av {1} djur</value></data>
+  <data name="Events.OfCount.Other" xml:space="preserve"><value>{0} av {1} djur</value></data>
+  <data name="Events.christmas.OfCount.One" xml:space="preserve"><value>{0} av {1} ren</value></data>
+  <data name="Events.christmas.OfCount.Two" xml:space="preserve"><value>{0} av {1} renar</value></data>
+  <data name="Events.christmas.OfCount.Few" xml:space="preserve"><value>{0} av {1} renar</value></data>
+  <data name="Events.christmas.OfCount.Many" xml:space="preserve"><value>{0} av {1} renar</value></data>
+  <data name="Events.christmas.OfCount.Other" xml:space="preserve"><value>{0} av {1} renar</value></data>
+  <data name="Events.Needed.One" xml:space="preserve"><value>{0}, {1} krävdes</value></data>
+  <data name="Events.Needed.Two" xml:space="preserve"><value>{0}, {1} krävdes</value></data>
+  <data name="Events.Needed.Few" xml:space="preserve"><value>{0}, {1} krävdes</value></data>
+  <data name="Events.Needed.Many" xml:space="preserve"><value>{0}, {1} krävdes</value></data>
+  <data name="Events.Needed.Other" xml:space="preserve"><value>{0}, {1} krävdes</value></data>
+  <data name="Events.PresentsCount.One" xml:space="preserve"><value>{0} present</value></data>
+  <data name="Events.PresentsCount.Two" xml:space="preserve"><value>{0} presenter</value></data>
+  <data name="Events.PresentsCount.Few" xml:space="preserve"><value>{0} presenter</value></data>
+  <data name="Events.PresentsCount.Many" xml:space="preserve"><value>{0} presenter</value></data>
+  <data name="Events.PresentsCount.Other" xml:space="preserve"><value>{0} presenter</value></data>
+  <data name="Events.PresentsOf.One" xml:space="preserve"><value>{0} av {1} present</value></data>
+  <data name="Events.PresentsOf.Two" xml:space="preserve"><value>{0} av {1} presenter</value></data>
+  <data name="Events.PresentsOf.Few" xml:space="preserve"><value>{0} av {1} presenter</value></data>
+  <data name="Events.PresentsOf.Many" xml:space="preserve"><value>{0} av {1} presenter</value></data>
+  <data name="Events.PresentsOf.Other" xml:space="preserve"><value>{0} av {1} presenter</value></data>
+  <data name="Events.PresentsToGet.One" xml:space="preserve"><value>{0} present till för alla gemenskapspresenter</value></data>
+  <data name="Events.PresentsToGet.Two" xml:space="preserve"><value>{0} presenter till för alla gemenskapspresenter</value></data>
+  <data name="Events.PresentsToGet.Few" xml:space="preserve"><value>{0} presenter till för alla gemenskapspresenter</value></data>
+  <data name="Events.PresentsToGet.Many" xml:space="preserve"><value>{0} presenter till för alla gemenskapspresenter</value></data>
+  <data name="Events.PresentsToGet.Other" xml:space="preserve"><value>{0} presenter till för alla gemenskapspresenter</value></data>
+  <data name="Events.PresentsUnlock.One" xml:space="preserve"><value>{0} present till låser upp {1}</value></data>
+  <data name="Events.PresentsUnlock.Two" xml:space="preserve"><value>{0} presenter till låser upp {1}</value></data>
+  <data name="Events.PresentsUnlock.Few" xml:space="preserve"><value>{0} presenter till låser upp {1}</value></data>
+  <data name="Events.PresentsUnlock.Many" xml:space="preserve"><value>{0} presenter till låser upp {1}</value></data>
+  <data name="Events.PresentsUnlock.Other" xml:space="preserve"><value>{0} presenter till låser upp {1}</value></data>
+  <data name="Events.ObjectivesToWin.One" xml:space="preserve"><value>{0} mål till för att vinna {1}</value></data>
+  <data name="Events.ObjectivesToWin.Two" xml:space="preserve"><value>{0} mål till för att vinna {1}</value></data>
+  <data name="Events.ObjectivesToWin.Few" xml:space="preserve"><value>{0} mål till för att vinna {1}</value></data>
+  <data name="Events.ObjectivesToWin.Many" xml:space="preserve"><value>{0} mål till för att vinna {1}</value></data>
+  <data name="Events.ObjectivesToWin.Other" xml:space="preserve"><value>{0} mål till för att vinna {1}</value></data>
+  <data name="Events.ObjectivesToFinish.One" xml:space="preserve"><value>{0} mål kvar för att klara uppdraget</value></data>
+  <data name="Events.ObjectivesToFinish.Two" xml:space="preserve"><value>{0} mål kvar för att klara uppdraget</value></data>
+  <data name="Events.ObjectivesToFinish.Few" xml:space="preserve"><value>{0} mål kvar för att klara uppdraget</value></data>
+  <data name="Events.ObjectivesToFinish.Many" xml:space="preserve"><value>{0} mål kvar för att klara uppdraget</value></data>
+  <data name="Events.ObjectivesToFinish.Other" xml:space="preserve"><value>{0} mål kvar för att klara uppdraget</value></data>
+  <data name="Events.ObjectivesOf.One" xml:space="preserve"><value>{0} av {1} mål</value></data>
+  <data name="Events.ObjectivesOf.Two" xml:space="preserve"><value>{0} av {1} mål</value></data>
+  <data name="Events.ObjectivesOf.Few" xml:space="preserve"><value>{0} av {1} mål</value></data>
+  <data name="Events.ObjectivesOf.Many" xml:space="preserve"><value>{0} av {1} mål</value></data>
+  <data name="Events.ObjectivesOf.Other" xml:space="preserve"><value>{0} av {1} mål</value></data>
+  <data name="Events.AnimalsIn.One" xml:space="preserve"><value>{0} djur i {1}</value></data>
+  <data name="Events.AnimalsIn.Two" xml:space="preserve"><value>{0} djur i {1}</value></data>
+  <data name="Events.AnimalsIn.Few" xml:space="preserve"><value>{0} djur i {1}</value></data>
+  <data name="Events.AnimalsIn.Many" xml:space="preserve"><value>{0} djur i {1}</value></data>
+  <data name="Events.AnimalsIn.Other" xml:space="preserve"><value>{0} djur i {1}</value></data>
+  <data name="Events.DaysToTrophy.One" xml:space="preserve"><value>{0} dag till för att vinna trofén</value></data>
+  <data name="Events.DaysToTrophy.Two" xml:space="preserve"><value>{0} dagar till för att vinna trofén</value></data>
+  <data name="Events.DaysToTrophy.Few" xml:space="preserve"><value>{0} dagar till för att vinna trofén</value></data>
+  <data name="Events.DaysToTrophy.Many" xml:space="preserve"><value>{0} dagar till för att vinna trofén</value></data>
+  <data name="Events.DaysToTrophy.Other" xml:space="preserve"><value>{0} dagar till för att vinna trofén</value></data>
+  <data name="Events.christmas.DaysToTrophy.One" xml:space="preserve"><value>{0} dag till för att vinna rävtrofén</value></data>
+  <data name="Events.christmas.DaysToTrophy.Two" xml:space="preserve"><value>{0} dagar till för att vinna rävtrofén</value></data>
+  <data name="Events.christmas.DaysToTrophy.Few" xml:space="preserve"><value>{0} dagar till för att vinna rävtrofén</value></data>
+  <data name="Events.christmas.DaysToTrophy.Many" xml:space="preserve"><value>{0} dagar till för att vinna rävtrofén</value></data>
+  <data name="Events.christmas.DaysToTrophy.Other" xml:space="preserve"><value>{0} dagar till för att vinna rävtrofén</value></data>
+  <data name="Events.TrophyNeeds.One" xml:space="preserve"><value>Trofén kräver {0} dag</value></data>
+  <data name="Events.TrophyNeeds.Two" xml:space="preserve"><value>Trofén kräver {0} dagar</value></data>
+  <data name="Events.TrophyNeeds.Few" xml:space="preserve"><value>Trofén kräver {0} dagar</value></data>
+  <data name="Events.TrophyNeeds.Many" xml:space="preserve"><value>Trofén kräver {0} dagar</value></data>
+  <data name="Events.TrophyNeeds.Other" xml:space="preserve"><value>Trofén kräver {0} dagar</value></data>
+  <data name="Events.christmas.TrophyNeeds.One" xml:space="preserve"><value>Rävtrofén kräver {0} dag</value></data>
+  <data name="Events.christmas.TrophyNeeds.Two" xml:space="preserve"><value>Rävtrofén kräver {0} dagar</value></data>
+  <data name="Events.christmas.TrophyNeeds.Few" xml:space="preserve"><value>Rävtrofén kräver {0} dagar</value></data>
+  <data name="Events.christmas.TrophyNeeds.Many" xml:space="preserve"><value>Rävtrofén kräver {0} dagar</value></data>
+  <data name="Events.christmas.TrophyNeeds.Other" xml:space="preserve"><value>Rävtrofén kräver {0} dagar</value></data>
   <data name="Events.OpenStore" xml:space="preserve"><value>Öppna i butiken</value></data>
-  <data name="Events.RewardItems" xml:space="preserve"><value>föremål</value></data>
-  <data name="Events.RewardNow" xml:space="preserve"><value>Belöning nu: {0} em$ · bara högsta nivån</value></data>
-  <data name="Events.RewardNowShort" xml:space="preserve"><value>Belöning nu: {0} em$</value></data>
-  <data name="Events.Setting" xml:space="preserve"><value>Inställning</value></data>
-  <data name="Events.StoreLede" xml:space="preserve"><value>Händelsens föremål, så länge den pågår.</value></data>
   <data name="Events.TabAnimals" xml:space="preserve"><value>Djur</value></data>
-  <data name="Events.TabCampaign" xml:space="preserve"><value>Kampanj och presenter</value></data>
-  <data name="Events.TabOverview" xml:space="preserve"><value>Översikt</value></data>
   <data name="Events.TabStore" xml:space="preserve"><value>Butik</value></data>
-  <data name="Events.ToNext" xml:space="preserve"><value>{0} till nästa nivå</value></data>
-  <data name="Events.WhereTitle" xml:space="preserve"><value>Var man jagar</value></data>
   <data name="Events.Coat.midnight" xml:space="preserve"><value>Midnatt</value></data>
   <data name="Events.Coat.nordic" xml:space="preserve"><value>Nordisk</value></data>
   <data name="Events.Coat.frost" xml:space="preserve"><value>Frost</value></data>
   <data name="Events.Coat.royal" xml:space="preserve"><value>Kunglig</value></data>
   <data name="Events.Coat.common" xml:space="preserve"><value>Vanlig</value></data>
   <data name="Events.Coat.clarice" xml:space="preserve"><value>Clarice-päls</value></data>
-  <data name="Events.Replaces.moose" xml:space="preserve"><value>Ersätter alla älgar på sina kartor</value></data>
-  <data name="Events.Replaces.roe" xml:space="preserve"><value>Ersätter alla rådjur på sina kartor</value></data>
+  <data name="Hs.LatestUp" xml:space="preserve"><value>Senaste resultatet: {0}. gm$ per timme upp {1} %</value></data>
+  <data name="Hs.LatestDown" xml:space="preserve"><value>Senaste resultatet: {0}. gm$ per timme ner {1} %</value></data>
+  <data name="Hs.LatestSteady" xml:space="preserve"><value>Senaste resultatet: {0}. gm$ per timme oförändrat</value></data>
+  <data name="Hs.Ask" xml:space="preserve"><value>Var lönar det sig att jaga just nu?</value></data>
+  <data name="Hs.ListOf" xml:space="preserve"><value>Lista över</value></data>
+  <data name="Hs.Ranking" xml:space="preserve"><value>Rankning</value></data>
+  <data name="Hs.Unit" xml:space="preserve"><value>gm$ per timme, senaste 7 hela dagarna, utan bonus</value></data>
+  <data name="Hs.Whole" xml:space="preserve"><value>Hela servern</value></data>
+  <data name="Hs.Find" xml:space="preserve"><value>Hitta en art</value></data>
+  <data name="Hs.ShowAll" xml:space="preserve"><value>Visa alla {0}</value></data>
+  <data name="Hs.NoSpecies" xml:space="preserve"><value>Ingen art med det namnet.</value></data>
+  <data name="Hs.ShowAllSpecies" xml:space="preserve"><value>Visa alla arter</value></data>
+  <data name="Hs.Steady" xml:space="preserve"><value>oförändrat</value></data>
+  <data name="Hs.Up" xml:space="preserve"><value>upp {0} %</value></data>
+  <data name="Hs.Down" xml:space="preserve"><value>ner {0} %</value></data>
+  <data name="Hs.UpBy" xml:space="preserve"><value>upp {0}</value></data>
+  <data name="Hs.DownBy" xml:space="preserve"><value>ner {0}</value></data>
+  <data name="Hs.TooFew" xml:space="preserve"><value>för få jägare</value></data>
+  <data name="Hs.BackList" xml:space="preserve"><value>Tillbaka till listan</value></data>
+  <data name="Hs.BackTimeline" xml:space="preserve"><value>Tillbaka till tidslinjen</value></data>
+  <data name="Hs.AllSpecies" xml:space="preserve"><value>Alla arter</value></data>
+  <data name="Hs.AllReserves" xml:space="preserve"><value>Alla jaktområden</value></data>
+  <data name="Hs.Figure" xml:space="preserve"><value>Siffra</value></data>
+  <data name="Hs.FigPaid" xml:space="preserve"><value>gm$ per timme, med bonus</value></data>
+  <data name="Hs.Days" xml:space="preserve"><value>Dagar</value></data>
+  <data name="Hs.NDays" xml:space="preserve"><value>{0} dagar</value></data>
+  <data name="Hs.SinceOpening" xml:space="preserve"><value>Sedan öppningen</value></data>
+  <data name="Hs.FromDate" xml:space="preserve"><value>från {0}</value></data>
+  <data name="Hs.PerDay" xml:space="preserve"><value>{0} om dagen</value></data>
+  <data name="Hs.WeekNone" xml:space="preserve"><value>För få jägare de senaste 7 hela dagarna för att visa en siffra.</value></data>
+  <data name="Hs.WeekNoBefore" xml:space="preserve"><value>Nu {0}. För få jägare veckan innan för att jämföra.</value></data>
+  <data name="Hs.WeekSteady" xml:space="preserve"><value>Nu {0}, {1}, {2} veckan innan</value></data>
+  <data name="Hs.WeekMoved" xml:space="preserve"><value>Nu {0}, {1} från {2} veckan innan</value></data>
+  <data name="Hs.Bonus" xml:space="preserve"><value>Bonus</value></data>
+  <data name="Hs.Sale" xml:space="preserve"><value>Rea</value></data>
+  <data name="Hs.Weekend" xml:space="preserve"><value>Helg</value></data>
+  <data name="Hs.TodaySoFar" xml:space="preserve"><value>I dag hittills</value></data>
+  <data name="Hs.Fewer5" xml:space="preserve"><value>färre än 5 jägare</value></data>
+  <data name="Hs.Average" xml:space="preserve"><value>Medelvärde</value></data>
+  <data name="Hs.MedianLine" xml:space="preserve"><value>Median: hälften av jägarna tjänar mindre</value></data>
+  <data name="Hs.WithBonus" xml:space="preserve"><value>Med bonus</value></data>
+  <data name="Hs.WithoutBonus" xml:space="preserve"><value>Utan bonus</value></data>
+  <data name="Hs.Median" xml:space="preserve"><value>Median</value></data>
+  <data name="Hs.NoneHere" xml:space="preserve"><value>För få jägare här.</value></data>
+  <data name="Hs.TryAllReserves" xml:space="preserve"><value>Prova alla jaktområden.</value></data>
+  <data name="Hs.Before" xml:space="preserve"><value>7 dagar före</value></data>
+  <data name="Hs.After" xml:space="preserve"><value>7 dagar efter</value></data>
+  <data name="Hs.OnlyDay" xml:space="preserve"><value>bara 1 dag</value></data>
+  <data name="Hs.OnlyDays" xml:space="preserve"><value>bara {0} dagar</value></data>
+  <data name="Hs.DaysFew" xml:space="preserve"><value>dagar med färre än 5 jägare</value></data>
+  <data name="Hs.NotKnown" xml:space="preserve"><value>okänt</value></data>
+  <data name="Hs.Early1" xml:space="preserve"><value>för tidigt att säga: 1 dag till</value></data>
+  <data name="Hs.Early" xml:space="preserve"><value>för tidigt att säga: {0} dagar till</value></data>
+  <data name="Hs.OnlyBefore1" xml:space="preserve"><value>bara 1 dag före</value></data>
+  <data name="Hs.OnlyBefore" xml:space="preserve"><value>bara {0} dagar före</value></data>
+  <data name="Hs.NotKnownDays" xml:space="preserve"><value>okänt: dagar med färre än 5 jägare</value></data>
+  <data name="Hs.ReadDay" xml:space="preserve"><value>Använd piltangenterna för att läsa en dag</value></data>
+  <data name="Hs.NotOver" xml:space="preserve"><value>Inte slut ännu</value></data>
+  <data name="Hs.HiddenDay" xml:space="preserve"><value>Dold: färre än 5 jägare</value></data>
+  <data name="Hs.ChartLabel" xml:space="preserve"><value>Diagram, en punkt per dag</value></data>
+  <data name="Hs.Sum" xml:space="preserve"><value>Linjediagram: {0}, {1}, en punkt per dag från {2} till {3}.</value></data>
+  <data name="Hs.SumRange" xml:space="preserve"><value>Lägst: {0} den {1}. Högst: {2} den {3}.</value></data>
+  <data name="Hs.SumNone" xml:space="preserve"><value>Ingen dag har 5 jägare eller fler.</value></data>
+  <data name="Hs.SumHidden" xml:space="preserve"><value>Dagar med färre än 5 jägare är dolda.</value></data>
+  <data name="Hs.SumChanges" xml:space="preserve"><value>Markerade ändringar: {0}.</value></data>
+  <data name="Hs.SpeciesAt" xml:space="preserve"><value>{0} i {1}</value></data>
+  <data name="Hs.Compare" xml:space="preserve"><value>Jämför 7 dagar före och efter ändring {0}. {1}: {2}, {3}</value></data>
+  <data name="Hs.Cluster" xml:space="preserve"><value>Ändringarna {0}: öppna listan</value></data>
+  <data name="Hs.Changed" xml:space="preserve"><value>Vad har ändrats</value></data>
+  <data name="Hs.Caveat" xml:space="preserve"><value>En skillnad bevisar inte att ändringen orsakade den.</value></data>
+  <data name="Hs.Change" xml:space="preserve"><value>Ändring</value></data>
+  <data name="Hs.Difference" xml:space="preserve"><value>Skillnad</value></data>
+  <data name="Hs.OnlyWhere" xml:space="preserve"><value>bara {0}</value></data>
+  <data name="Hs.Kind.payout" xml:space="preserve"><value>Utbetalning</value></data>
+  <data name="Hs.Kind.behaviour" xml:space="preserve"><value>Djur</value></data>
+  <data name="Hs.Kind.missions" xml:space="preserve"><value>Uppdrag</value></data>
+  <data name="Hs.Kind.store" xml:space="preserve"><value>Butik</value></data>
+  <data name="Hs.Kind.other" xml:space="preserve"><value>Övrigt</value></data>
+  <data name="Hs.PayBest" xml:space="preserve"><value>Arter som betalar bäst här</value></data>
+  <data name="Hs.AllDays" xml:space="preserve"><value>Alla dagar som tabell</value></data>
+  <data name="Hs.Day" xml:space="preserve"><value>Dag</value></data>
+  <data name="Hs.NoBonus" xml:space="preserve"><value>Ingen</value></data>
+  <data name="Hs.PrevNext" xml:space="preserve"><value>Föregående och nästa</value></data>
+  <data name="Hs.When" xml:space="preserve"><value>När folk jagar</value></data>
+  <data name="Hs.Busiest" xml:space="preserve"><value>Mest aktivt: {0}</value></data>
+  <data name="Hs.HeatSlot" xml:space="preserve"><value>{0}, {1} till {2}</value></data>
+  <data name="Hs.HeatRead" xml:space="preserve"><value>{0}: {1} jakttimmar</value></data>
+  <data name="Hs.HeatHidden" xml:space="preserve"><value>{0}: färre än 5 jägare</value></data>
+  <data name="Hs.Few" xml:space="preserve"><value>Få jakttimmar</value></data>
+  <data name="Hs.Many" xml:space="preserve"><value>Många</value></data>
+  <data name="Hs.Zone" xml:space="preserve"><value>Timmar i din tidszon ({0})</value></data>
+  <data name="Hs.HeatLabel" xml:space="preserve"><value>Jakttimmar efter veckodag och klockslag. {0}. Använd piltangenterna för att läsa en timme.</value></data>
+  <data name="Hs.AllFigures" xml:space="preserve"><value>Alla siffror sedan öppningen</value></data>
+  <data name="Hs.TableOf" xml:space="preserve"><value>Tabell över</value></data>
+  <data name="Hs.SortBy" xml:space="preserve"><value>Sortera efter</value></data>
+  <data name="Hs.Shares" xml:space="preserve"><value>Vilka arter fälls mest</value></data>
+  <data name="Hs.ShareJust" xml:space="preserve"><value>{0} fälls mest just nu, strax före {1}.</value></data>
+  <data name="Hs.ShareAhead" xml:space="preserve"><value>{0} fälls mest just nu, före {1}.</value></data>
+  <data name="Hs.AllSteady" xml:space="preserve"><value>Alla sex är oförändrade.</value></data>
+  <data name="Hs.Moved" xml:space="preserve"><value>Största rörelsen: {0}, {1} från {2} % veckan innan.</value></data>
+  <data name="Hs.ShareRead" xml:space="preserve"><value>Andel av alla fällda djur, {0}. De övriga {1} arterna tillsammans: {2} %.</value></data>
+  <data name="Hs.LastWeek" xml:space="preserve"><value>senaste 7 hela dagarna</value></data>
+  <data name="Hs.ShareChart" xml:space="preserve"><value>Andel av alla fällda djur per dag</value></data>
+  <data name="Hs.Today" xml:space="preserve"><value>I dag</value></data>
+  <data name="Hs.Rare" xml:space="preserve"><value>Sällsynta pälsar och topptroféer, vecka för vecka</value></data>
+  <data name="Hs.RareFind" xml:space="preserve"><value>{0} gav flest sällsynta pälsar under {1} hela veckor. Den bästa veckan för alla {2} arter tillsammans började {3}, med {4}.</value></data>
+  <data name="Hs.TopFind" xml:space="preserve"><value>{0} gav flest topptroféer under {1} hela veckor. Den bästa veckan för alla {2} arter tillsammans började {3}, med {4}.</value></data>
+  <data name="Hs.Show" xml:space="preserve"><value>Visa</value></data>
+  <data name="Hs.RareMode" xml:space="preserve"><value>Sällsynta pälsvarianter</value></data>
+  <data name="Hs.TopMode" xml:space="preserve"><value>Topptroféer</value></data>
+  <data name="Hs.SumCol" xml:space="preserve"><value>Summa</value></data>
+  <data name="Hs.RareNote" xml:space="preserve"><value>Veckor efter första dagen. Streckad: inte slut ännu, ingår inte i summan.</value></data>
+  <data name="Hs.Newcomers" xml:space="preserve"><value>Nya och återvändande jägare, dag för dag</value></data>
+  <data name="Hs.NewFind" xml:space="preserve"><value>Nu är {0} av 100 jägare en dag nya. I början av de här 30 dagarna var det {1} av 100.</value></data>
+  <data name="Hs.NewRead" xml:space="preserve"><value>Senaste 7 hela dagarna: {0} nya och {1} återvändande om dagen.</value></data>
+  <data name="Hs.New" xml:space="preserve"><value>Nya</value></data>
+  <data name="Hs.Returning" xml:space="preserve"><value>Återvändande</value></data>
+  <data name="Hs.NewDay" xml:space="preserve"><value>{0}: {1} nya, {2} återvändande</value></data>
+  <data name="Hs.NewChart" xml:space="preserve"><value>Nya och återvändande jägare per dag</value></data>
 </root>

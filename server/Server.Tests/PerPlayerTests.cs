@@ -144,13 +144,13 @@ public class PerPlayerTests : StateTestBase, IAsyncLifetime
         }
         Assert.Equal((200, """[{"id": 3, "name": "cabin"}]"""), await V2("/game/user/7/lodges", tokenA));
         Assert.Equal((200, """{"id": 3, "name": "cabin", "full": true}"""), await V2("/game/user/7/lodges/3", tokenA));
-        Assert.Equal((200, """{"id": 5, "weight": 9}"""), await V2("/game/user/harvest/5", tokenA));
+        Assert.Equal((200, """{"id": 5, "weight": 9, "antlers_seed": 31375}"""), await V2("/game/user/harvest/5", tokenA));
         Assert.Equal((200, "[]"), await V2("/game/user/8/lodges", tokenB));
         Assert.Equal((200, "[]"), await V2("/game/user/7/lodges", tokenB));
         Assert.Equal(404, (await V2("/game/user/8/lodges/3", tokenB)).Item1);
         Assert.Equal(404, (await V2("/game/user/harvest/5", tokenB)).Item1);
         Assert.Equal((200, "[]"), await V2("/game/user/trophies", tokenB));
-        Assert.Equal((200, """[{"id": 9, "own": true}]"""), await V2("/game/user/trophies", tokenA));
+        Assert.Equal((200, """[{"id": 9, "own": true, "antlers_seed": 31375}]"""), await V2("/game/user/trophies", tokenA));
     }
 
     [Fact]

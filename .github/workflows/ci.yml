@@ -52,6 +52,10 @@ jobs:
       - name: Big files
         if: ${{ !cancelled() }}
         run: xargs -r -d '\n' node tools/checks/big-files.mjs < "$RUNNER_TEMP/files"
+      # reads every .md file, not the changed ones: a deleted or renamed file breaks links in pages the pull request leaves alone
+      - name: Docs links
+        if: ${{ !cancelled() }}
+        run: node tools/checks/docs-links.mjs
       - name: Translations
         if: ${{ !cancelled() }}
         run: xargs -r -d '\n' node tools/checks/translations.mjs < "$RUNNER_TEMP/files"
@@ -96,16 +100,31 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: native
         run: cargo test --workspace --locked
-  build:
+      # the client and hr_core.dll are 32-bit: a test built for that target only (a patch's routine, the dump writer) runs here and nowhere else
+      - name: Rust tests (32-bit)
+        if: ${{ !cancelled() }}
+        working-directory: native
+        run: cargo test --workspace --target i686-pc-windows-msvc --locked
+  # the tests of tests/Resurgence.Tests (launcher, restore, backup, services, website), split over two runners by the test class's name (.github/scripts/test-shards.mjs).
+  # Shard 1 builds the whole solution, shard 2 only the test project; the server's tests run in server-tests, because the server ships on Linux
+  launcher-tests:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    strategy:
+      fail-fast: false # one run shows every failed test
+      matrix:
+        shard: [1, 2]
     runs-on: windows-latest
     env:
       RestoreLockedMode: "true" # every restore of this job (build, test) fails with NU1004 when a packages.lock.json does not match its project
+    outputs:
+      all: ${{ steps.all.outputs.all }}
+      ran1: ${{ steps.tests.outputs.ran1 }}
+      ran2: ${{ steps.tests.outputs.ran2 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-sdk
-      # hr_core.dll (native/): the toolchain of native/rust-toolchain.toml (rustup reads it from the working folder); the solution's build compiles the 32-bit hr_core.dll (the launcher's csproj runs cargo)
+      # hr_core.dll (native/): the toolchain of native/rust-toolchain.toml (rustup reads it from the working folder); the build compiles the 32-bit hr_core.dll (the launcher's csproj runs cargo)
       - name: Install the Rust toolchain
         working-directory: native
         run: rustup toolchain install
@@ -113,10 +132,45 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: native
+          shared-key: build # one cache for both shards, under the name it had before the split
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: dotnet build hunter-resurgence.slnx -c Release
-      # the server's tests run once, in server-tests: the server ships on Linux
-      - run: dotnet test --project tests/Resurgence.Tests -c Release --no-build
+      - run: dotnet build ${{ matrix.shard == 1 && 'hunter-resurgence.slnx' || 'tests/Resurgence.Tests' }} -c Release
+      # once is enough (an empty output of the other shard does not overwrite it), and shard 2 is the one without the solution's build
+      - name: Count all the launcher's tests
+        if: matrix.shard == 2
+        id: all
+        shell: bash
+        run: |
+          dotnet test --project tests/Resurgence.Tests -c Release --no-build --no-ansi --list-tests > "$RUNNER_TEMP/list.log"
+          all=$(tr -d '\r' < "$RUNNER_TEMP/list.log" | sed -n 's/^Discovered \([0-9]*\) tests\.$/\1/p')
+          echo "all=$all" | tee -a "$GITHUB_OUTPUT"
+      - name: Launcher tests (this shard)
+        id: tests
+        shell: bash
+        run: |
+          set -f # the filter's * are the test runner's, not the shell's
+          filter=$(node .github/scripts/test-shards.mjs filter launcher ${{ matrix.shard }})
+          dotnet test --project tests/Resurgence.Tests -c Release --no-build --no-ansi $filter | tee "$RUNNER_TEMP/tests.log"
+          ran=$(tr -d '\r' < "$RUNNER_TEMP/tests.log" | sed -n 's/^ *total: \([0-9]*\)$/\1/p')
+          echo "ran${{ matrix.shard }}=$ran" | tee -a "$GITHUB_OUTPUT"
+  # a required check of the `main: reviewed changes` ruleset: every launcher-tests shard passed (so the solution builds) and together they ran every test.
+  # always(): a skipped required check counts as passed, so this job must run, and fail, when a shard failed or was cancelled
+  build:
+    needs: [changes, launcher-tests]
+    if: ${{ always() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every shard passed
+        env:
+          RESULT: ${{ needs.launcher-tests.result }}
+        run: |
+          echo "launcher-tests: $RESULT"
+          [ "$RESULT" = success ]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The shards ran every test
+        env:
+          COUNTS: ${{ needs.launcher-tests.outputs.all }} ${{ needs.launcher-tests.outputs.ran1 }} ${{ needs.launcher-tests.outputs.ran2 }}
+        run: node .github/scripts/test-shards.mjs check launcher $COUNTS
   # the launcher: its own job, in parallel with build and rust
   launcher:
     needs: changes
@@ -140,6 +194,7 @@ jobs:
       - name: Install vpk
         run: dotnet tool install -g vpk --version 1.2.161
       # the release signs with the maintainer's certificate (docs/deploy.md, "Code signing"); here a throwaway one, made and trusted on this runner only, proves that every shipped exe and dll (hr_core.dll too) gets a signature that verifies
+      # the signing login and the timestamp are tried only by a real release
       - name: Make a throwaway signing certificate
         shell: pwsh
         run: |
@@ -155,7 +210,7 @@ jobs:
         shell: pwsh
         run: |
           $out = "src\Launcher\bin\Release\net10.0-windows10.0.17763.0\win-x64"
-          foreach ($n in "resurgence-launcher.exe", "hr_core.dll", "settings.json", "wwwroot\index.html", "wwwroot\_framework\blazor.webview.js", "dxvk\d3d9.dll", "dxvk\LICENSE.txt") { if (-not (Test-Path "$out\publish\$n")) { throw "publish lacks $n" } }
+          foreach ($n in "resurgence-launcher.exe", "hr_core.dll", "hr_dump.exe", "settings.json", "wwwroot\index.html", "wwwroot\_framework\blazor.webview.js", "dxvk\d3d9.dll", "dxvk\LICENSE.txt") { if (-not (Test-Path "$out\publish\$n")) { throw "publish lacks $n" } }
           foreach ($n in "HunterResurgence-win-Setup.exe", "HunterResurgence-0.0.1-ci-full.nupkg", "releases.win.json") { if (-not (Test-Path "$out\releases\$n")) { throw "releases lack $n" } }
       # the Setup itself: installs for the CI user with no prompt, the install hook writes the link scheme, the uninstall hook removes it; the Setup, the package's and the installed exes are signed
       - name: Install and uninstall the launcher
@@ -174,7 +229,7 @@ jobs:
           $p = Start-Process "$root\Update.exe" -ArgumentList "--uninstall", "--silent" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "uninstall exited with $($p.ExitCode)" }
           if (Test-Path "HKCU:\Software\Classes\hunter-resurgence") { throw "the link scheme is still registered" }
-  # the server's tests, on Linux only: operators run the community server on a VPS. Split over parallel runners by the test class's name (.github/scripts/server-shards.mjs)
+  # the server's tests, on Linux only: operators run the community server on a VPS. Split over parallel runners by the test class's name (.github/scripts/test-shards.mjs)
   server-tests:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
@@ -193,7 +248,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-sdk
-      - run: dotnet build server/Server.Tests -c Release
+      # without the analyzers, about 20 s faster: the same code is analyzed by the solution's build in launcher-tests
+      - run: dotnet build server/Server.Tests -c Release -p:RunAnalyzers=false
       - name: Count all the server's tests
         id: all
         shell: bash
@@ -206,7 +262,7 @@ jobs:
         shell: bash
         run: |
           set -f # the filter's * are the test runner's, not the shell's
-          filter=$(node .github/scripts/server-shards.mjs filter ${{ matrix.shard }})
+          filter=$(node .github/scripts/test-shards.mjs filter server ${{ matrix.shard }})
           dotnet test --project server/Server.Tests -c Release --no-build --no-ansi $filter | tee "$RUNNER_TEMP/tests.log"
           ran=$(sed -n 's/^ *total: \([0-9]*\)$/\1/p' "$RUNNER_TEMP/tests.log")
           echo "ran${{ matrix.shard }}=$ran" | tee -a "$GITHUB_OUTPUT"
@@ -227,7 +283,7 @@ jobs:
       - name: The shards ran every test
         env:
           COUNTS: ${{ needs.server-tests.outputs.all }} ${{ needs.server-tests.outputs.ran1 }} ${{ needs.server-tests.outputs.ran2 }} ${{ needs.server-tests.outputs.ran3 }}
-        run: node .github/scripts/server-shards.mjs check $COUNTS
+        run: node .github/scripts/test-shards.mjs check server $COUNTS
   # the workflows, the compose file, the firewall script and the proxy's routes: errors here show only on main, on a tag or on the VPS
   scripts:
     needs: changes
@@ -235,8 +291,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # HEAD^1: the base of the pull request, the previous commit of main
       - name: Check the workflows
         run: docker run --rm -v "$PWD:/repo" -w /repo mirror.gcr.io/rhysd/actionlint:1.7.7 -shellcheck=
+      # docs/deploy.md, "Rollback": `rollout.sh rollback` goes back only to a version whose level is not lower, so the level never goes down and goes up with every schema step
+      - name: Check the rollback level
+        run: |
+          schema() { git show "$1:server/Server/Store.cs" | sed -n 's/.*const int Version = \([0-9]*\);.*/\1/p'; }
+          level() { git cat-file -e "$1:deploy/rollback-level" 2> /dev/null && git show "$1:deploy/rollback-level" || echo 0; }
+          old=$(level HEAD^1) new=$(level HEAD) was=$(schema HEAD^1) is=$(schema HEAD)
+          [[ $new =~ ^[1-9][0-9]*$ ]] || { echo "::error::deploy/rollback-level is not a whole number: '$new'"; exit 1; }
+          [ -n "$was" ] && [ -n "$is" ] || { echo "::error::Store.Version not found in server/Server/Store.cs"; exit 1; }
+          [ "$new" -ge "$old" ] || { echo "::error::deploy/rollback-level went down, from $old to $new"; exit 1; }
+          [ "$is" = "$was" ] || [ "$new" -gt "$old" ] || { echo "::error::Store.Version went from $was to $is: raise deploy/rollback-level above $old"; exit 1; }
       - name: Check the compose file
         run: |
           docker compose -f deploy/compose.yml --env-file deploy/.env.example config -q
@@ -302,13 +370,13 @@ jobs:
           ' > /dev/null
       - name: Check the shell scripts
         run: |
-          shellcheck deploy/firewall.sh deploy/rollout.sh tools/hooks/*
+          shellcheck deploy/firewall.sh deploy/missions-audit.sh deploy/rollout.sh tools/hooks/*
           # the staging scripts check themselves on a synthetic database, no docker (the guard can go once they are on main)
           for f in deploy/staging-reset.sh deploy/staging-wipe.sh; do
             if [ -f "$f" ]; then shellcheck "$f"; sh "$f" --selftest; fi
           done
       - name: Workflow scripts
-        run: node --test .github/scripts/*.test.mjs
+        run: node --test .github/scripts/*.test.mjs tools/checks/*.test.mjs
       # iptables and curl are stubs that log their calls: no ranges from Cloudflare must change nothing
       - name: Firewall script with stubbed iptables
         run: |
@@ -338,9 +406,10 @@ jobs:
           tag=$(sed -n 's/^SERVER_TAG=//p' .env)
           echo "docker $* [$tag]" >> "$LOG"
           case "$*" in
+            "inspect -f {{.State"*) echo "running healthy repo:$tag";; # the look before anything changes
             "compose ps"*)
               if [ "$(cat "$NOW")" -lt "$START" ]; then echo 'server running starting'
-              elif [ -n "$AGAIN" ] && [ "$(grep -c 'compose up -d' "$LOG")" -ge 2 ]; then printf '%b' "$AGAIN"
+              elif [ -n "$AGAIN" ] && [ "$(grep -c 'compose up -d \[' "$LOG")" -ge 2 ]; then printf '%b' "$AGAIN"
               else printf '%b' "$PS"; fi;;
             "compose run"*)
               [ "$*" = 'compose run --rm --no-deps -T --name rollout-probe --entrypoint dotnet server-backup server.dll admin news list' ] || echo "unexpected probe: $*" >> "$FAIL"
@@ -354,7 +423,7 @@ jobs:
               esac;;
           esac
           EOF
-          printf '%s\n' '#!/bin/sh' 'case "$*" in *://play.*) echo "${PLAY:-$CODE}";; *) echo "$CODE";; esac' > "$dir/curl"
+          printf '%s\n' '#!/bin/sh' 'case "$*" in *time_total*) echo "$CODE 0.010";; *://play.*) echo "${PLAY:-$CODE}";; *) echo "$CODE";; esac' > "$dir/curl"
           printf '%s\n' '#!/bin/sh' 'cat "$NOW"' > "$dir/date"
           printf '%s\n' '#!/bin/sh' 'echo $(($(cat "$NOW") + $1)) > "$NOW"' > "$dir/sleep"
           chmod +x "$dir"/*
@@ -375,11 +444,11 @@ jobs:
             if [ -s "$FAIL" ]; then cat "$FAIL"; exit 1; fi
             return $s
           }
-          new() { grep -qx WEB_TAG=0123abc .env && grep -qx SERVER_TAG=0123abc .env && grep -qx NATPT_TAG=0123abc .env && ! grep -q 'compose up -d \[old2\]' "$LOG"; }
+          new() { grep -qx WEB_TAG=0123abc .env && grep -qx SERVER_TAG=0123abc .env && grep -qx NATPT_TAG=0123abc .env && ! grep -q 'compose up -d.*\[old2\]' "$LOG"; }
           healthy='web running healthy\nserver running healthy\ncaddy running\n'
           restarting='web running healthy\nserver restarting \ncaddy running\n'
           run "$healthy" 200
-          new && [ "$(grep -c 'compose up -d' "$LOG")" = 1 ]
+          new && [ "$(grep -c 'compose up -d \[' "$LOG")" = 1 ]
           if grep -q 'compose logs' "$LOG"; then exit 1; fi
           START=150 run "$healthy" 200
           new && [ "$(cat "$NOW")" -ge 150 ]
@@ -390,7 +459,7 @@ jobs:
           # the server fails and the previous one opens the database: rollback
           if run "$restarting" 200; then exit 1; fi
           grep -qx WEB_TAG=old1 .env && grep -qx SERVER_TAG=old2 .env && grep -qx NATPT_TAG=latest .env
-          [ "$(grep -c 'compose up -d' "$LOG")" = 2 ] && grep -q 'compose up -d \[old2\]' "$LOG"
+          [ "$(grep -c 'compose up -d \[' "$LOG")" = 2 ] && grep -q 'compose up -d \[old2\]' "$LOG"
           grep -qxF 'docker compose logs --no-color --tail 30 server [0123abc]' "$LOG" && grep -q 'not healthy: server$' out
           if grep -q 'compose start server' "$LOG"; then exit 1; fi
           # a healthy server beside a failing part: never stopped, nothing rolled back, the failing part named

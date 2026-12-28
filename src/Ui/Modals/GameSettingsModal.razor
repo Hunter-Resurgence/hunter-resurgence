@@ -52,6 +52,12 @@
                     @* said here too: the texture list is in the closed part *@
                     @if (LowMemory) { <small id="quality-memory" class="warn">@MemoryNeed</small> }
                 </label>
+                @* #1972: how big the game's own pages (inventory, missions, map, options, loading) are drawn; the server gets it from the game's browser *@
+                <label class="row">@Name("page_size", "GameSettings.PageSize", About("PageSize"))
+                    <select class="field-sel" id="page_size" aria-labelledby="page_size-name" aria-describedby="page_size-about" @bind="pageSize">
+                        @foreach (var p in GameOptions.PageSizes) { <option value="@p">@((p / 100m).ToString("P0"))</option> }
+                    </select>
+                </label>
                 @* #1637: the Vulkan renderer (DXVK), off by default; the launcher turns it off by itself after a start that closed, and checking the box again turns it back on *@
                 <label class="row">@Name("dxvk", "GameSettings.Dxvk", L["GameSettings.DxvkHelp"])<input class="tick" type="checkbox" id="dxvk" aria-labelledby="dxvk-name" aria-describedby="dxvk-about dxvk_why" @bind="dxvk" @bind:after="CheckRenderer" />
                                 @* #1663: the PC check said no (an old graphics driver, no Vulkan): the game starts without it, and this says why *@
@@ -152,7 +158,7 @@
     RendererProblem? renderer;
     bool rendererAsked;
     bool? contextual, audio;
-    int resolution, scene, texture, shadow, msaa, aniso;
+    int resolution, scene, texture, shadow, msaa, aniso, pageSize;
     /// <summary>What the list shows and Save writes: at most <see cref="GameOptions.MaxMsaaWithDxvk"/> while the Performance renderer's box is ticked. <c>msaa</c> keeps the stored choice until the player picks another.</summary>
     int MsaaShown { get => dxvk ? Math.Min(msaa, GameOptions.MaxMsaaWithDxvk) : msaa; set => msaa = value; }
     const int Custom = 4;  // not -1: the list's value is written in the player's culture, and Finnish has another minus sign
@@ -174,7 +180,7 @@
     GameOptions Edited => settings!.Options with
     {
         Display = display, Vsync = vsync, Resolution = settings.Resolutions[resolution], Scene = scene, Texture = texture, Shadow = shadow, Msaa = MsaaShown, Aniso = aniso,
-        ContextualHelp = contextual, ExtendedAudio = audio, StartWithSteam = startWithSteam, MinimizeLauncher = minimizeLauncher, Dxvk = dxvk,
+        ContextualHelp = contextual, ExtendedAudio = audio, StartWithSteam = startWithSteam, MinimizeLauncher = minimizeLauncher, Dxvk = dxvk, PageSize = pageSize,
     };
     string language = GameLanguages.Default, savedLanguage = GameLanguages.Default;
     bool signedIn, imperial, savedImperial;
@@ -213,7 +219,7 @@
         var o = settings.Options;
         (display, vsync, resolution, scene, texture, shadow, msaa, aniso, contextual, audio) =
             (o.Display, o.Vsync, Math.Max(0, settings.Resolutions.ToList().IndexOf(o.Resolution)), o.Scene, o.Texture, o.Shadow, o.Msaa, o.Aniso, o.ContextualHelp, o.ExtendedAudio);
-        (startWithSteam, minimizeLauncher, dxvk) = (o.StartWithSteam, o.MinimizeLauncher, o.Dxvk);
+        (startWithSteam, minimizeLauncher, dxvk, pageSize) = (o.StartWithSteam, o.MinimizeLauncher, o.Dxvk, o.PageSize);
         opened = Edited;
         _ = CheckRenderer();
         ignoredMods = Bridge.IgnoredMods;
