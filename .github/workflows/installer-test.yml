@@ -9,9 +9,6 @@ on:
       - ".github/workflows/installer-test.yml"
 permissions:
   contents: read
-concurrency:
-  group: installer-test-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   windows:
     strategy:
