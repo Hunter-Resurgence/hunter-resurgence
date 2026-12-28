@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Resurgence.Restore;
 using Resurgence.Server;
 using static Resurgence.Server.Tests.Fixtures;
 
@@ -16,11 +17,11 @@ public class StartKitTests : StateTestBase
     static JsonObject Catalogue()
     {
         var app = APP;
-        foreach (var (id, units) in new[] { (90, "null"), (91, "null"), (15, """{"count": 10}"""), (812, """{"count": 3}""") })
+        foreach (var (id, units) in new[] { (90, "null"), (91, "null"), (15, """{"count": 10}"""), (811, "null"), (812, """{"count": 3}""") })
             app["items"]!.AsArray().Add(O($$"""
                 {"id": {{id}}, "name": "Test Item {{id}}", "description": "", "define": "TEST_ITEM_{{id}}", "type": 41, "group": 13, "cat": 4, "client_type": 4,
                  "image": "x", "variationname": null, "units": {{units}}, "fit": {}, "inventory": {"slots": [0, 1, 2, 8], "capacity": 0, "weight": 1},
-                 "price": 5, "silver_price": 100, "notbuyable": 0, "subcat": {"id": 0}, "hidden": 0}
+                 "price": 5, "silver_price": 100, "notbuyable": 0, "subcat": {"id": 0}, "hidden": 0, "ownMultiple": true}
                 """));
         return app;
     }
@@ -49,6 +50,198 @@ public class StartKitTests : StateTestBase
     }
 
     void Launch(long account) => state.NoteLaunch(account, "start=100&reserve=2"u8.ToArray());
+
+    const string KitV4 = """{"format": 1, "start": {"version": 4, "items": [90, 10, 15], "wallet": {"em": 1, "gm": 1}}}""";
+    /// <summary>The same kit one version on: it holds the loadout item (811), and every older account gets one more of it.</summary>
+    const string KitV5 = """{"format": 1, "start": {"version": 5, "items": [90, 10, 15], "stored": [811], "one_more": {"5": [811]}, "wallet": {"em": 1, "gm": 1}}}""";
+
+    State OpenV5()
+    {
+        var connect = (JsonObject)JsonNode.Parse(Neutral())!;
+        connect["inventory"]!["items"]!.AsArray().Add(JsonNode.Parse("""{"item_id": 811, "slot": 0, "guid": "4", "metadata": {}, "units": null}"""));
+        return new(Db, Py.DumpBytes(connect), BASE, ICON, Catalogue(), LOCALE, TEXTURES, offline: false, facts: Facts.Parse(KitV5));
+    }
+
+    long Count(long account, int item) => Guids(account, item).Length;
+
+    /// <summary>The account's loadouts as `name entries`, oldest first.</summary>
+    string[] LoadoutRows(long account)
+    {
+        using var con = state.Store.Open(account);
+        return [.. con.Rows("SELECT name, entries FROM loadouts WHERE account_id = $a ORDER BY id").Select(r => $"{r[0]} {r[1]}")];
+    }
+
+    void Sql(long account, string sql)
+    {
+        using var con = state.Store.Open(account);
+        con.Exec(sql);
+    }
+
+    [Fact]
+    public void ANewAccountAndAResetStartWithOneLoadoutItemAndOneEmptyLoadout()
+    {
+        state = OpenV5();
+        state.CreateAccount(A, "alpha");
+        Assert.Equal(1, Count(A, 811));
+        Assert.Equal(["alpha's Loadout #1 []"], LoadoutRows(A));
+        state = OpenV5();
+        Assert.Equal(1, Count(A, 811));  // a start gives a new account nothing more
+        using (var con = state.Store.Open(A))
+        {
+            con.Begin();
+            state.ResetToStart(con, A, "anew", keepWallet: false);
+            con.Commit();
+        }
+        Assert.Equal(1, Count(A, 811));
+        Assert.Equal(["anew's Loadout #1 []"], LoadoutRows(A));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    public void AnAccountFromBeforeGetsExactlyOneMoreLoadoutOnceAndNothingElse(int owned)
+    {
+        state = Open(KitV4);
+        state.CreateAccount(A, "alpha");
+        if (owned > 0)
+            Assert.True(state.GrantItems(A, 811, owned));
+        Sql(A, "UPDATE loadouts SET name = 'mine', entries = '[1]' WHERE account_id = $a");
+        Sql(A, "DELETE FROM items WHERE account_id = $a AND item_id = 90");  // a start item used up
+        var before = LoadoutRows(A);
+
+        state = OpenV5();
+        Assert.Equal(owned + 1, Count(A, 811));
+        Assert.Equal([.. before, $"alpha's Loadout #{owned + 1} []"], LoadoutRows(A));
+        Assert.Equal(0, Count(A, 90));
+
+        state = OpenV5();
+        Assert.Equal(owned + 1, Count(A, 811));
+        state = Open(KitV4);  // the previous server, then this one again
+        state = OpenV5();
+        Assert.Equal(owned + 1, Count(A, 811));
+    }
+
+    [Fact]
+    public void AnAccountFromBeforeVersion4GetsWhatItLacksAndOneLoadout()
+    {
+        state = Open(KitV4);
+        state.CreateAccount(A, "alpha");
+        Sql(A, "DELETE FROM items WHERE account_id = $a AND item_id = 90");
+        Sql(A, "UPDATE accounts SET start_kit = 3 WHERE id = $a");
+        state = OpenV5();
+        Assert.Equal(1, Count(A, 90));
+        Assert.Equal(1, Count(A, 811));
+        Assert.Single(LoadoutRows(A));
+    }
+
+    [Fact]
+    public void ABannedAccountGetsItsLoadoutAtTheFirstStartAfterTheBanIsLifted()
+    {
+        state = Open(KitV4);
+        state.CreateAccount(A, "alpha");
+        Sql(A, "UPDATE accounts SET banned = 1 WHERE id = $a");
+        state = OpenV5();
+        Assert.Equal(0, Count(A, 811));
+        Sql(A, "UPDATE accounts SET banned = 0 WHERE id = $a");
+        state = OpenV5();
+        Assert.Equal(1, Count(A, 811));
+        Assert.Single(LoadoutRows(A));
+    }
+
+    /// <summary>The backups hold no loadout item, as one made before the gift does; a claim is a public save applied as an archive's (`archive:` in place of the file's hash).</summary>
+    [Theory]
+    [InlineData("public")]
+    [InlineData("own")]
+    [InlineData("claim")]
+    public void TheLoadoutGivenToAnOlderAccountStaysThroughRestores(string kind)
+    {
+        state = Open(KitV4);
+        state.CreateAccount(A, "alpha");
+        state = OpenV5();
+        foreach (var name in new[] { "first.zip", "second.zip" })
+        {
+            var zip = (kind == "own" ? TestZip.Own() : TestZip.Public()).Write(tmp, name);
+            if (kind == "claim")
+                Restorer.Apply(state, null, "archive:1", Importer.Read(zip, state.Catalogue), A, A, "alpha", exists: true, backupDatabase: false, tmp, null);
+            else
+                Restorer.Import(state, zip, A, tmp);
+            Assert.Equal(1, Count(A, 811));
+            Assert.Single(LoadoutRows(A));
+        }
+    }
+
+    // #2673: the gift of the start, or a new account's kit copy, is in a backup made here and is not added a second time
+    [Theory]
+    [InlineData(true)]  // an account from before: the gift beside the loadout it had
+    [InlineData(false)]  // a new account
+    public void ABackupMadeHereWithTheStartLoadoutDoublesNothing(bool older)
+    {
+        state = older ? Open(KitV4) : OpenV5();
+        state.CreateAccount(A, "alpha");
+        if (older)
+        {
+            Assert.True(state.GrantItems(A, 811));
+            state = OpenV5();
+        }
+        var copies = Count(A, 811);
+        var loadouts = LoadoutRows(A);
+        Sql(A, "INSERT INTO expeditions (account_id, start_ts, end_ts) VALUES ($a, 1800000000, 1800000600)");
+        var zip = TestZip.Here(state, A).Write(tmp, "here.zip");
+
+        Restorer.Import(state, zip, A, tmp);
+        Restorer.Import(state, zip, A, tmp);
+        Restorer.Import(state, TestZip.Here(state, A).Write(tmp, "again.zip"), A, tmp);
+
+        Assert.Equal(copies, Count(A, 811));
+        Assert.Equal(loadouts, LoadoutRows(A));
+    }
+
+    [Fact]
+    public void ARestoreKeepsTheLoadoutsOfAnOldBundleBesideTheGivenOne()
+    {
+        state = Open(KitV4);
+        state.CreateAccount(A, "alpha");
+        using (var con = state.Store.Open(A))
+        {
+            con.Begin();
+            foreach (var guid in new[] { 900L, 901, 902 })
+                PlayerRows.AddItem(con, guid, 811, 0, null, []);  // bought before each copy of a bundle had a `purchases` row
+            State.AddCurrency(con, "em", -1, "In-game payment.", [811, 811, 811, 90]);
+            con.Commit();
+        }
+        state = OpenV5();
+        Restorer.Import(state, TestZip.Public().Write(tmp), A, tmp);
+        Assert.Equal(4, Count(A, 811));
+    }
+
+    [Fact]
+    public void ARestoreBeforeTheStartReachedAnAccountGivesItsLoadoutOnce()
+    {
+        state = Open(KitV4);
+        state.CreateAccount(A, "alpha");
+        Sql(A, "UPDATE accounts SET banned = 1 WHERE id = $a");
+        state = OpenV5();
+        Restorer.Import(state, TestZip.Public().Write(tmp), A, tmp);
+        Sql(A, "UPDATE accounts SET banned = 0 WHERE id = $a");
+        state = OpenV5();
+        Assert.Equal(1, Count(A, 811));
+        Assert.Single(LoadoutRows(A));
+    }
+
+    [Fact]
+    public void ARestoreOfANewAccountLeavesOneLoadoutPerLoadoutItem()
+    {
+        state = OpenV5();
+        state.CreateAccount(A, "alpha");
+        Restorer.Import(state, TestZip.Public().Write(tmp, "old.zip"), A, tmp);
+        var made = Restorer.Import(state, TestZip.Own().Write(tmp, "new.zip"), null, tmp).Account;  // a restore that makes the account
+        state = OpenV5();  // and no start adds one to it
+        foreach (var account in new[] { A, made })
+        {
+            Assert.Equal(1, Count(account, 811));
+            Assert.Single(LoadoutRows(account));
+        }
+    }
 
     [Fact]
     public void ANewAccountStartsWithTheKit()

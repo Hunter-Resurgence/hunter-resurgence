@@ -12,11 +12,8 @@
         <button type="button" class="nav next" aria-label="@L["Pager.Next"]" @onclick="Next"><Icon Name="chevron-right" /></button>
     }
     <p>@(Titles.Count > 0 ? Titles[Index] : Title)</p>
-    @* in a row where some picture has such a line, one without keeps its room, so nothing moves between pictures *@
-    @if (Index < Extras.Count && Extras[Index] is { } extra) { <p class="extra">@extra</p> }
-    else if (Extras.Any(e => e is not null)) { <div class="extra"></div> }
     @* a trophy shot of a kill: the harvest card, on or off over the picture, its download and its editor (#1961) *@
-    @if (HasBar) { <ShotCard Hunter="@(HasCard ? Kills[Index].Hunter : "")" Kill="@(HasCard ? Kills[Index].Kill : 0)" Url="@Urls[Index]" Share="Share" OnEdit="e => editing = e" /> }
+    @if (HasBar) { <ShotCard Hunter="@(HasCard ? Kills[Index].Hunter : "")" Kill="@(HasCard ? Kills[Index].Kill : 0)" Url="@Urls[Index]" Share="Share" SheetButton="SheetButton" OnEdit="e => editing = e" /> }
 </div>
 
 @code {
@@ -40,8 +37,8 @@
     [Parameter] public IReadOnlyList<(string Hunter, long Kill)> Kills { get; set; } = [];
     /// <summary>What the Share button does for each of <see cref="Titles"/>' pictures: null (or none at all) for a picture the reader may not share, which has no button.</summary>
     [Parameter] public IReadOnlyList<Func<Task>?> Shares { get; set; } = [];
-    /// <summary>What stands under each picture of a row below its caption (a gallery page: the score sheet link, time and map position); null for a picture with nothing to say.</summary>
-    [Parameter] public IReadOnlyList<RenderFragment?> Extras { get; set; } = [];
+    /// <summary>Whether a picture of a kill has a button to its score sheet (a gallery page; the sheet page's own picture has none).</summary>
+    [Parameter] public bool SheetButton { get; set; }
     [Parameter] public int Index { get; set; }
 
     bool editing;
@@ -55,15 +52,11 @@
     void Next() { Index = (Index + 1) % Titles.Count; editing = false; }
 
     // Escape closes the video, as in the old app
-    async Task Key(KeyboardEventArgs e)
+    void Key(KeyboardEventArgs e)
     {
         if (e.Key == "Escape") Modal.Close();
-        else if (Titles.Count > 1 && e.Key is "ArrowLeft" or "ArrowRight")
-        {
-            if (e.Key == "ArrowLeft") Prev();
-            else Next();
-            await box.FocusAsync();  // the focused link may not be on the next picture: the keys stay with the viewer
-        }
+        else if (Titles.Count > 1 && e.Key == "ArrowLeft") Prev();
+        else if (Titles.Count > 1 && e.Key == "ArrowRight") Next();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

@@ -20,6 +20,7 @@ public static class Decisions
     // that stay with the old id. DeleteAccount drops the shooter's rows, Restorer.Adopt moves them, a start puts right what an older server changed. `player` and `hunt` are hashes (SeamRefs): in
     // `brought_harvests` the bringer's; `expedition` is the shooter's hunt, by which a start finds a row an older server's restore left under the old id. `brought_decisions` holds the latest `brought`
     // decision of a player an account has (hunt '': all of them; else only a hunt that player had), for harvests that get their row later. `solo_players.stored` is when the server stored the row, whatever time the decision carries. `decision_deletions` says when an account named by these hashes was deleted.
+    // `decision_key` holds the fingerprint of the key the hashes are made with, or `accept` (CheckKey).
     const string Tables = """
         CREATE TABLE IF NOT EXISTS solo_players (player TEXT PRIMARY KEY, until INTEGER NOT NULL, at INTEGER NOT NULL, known INTEGER NOT NULL, stored INTEGER NOT NULL) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS brought_harvests (
@@ -29,7 +30,74 @@ public static class Decisions
         CREATE INDEX IF NOT EXISTS brought_harvests_player ON brought_harvests (player, hunt) WHERE player IS NOT NULL;
         CREATE TABLE IF NOT EXISTS brought_decisions (player TEXT NOT NULL, hunt TEXT NOT NULL, hidden INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player, hunt)) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS decision_deletions (player TEXT NOT NULL, deleted_at INTEGER NOT NULL, PRIMARY KEY (player, deleted_at)) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS decision_key (id INTEGER PRIMARY KEY CHECK (id = 1), fingerprint TEXT NOT NULL);
         """;
+
+    // every hash stored, whether an account had it, and the newest thing an account of it left
+    const string Named = "SELECT player, MAX(had) AS had, MAX(t) AS t FROM (SELECT player, 1 AS had, ts AS t FROM brought_harvests WHERE player IS NOT NULL UNION ALL SELECT player, 1, 0 FROM brought_decisions"
+                         + " UNION ALL SELECT player, known, CASE WHEN known THEN stored ELSE 0 END FROM solo_players) GROUP BY player";
+
+    // a row where Purge would drop something under a key for which no account has a stored hash: a `brought` decision, or a hash an account had and no delete as new is on record for
+    const string Loses = $"SELECT 1 FROM ({Named}) n WHERE had = 1 AND (NOT EXISTS (SELECT 1 FROM decision_deletions d WHERE d.player = n.player AND d.deleted_at >= n.t)"
+                         + " OR EXISTS (SELECT 1 FROM brought_decisions b WHERE b.player = n.player)) LIMIT 1";
+
+    /// <summary>What `decision_key` holds where the operator says the key file is the one (the message of <see cref="OtherKey"/>).</summary>
+    const string Accepted = "accept";
+
+    /// <summary>Before a server serves the database, and before a command writes what is keyed. The stored hashes can be told apart only under the key that made them (`&lt;db&gt;.jwtkey`): under another one
+    /// <see cref="Purge"/> would take every stored player for a deleted one, for good, and no solo-only limit would apply. InvalidOperationException then, with nothing written. With no hash stored any key goes, and no
+    /// fingerprint outlives it. <paramref name="calls"/>: the service is called, so hashes may be stored from now on and the fingerprint is kept already. <paramref name="write"/> false: the check alone. Returns the
+    /// line to log where the key is kept though no account proves it, else null.</summary>
+    public static string? CheckKey(Store store, bool calls, bool write = true)
+    {
+        using var con = store.Open();
+        if (!AnyStored(con))
+        {
+            if (!write) return null;
+            if (calls) Keep(con, new SeamRefs(store.JwtKey));
+            else con.Exec("DELETE FROM decision_key");
+            return null;
+        }
+        // no key is made while hashes are stored: a new one would name none of them
+        if (!store.HasKey) throw OtherKey(store);
+        var refs = new SeamRefs(store.JwtKey);
+        // a database no server of this version has started on has no table yet
+        var kept = HasTable(con, "decision_key") ? con.Scalar("SELECT fingerprint FROM decision_key") as string : null;
+        if (kept == refs.Fingerprint) return null;
+        string? line = null;
+        if (kept == Accepted)
+            line = $"anti-cheat decisions: {store.KeyFile} is kept, as decision_key says; stored values that are no account's under it count as a deleted account's from now on";
+        else if (kept is not null) throw OtherKey(store);
+        else
+        {
+            // a database from before the fingerprint was kept: the key is the one when a stored hash is an account's under it
+            var held = con.Rows("SELECT steam_id64 FROM accounts WHERE steam_id64 IS NOT NULL").Select(r => refs.Player((string)r[0])).ToHashSet();
+            if (!con.Rows(Named).Any(r => held.Contains((string)r[0])))
+            {
+                if (con.Scalar(Loses) is not null) throw OtherKey(store);
+                line = $"anti-cheat decisions: no account has a stored value, so nothing tells whether {store.KeyFile} made them; it is kept from now on, and nothing is dropped."
+                       + " If it replaced another file: stop the server, put that one back and run DELETE FROM decision_key";
+            }
+        }
+        if (write) Keep(con, refs);
+        return line;
+    }
+
+    /// <summary>Before a key file is made (<see cref="Store.JwtKey"/>): InvalidOperationException while hashes are stored, as a new key names none of them.</summary>
+    internal static void RequireNoneStored(Store store)
+    {
+        using var con = store.Open();
+        if (AnyStored(con)) throw OtherKey(store);
+    }
+
+    static bool AnyStored(Db con) => Stored(con) && con.Scalar($"SELECT 1 FROM ({Named}) LIMIT 1") is not null;
+
+    static void Keep(Db con, SeamRefs refs) => con.Exec("INSERT OR REPLACE INTO decision_key (id, fingerprint) VALUES (1, ?)", refs.Fingerprint);
+
+    static InvalidOperationException OtherKey(Store store) => new(
+        $"anti-cheat decisions are stored that {store.KeyFile} does not match (the file is missing or another one), so this stops before any of them is lost. Put back your own copy of the file that was there when they were stored"
+        + " (the backups do not contain it; it is not the service's shared secret). If you know this is that file: INSERT OR REPLACE INTO decision_key VALUES (1, 'accept')."
+        + " If it is lost for good: after a backup of the database, DELETE FROM solo_players; DELETE FROM brought_decisions; DELETE FROM decision_deletions; UPDATE brought_harvests SET player = NULL, hunt = NULL.");
 
     /// <summary>Every start, each step guarded by itself (`Store.Version` unchanged).</summary>
     public static void Migrate(Db con)
@@ -219,7 +287,10 @@ public static class Decisions
             .Select(r => new BroughtHarvest((long)r[0], (string)r[1], (long)r[2], (long)r[3], r[4] as string, (long)r[5] != 0, (long)r[6] != 0, r[7] as long?)),
     ];
 
-    static bool Stored(Db con) => con.Scalar("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'brought_harvests'") is not null;
+    // the tables of the decisions are made together
+    static bool Stored(Db con) => HasTable(con, "brought_harvests");
+
+    static bool HasTable(Db con, string name) => con.Scalar("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", name) is not null;
 
     /// <summary>`admin restore-brought`, there because an honest shooter can lose a harvest when another player's game brought it to him: none of the harvests the player's game brought is left out any more, as of <paramref name="now"/> (Unix milliseconds) or of the latest decision stored about him when
     /// that lies ahead, so a decision made before does not leave them out again, also for a harvest that gets its row later. The rows as they were. Null, and nothing written, when there is nothing to
@@ -233,6 +304,7 @@ public static class Decisions
             return null;
         // a key made now would name no one
         if (!store.HasKey) throw new InvalidOperationException("the database has no key file (.jwtkey): the stored values cannot be told apart without it");
+        CheckKey(store, calls: false, write: false);  // under another key the account is not found, and what is written names no one
         var refs = new SeamRefs(store.JwtKey);
         var account = con.Rows("SELECT id, steam_id64 FROM accounts WHERE steam_id64 IS NOT NULL").FirstOrDefault(r => refs.Player((string)r[1]) == player)?[0] as long?;
         con.Begin();
@@ -258,7 +330,7 @@ public static class Decisions
     public static void Delete(Db con, Store store, long account, long now)
     {
         con.Exec("DELETE FROM brought_harvests WHERE account_id = ?", account);
-        // the key is read (and made, when there is none) only when there is something to find by it
+        // the key is read only when there is something to find by it (none is made then: Store.JwtKey)
         if (con.Scalar("SELECT 1 WHERE EXISTS (SELECT 1 FROM brought_harvests WHERE player IS NOT NULL) OR EXISTS (SELECT 1 FROM solo_players) OR EXISTS (SELECT 1 FROM brought_decisions)") is null
             || con.Scalar("SELECT steam_id64 FROM accounts WHERE id = ?", account) is not string steam)
             return;
@@ -276,10 +348,9 @@ public static class Decisions
     {
         using var con = store.Open();
         con.Exec("DELETE FROM solo_players WHERE until < ?1 AND at < ?1 * 1000", now - SoloDays * 86400L);
-        // every hash stored, whether an account had it, and the newest thing an account of it left: an older server's delete (after a rollback) left no time of its own, so such a hash that no account has counts as
-        // deleted from now on, unless a delete already on record is as new as that (an earlier account of the same player)
-        var named = con.Rows("SELECT player, MAX(had), MAX(t) FROM (SELECT player, 1 AS had, ts AS t FROM brought_harvests WHERE player IS NOT NULL UNION ALL SELECT player, 1, 0 FROM brought_decisions"
-                             + " UNION ALL SELECT player, known, CASE WHEN known THEN stored ELSE 0 END FROM solo_players) GROUP BY player");
+        // an older server's delete (after a rollback) left no time of its own, so a stored hash an account had and no account has now counts as
+        // deleted from now on, unless a delete already on record is as new as the newest thing it left (an earlier account of the same player)
+        var named = con.Rows(Named);
         if (named.Count > 0)
         {
             var refs = new SeamRefs(store.JwtKey);

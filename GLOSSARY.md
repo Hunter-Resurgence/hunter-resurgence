@@ -119,6 +119,12 @@ This project's Windows app that signs in, picks a server and starts the game.
 Translations keep the English word "launcher" (French: "le launcher", never "lanceur").
 _Avoid_: new launcher
 
+**Setup**:
+The launcher's installer that each launcher release brings, `HunterResurgence-win-Setup.exe`. It holds that version of the launcher.
+
+**Small installer**:
+The program that downloads the Setup of the latest release, checks our signature on it and starts it, `HunterResurgence-Installer.exe`. It has its own releases and stays the same file over many launcher versions. In texts for players, both are "the installer".
+
 **Old launcher**:
 The game's original launcher.
 

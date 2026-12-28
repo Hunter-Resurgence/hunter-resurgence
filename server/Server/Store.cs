@@ -740,8 +740,11 @@ public sealed class Store
         con.Commit();
     }
 
+    /// <summary>Where <see cref="JwtKey"/> is kept.</summary>
+    internal string KeyFile => path + ".jwtkey";
+
     /// <summary>The key file of the values of the anti-cheat service's calls exists (reading <see cref="JwtKey"/> makes one when it does not).</summary>
-    internal bool HasKey => jwtKey is not null || File.Exists(path + ".jwtkey");
+    internal bool HasKey => jwtKey is not null || File.Exists(KeyFile);
 
     /// <summary>The hunterscore of the account row <paramref name="a"/> as <paramref name="viewer"/> sees it (null: another player): its own for the viewer's row, else the shown one.</summary>
     internal string ScoreSql(string a, long? viewer = null)
@@ -1079,9 +1082,6 @@ public sealed class Store
         // additive column (#1961), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: the player's harvest card as JSON (NULL is the default card)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'harvest_card'")! == 0)
             con.Script("ALTER TABLE accounts ADD COLUMN harvest_card TEXT");
-        // additive column (#2573), guarded like `card_token`: 1 when others see the time and map position of the account's gallery photos; NULL or 0 (the default): only the account itself
-        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'photo_details'")! == 0)
-            con.Script("ALTER TABLE accounts ADD COLUMN photo_details INTEGER");
         // schema 38, every start and guarded by its own IF NOT EXISTS (not by the version): what the pass at start removed, and the mark that it has run
         con.Script(OwnLimitRemovals);
         con.Script(HandleHistoryTable);  // #1268, every start and guarded by its own IF NOT EXISTS (not by the version): an older server ignores the table, so `Version` stays
@@ -1565,19 +1565,6 @@ public sealed class Store
     {
         using var con = Open();
         con.Exec("UPDATE accounts SET time_zone = ? WHERE id = ?", zone, id);
-    }
-
-    /// <summary>Whether others see the time and map position of the account's gallery photos (<see cref="SetPhotoDetails"/>); false until the player switches it on.</summary>
-    public bool PhotoDetailsShared(long id)
-    {
-        using var con = Open();
-        return con.Scalar("SELECT photo_details FROM accounts WHERE id = ?", id) is 1L;
-    }
-
-    public void SetPhotoDetails(long id, bool on)
-    {
-        using var con = Open();
-        con.Exec("UPDATE accounts SET photo_details = ? WHERE id = ?", on ? 1 : 0, id);
     }
 
     /// <summary>The date formats a player can choose for the pages (<c>DisplayFormats.Dates</c> of the pages; a test keeps the two lists equal): year-month-day, day/month/year, month/day/year; the first is the default.</summary>
@@ -2348,7 +2335,8 @@ public sealed class Store
     /// <summary>The HMAC key of the JWTs (HS256): 32 random bytes in a file beside the database, made on first use. The
     /// client never checks a signature; the server does when a refresh token comes back.
     /// Keep `&lt;db&gt;.jwtkey` with the database: it also keys every stored photo's file name, the stored Discord tokens (sealed) and the paid-reward ledgers. A missing file is made again silently; then photo
-    /// addresses are lost, Discord tokens unreadable (players link again) and rewards of deleted accounts could be paid twice. `backup` does not copy it, so that a copy of the database holds no readable token: copy it off the host by hand.</summary>
+    /// addresses are lost, Discord tokens unreadable (players link again) and rewards of deleted accounts could be paid twice. Where stored anti-cheat decisions need the lost key, none is made: the server does
+    /// not start (<see cref="Decisions.CheckKey"/>). `backup` does not copy it, so that a copy of the database holds no readable token: copy it off the host by hand.</summary>
     public byte[] JwtKey
     {
         get
@@ -2356,9 +2344,12 @@ public sealed class Store
             if (jwtKey is { } known) return known;
             lock (keyGate)
             {
-                var file = path + ".jwtkey";
-                if (!File.Exists(file)) File.WriteAllBytes(file, RandomNumberGenerator.GetBytes(32));
-                return jwtKey = File.ReadAllBytes(file);
+                if (!File.Exists(KeyFile))
+                {
+                    Decisions.RequireNoneStored(this);  // a new key would name none of the anti-cheat decisions' values
+                    File.WriteAllBytes(KeyFile, RandomNumberGenerator.GetBytes(32));
+                }
+                return jwtKey = File.ReadAllBytes(KeyFile);
             }
         }
     }

@@ -3,10 +3,11 @@
         <span class="text" title="@Value">@FlagOf(Value)@Value</span><span class="arrow"><Icon Name="chevron-down" /></span>
     </button>
     <ul id="@uid" class="pop @(Flag is null ? "" : "flagged")" popover role="listbox" style="position-anchor:--@uid">
-        @foreach (var option in Options)
+        @for (var i = 0; i < Options.Count; i++)
         {
+            var (option, id) = (Options[i], Ids?[i]);
             @* autofocus: the browser focuses the chosen entry when the list opens, which scrolls it into view (#2366) *@
-            <li role="option"><button type="button" popovertarget="@uid" popovertargetaction="hide" title="@option" autofocus="@(option == Value)" @onclick="() => ValueChanged.InvokeAsync(option)">@FlagOf(option)@option</button></li>
+            <li role="option"><button type="button" popovertarget="@uid" popovertargetaction="hide" title="@option" autofocus="@(id is { } x ? x == ChosenId : option == Value)" @onclick="() => Pick(option, id)">@FlagOf(option)@option</button></li>
         }
     </ul>
 </div>
@@ -17,10 +18,16 @@
     [Parameter, EditorRequired] public IReadOnlyList<string> Options { get; set; } = [];
     [Parameter, EditorRequired] public string Value { get; set; } = "";
     [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    /// <summary>An id for each option, where two options can have the same text: <see cref="ChosenId"/> is then the chosen one and <see cref="IdChosen"/> gets the picked one, instead of <see cref="Value"/>'s text.</summary>
+    [Parameter] public IReadOnlyList<int>? Ids { get; set; }
+    [Parameter] public int ChosenId { get; set; }
+    [Parameter] public EventCallback<int> IdChosen { get; set; }
     [Parameter] public string? Id { get; set; }
     [Parameter] public int Width { get; set; } = 150;
     /// <summary>The flag (a file of the flags folder, without its extension) an option shows before its text; none without it.</summary>
     [Parameter] public Func<string, string?>? Flag { get; set; }
+
+    Task Pick(string option, int? id) => id is { } x ? IdChosen.InvokeAsync(x) : ValueChanged.InvokeAsync(option);
 
     RenderFragment? FlagOf(string option) => Flag?.Invoke(option) is { } f ? @<img class="flag" src="_content/Resurgence.Ui/flags/@(f).svg" alt="" /> : null;
 }

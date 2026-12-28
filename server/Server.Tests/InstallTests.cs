@@ -181,7 +181,9 @@ public class InstallTests : IDisposable
         Assert.Contains(1143L, Facts.Default.StartStored());
         Assert.Contains(1142L, Facts.Default.StartStored());
         Assert.Contains(65L, Facts.Default.StartStored());  // the Bust Through minigame
-        Assert.Equal(4, Facts.Default.StartVersion());
+        Assert.Contains(811L, Facts.Default.StartStored());  // the inventory loadout, a second one for every account from before version 5
+        Assert.Equal([811L], Facts.Default.StartOneMore()[5]);
+        Assert.Equal(5, Facts.Default.StartVersion());
     }
 
     [Fact]

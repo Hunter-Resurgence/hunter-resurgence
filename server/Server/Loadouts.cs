@@ -117,6 +117,23 @@ public sealed partial class State
         con.Exec("INSERT INTO loadouts (account_id, name, color, entries) VALUES ($a, ?, 0, '[]')", $"{handle}'s Loadout #{n}");
     }
 
+    /// <summary>The account's saved loadouts, as a restore compares and puts them back (<see cref="PutBackLoadouts"/>).</summary>
+    internal static List<(string Name, long Color, string Entries)> SavedLoadouts(Db con) =>
+        [.. con.Rows("SELECT name, color, json(entries) FROM loadouts WHERE account_id = $a ORDER BY id").Select(r => ((string)r[0], (long)r[1], (string)r[2]))];
+
+    /// <summary>For each unit of <see cref="LoadoutItem"/> the account keeps beyond the zip's <paramref name="inZip"/>, one of its saved loadouts that the restored ones lack comes back, filled ones before empty ones, then the newest
+    /// (a unit's loadout is made when it is delivered). Equal loadouts count one each. An edited loadout the zip holds in its old form is not one the account keeps a unit for.</summary>
+    internal static void PutBackLoadouts(Db con, List<(string Name, long Color, string Entries)> own, int inZip)
+    {
+        var extra = (long)con.Scalar("SELECT COUNT(*) FROM items WHERE account_id = $a AND item_id = ?", LoadoutItem)! - inZip;
+        if (extra <= 0) return;
+        var lacked = own.ToList();
+        foreach (var restored in SavedLoadouts(con))
+            lacked.Remove(restored);
+        foreach (var (name, color, entries) in lacked.OrderBy(l => l.Entries != "[]").TakeLast((int)extra))
+            con.Exec("INSERT INTO loadouts (account_id, name, color, entries) VALUES ($a, ?, ?, ?)", name, color, entries);
+    }
+
     /// <summary>Every unit of <see cref="LoadoutItem"/> the account owns is one loadout: adds an empty default one (<see cref="AddLoadout"/>) for each unit that has none, inside the caller's transaction; returns how many.
     /// The loadouts the account has (saved, restored, filled or empty) are never changed, and an account with more loadouts than units keeps them all (#1402: a profile restored from public data brings the item and no loadout).</summary>
     internal static long AddMissingLoadouts(Db con)

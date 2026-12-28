@@ -1,5 +1,6 @@
 namespace Resurgence.Services;
 
+/// <param name="UserId">The account's number on the server, which a rename keeps; 0 where there is no server.</param>
 /// <param name="Membership">The player has a membership: the single player page then leaves out its introduction.</param>
 /// <param name="Avatar">The slot or link of the player's picture (<see cref="Avatars.Slot"/>).</param>
 /// <param name="DiscordLinked">Whether the hunter has linked a Discord account (Linked Roles): the pages offer the link only for false; null is a server without Linked Roles.</param>
@@ -9,7 +10,7 @@ namespace Resurgence.Services;
 /// <param name="TimeFormat">How the pages write a time (<see cref="IAccountService.SetTimeFormatAsync"/>, one of <see cref="DisplayFormats.Times"/>); null is the default.</param>
 /// <param name="SteamLicence">Whether the player's Steam account owns the game, as the server's licence check says: <c>owned</c>, <c>not_owned</c> or <c>unknown</c> (also null: an older server). The launcher says it next to its "Install with Steam" button.</param>
 /// <param name="DiscordVeteranAt">The HunterScore of the Discord server's "Veteran" role (the server's `discord_veteran_at`); null is a server without Linked Roles.</param>
-public sealed record Session(string Handle, int HunterScore, bool Membership = false, string Avatar = Avatars.Default, bool Imperial = false, bool? DiscordLinked = null, int? DiscordVeteranAt = null, string? SteamLicence = null, string? TimeZone = null, string? DateFormat = null, string? TimeFormat = null);
+public sealed record Session(string Handle, int HunterScore, bool Membership = false, string Avatar = Avatars.Default, bool Imperial = false, bool? DiscordLinked = null, int? DiscordVeteranAt = null, string? SteamLicence = null, string? TimeZone = null, string? DateFormat = null, string? TimeFormat = null, long UserId = 0);
 
 /// <summary>Where the launcher goes at start: on to the game, to the username step of a new account, or to the sign-in.</summary>
 public enum StartOutcome { LoggedIn, NeedsSignup, LoggedOut, Unreachable }
