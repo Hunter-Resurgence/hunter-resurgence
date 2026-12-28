@@ -97,16 +97,17 @@ jobs:
           VERSION: ${{ matrix.windows }}
         run: |
           mkdir -p shared storage
-          # an unpatched Windows 10 on a newer AMD processor: PowerShell 7 ends at once with "doesn't fully support CET"
-          printf 'xcopy /e /i /y C:\\OEM C:\\installer-test\r\nreg add "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\pwsh.exe" /v MitigationOptions /t REG_BINARY /d 00000000000000000000002000000000 /f\r\nC:\\installer-test\\pwsh\\pwsh.exe -ExecutionPolicy Bypass -File C:\\installer-test\\scripts\\vm.ps1 first > \\\\host.lan\\Data\\first.log 2>&1\r\n' > oem/install.bat
+          printf 'xcopy /e /i /y C:\\OEM C:\\installer-test\r\nC:\\installer-test\\pwsh\\pwsh.exe -ExecutionPolicy Bypass -File C:\\installer-test\\scripts\\vm.ps1 first > \\\\host.lan\\Data\\first.log 2>&1\r\n' > oem/install.bat
           docker run -d --name windows --device /dev/kvm --device /dev/net/tun --cap-add NET_ADMIN --stop-timeout 5 \
             -e VERSION="$VERSION" -e RAM_SIZE=8G -e CPU_CORES=4 -e DISK_SIZE=40G \
             -v "$PWD/storage:/storage" -v "$PWD/shared:/shared" -v "$PWD/oem:/oem" \
             dockurr/windows@sha256:16fd7c39a3e48bb946d29c59dc6015942e5b900a1fa5d7e5552053bfc48ee2ea
           for i in $(seq 1 200); do
-            [ -f shared/done.txt ] && break; sleep 30; [ $((i % 10)) = 0 ] || continue
+            [ -f shared/done.txt ] && break
+            # Windows 10 without updates on some AMD runners: "doesn't fully support CET"
+            if grep -qs 'Fatal error' shared/first.log; then echo "::error::PowerShell did not start in this Windows, so the installer was not tested: $(tr -d '\r' < shared/first.log | tr '\n' ' ')"; exit 1; fi
+            sleep 30; [ $((i % 10)) = 0 ] || continue
             docker logs --tail 2 windows; ls shared
-            docker exec windows bash -c "exec 3<>/dev/tcp/localhost/7100; echo 'screendump /shared/screen-$i.ppm' >&3; sleep 2" || true
           done
           docker logs --tail 30 windows
           [ -f shared/done.txt ] || { echo "::error::Windows never finished the test"; exit 1; }

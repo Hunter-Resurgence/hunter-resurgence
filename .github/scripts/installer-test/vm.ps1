@@ -3,7 +3,11 @@
 param([Parameter(Mandatory)][ValidateSet('first', 'second')][string]$Part)
 $ErrorActionPreference = 'Stop'
 $Work = 'C:\installer-test'; $Out = "$Work\out"; $Share = '\\host.lan\Data'
-if (-not (Test-Path $Share)) { throw 'only for the virtual machine of the job `vm`: this trusts a test certificate, uninstalls the launcher and restarts Windows' }
+# at the sign-in after the restart the network can take a while
+for ($i = 0; -not (Test-Path $Share); $i++) {
+    if ($i -eq 30) { throw 'only for the virtual machine of the job `vm`: this trusts a test certificate, uninstalls the launcher and restarts Windows' }
+    Start-Sleep 2
+}
 $TestExe = "$Work\test\HunterResurgence-Installer.exe"; $LocalExe = "$Work\local.exe"
 $Setup = "$Work\latest\HunterResurgence-win-Setup.exe"
 $v = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
