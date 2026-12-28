@@ -350,6 +350,26 @@ public partial class ReferralTests
     }
 
     [Fact]
+    public void AKeptDiscordMilestoneStaysReachedAndTheRecordsGoWithTheAccount()
+    {
+        RealClock();
+        Referral("""{"discord_milestones": [{"recruits": 1, "reward": {"em": 5}}]}""");
+        var a = Account("alice");
+        var r = Account("recruit1");
+        Recruit(r, a);
+        Link(r);
+        Qualify(r);
+        Status(a);
+
+        Assert.Null(state.TakeBackReferrals(a, [r], true, keepRewards: true).Refused);
+        Assert.True((bool)Status(a)["discord"]!["milestones"]![0]!["reached"]!);
+
+        state.Store.DeleteAccount(a);
+        using var con = state.Store.Open(r);
+        Assert.Equal(0L, con.Scalar("SELECT COUNT(*) FROM referral_takebacks"));
+    }
+
+    [Fact]
     public void WithKeptRewardsAStepThatPaidNothingLeavesTheRecord()
     {
         RealClock();
@@ -393,11 +413,21 @@ public partial class ReferralTests
 
     /// <summary>One counted recruit, paid 100 gm$ and item 9, and a backup of that, made `age` s before the take-back that follows.</summary>
     (long Account, long[] Recruits, string Zip) BackedUp(int? age = 100, bool huntList = true, bool keepRewards = false)
+    (int Code, string Output) Command(Uploads uploads, params string[] words)
+    {
+        var (said, refused) = (new StringWriter(), new StringWriter());
+        var code = PictureCommand.Parse(words)!.RunAsync(new(state, () => uploads, () => new Claims(state, new Archive(Path.Combine(tmp, "no-archive")), tmp), [], tmp, said, refused)).GetAwaiter().GetResult();
+        return (code, said.ToString() + refused);
+    }
+
+    /// <summary>A recruiter paid 100 gm$ and item 9 with a waiting backup of that, and his row's id. The rewards are then taken back, unless `taken` is off.</summary>
+    async Task<(Uploads Uploads, long Account, long Row, string Zip)> Waiting(bool taken = true)
     {
         RealClock();
         Referral("""{"tiers": [{"recruits": 1, "reward": {"gm": 100, "items": [{"id": 9, "count": 1}]}}]}""");
         var a = Account("alice");
         Run(a, "INSERT INTO expeditions (account_id, reserve, location_id, start_ts, end_ts) VALUES ($a, 1, 101, 1800000000.5, 1800000600)");
+        Run(a, "INSERT INTO expeditions (account_id, reserve, location_id, start_ts, end_ts) VALUES ($a, 1, 101, 1800000000.5, 1800000600)");  // he has played: an approve keeps his id
         var r = CountedRecruits(a, 1);
         var zip = Backup(a, age, huntList);
         Assert.Null(state.TakeBackReferrals(a, r, true, keepRewards).Refused);
@@ -452,17 +482,37 @@ public partial class ReferralTests
         var report = Restore(a, zip);
         Assert.DoesNotContain("referral take-back", report);
         Assert.Equal((gm, 1), (Gm(a), Owned(a, 9)));
+        var zip = TestZip.Here(state, a).Write(tmp, "backup.zip");
+        var uploads = new Uploads(state, tmp) { MinFreeBytes = 0 };
+        var id = uploads.Start(a)!;
+        await uploads.Part(a, id, 0, new MemoryStream(File.ReadAllBytes(zip)));
+        Assert.Equal("review", (await uploads.Finish(a, id)).Kind);
+        if (taken) Assert.Null(state.TakeBackReferrals(a, r, true).Refused);
+        using var con = state.Store.Open(a);
+        return (uploads, a, (long)con.Scalar("SELECT id FROM uploads WHERE account_id = $a")!, zip);
     }
 
     /// <summary>A time edited to look new does not help while the backup still holds a copy that was taken.</summary>
     [Fact]
     public void ABackupWithACopyTakenThenLosesItsMoneyWhateverItsTimeSays()
+    public async Task ARestoreAfterATakeBackWaitsForTheOperatorToHaveLooked()
     {
         var (a, _, zip) = BackedUp();
         Run(a, "UPDATE referral_takebacks SET ts = ts - 1000");
+        var (uploads, a, row, zip) = await Waiting();
         var gm = Gm(a);
 
         Assert.Contains("the backup brings an item taken then", Restore(a, zip));
+        var listed = Command(uploads, "review", "list").Output;
+        Assert.Contains($"  take-back: referral rewards were taken back from account {a}", listed);
+        Assert.Contains("0 em$, 100 gm$, Test Hidden (item 9, copy", listed);
+        Assert.Contains("of the items taken it holds Test Hidden (item 9, copy", listed);
+        foreach (var words in new string[][] { ["review", "approve", $"{row}"], ["import", "backup", zip, "--account", $"{a}"] })
+        {
+            var (code, output) = Command(uploads, words);
+            Assert.Equal(1, code);
+            Assert.Contains("run the command again with --take-back-seen", output);
+        }
         Assert.Equal((gm, 0), (Gm(a), Owned(a, 9)));
     }
 
@@ -478,16 +528,23 @@ public partial class ReferralTests
 
         Restore(a, zip);
         Assert.Equal((gm, 0), (Gm(a), Owned(a, 9)));
+        Assert.Equal(0, Command(uploads, "review", "approve", $"{row}", "--take-back-seen").Code);
+        Assert.Equal((gm + 100, 1), (Gm(a), Owned(a, 9)));  // a restore is the zip's, whatever was taken: the operator decided
+        Assert.Equal(0, Command(uploads, "import", "backup", zip, "--account", $"{a}", "--take-back-seen").Code);
     }
 
     [Fact]
     public void ARestoreLeavesKeptRewardsAlone()
+    public async Task WithoutATakeBackNothingIsNotedOrRefused()
     {
         var (a, _, zip) = BackedUp(keepRewards: true);
         var (gm, held) = (Gm(a), Owned(a, 9));
+        var (uploads, _, row, _) = await Waiting(taken: false);
 
         Assert.DoesNotContain("referral take-back", Restore(a, zip));
         Assert.Equal((gm, held), (Gm(a), Owned(a, 9)));
+        Assert.DoesNotContain("take-back", Command(uploads, "review", "list").Output);
+        Assert.Equal(0, Command(uploads, "review", "approve", $"{row}").Code);
     }
 
     /// <summary>A purchase made after the first gm$ payment and before the first em$ one is older than every em$ reward.</summary>
@@ -510,15 +567,17 @@ public partial class ReferralTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void ALockedRecruiterIsLeftAlone(bool keepRewards)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void ALockedRecruiterIsLeftAlone(bool keepRewards, bool beingDeleted)
     {
         RealClock();
         Referral(Steps);
         var a = Account("alice");
         var r = CountedRecruits(a, 1);
-        Assert.Equal(200, Locks.LockAccount(state, "alice", "a dispute").Status);
+        if (beingDeleted) Assert.True(state.Store.OrderDelete(a, (long)Py.Now()));
+        else Assert.Equal(200, Locks.LockAccount(state, "alice", "a dispute").Status);
         var told = Notices(a).Length;
 
         Assert.Contains("  he is locked or being deleted: --apply is refused", state.TakeBackReferrals(a, r, false, keepRewards).Lines);

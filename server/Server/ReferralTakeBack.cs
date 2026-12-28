@@ -72,6 +72,9 @@ public sealed partial class State
     /// before is removed again (a later copy can reuse a number, hence that test). The money taken comes off a wallet the backup gave, never below 0, when the backup was made before that take-back, does not say when,
     /// says a time still to come, or brings such a copy. Lines for the restore's report.</summary>
     internal List<string> TakeBackAgain(Db con, PlayerModel m, HeldBefore before, bool merge, bool fill)
+    /// <summary>What a restore of this zip could bring back of what take-backs took from the account (#2678), for the operator, who approves every restore (docs/server/restore.md#review). `target` null: the
+    /// account of the zip's user id. Empty when nothing was ever taken from it.</summary>
+    public List<string> TakeBackNote(long? target, string zipPath)
     {
         var lines = new List<string>();
         var records = con.Rows("SELECT ts, record FROM referral_takebacks WHERE account_id = $a ORDER BY id").Select(r => (Ts: (long)r[0], Record: JsonNode.Parse((string)r[1])!)).ToList();
@@ -81,6 +84,17 @@ public sealed partial class State
         var walletGiven = !merge && m.Wallet is not null && !(fill && before.Wallet);
         var back = new SortedSet<(long Guid, long Item)>();
         var owed = new SortedDictionary<(string Currency, string Why), long>();
+        var read = target is null ? Importer.Read(zipPath, Catalogue) : null;
+        var account = target ?? long.Parse(read!.Model.Identity.Uid);
+        if (!Store.AccountExists(account)) return [];
+        using var con = Con(account);
+        var records = con.Rows("SELECT ts, record FROM referral_takebacks WHERE account_id = $a ORDER BY id")
+            .Select(r => (Ts: (long)r[0], Record: JsonNode.Parse((string)r[1])!))
+            .Where(r => Py.L(r.Record["em"]) > 0 || Py.L(r.Record["gm"]) > 0 || r.Record["items"]!.AsArray().Count > 0).ToList();
+        if (records.Count == 0) return [];
+        string Copy((long Guid, long Item) c) => $"{ItemName(c.Item)} (item {c.Item}, copy {c.Guid})";
+        List<(long Guid, long Item)> Copies(JsonNode record) => [.. record["items"]!.AsArray().Select(i => (Py.L(i!["guid"]), Py.L(i["item"])))];
+        List<string> lines = [$"take-back: referral rewards were taken back from account {account}; a backup from before would bring them back"];
         foreach (var (ts, record) in records)
         {
             var brought = record["items"]!.AsArray().Select(i => (Py.L(i!["guid"]), Py.L(i["item"]))).Where(c => zip.Contains(c) && !before.Copies.Contains(c)).ToList();
@@ -110,12 +124,20 @@ public sealed partial class State
         }
         TakeDownGone(con, gone);
         foreach (var ((currency, why), amount) in owed)
+            lines.Add($"  taken {DateTimeOffset.FromUnixTimeSeconds(ts):u}: {Py.L(record["em"])} em$, {Py.L(record["gm"])} gm$, {(Copies(record) is { Count: > 0 } items ? string.Join(", ", items.Select(Copy)) : "no item")}");
+        try
         {
             var balance = (long)Math.Floor(Convert.ToDouble(con.Scalar("SELECT amount FROM wallet WHERE account_id = $a AND currency = ?", currency) ?? 0));
             var take = Math.Clamp(balance, 0, amount);
             if (take > 0) AddCurrency(con, currency, -take, TakenBackSummary, null);
             lines.Add($"referral take-back: {take} {currency}$ taken off the backup's wallet, of {amount} taken back before: {why}");
+            var m = (read ?? Importer.Read(zipPath, Catalogue)).Model;
+            var zip = m.Items.Select(i => ((long)i.Guid, (long)i.ItemId)).ToHashSet();
+            var held = records.SelectMany(r => Copies(r.Record)).Distinct().Where(zip.Contains).Select(Copy).ToList();
+            lines.Add($"  this zip says it was made {(m.Identity.StartedUtc is { } made ? $"{made:u}" : "at no stated time")}; of the items taken it holds {(held.Count > 0 ? string.Join(", ", held) : "none")}; "
+                      + (m.Wallet is { } wallet ? FormattableString.Invariant($"its wallet: {wallet.Em} em$, {wallet.Gm} gm$") : "it has no wallet"));
         }
+        catch (Exception e) when (e is RestoreException or InvalidDataException or IOException) { lines.Add("  this zip cannot be read"); }
         return lines;
     }
 

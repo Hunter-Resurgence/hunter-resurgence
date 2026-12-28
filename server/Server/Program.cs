@@ -138,11 +138,12 @@ const string AdminUsage = """
 const string ImportUsage = """
     Restore a backup zip into an account of state.db in the data folder (the zip's reader is src/Restore).
 
-    Usage (repo root): dotnet run --project server/Server -- import backup <zip> [--account <id>]
+    Usage (repo root): dotnet run --project server/Server -- import backup <zip> [--account <id>] [--take-back-seen]
                        dotnet run --project server/Server -- import pictures <zip> --account <id>
     Any zip is accepted. The account's profile (items, wallet, skills, profile, statistics, achievements, trophies, lodges) is
     replaced, not merged; hunt history stays; the old database is copied beside it first. Without --account the account is the zip's
     user id (created when it does not exist), on a local server (offline_mode true) the local account. The zip is kept in the data folder.
+    An account referral rewards were taken back from is refused with what was taken and what the zip holds; --take-back-seen restores it all the same (docs/server/restore.md#review).
     import pictures restores only the zip's pictures (gallery, kill photos, score pages, avatar) onto an existing account and leaves everything else as it is.
     No picture of the account is removed, and one it already has is not added twice. With the zip of one of the account's restores it also fills the gallery entries left without a picture, or removes them; another zip only adds. Gallery links the zip holds no file for are read from what the upload kept, or fetched from picture_link_hosts.
     """;
@@ -150,7 +151,7 @@ const string ImportUsage = """
 const string ReviewUsage = """
     The backup zips and the archive claims players sent: every one is kept for an operator and never restored automatically.
 
-    Usage (repo root): dotnet run --project server/Server -- review list | review approve <id> [--keep-handle] [--account <account id>] | review reject <id> [--account <account id>] [reason]
+    Usage (repo root): dotnet run --project server/Server -- review list | review approve <id> [--keep-handle] [--take-back-seen] [--account <account id>] | review reject <id> [--account <account id>] [reason]
     An id is a number for a zip, c<number> for a claim (c12), or r<account>-<8 hex> for a refused zip (r2000000001-1a2b3c4d).
     --account <account id> (zips only): refuse, and change nothing, when the waiting zip belongs to another account: copy it from the alert or from list.
     list shows each kept zip: id, account, the zip's user id and handle, time and note; "steam id matches" is information, not proof.
@@ -162,6 +163,7 @@ const string ReviewUsage = """
     approve restores a zip by the community rules (once per game user id, never a user id another account holds; an account that has played keeps
     its own user id) and prints the report or the refusal (the refusal is also the zip's note, which the player sees);
     --keep-handle leaves the account its own name instead of the backup's.
+    For a zip of an account referral rewards were taken back from, list shows a note under its row and approve is refused with it; --take-back-seen approves it all the same.
     approve c<id> restores the archived profile onto the claiming account (its user id never changes); --keep-handle leaves the account its own name.
     reject deletes the kept zip and its row and keeps the reason (the rest of the line) for the player. A rejected claim stays as a row with its reason.
     Both leave the player a notice in the game.

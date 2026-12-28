@@ -78,13 +78,14 @@ A signed-in player uploads a zip on the website or in the launcher. **Nothing is
 ## Review
 
 ```
-dotnet run --project server/Server -c Release -- review list | approve <id> [--keep-handle] [--account <account id>] | reject <id> [--account <account id>] [reason]
+dotnet run --project server/Server -c Release -- review list | approve <id> [--keep-handle] [--take-back-seen] [--account <account id>] | reject <id> [--account <account id>] [reason]
 ```
 
 Beside a running server the command runs inside it. `list` shows the kept zips, the refused zips (`r<account id>-<8 hex>`), and the other things waiting ([archive claims](../server.md#archive-claims), renames, holds, locks, banned sign-ins). `--account` makes the command change nothing if the zip is another account's.
 
 - **Whether the Steam id matches is information, not proof**: anyone holding a zip can edit it. Only our backup tool writes a Steam id, so a zip of another tool always shows "does not match".
 - **Approve** replaces the profile as an import does. There is no database copy: the kept zip in `restores/<account id>/` is the way back, so do not delete it. An account that has not played takes the zip's user id; one that has played keeps its own ([ADR 0009](../adr/0009-restore-a-zip-onto-an-account-that-has-played.md)). The account takes the zip's name if it may; `--keep-handle` keeps its own. A refused approve leaves the zip with the reason as its note.
+- A `take-back:` note under a row means referral rewards were [taken back](../server.md#referrals) from that account; it lists what was taken and what this zip holds of it, and `approve` (also `import backup`) is refused until you add `--take-back-seen`. Refuse a backup from before the take-back when it would bring the rewards back, and ask the player for a newer one.
 - A public save that belongs to the account's own archive claim is merged instead: approving it only adds what the claim lacked.
 - **Reject** deletes the zip (a refused one too). For a waiting zip or claim, the reason you type is shown to the player as typed, untranslated: write it for them. For a refused zip or a rename it is not used.
 

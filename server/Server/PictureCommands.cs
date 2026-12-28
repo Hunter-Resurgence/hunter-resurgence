@@ -123,13 +123,25 @@ public sealed class PictureCommand(bool writes, PictureCommand.Load load, Func<P
                 c.Out.WriteLine($"avatar: {avatar}");
             }), Load.Import);
         long id = 0;
+        var seen = a.Contains(TakeBackSeen);
+        a = [.. a.Where(x => x != TakeBackSeen)];
         if (a.Length is not (2 or 4) || a[0] != "backup" || (a.Length == 4 && (a[2] != "--account" || !long.TryParse(a[3], out id) || id < 1)))
             return null;
         return Of(true, c => Restored(() =>
         {
             long? account = a.Length == 4 ? id : (bool?)c.Cfg["offline_mode"] != false ? c.State.LocalAccount : null;  // a local server has one account, the one the client connects as
+            LookedAtTakeBack(c.State, account, a[1], seen);
             c.Out.Write(Restorer.Import(c.State, a[1], account, c.DataDir, PictureLinks.FromCfg(c.Cfg)).Report);
         }), Load.Import);
+    }
+
+    const string TakeBackSeen = "--take-back-seen";
+
+    /// <summary>A restore onto an account that referral rewards were taken back from waits for the operator to say he has looked (<see cref="State.TakeBackNote"/>).</summary>
+    static void LookedAtTakeBack(State state, long? account, string zip, bool seen)
+    {
+        if (!seen && state.TakeBackNote(account, zip) is { Count: > 0 } note)
+            throw new Refused($"{string.Join('\n', note)}\nrefused: look at this, then run the command again with {TakeBackSeen}");
     }
 
     static void Restored(Action import)
@@ -163,7 +175,7 @@ public sealed class PictureCommand(bool writes, PictureCommand.Load load, Func<P
             return long.TryParse(isClaim ? s[1..] : s, out id);
         }
         if (a is ["reject", var r, .. var why] && Id(r)) reason = string.Join(' ', why);
-        else if (!(a is ["list"] || (a is ["approve", var n, .. var opt] && opt is [] or ["--keep-handle"] && Id(n)))) return null;
+        else if (!(a is ["list"] || (a is ["approve", var n, .. var opt] && opt.All(o => o is "--keep-handle" or TakeBackSeen) && Id(n)))) return null;
         // writes pictures: an approval of a kept zip or a claim, and every reject but that of a waiting rename
         return Of(a[0] == "approve" && renameOf is null && refusedId is null || a[0] == "reject" && renameOf is null, c =>
         {
@@ -181,7 +193,11 @@ public sealed class PictureCommand(bool writes, PictureCommand.Load load, Func<P
                 case "list":
                     var kept = uploads.List();
                     foreach (var p in kept)
+                    {
                         c.Out.WriteLine($"{p.Id}\taccount {p.Account}\tuser id {p.UserId}\thandle {Shown(p.Handle ?? "(unreadable)")}\t{DateTimeOffset.FromUnixTimeSeconds(p.Ts):u}\t{(p.SteamMatch ? "steam id matches" : "steam id does not match")}\t{Shown(p.Note)}");
+                        if (uploads.KeptZip(p.Id) is { } listedZip)
+                            foreach (var line in state.TakeBackNote(p.Account, listedZip)) c.Out.WriteLine($"  {line}");
+                    }
                     var waiting = claims.Waiting();
                     var refusedZips = uploads.ListRefused();
                     foreach (var z in refusedZips)
@@ -211,7 +227,7 @@ public sealed class PictureCommand(bool writes, PictureCommand.Load load, Func<P
                         break;
                     }
                     if (refusedId is not null) throw new Refused("a refused zip cannot be approved: reject it to delete it");
-                    var keep = a is [_, _, "--keep-handle"];
+                    var keep = a.Contains("--keep-handle");
                     if (isClaim)
                     {
                         var claimed = claims.Approve(id, keep);
@@ -219,6 +235,7 @@ public sealed class PictureCommand(bool writes, PictureCommand.Load load, Func<P
                         c.Out.WriteLine(claimed.Message);
                         break;
                     }
+                    if (uploads.KeptZip(id) is { } keptZip) LookedAtTakeBack(state, zipAccount, keptZip, a.Contains(TakeBackSeen));
                     var done = uploads.Approve(id, keepHandle: keep);
                     if (done.Kind != "restored") throw new Refused($"refused: {Shown(done.Message)}");
                     c.Out.WriteLine($"approved {id}, account {zipAccount}");
