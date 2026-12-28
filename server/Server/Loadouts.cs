@@ -121,15 +121,16 @@ public sealed partial class State
     internal static List<(string Name, long Color, string Entries)> SavedLoadouts(Db con) =>
         [.. con.Rows("SELECT name, color, json(entries) FROM loadouts WHERE account_id = $a ORDER BY id").Select(r => ((string)r[0], (long)r[1], (string)r[2]))];
 
-    /// <summary>For each unit of <see cref="LoadoutItem"/> the restored loadouts leave without one, one of the account's own that they lack comes back: first one whose name none of them has, then a filled one.</summary>
-    internal static void PutBackLoadouts(Db con, List<(string Name, long Color, string Entries)> own)
+    /// <summary>For each unit of <see cref="LoadoutItem"/> the account keeps beyond the zip's <paramref name="inZip"/>, one of its saved loadouts that the restored ones lack comes back, the newest first
+    /// (a unit's loadout is made when it is delivered). Equal loadouts count one each. An edited loadout the zip holds in its old form is not one the account keeps a unit for.</summary>
+    internal static void PutBackLoadouts(Db con, List<(string Name, long Color, string Entries)> own, int inZip)
     {
-        if (own.Count == 0) return;
-        var restored = SavedLoadouts(con);
-        var free = (long)con.Scalar("SELECT COUNT(*) FROM items WHERE account_id = $a AND item_id = ?", LoadoutItem)! - restored.Count;
-        if (free <= 0) return;
-        var names = restored.Select(l => l.Name).ToHashSet();
-        foreach (var (name, color, entries) in own.Where(l => !restored.Contains(l)).OrderBy(l => names.Contains(l.Name)).ThenBy(l => l.Entries == "[]").Take((int)free))
+        var extra = (long)con.Scalar("SELECT COUNT(*) FROM items WHERE account_id = $a AND item_id = ?", LoadoutItem)! - inZip;
+        if (extra <= 0) return;
+        var lacked = own.ToList();
+        foreach (var restored in SavedLoadouts(con))
+            lacked.Remove(restored);
+        foreach (var (name, color, entries) in lacked.TakeLast((int)extra))
             con.Exec("INSERT INTO loadouts (account_id, name, color, entries) VALUES ($a, ?, ?, ?)", name, color, entries);
     }
 

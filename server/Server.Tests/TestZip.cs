@@ -40,7 +40,10 @@ sealed class TestZip
         var lodges = con.Rows("SELECT node FROM lodges WHERE account_id = $a AND source = ? AND CAST(id AS INTEGER) < ?", State.LodgeList, State.ServerLodgeBase).Select(r => JsonNode.Parse((string)r[0]));
         var loadouts = con.Rows("SELECT id, name, color, entries FROM loadouts WHERE account_id = $a ORDER BY id")
             .Select(r => new JsonObject { ["id"] = (long)r[0], ["name"] = (string)r[1], ["color"] = (long)r[2], ["items"] = JsonNode.Parse((string)r[3]) });
-        return zip.Replace("Inventory_dict.json", inventory.ToJsonString())
+        var hunts = con.Rows("SELECT id, CAST(start_ts AS INTEGER) FROM expeditions WHERE account_id = $a ORDER BY id DESC")
+            .Select(r => new JsonObject { ["id"] = (long)r[0], ["kills"] = 0, ["start_ts"] = (long)r[1] });
+        return zip.Reply("Expedition_list.json", "/v1/Expedition/list", new JsonObject { ["total"] = 1, ["expeditions"] = new JsonArray([.. hunts]) }.ToJsonString())
+            .Replace("Inventory_dict.json", inventory.ToJsonString())
             .Replace($"game_user_{zip.Uid}_lodges.json", new JsonArray([.. lodges]).ToJsonString())
             .Reply("game_user_loadout.json", "/game/user/loadout", new JsonArray([.. loadouts]).ToJsonString());
     }

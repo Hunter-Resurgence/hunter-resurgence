@@ -185,6 +185,7 @@ public class StartKitTests : StateTestBase
         }
         var copies = Count(A, 811);
         var loadouts = LoadoutRows(A);
+        Sql(A, "INSERT INTO expeditions (account_id, start_ts, end_ts) VALUES ($a, 1800000000, 1800000600)");
         var zip = TestZip.Here(state, A).Write(tmp, "here.zip");
 
         Restorer.Import(state, zip, A, tmp);

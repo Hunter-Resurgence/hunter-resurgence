@@ -7,8 +7,19 @@ namespace Resurgence.Server.Tests;
 /// <summary>#2673: a restore of a backup made here does not add again the copies the backup already holds.</summary>
 public partial class RestoreKeepTests
 {
-    /// <summary>A backup made now: see <see cref="TestZip.Here"/>.</summary>
-    string Here(string name = "here.zip") => TestZip.Here(state, ME).Write(tmp, name);
+    /// <summary>A backup made now (<see cref="TestZip.Here"/>) by an account that has hunted here.</summary>
+    string Here(string name = "here.zip")
+    {
+        Hunted();
+        return TestZip.Here(state, ME).Write(tmp, name);
+    }
+
+    /// <summary>A hunt played here, once: what a backup made here lists and no other zip can.</summary>
+    void Hunted()
+    {
+        if (One("SELECT 1 FROM expeditions WHERE account_id = $a") is null)
+            Sql("INSERT INTO expeditions (account_id, reserve, location_id, start_ts, end_ts) VALUES ($a, 1, 101, 1800000000.5, 1800000600)");
+    }
 
     void RestoreHere(string zip) => Restorer.Import(state, zip, ME, tmp);
 
@@ -196,15 +207,17 @@ public partial class RestoreKeepTests
     }
 
     [Fact]
-    public void TestABackupOfAnotherServerKeepsTheCopiesGotHereBesideItsOwn()
+    public void TestAZipNotProvenMadeHereKeepsTheCopiesGotHereBesideItsOwn()
     {
         Buy(6106);
         var bought = Owned(6106).Single();
 
-        RestoreWith(Copy(6106, 9201));  // the same item under another number
+        RestoreWith(Copy(6106, bought));  // another server's zip: the same item under the same number
         Assert.Equal(2, Owned(6106).Length);
-        RestoreWith(Copy(6102, bought));  // the same number for another item
-        Assert.Single(Owned(6106));
-        Assert.Single(Owned(6102));
+        Hunted();
+        var other = TestZip.Here(state, ME);  // of another account here: the same numbers, its own hunts
+        other.Replace("Expedition_list.json", """{"total":1,"expeditions":[{"id":99999,"kills":0,"start_ts":1800000000}]}""");
+        RestoreHere(other.Write(tmp, "other.zip"));
+        Assert.Equal(3, Owned(6106).Length);  // its two, and the one bought here
     }
 }

@@ -809,8 +809,6 @@ A player owns as many copies of an item as he can use at once: one of each weapo
 
 <a id="bundles"></a>A bundle gives each item only up to its limit and drops in price by the share already owned.
 
-<a id="restore-copies"></a>A restore does not add a copy the backup already holds (the same copy number and item) beside the account's own, which stays as it is, so a backup made here doubles nothing, and one from before a purchase, grant or reward keeps what came since ([what a restore keeps](server/restore.md#what-a-restore-keeps)).
-
 ### The pass at start
 
 The first start of a database with this rule removes every copy over the limits, once, with no refund. The server takes no backup: copy the database before the deploy that brings it. You put a wrongly removed copy back by hand from `own_limit_removals`; there is no command.

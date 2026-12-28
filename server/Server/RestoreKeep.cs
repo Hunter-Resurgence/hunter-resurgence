@@ -20,12 +20,15 @@ public sealed partial class State
     /// (ids from <see cref="ServerLodgeBase"/>) when one of the copies is a lodge item.</summary>
     internal sealed record BoughtHere(List<Bought> Copies, List<(string Source, string Id, string Node)> Lodges)
     {
+        /// <summary>The copies the restored backup is proven to share with the account, by number and item: empty for any other zip.</summary>
+        public IReadOnlySet<(long Guid, long Item)> InBackup { get; init; } = new HashSet<(long, long)>();
+
         /// <summary>The items of the copies without a row that are not put back, one entry per copy, for the report.</summary>
         public List<long> Left { get; init; } = [];
     }
 
     /// <summary>The copies the account bought or got here, or null when it has none. Read before <see cref="PlayerRows.ClearModel"/>, inside the restore's transaction;
-    /// <paramref name="backup"/>: the copies the restored backup holds, by number and item.
+    /// <paramref name="backup"/>: see <see cref="BoughtHere.InBackup"/>.
     /// A lodge with an id below 10,000,000 (granted before #1337) is never kept: the lodge pass after the restore makes the lodge of a kept item again, new and empty.</summary>
     internal BoughtHere? BoughtBefore(Db con, IReadOnlySet<(long Guid, long Item)> backup)
     {
@@ -38,7 +41,7 @@ public sealed partial class State
         if (copies.Count == 0 && left.Count == 0) return null;
         return new(copies, copies.Any(c => facts.LodgeOfItem(c.ItemId) is not null)
             ? [.. LodgeRows(con).Where(r => ExactId(r.Id) >= ServerLodgeBase).Select(r => (r.Source, r.Id, r.Node))] : [])
-        { Left = left };
+        { Left = left, InBackup = backup };
     }
 
     /// <summary>The copies the account holds that it got here without buying them (rewards of missions, presents, referrals, the bug bounty and daily links, admin grants): those no `purchases` row names (a bought copy and one a restore brought have one).
@@ -240,7 +243,7 @@ public sealed partial class State
             var others = new List<Bought>();
             foreach (var c in g)
             {
-                if (!written.TryGetValue(c.Guid, out var row) || row.Item != c.ItemId)
+                if (!held.InBackup.Contains((c.Guid, c.ItemId)) || !written.TryGetValue(c.Guid, out var row) || row.Item != c.ItemId)
                 {
                     others.Add(c);
                     continue;
