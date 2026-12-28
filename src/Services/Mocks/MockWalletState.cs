@@ -12,8 +12,6 @@ public sealed class MockWalletState
     public int GmsSpent { get; private set; }
     public string Membership { get; set; } = "Basic";
     public DateTime? MembershipEnds { get; set; } = DateTime.UtcNow.Date.AddDays(62);
-    /// <summary>The score the balances' read brings; null brings none, so the session's stands.</summary>
-    public OwnScore? Score { get; set; }
 
     /// <summary>Newest first, in front of the rows the wallet mock generates.</summary>
     public List<WalletEntry> EmRows { get; } = [];

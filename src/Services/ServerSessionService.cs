@@ -177,7 +177,7 @@ public sealed class ServerSessionService(HttpClient http, ServerCookie cookie, I
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) return new(null, Refused: response.StatusCode == HttpStatusCode.Unauthorized);
             if (!response.IsSuccessStatusCode) return KeepsLast ? new(null, ServerReach.Down, $"HTTP {(int)response.StatusCode}") : default;
             var me = await response.Content.ReadFromJsonAsync<ServerAccount>();
-            var session = me is { Handle.Length: > 0 } ? new Session(me.Handle, me.Hunterscore, Avatar: Avatars.Slot(me.Avatar), Imperial: me.Imperial, DiscordLinked: me.DiscordLinked, DiscordVeteranAt: me.DiscordVeteranAt, SteamLicence: me.SteamLicence, TimeZone: me.TimeZone is { Length: > 0 } zone ? zone : null, DateFormat: me.DateFormat, TimeFormat: me.TimeFormat) : null;
+            var session = me is { Handle.Length: > 0 } ? new Session(me.Handle, me.Hunterscore, Avatar: Avatars.Slot(me.Avatar), Imperial: me.Imperial, DiscordLinked: me.DiscordLinked, DiscordVeteranAt: me.DiscordVeteranAt, SteamLicence: me.SteamLicence, TimeZone: me.TimeZone is { Length: > 0 } zone ? zone : null, DateFormat: me.DateFormat, TimeFormat: me.TimeFormat, UserId: me.UserId) : null;
             if (session is not null) cookie.Confirmed = sent;
             return new(session);
         }

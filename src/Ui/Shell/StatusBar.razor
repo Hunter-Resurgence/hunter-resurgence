@@ -92,7 +92,7 @@
     Session? avatarOf;
 
     // the session's score is the one of the sign-in: the balances' read brings the current one, which counts only for the same account
-    int? Score => balances?.Score is { } own && string.Equals(own.Handle, session?.Handle, StringComparison.OrdinalIgnoreCase) ? own.HunterScore : session?.HunterScore;
+    int? Score => balances?.Score is { } own && own.UserId == session?.UserId ? own.HunterScore : session?.HunterScore;
 
     string FriendsTip => requests > 0 ? L["Tip.FriendsNew", requests] : L["Tip.Friends"];
     string MessagesTip => unread > 0 ? L["Tip.MessagesNew", unread] : L["Tip.Messages"];

@@ -131,7 +131,7 @@ public sealed class StatusBarTests : UiContext
         Services.AddSingleton<IWalletService>(new ServerWalletService(new HttpClient(server) { BaseAddress = new Uri("http://server.test") },
             new ServerCookie { Value = "abc", Host = "site.test" }, new MockWalletService(new MockWalletState()), NullLogger<ServerWalletService>.Instance));
         Services.GetRequiredService<HostMode>().Mock = "poll:fast";
-        var cut = Render<StatusBar>(p => p.Add(b => b.Session, new Resurgence.Services.Session("Fox", 5)));
+        var cut = Render<StatusBar>(p => p.Add(b => b.Session, new Resurgence.Services.Session("Fox", 5, UserId: 7)));
         string Shown() => cut.Find(".score").TextContent.Trim();
         cut.WaitForAssertion(() => Assert.Equal("100", Shown()));
         Assert.Equal(1, server.Reads);  // the balances' read, nothing beside it
@@ -145,7 +145,11 @@ public sealed class StatusBarTests : UiContext
         cut.Render();
         Assert.Equal("150", Shown());
 
-        cut.Render(p => p.Add(b => b.Session, new Resurgence.Services.Session("Owl", 9)));
+        // renamed on the website: still the same account
+        cut.Render(p => p.Add(b => b.Session, new Resurgence.Services.Session("Lynx", 5, UserId: 7)));
+        Assert.Equal("150", Shown());
+
+        cut.Render(p => p.Add(b => b.Session, new Resurgence.Services.Session("Fox", 9, UserId: 8)));
         Assert.Equal("9", Shown());
     }
 
