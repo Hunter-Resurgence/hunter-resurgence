@@ -1,7 +1,10 @@
+using System.Diagnostics;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Resurgence.Server;
 using SkiaSharp;
 using static Resurgence.Server.Tests.Fixtures;
@@ -109,6 +112,29 @@ public class TrophyFeedTests : SeasonTestBase
     List<string> Deleted() => [.. hook.Sent.Where(s => s.Method == HttpMethod.Delete).Select(s => s.Url)];
 
     int PostCount() => hook.Sent.Count(s => s.Method == HttpMethod.Post);
+
+    // cut off between Discord's answer and the row that says so, the next start would post the shot a second time
+    [Fact]
+    public async Task TheStopWaitsForThePostUnderWay()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        Shot(20, 1);
+        clock += 16 * 60;
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        hook.Replies.Enqueue(() =>
+        {
+            asked.SetResult();
+            Thread.Sleep(300);  // the stop begins while Discord answers
+            return Json(HttpStatusCode.OK, """{"id": "m1"}""");
+        });
+        state.TrophyLoopOff = false;  // the server's own loop posts at its next tick
+        await asked.Task.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        var since = Stopwatch.GetTimestamp();
+        await server.Services.GetRequiredService<IHost>().StopAsync(TestContext.Current.CancellationToken);  // the live server's stop; the test server's own waits longer
+        if (Stopwatch.GetElapsedTime(since) < Loops.StopWait)  // a PC so busy that the post outlasts the limit: cut off, as meant
+            Assert.Equal("posted", StateOf(Assert.Single(Posts())));
+    }
 
     [Theory]
     [InlineData("posted")]
