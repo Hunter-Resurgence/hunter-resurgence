@@ -394,6 +394,7 @@ public static class HrCore
         ["lost_track"] = ("The game's lost track patch is applied", "The game's lost track patch is not applied, the game starts without it: {Why}"),
         ["track_jam"] = ("The game's track jam patch is applied", "The game's track jam patch is not applied, the game starts without it: {Why}"),
         ["track_pick"] = ("The game's track pick patch is applied", "The game's track pick patch is not fully applied: {Why}"),
+        ["collectable_pick"] = ("The game's collectable pick patch is applied", "The game's collectable pick patch is not fully applied: {Why}"),
         ["hint_places"] = ("The game's hint places patch is applied", "The game's hint places patch is not fully applied: {Why}"),
         ["migration_spot"] = ("The game's migration spot patch is applied", "The game's migration spot patch is not applied, the game starts without it: {Why}"),
         ["shot_scale"] = ("The game's screenshot size patch is applied", "The game's screenshot size patch is not applied, the game starts without it: {Why}"),
