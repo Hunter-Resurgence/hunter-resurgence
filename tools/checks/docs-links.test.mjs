@@ -54,6 +54,16 @@ test('the space beside a removed image or tag stays in the anchor', () => {
   assert.deepEqual(run.stderr.trim().split('\n'), ['docs-links: a.md:5: #install: no anchor #install in a.md']);
 });
 
+test('what is left beside a removed tag or comment is text, not a new tag', () => {
+  const run = check({
+    'a.md': lines(
+      '## <<b>b> nested', '## <!<!-- x -->-- y --> twice', '## open <!-- comment', '## a<b>_bold_</b>',
+      '[1](#b-nested) [2](#---y----twice) [3](#open----comment) [4](#abold)',
+    ),
+  });
+  assert.equal(run.stderr, '');
+});
+
 test('an id on any tag is an anchor', () => {
   const run = check({
     'a.md': lines('<h2 id="setup">Setup</h2>', '<div id="ports"></div> <span id="keys"></span>', '<p id=\'p\'>x</p> <details id="more"></details>', '[1](#setup) [2](#ports) [3](#keys) [4](#p) [5](#more)'),
