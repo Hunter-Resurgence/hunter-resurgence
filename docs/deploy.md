@@ -349,6 +349,7 @@ This comparison counts, also where the script says `none recorded, only with the
 
 | Going back to before | Do |
 |---|---|
+| the release with the small installer (#2630) | When `SETUP_RELEASE` names an `installer-` tag: **first** put a launcher release's tag into the repository variable and into `~/web/.env`, or the older page's Download button leads to no file. After an automatic way back, do it then and run `docker compose up -d web` in `~/web` |
 | the release with the harvest card's "with position" tick (#2655) | Run the card command below before the older server starts, or right after an automatic way back. The older server cannot read a card with the tick on: it shows the default card, and a player who saves it loses their own. The command keeps the cards and turns the tick off |
 | the release with daily 2107 by clue or spot (#2601) | **When you upload its [mission texts](server.md#mission-texts),** keep the previous `<lang>.mt.json` files and put them back **before** the older server starts (after an automatic way back, put them back and restart the server): it asks for a spot only |
 | server-1.113.0 (the easier Christmas dailies, #2561) | **When you upload its [mission texts](server.md#mission-texts),** keep the previous `<lang>.mt.json` files. Put those back **before** the older server starts, or players in other languages read the new targets while it judges the old ones; after an automatic way back, put them back and restart the server. An account without the event's content that has daily 2128 or 2133 open keeps it until the UTC day ends, and an open spot step asks for a coat its game does not show |
@@ -1397,9 +1398,9 @@ The `release` workflow signs the Setup and every exe and DLL it ships with the m
 | Secret of the environment `signing` | `CERTUM_USERNAME` | the SimplySign account |
 | Secret of the environment `signing` | `CERTUM_OTP_URI` | the whole `otpauth://totp/...` text of the activation QR code |
 
-Once: the environment `signing` accepts only `v*` tags and has no required reviewer, so **write access to the repository stays with the maintainer** (whoever pushes such a tag can read the secrets). A login can only be tried with the real account.
+Once: the environment `signing` accepts only `v*` and `installer-*` tags and has no required reviewer, so **write access to the repository stays with the maintainer** (whoever pushes such a tag can read the secrets). A login can only be tried with the real account.
 
-- **Renew** under the same name before the certificate expires (same publisher for SmartScreen), then set the new thumbprint; the secrets stay. Make a release, then move [the pinned Setup](#the-pinned-setup) to a release signed with it.
+- **Renew** under the same name before the certificate expires (same publisher for SmartScreen), then set the new thumbprint; the secrets stay. Make a release, then move [the pinned Setup](#the-pinned-setup) to a release signed with it, or run [the small installer](#the-small-installer) once to see that it accepts the new release.
 - **A leaked secret:** have the authority reset the account's second factor and store the new `CERTUM_OTP_URI`; ask for revocation if something unexplained was signed.
 
 ## The payload key
@@ -1496,7 +1497,7 @@ No output, or only `own-texts: warning:` lines, accepts it; any other line is a 
 
 ## The pinned Setup
 
-The download page's button links the Setup of one **pinned** release, so that players share one file and SmartScreen can learn it. The repository variable `SETUP_RELEASE` holds its tag (unset or empty: the latest release); every deploy writes it, a value that is no tag stops the deploy. Launchers update themselves anyway, so a player normally never runs a second Setup. For a launcher that can't, the page has, only while a release is pinned, a second, smaller line under the button that links the latest release's Setup, to install over it.
+The download page's button links the Setup of one **pinned** release, so that players share one file and SmartScreen can learn it. The repository variable `SETUP_RELEASE` holds its tag (unset or empty: the latest release; `installer-X.Y.Z`: [the small installer](#the-small-installer)); every deploy writes it, a value that is no tag stops the deploy. Launchers update themselves anyway, so a player normally never runs a second Setup. For a launcher that can't, the page has, only while a release is pinned, a second, smaller line under the button that links the latest release's Setup, to install over it.
 
 To go back to the latest release, delete the variable and deploy. **Set or move it** (after a signed release: `Get-AuthenticodeSignature` says `Valid`, its notes say signed): set the variable, then deploy (to move only the pin, tag the commit that already runs; it may restart the server, so treat it as a normal deploy). Move it when the certificate is renewed, or the pinned launcher can no longer update. Every other Setup link points at the Download page; `grep -rn "releases/latest" README.md docs server src` should show only README's release badge and this line. Never delete the pinned release or its Setup (404, and the deploy does not check). A rollback to a commit from before the pin drops it until the next deploy.
 
@@ -1510,9 +1511,32 @@ To go back to the latest release, delete the variable and deploy. **Set or move 
 
 Once, at least three weeks after the first signed release: check SmartScreen with Edge on a PC that never ran the Setup (#1609).
 
+## The small installer
+
+`HunterResurgence-Installer.exe` ([`native/installer`](../native/installer)) downloads the Setup of the latest release, checks that we signed it and starts it. It has its own tags and releases, so the file players download stays the same over many launcher versions, and they always get the newest launcher.
+
+**Once:**
+
+- Settings → Environments → `signing` → Deployment branches and tags: add the tag rule `installer-*`.
+- Settings → Rules: a tag ruleset for `installer-*` like the one for `v*` (no deletion, no update).
+
+**Test** it before every version: the workflow `installer-test` (Actions, **Run workflow**; also on every pull request that changes the program) uses it as a player would on throwaway PCs: Windows Server 2022 and 2025, and virtual machines with Windows Server 2019 (the build of the oldest supported Windows 10) and Windows 10. Each run's summary is a table of what was measured; the pictures are in its artifacts. A row `not tested` says why. What needs the signed file is the comparison below.
+
+**Publish** only when the program itself changed: `git tag -a installer-1.0.0 -m "What changed"` on a commit of `main` whose `ci` passed, then `git push origin installer-1.0.0`. The workflow `installer` builds and signs it, checks that it accepts the latest release's Setup and publishes it as a pre-release. Never mark that release Latest: the launchers' updates and the small installer itself follow that mark.
+
+**Compare it with the normal Setup before the first switch**, both downloaded from their releases:
+
+1. VirusTotal: the results are in the notes of both releases.
+2. The Windows warning: download each with Edge on a PC that never ran it, and open it.
+3. The install: a clean Windows user or virtual machine, never a real install. The launcher must show the newest version without an update.
+
+**Give it out:** only when the running website already knows it (`server-` tag with #2630), so that an automatic way back leads to a page that does too. Set `SETUP_RELEASE` to its tag, then deploy. The download page then has a second line with the normal Setup. **Go back:** set `SETUP_RELEASE` to a launcher release's tag (or delete it), then deploy.
+
+**The certificate:** it accepts a Setup signed under the same publisher name by the same certificate authority as itself, so a renewed certificate needs no new version. When the name or the authority changes, go back to the normal Setup first, make the launcher release, then publish a new version of the small installer.
+
 ## VirusTotal scan
 
-A workflow after `release` uploads the Setup, the launcher exe, its update stub and `hr_dump.exe` and appends a `## VirusTotal` section (engines that flagged, report links) to the release notes. It never touches the published files. Once: the repository secret `VIRUSTOTAL_API_KEY`. To scan an already published release, run the workflow `virustotal` with the tag; a release with that section is skipped, so remove the section first to scan again. A missing file or a failed upload leaves a notice and the other results.
+A workflow after `release` and `installer` uploads the Setup, the launcher exe, its update stub and `hr_dump.exe`, or the small installer, and appends a `## VirusTotal` section (engines that flagged, report links) to the release notes. It never touches the published files. Once: the repository secret `VIRUSTOTAL_API_KEY`. To scan an already published release, run the workflow `virustotal` with the tag; a release with that section is skipped, so remove the section first to scan again. A missing file or a failed upload leaves a notice and the other results.
 
 **A flag by one or two reputation or machine-learning engines** on a new file is usually false. Report it to each vendor with the file name, SHA-256, release link and "the source is public":
 

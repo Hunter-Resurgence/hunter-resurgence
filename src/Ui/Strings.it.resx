@@ -1563,6 +1563,7 @@
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Guida del giocatore: ogni passaggio e le soluzioni ai problemi comuni</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Scarica il launcher</value></data>
   <data name="Download.Newest" xml:space="preserve"><value>Il launcher non riesce ad aggiornarsi da solo? Chiudilo e {0}installa sopra la versione più recente{1}.</value></data>
+  <data name="Download.Full" xml:space="preserve"><value>Il programma di installazione non riesce a scaricare il launcher? {0}Scarica invece il programma di installazione completo{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Passaggio {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Non c'è nulla da configurare: il launcher collega da solo il gioco al server della community. Propone di prendere il controllo del pulsante Gioca di Steam, al massimo una volta al giorno, finché non accetti o spunti «Non chiedere più»: scegli «Chiudi Steam e imposta» (Steam si riavvia da solo). I file del gioco non vengono mai modificati.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Premi «Accedi con Steam» nel launcher e accedi nel browser che si apre, con l’account Steam con cui giochi. Scegli una riserva e un punto di partenza, poi premi Inizia partita. La prima volta, Windows Firewall chiede del gioco: scegli Consenti. Tieni aperto il launcher mentre giochi.</value></data>

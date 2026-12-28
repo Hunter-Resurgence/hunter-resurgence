@@ -1563,6 +1563,7 @@
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Spelarguide: varje steg och lösningar på vanliga problem</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Ladda ner launchern</value></data>
   <data name="Download.Newest" xml:space="preserve"><value>Kan launchern inte uppdatera sig själv? Stäng den och {0}installera den senaste versionen ovanpå{1}.</value></data>
+  <data name="Download.Full" xml:space="preserve"><value>Kan installationsprogrammet inte ladda ner launchern? {0}Ladda ner det fullständiga installationsprogrammet{1} i stället.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Steg {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Inget behöver ställas in: launchern kopplar själv spelet till community-servern. Den erbjuder sig att ta över Spela-knappen i Steam, högst en gång om dagen, tills du accepterar eller kryssar i ”Fråga inte igen”: välj ”Stäng Steam och ställ in” (Steam startar om av sig självt). Spelets filer ändras aldrig.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Tryck på ”Logga in med Steam” i launchern och logga in i webbläsaren som öppnas, med det Steam-konto du spelar med. Välj ett reservat och en startpunkt och tryck på Starta spel. Första gången frågar Windows-brandväggen om spelet: välj Tillåt. Låt launchern vara öppen medan du spelar.</value></data>

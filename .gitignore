@@ -30,3 +30,4 @@ server/*/mirror/
 
 # hr_core build output (native/)
 native/target/
+native/installer/target/

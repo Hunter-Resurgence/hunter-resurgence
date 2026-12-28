@@ -1563,6 +1563,7 @@
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Guía del jugador: cada paso y soluciones a los problemas habituales</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Descargar el lanzador</value></data>
   <data name="Download.Newest" xml:space="preserve"><value>¿El lanzador no puede actualizarse solo? Ciérralo e {0}instala encima la versión más reciente{1}.</value></data>
+  <data name="Download.Full" xml:space="preserve"><value>¿El instalador no puede descargar el lanzador? {0}Descarga el instalador completo{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Paso {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>No hay nada que configurar: el lanzador conecta el juego al servidor de la comunidad por sí solo. Ofrece encargarse del botón Jugar de Steam, como mucho una vez al día, hasta que aceptes o marques «No volver a preguntar»: elige «Cerrar Steam y aplicarlo» (Steam se vuelve a iniciar solo). Los archivos del juego nunca se modifican.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Pulsa «Iniciar sesión con Steam» en el lanzador e inicia sesión en el navegador que se abre, con la cuenta de Steam con la que juegas. Elige una reserva y un punto de inicio, y pulsa Iniciar partida. La primera vez, el Firewall de Windows pregunta por el juego: elige Permitir. Deja el lanzador abierto mientras juegas.</value></data>

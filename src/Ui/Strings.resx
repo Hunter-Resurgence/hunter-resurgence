@@ -1563,6 +1563,7 @@
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Player guide: every step, and fixes for common problems</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Download the launcher</value></data>
   <data name="Download.Newest" xml:space="preserve"><value>Launcher can't update itself? Close it and {0}install the newest version over it{1}.</value></data>
+  <data name="Download.Full" xml:space="preserve"><value>Installer can't download the launcher? {0}Download the full installer{1} instead.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Step {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>There is nothing to set up: the launcher connects the game to the community server by itself. It offers to take over Steam's Play button, once a day at most until you accept or tick “Don't ask again”: choose “Close Steam and set it” (Steam starts again by itself). The game's files are never changed.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Press “Sign in with Steam” in the launcher and sign in in the browser that opens, with the Steam account you play with. Choose a reserve and a start, then press Start Game. The first time, Windows Firewall asks about the game: choose Allow. Keep the launcher open while you play.</value></data>

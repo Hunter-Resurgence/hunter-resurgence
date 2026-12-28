@@ -292,7 +292,7 @@ To build one, write a `settings.json` with the keys of the release's "Write sett
 
 ### Install and uninstall
 
-`HunterResurgence-win-Setup.exe` from the website's [Download page](https://hunter-resurgence.com/download) installs for your Windows user only, with no administrator prompt, and registers the link `hunter-resurgence://open`. Releases are code-signed, but Windows may still warn about a new version.
+The installer from the website's [Download page](https://hunter-resurgence.com/download) installs for your Windows user only, with no administrator prompt, and registers the link `hunter-resurgence://open`. Releases are code-signed, but Windows may still warn about a new version.
 
 On the first start, the launcher looks in fixed places for what an older setup left (old launcher copies and folders, stray game logs) and lists it under **Older setup found**; nothing is deleted before you choose **Delete**. Uninstall in Windows' Installed apps ([what it removes](#files-on-the-pc)).
 

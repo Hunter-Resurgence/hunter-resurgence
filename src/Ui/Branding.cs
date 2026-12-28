@@ -23,9 +23,12 @@ public sealed class Branding
     /// <summary>External link by short key (news, support, ...); null when not configured.</summary>
     public string? Link(string key) => Get("link_" + key);
 
-    /// <summary>The release tag the Download page links the Setup of (setup_release, from SETUP_RELEASE); null: the latest release.
+    /// <summary>The release tag the Download page links the Setup (v0.60.2) or the small installer (installer-1.0.0) of (setup_release, from SETUP_RELEASE); null: the latest release's Setup.
     /// Pinned because SmartScreen builds a file's reputation from its downloads (#1609); whether the signature's publisher reputation alone is enough is not known.</summary>
     public string? SetupRelease => Get("setup_release");
+
+    /// <summary>The Download page gives out the small installer (native/installer), which downloads the newest Setup itself.</summary>
+    public bool SmallInstaller => SetupRelease?.StartsWith("installer-", StringComparison.Ordinal) == true;
 
     /// <summary>This branding with <paramref name="key"/> (link_backup, ...) set to <paramref name="value"/>, which wins over settings.json; an empty or missing value keeps the current one.</summary>
     public Branding With(string key, string? value) => string.IsNullOrEmpty(value) ? this : new(new Dictionary<string, string>(values) { [key] = value });
