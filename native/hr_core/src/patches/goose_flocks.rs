@@ -1,7 +1,7 @@
 use crate::game::{Game, Outcome, check_all, d, h, rel};
 
 /// Canada goose flocks on Hirschfelden came rarely: one every 40 to 70 seconds, each heading for a player with a chance of 0.125 for every player, holding 2 to 13 birds.
-/// With the fix a new flock comes every 30 to 50 seconds, the chance is 0.25 and the smallest flock has 4 birds (the largest stays 13).
+/// With the fix a new flock comes every 30 to 50 seconds, the chance is 0.3 and the smallest flock has 4 birds (the largest stays 13).
 /// The game reads these numbers from its own data when a hunt loads. The call that reads them is pointed at a routine in a page of the game's memory, which reads them as the game does and then changes them only when the reserve is Hirschfelden, the one kind of flock is the Canada goose and all of the game's numbers are the ones above. Any other reserve, kind or number is left as the game read it.
 /// Only the game that hosts (or a single player's) makes flocks, so on a guest the numbers are not used. For the chance, players standing close together count as one.
 /// A flock takes its birds from the free geese, males and females apart: once one sex runs short a flock is smaller than the smallest set here, and late in a long hunt with many geese shot there can be fewer than without the fix.
@@ -82,9 +82,9 @@ impl GooseFlocks {
         c.extend(h("81780464615F67 0F853F000000"));
         c.extend(h("8178086F6F7365 0F8532000000"));
         c.extend(h("80780C00 0F8528000000"));
-        // interval 30 and 50 s, chance 0.25, smallest flock 4
+        // interval 30 and 50 s, chance 0.3, smallest flock 4
         c.extend(h("C786001D00000000F041 C786041D000000004842"));
-        c.extend(h("C786081D00000000803E C786E81C000004000000"));
+        c.extend(h("C786081D00009A99993E C786E81C000004000000"));
         // the end: return and take the game's argument off
         c.extend(h("5E C20400"));
         c
@@ -159,7 +159,7 @@ mod tests {
                 "0F858100000083BEEC1C00000E0F85740000008B86D41100008B96D81100002BD083FA1C0F855D",
                 "000000E800000000813863616E610F854C00000081780464615F670F853F0000008178086F6F73",
                 "650F853200000080780C000F8528000000C786001D00000000F041C786041D000000004842C786",
-                "081D00000000803EC786E81C0000040000005EC20400",
+                "081D00009A99993EC786E81C0000040000005EC20400",
             ));
             // each call's field: from the instruction after it to the function
             want[8..12].copy_from_slice(
