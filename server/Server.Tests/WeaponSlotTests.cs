@@ -18,7 +18,7 @@ public class WeaponSlotTests : StateTestBase
         var app = APP;
         var items = app["items"]!.AsArray();
         foreach (var (id, slots) in Weapons)
-            items.Add(O($$$"""{"id": {{{id}}}, "name": "Test Weapon {{{id}}}", "cat": 1, "inventory": {"slots": [{{{string.Join(", ", slots)}}}]}}"""));
+            items.Add(O($$$"""{"id": {{{id}}}, "name": "Test Weapon {{{id}}}", "cat": 1, "ownMultiple": false, "inventory": {"slots": [{{{string.Join(", ", slots)}}}]}}"""));
         items.Add(O($$"""{"id": {{NoList}}, "name": "Test Weapon Without A List", "cat": 1}"""));
         items.Add(O($$$"""{"id": {{{Gear}}}, "name": "Test Gear", "cat": 4, "inventory": {"slots": [0, 1, 11]}}"""));
         foreach (var item in items)  // a restore builds the definition of every item it counts: these two it must have
@@ -108,9 +108,75 @@ public class WeaponSlotTests : StateTestBase
         Assert.Equal([0L, 2], SlotsOf(Rifle, Handgun));
         InventorySave((Gear, 4), (Unknown, 8), (NoList, 11));
         Assert.Equal([4L, 8, 11], SlotsOf(Gear, Unknown, NoList));
-        var line = ConsoleLines(() => InventorySave((CrossbowPistol, 8)));
-        Assert.Contains($"weapon parked in the lodge: account {OWNER} slot 8 item {CrossbowPistol}", line);
-        Assert.Equal([0L], SlotsOf(CrossbowPistol));
+    }
+
+    [Fact]
+    public void ARequestSaysOneLineForTheWeaponsItPutInTheLodge()
+    {
+        static string Line(long count, long slot, long item) => $"weapons parked in the lodge: account {OWNER} count {count} first slot {slot} item {item}";
+        foreach (var send in new Action<(long, long)[]>[] { InventorySave, Move })
+        {
+            Assert.Equal([Line(1, 8, Rifle)], Parked(() => send([(Rifle, 8), (Rifle, 8), (Rifle, 11)])));
+            Assert.Equal([Line(2, 11, Handgun)], Parked(() => send([(Handgun, 11), (Gear, 11), (Rifle, 4), (Handgun, 11)])));
+            Assert.Empty(Parked(() => send([(Rifle, 2)])));
+        }
+    }
+
+    string[] Parked(Action act) => [.. ConsoleLines(act, mayBeEmpty: true).Where(l => l.Contains("parked in the lodge"))];
+
+    /// <summary>The rifle and the gear as placed in the world.</summary>
+    void Place(params long[] items)
+    {
+        using var con = state.Store.Open(OWNER);
+        foreach (var item in items)
+            con.Exec("UPDATE items SET slot = 23, metadata = ? WHERE account_id = $a AND guid = ?", $$$"""{"{{{State.POSITION}}}": {"x": 1}, "{{{State.DIRECTION}}}": {"x": 0}, "{{{State.RESERVE}}}": 2, "kept": 1}""", item + 1000);
+    }
+
+    string Metadata(long item)
+    {
+        using var con = state.Store.Open(OWNER);
+        return (string)con.Scalar("SELECT metadata FROM items WHERE account_id = $a AND guid = ?", item + 1000)!;
+    }
+
+    [Fact]
+    public void AWeaponPutInTheLodgeIsNotPlacedThereAnyMore()
+    {
+        foreach (var send in new Action<(long, long)[]>[] { InventorySave, Move })
+        {
+            Place(Rifle, Gear);
+            var placed = Metadata(Gear);
+            send([(Rifle, 23), (Gear, 23)]);
+            Assert.Equal([0L, 23], SlotsOf(Rifle, Gear));
+            Assert.Equal("{\"kept\":1}", Metadata(Rifle).Replace(" ", ""));
+            Assert.Equal(placed.Replace(" ", ""), Metadata(Gear).Replace(" ", ""));
+        }
+    }
+
+    [Fact]
+    public void ARestoredWeaponThatComesBackInTheLodgeIsNotPlaced()
+    {
+        static string Copy(long item, long guid) => $$$"""
+            "{{{item}}}": [{"id": {{{guid}}}, "slot": 23, "units": null, "metadata": {}, "location": {"pos": {"x": 1, "y": 2, "z": 3}, "dir": {"x": 0, "y": 0, "z": 1}, "reserve": 2}}]
+            """;
+        var zip = TestZip.Own().Replace("Inventory_dict.json", $"{{{Copy(CrossbowPistol, 60)}, {Copy(Gear, 40)}}}");
+        var result = Restorer.Import(state, zip.Write(tmp), null, tmp);
+        using var con = state.Store.Open(result.Account);
+        string Row(long guid) => (string)con.Scalar("SELECT slot || ' ' || (json_extract(metadata, '$.' || ?) IS NOT NULL) || (json_extract(metadata, '$.' || ?) IS NOT NULL) || (json_extract(metadata, '$.' || ?) IS NOT NULL) FROM items WHERE account_id = $a AND guid = ?",
+            State.POSITION, State.DIRECTION, State.RESERVE, guid)!;
+        Assert.Equal("0 000", Row(60));
+        Assert.Equal("23 111", Row(40));
+    }
+
+    [Fact]
+    public void ARestoreOfMoreCopiesThanOneMayOwnKeepsTheOneInASlotItFits()
+    {
+        var zip = TestZip.Own().Replace("Inventory_dict.json", $$"""
+            {"{{Rifle}}": [{"id": 10, "slot": 4, "units": null, "metadata": {}, "location": null},
+                     {"id": 11, "slot": 2, "units": null, "metadata": {}, "location": null}]}
+            """);
+        var result = Restorer.Import(state, zip.Write(tmp), null, tmp);
+        using var con = state.Store.Open(result.Account);
+        Assert.Equal(["11:2"], con.Rows("SELECT guid, slot FROM items WHERE account_id = $a AND item_id = ?", Rifle).Select(r => $"{r[0]}:{r[1]}"));
     }
 
     /// <summary>The game's moves of one heartbeat.</summary>

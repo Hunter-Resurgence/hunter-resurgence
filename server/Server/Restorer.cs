@@ -557,23 +557,22 @@ public static class Restorer
 
         if (empty.Contains("items"))
         {
-            // a player owns at most as many of an item as its limit: the copies in use stay (equipped, placed), then the oldest (State.Excess); the rest are not restored
-            var over = state.Excess(m.Items, i => i.ItemId, i => i.Slot > 0 || i.Position is not null, i => i.Guid).Select(i => i.Guid).ToHashSet();
+            // a player owns at most as many of an item as its limit: the copies in use stay (equipped, placed; not a weapon in a slot it does not fit), then the oldest (State.Excess); the rest are not restored
+            var over = state.Excess(m.Items, i => i.ItemId, i => state.SlotFits(i.ItemId, i.Slot) && (i.Slot > 0 || i.Position is not null), i => i.Guid).Select(i => i.Guid).ToHashSet();
             if (over.Count > 0) lines.Add($"items over their own limit, not restored: {over.Count}");
             var misplaced = 0;  // weapons the zip holds in a slot they do not fit: they come back in the lodge
             foreach (var i in m.Items.Where(x => !over.Contains(x.Guid)))
             {
-                var slot = i.Slot;
-                if (!state.SlotFits(i.ItemId, slot))
-                    (slot, misplaced) = (0, misplaced + 1);
+                var fits = state.SlotFits(i.ItemId, i.Slot);
+                if (!fits) misplaced++;
                 var metadata = (JsonObject)i.Metadata.DeepClone();
                 metadata.Remove(State.POSITION);  // the zip's own metadata cannot claim a placement
                 metadata.Remove(State.DIRECTION);
-                if (i.Position is { } pos) metadata[State.POSITION] = Vec(pos);
-                if (i.Direction is { } dir) metadata[State.DIRECTION] = Vec(dir);
+                if (fits && i.Position is { } pos) metadata[State.POSITION] = Vec(pos);  // a weapon that comes back in the lodge is not placed
+                if (fits && i.Direction is { } dir) metadata[State.DIRECTION] = Vec(dir);
                 metadata.Remove(State.RESERVE);
-                if (i.WebReserve is { } reserve) metadata[State.RESERVE] = reserve;
-                PlayerRows.AddItem(con, i.Guid, i.ItemId, slot, i.Units, metadata);
+                if (fits && i.WebReserve is { } reserve) metadata[State.RESERVE] = reserve;
+                PlayerRows.AddItem(con, i.Guid, i.ItemId, fits ? i.Slot : 0, i.Units, metadata);
                 PlayerRows.MarkRestored(con, i.Guid, i.ItemId);
             }
 

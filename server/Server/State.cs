@@ -283,6 +283,7 @@ public sealed partial class State
         var huntEvent = HuntEvent(con);  // the heartbeat's events are the latest hunt's
         long? asked = null;  // the hunt's photo requests so far: counted once, then on through the batch (each event is stored as it comes)
         var equippedMoved = false;  // an item moved in or out of an equipped slot: one line for the heartbeat (#932)
+        var parked = new Dictionary<long, (long Slot, long Item)>();  // by guid: the weapons a move named a slot they do not fit
         var bodies = new string[events.Count];  // as stored
         for (var i = 0; i < bodies.Length; i++)
             bodies[i] = Py.Dumps(events[i]);
@@ -415,7 +416,7 @@ public sealed partial class State
                 var slot = Py.L(e["slot"]);
                 if (row is not null && fits?.Invoke(Convert.ToInt64(row[1]), slot) == false)
                 {
-                    LogWeaponParked(con, slot, Convert.ToInt64(row[1]));
+                    parked.TryAdd(moved, (slot, Convert.ToInt64(row[1])));
                     slot = 0;
                 }
                 // (without the removal a picked-up item would be placed again at the next connect)
@@ -484,6 +485,7 @@ public sealed partial class State
         }
         beforeCommit?.Invoke(con);
         con.Commit();
+        LogWeaponsParked(con, parked);
         return updates;
     }
 
@@ -1103,7 +1105,7 @@ public sealed partial class State
     /// with none hidden nothing is created. A placeholder left without a number would reach the game's loadout as a text, and the inventory page never resumes the game.
     /// mapping: [{"item_guid": guid or placeholder, "slot_id": N}] sets slots; unknown guids are ignored. An item that `fits(item, slot)` refuses (a weapon, <see cref="SlotFits"/>; a slot that is no whole number is judged as -1) goes to the lodge (slot 0)
     /// instead, not back to its old slot, which another entry of a swap may take. parkMisfits runs last in the transaction: an ammunition the save leaves beside a weapon or barrel it does not fit goes to the lodge (#1680).
-    /// The account's copies and row counts are read once, and only when the request has a placeholder, so a request of any size costs one scan under the write lock.</summary>
+    /// The account's copies and row counts are read once, and only when the request has a placeholder; its items once, only with `fits` and an entry that names one. So a request of any size costs a fixed number of scans under the write lock.</summary>
     public static JsonObject? MoveMultiple2(Db con, JsonArray mapping, JsonArray cloned, Func<long, long?> box, Action<Db>? parkMisfits = null, Func<long, long, bool>? fits = null)
     {
         var fresh = new JsonObject();
@@ -1139,6 +1141,7 @@ public sealed partial class State
             counts.Value[id]++;
         }
         var held = new Lazy<Dictionary<long, long>>(() => con.Rows("SELECT guid, item_id FROM items WHERE account_id = $a").ToDictionary(r => Convert.ToInt64(r[0]), r => Convert.ToInt64(r[1])));
+        var parked = new Dictionary<long, (long Slot, long Item)>();  // by guid
         foreach (var node in mapping)
         {
             var m = node!.AsObject();
@@ -1157,18 +1160,26 @@ public sealed partial class State
                 if (!fits(item, named))
                 {
                     slot = 0L;
-                    LogWeaponParked(con, named, item);
+                    parked.TryAdd(guid, (named, item));
+                    // a lodge item is not placed: with a position it could not be sold back and the game would get one
+                    con.Exec($"UPDATE items SET metadata = json_remove(metadata, '$.{POSITION}', '$.{DIRECTION}', '$.{RESERVE}') WHERE account_id = $a AND guid = ? AND {Shown}", guid);
                 }
             }
             con.Exec($"UPDATE items SET slot = ? WHERE account_id = $a AND guid = ? AND {Shown}", slot, guid);  // a hidden lodge stack is no guid the game or the page knows
         }
         parkMisfits?.Invoke(con);
         con.Commit();
+        LogWeaponsParked(con, parked);
         return fresh.Count == 0 ? null : fresh;
     }
 
-    /// <summary>One console line for a weapon a move named a slot it does not fit (<see cref="SlotFits"/>).</summary>
-    static void LogWeaponParked(Db con, long slot, long item) => Console.WriteLine($"weapon parked in the lodge: account {con.Account} slot {slot} item {item}");
+    /// <summary>One console line for a request whose moves named weapons slots they do not fit (<see cref="SlotFits"/>): how many weapons, and the first one's slot and item.</summary>
+    static void LogWeaponsParked(Db con, Dictionary<long, (long Slot, long Item)> parked)
+    {
+        if (parked.Count == 0) return;
+        var (slot, item) = parked.Values.First();
+        Console.WriteLine($"weapons parked in the lodge: account {con.Account} count {parked.Count} first slot {slot} item {item}");
+    }
 
     /// <summary>The page's name for a copy it has not had a guid for yet: `new_item_` and the time in milliseconds.</summary>
     static bool IsPlaceholder(JsonNode? n, out string placeholder)
