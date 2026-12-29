@@ -377,6 +377,8 @@ public sealed class Store
             PRIMARY KEY (recruiter_id, kind, recruits)) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS referral_release (ts INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS referral_steam (steam_id64 TEXT PRIMARY KEY, ts INTEGER NOT NULL) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS referral_takebacks (id INTEGER PRIMARY KEY, account_id INTEGER NOT NULL, ts INTEGER NOT NULL, record TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS referral_takebacks_account ON referral_takebacks (account_id);
         """;
 
     // the daily links (#1563, DailyLinks.cs, docs/server.md#daily-links): a claim of an account for a link (`link`, the setting's key in lower case) on a UTC date (`day`, yyyy-MM-dd) at `ts`. The unique key decides a claim made twice, also at once. Rows older
@@ -1221,6 +1223,10 @@ public sealed class Store
             // those who qualified before the column and are not counted yet: judged now, from the keys there are before the start's purge (only here, with the column; the next check judges a row an older image left NULL after a rollback)
             con.Exec($"UPDATE referrals SET same_device = {SharedDevice("referrals.recruit_id", "referrals.recruiter_id", "?1")} WHERE qualified_ts IS NOT NULL AND paid_ts IS NULL", Now() - DeviceKeys.DeviceDays * 86400L);
         }
+        // additive columns (#2678), as `welcome_ts`: when `admin referral take-back` cancelled an entry (NULL: it did not). The entry is also `revoked` with no `paid_ts`, so an older server neither counts it nor pays for it
+        foreach (var table in new[] { "referrals", "referral_steam" })
+            if ((long)con.Scalar($"SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name = 'cancelled_ts'")! == 0)
+                con.Script($"ALTER TABLE {table} ADD COLUMN cancelled_ts INTEGER");
         con.Script(DailyLinkTables);  // #1563, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         con.Exec("DELETE FROM daily_link_claims WHERE day < ?", DateTime.UnixEpoch.AddSeconds(Now() - 30 * 86400).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
         con.Script(EventPrizes);  // #962, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
@@ -1688,7 +1694,7 @@ public sealed class Store
     /// sessions, its Steam id and handle, its Discord link and tokens; its friend edges both ways; and its private messages (sent and received), blocks and reports. Files are the caller's.
     /// What outlives the delete (a promise to players): `steam_deletions` (Steam id and time `at`, default now, for the claim cooldown); `banned_steam` (a delete does not undo a ban; a lifted row stays too);
     /// `held_accounts`, `held_notes`, `held_profiles` and `locked_accounts` (until the operator lifts them); `discord_rewards` and `bug_bounty_paid` (keyed hashes, the account cleared, so nothing is paid twice);
-    /// `referral_steam` (Steam id and time, so no second entry); `competition_prizes` and `photo_versions` (no Steam id or name); a banned account's `account_ips` rows (under the negative id, until the ban ends);
+    /// `referral_steam` (Steam id and times, so no second entry and a cancelled one stays cancelled); `competition_prizes` and `photo_versions` (no Steam id or name); a banned account's `account_ips` rows (under the negative id, until the ban ends);
     /// the anti-cheat decisions' keyed values (`attestation_keep_days`); a trophy shot taken of another member's kill (that member's photo, only `taker` is cleared).
     /// The restore page's delete box (`Restore.Delete.*` and `Data.Delete.Records`, which the privacy page shows too) tells the player: a new record that survives needs its words there, in every language.</summary>
     public void DeleteAccount(long id, long? at = null)
@@ -1704,6 +1710,7 @@ public sealed class Store
         con.Exec("DELETE FROM message_blocks WHERE blocker = ?1 OR blocked = ?1", id);
         con.Exec("DELETE FROM message_reports WHERE reporter = ?1 OR sender = ?1", id);
         con.Exec("DELETE FROM bug_bounty WHERE account_id = ?", id);  // no foreign key (the table's comment); bug_bounty_paid stays
+        con.Exec("DELETE FROM referral_takebacks WHERE account_id = ?", id);  // no foreign key
         con.Exec("DELETE FROM local_shots WHERE account_id = ?", id);
         con.Exec("DELETE FROM hit_context WHERE account_id = ?", id);  // no foreign key (the table's comment)
         con.Exec("DELETE FROM read_days WHERE account_id = ?", id);  // no foreign key (the table's comment)

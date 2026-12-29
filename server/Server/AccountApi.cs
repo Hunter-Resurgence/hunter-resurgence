@@ -737,7 +737,7 @@ public static class AccountApi
                              + "`qualification` `{hours, score}`: the hours played here and hunterscore gained since the code was entered that make a recruit count; `recruits` `[{handle, hours, score, qualified, qualifiedAt, discordLinked, paid}]` "
                              + "(`hours` and `score` since his entry; not qualified first, the closest to qualifying first, then the qualified, the latest first; `paid`: counted for the tiers, a recruit over the weekly cap, or held, stays qualified and unpaid until a later check counts him; one on the recruiter's device when he qualified is never counted); "
                              + "`qualifiedCount` and `countedCount` (the qualified recruits, and those counted: under the weekly cap, not on the same device or held; the tiers follow the latter); `tiers` `[{recruits, reward, reached}]` (reached by the counted recruits); `discord` `{linkedCount, milestones: [{recruits, reward, reached}]}` (counted recruits who linked Discord); `recruitReward`: what a recruit gets when he enters a code. "
-                             + "A reward is `{gm, em, items: [{id, name, count}]}`, null while the operator has not set one (to be announced). The recruits are brought up to date first. 401 `signed_out`.")
+                             + "A reward is `{gm, em, items: [{id, name, count}]}`, null while the operator has not set one (to be announced). `stopped`: the operator closed the account's recruiting, its code takes nobody and it is paid nothing as a recruiter. The recruits are brought up to date first. 401 `signed_out`.")
             .Produces(200, contentType: "application/json");
 
         group.MapPost("/referral/code", async (HttpContext ctx) =>
@@ -758,7 +758,7 @@ public static class AccountApi
             })
             .WithName("AccountReferralCode").WithSummary("Enter a referral code (JSON `{code}`)")
             .WithDescription("Once per account, never changed. The code is read without case, spaces and dashes. Answers `{status: ok, recruiter, reward}` (the recruiter's handle; `reward` the recruit reward paid at once, null when none is set; its `gm` includes the price of items paid in gm$ instead, listed in `instead`; the game gets it with its next heartbeat or connect), "
-                             + "or 409 `{status}` with `unknown` (no such code), `own` (his own), `already` (he entered one), `expired` (the window closed) or `banned` (the code's owner is banned); 400 `invalid` for another body; 401 `signed_out`; "
+                             + "or 409 `{status}` with `unknown` (no such code), `own` (his own), `already` (he entered one), `expired` (the window closed), `banned` (the code's owner is banned) or `closed` (the code can no longer be used); 400 `invalid` for another body; 401 `signed_out`; "
                              + "429 `rate_limited` with `Retry-After` after 5 refused codes in an hour of the account or 20 of its address.")
             .Produces(200, contentType: "application/json");
 

@@ -118,7 +118,7 @@ public sealed partial class State
     /// <summary>The summaries of the wallet rows that record a gift of items (their `item_ids`), as a JSON list: the one list for every reader of what was given. A summary may go on with " (in gm$ instead of ...)".</summary>
     static readonly string GiftSummaries = new JsonArray(ReferralSummary, BugBountySummary, DailyLinkSummary, GrantSummary, SpecialRewardSummary).ToJsonString();
 
-    /// <summary>How many copies of each item with an ownership limit, and of each lodge item, the account has from here: its gifts, rewards and purchases (+) and its sales and refunds (-) since a revoke, taken in time order with the count held between 0 and the limit, so a gift
+    /// <summary>How many copies of each item with an ownership limit, and of each lodge item, the account has from here: its gifts, rewards and purchases (+) and its sales, refunds and take-backs (-) since a revoke, taken in time order with the count held between 0 and the limit, so a gift
     /// recorded but not handed over (the account had it) adds nothing to a later sale, and the sale of a backup's copy takes nothing from a later gift. Of one second what adds comes first.
     /// Known limits: the count does not cover a copy given by hand without a record; and a refund of a later purchase can cancel an older gift of the same item that an old restore lost, as the two count as one (`admin restore-repair` still lists that gift).</summary>
     Dictionary<long, long> OwnedHere(Db con)
@@ -128,9 +128,9 @@ public sealed partial class State
             .SelectMany(r => missions.TryGetValue((long)r[0], out var m) && Owed(m) is { } owed
                 ? owed.Lines.Where(l => l.ItemId is not null).Select(l => (Ts: (long)r[1], Item: l.ItemId!.Value, Change: (long)l.Count)) : [])
             .Concat(con.Rows("SELECT ts, item FROM present_prizes WHERE account_id = $a AND gm = 0 AND ts > ?", revoked).Select(r => (Ts: (long)r[0], Item: (long)r[1], Change: 1L)))
-            .Concat(con.Rows("SELECT w.ts, j.value, CASE WHEN w.summary LIKE ?3 OR w.summary LIKE ?4 THEN -1 ELSE 1 END FROM wallet_log w, json_each(w.item_ids) j WHERE w.account_id = $a AND w.ts > ?1 AND ((w.summary = ?2 AND w.amount < 0)"
-                             + " OR w.summary LIKE ?3 OR w.summary LIKE ?4 OR substr(w.summary, 1, instr(w.summary || ' (', ' (') - 1) IN (SELECT value FROM json_each(?5)))",
-                    revoked, PAYMENT, SOLD + "%", REFUNDED + "%", GiftSummaries)
+            .Concat(con.Rows("SELECT w.ts, j.value, CASE WHEN w.summary LIKE ?3 OR w.summary LIKE ?4 OR w.summary = ?6 THEN -1 ELSE 1 END FROM wallet_log w, json_each(w.item_ids) j WHERE w.account_id = $a AND w.ts > ?1 AND ((w.summary = ?2 AND w.amount < 0)"
+                             + " OR w.summary LIKE ?3 OR w.summary LIKE ?4 OR w.summary = ?6 OR substr(w.summary, 1, instr(w.summary || ' (', ' (') - 1) IN (SELECT value FROM json_each(?5)))",
+                    revoked, PAYMENT, SOLD + "%", REFUNDED + "%", GiftSummaries, TakenBackSummary)
                 .Select(r => (Ts: (long)r[0], Item: (long)r[1], Change: (long)r[2])));
         var owned = new Dictionary<long, long>();
         foreach (var (_, item, change) in events.OrderBy(e => e.Ts).ThenByDescending(e => e.Change))
@@ -465,6 +465,9 @@ public sealed partial class State
             || ((string)last[4]).Contains(GotHereRepairedMark, StringComparison.Ordinal)) return null;
         var (restoredAt, revoked) = ((long)last[1], RevokedAt(con));
         var given = GivenHere(con, revoked, restoredAt);
+        // what a take-back took or let go (#2678) does not come back
+        foreach (var id in con.Rows("SELECT j.value FROM referral_takebacks t, json_each(t.record, '$.goneItems') j WHERE t.account_id = $a").Select(r => (long)r[0]))
+            if (given.ContainsKey(id)) given[id]--;
         var after = GivenHere(con, Math.Max(restoredAt, revoked));
         var old = Unmarked(con);
         var kit = KitCopies(con, Bundled(con, RecordsFrom(con), GivenHere(con, RecordsFrom(con))));
