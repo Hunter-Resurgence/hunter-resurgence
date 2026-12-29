@@ -79,7 +79,7 @@ function world(t) {
     }
     if (path === '/repos/o/r') return { default_branch: 'main' };
     if (path.includes('/releases?')) return w.releases.map((tag_name) => ({ tag_name, draft: false, prerelease: false, published_at: w.at.get(tag_name) }));
-    if (path.includes('/deploy.yml/runs')) return { workflow_runs: w.deploys.map((head_branch) => ({ head_branch, updated_at: w.at.get(head_branch) })) };
+    if (path.includes('/deploy.yml/runs')) return { workflow_runs: w.deploys.map((head_branch) => ({ head_branch, created_at: w.at.get(head_branch), updated_at: w.at.get(head_branch) })) };
     const commit = /\/commits\/(.+)$/.exec(path);
     if (commit) return { commit: { committer: { date: w.prs.get(w.commits[w.tags[commit[1]] - 1]?.number)?.mergedAt ?? '2026-05-31T00:00:00Z' } } };
     const files = /\/pulls\/(\d+)\/files\?per_page=100&page=(\d+)$/.exec(path);
@@ -644,6 +644,99 @@ test('one reply per message: not repeated by a second change, not sent again whe
   w.deploy('server-1.3.0');
   await w.run('server-1.3.0');
   assert.deepEqual([w.texts(bug), w.tagsOf(bug)], [['Does it work now?', 'Now it is fixed.'], ['tag-Resolved']]);
+});
+
+// an answer a maintainer wrote by hand, sent through the bot account right after the last merge, tag or deploy
+const byHand = (w, channel, to, content = 'by hand') =>
+  w.messages.get(channel).push({ id: String((BigInt(w.stamp() + 1) - 1420070400000n) << 22n), author: { id: BOT }, content, message_reference: to && { message_id: to } });
+
+test('an answer sent by hand between the merge and the release does not stand for the prepared reply', async (t) => {
+  const w = world(t);
+  const bug = w.thread(1);
+  w.issue(100, reply(link(bug), 'Fixed.'));
+  w.pr(10, [SERVER], { closes: [100] });
+  byHand(w, bug, bug);
+  w.deploy('server-1.1.0');
+  await w.run('server-1.1.0');
+  await w.run('server-1.1.0');
+  assert.deepEqual(w.texts(bug), ['by hand', 'Fixed.']);
+});
+
+test('an answer sent by hand after a release published after the merge but not holding the change does not stand for the prepared reply', async (t) => {
+  const w = world(t);
+  const bug = w.thread(1);
+  w.issue(100, reply(link(bug), 'Fixed.'));
+  w.pr(9, [LAUNCHER]);
+  w.pr(10, [LAUNCHER], { closes: [100] });
+  w.release('v1.1.0', 1); // tagged before the change, published after its merge
+  byHand(w, bug, bug);
+  w.release('v1.2.0');
+  await w.run('v1.2.0');
+  await w.run('v1.2.0');
+  assert.deepEqual(w.texts(bug), ['by hand', 'Fixed.']);
+});
+
+test('the prepared text sent by hand as a plain message is not posted again, at a re-run and at a later release that links the post', async (t) => {
+  const w = world(t);
+  const bug = w.thread(1);
+  w.issue(100, reply(link(bug), 'Fixed.'));
+  w.pr(10, [SERVER], { closes: [100] });
+  w.deploy('server-1.1.0');
+  byHand(w, bug, undefined, 'Fixed.');
+  await w.run('server-1.1.0');
+  w.issue(101, `Discord report: ${link(bug)}`);
+  w.pr(11, [LAUNCHER], { closes: [101] });
+  w.release('v1.1.0');
+  await w.run('v1.1.0');
+  assert.deepEqual(w.texts(bug), ['Fixed.']);
+});
+
+test('a change of both sides, answered by hand while the second side is not out: the prepared reply still goes out, once', async (t) => {
+  const w = world(t);
+  const bug = w.thread(1), general = w.textChannel(2, [3]);
+  w.issue(100, `${reply(link(bug), 'All fixed.')}\n${reply(link(general, post(3)), 'Fixed.')}`);
+  w.pr(10, [SERVER, LAUNCHER], { closes: [100] });
+  w.deploy('server-1.1.0');
+  await w.run('server-1.1.0');
+  byHand(w, bug, bug);
+  byHand(w, general, post(3));
+  w.release('v1.1.0');
+  await w.run('v1.1.0');
+  await w.run('v1.1.0');
+  await w.run('server-1.1.0');
+  assert.deepEqual([w.texts(bug), w.texts(general)], [['by hand', 'All fixed.'], ['by hand', 'Fixed.']]);
+});
+
+test('a text edited after it was posted is not sent again, at a re-run and when a later release looks at the message again', async (t) => {
+  const w = world(t);
+  const general = w.textChannel(1, [2]);
+  w.issue(100, reply(link(general, post(2)), 'Fixed.'));
+  w.pr(10, [SERVER], { closes: [100] });
+  w.deploy('server-1.1.0');
+  await w.run('server-1.1.0');
+  w.issue(100, reply(link(general, post(2)), 'Fixed, really.'));
+  const rerun = await w.run('server-1.1.0');
+  w.issue(101, `Discord report: ${link(general, post(2))}`);
+  w.pr(11, [LAUNCHER], { closes: [101] });
+  w.release('v1.1.0');
+  const release = await w.run('v1.1.0');
+  assert.deepEqual(w.texts(general), ['Fixed.']);
+  for (const { out } of [rerun, release]) assert.match(out, /text changed after posting/);
+});
+
+test('an edited text is not sent again when the deploys around its change are no longer in the list GitHub gives', async (t) => {
+  const w = world(t);
+  const bug = w.thread(1);
+  w.issue(100, reply(link(bug), 'Fixed.'));
+  w.pr(10, [SERVER], { closes: [100] });
+  w.deploy('server-1.1.0');
+  await w.run('server-1.1.0');
+  w.issue(100, reply(link(bug), 'Fixed, really.'));
+  w.deploy('server-1.2.0');
+  w.deploys.length = 1; // only server-1.2.0 is left
+  const { out } = await w.run('server-1.2.0', { FROM: 'server-1.0.0' });
+  assert.deepEqual(w.texts(bug), ['Fixed.']);
+  assert.match(out, /text changed after posting/);
 });
 
 test('two different texts for one link, in the issue and in its pull request: neither is posted, the run fails and the check says so', async (t) => {
