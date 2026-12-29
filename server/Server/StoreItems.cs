@@ -189,11 +189,19 @@ public sealed partial class State
         return bundle;
     }
 
+    bool? storeLoaded;  // null: nothing tried yet, false: only refused settings so far
+
+    /// <summary>The `store_items` setting was refused and none has been in force since the start: the store sells at the catalogue's prices for want of the operator's.</summary>
+    public bool StoreItemsRefused => storeLoaded == false;
+
     /// <summary>Puts `store_items` in force, the whole of it or nothing (InvalidDataException). Returns one line per item and bundle that is now different, with the old and the new values.</summary>
     public string[] LoadStoreItems(JsonNode? setting)
     {
-        var (was, next) = (inForce, Stock(setting));
-        inForce = next;
+        Shelf next;
+        try { next = Stock(setting); }
+        catch (InvalidDataException) { storeLoaded ??= false; throw; }
+        var was = inForce;
+        (inForce, storeLoaded) = (next, true);
         return [.. was.ItemEntries.Keys.Union(next.ItemEntries.Keys).Order()
             .Select(id => (What: $"item {id} \"{StoreName(id)}\"", Old: StoreValues(was.Items[id]), New: StoreValues(next.Items[id])))
             .Concat(was.BundleEntries.Keys.Union(next.BundleEntries.Keys).Order()

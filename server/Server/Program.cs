@@ -34,6 +34,8 @@ const string AdminUsage = """
     admin mission-rewards [--apply] gives the items and the trophy of the event missions (docs/server.md#missions) that an account completed before the server gave them, once each (a restored completion is skipped); a mission completed since is already recorded and gets nothing more. Without --apply it only lists them.
     admin sales lists the store sales of settings.json (docs/server.md#store-sales): each sale, then its current and its next period with the items (and bundles) on sale in it and what each costs then, so the picks of a random sale can be read before it starts. Nothing is written.
     admin store-items [--check <file>] lists the entries of `store_items` in settings.json (docs/server.md#store-items), each with the item's or bundle's name and its old (catalogue.json) and new em$ and gm$ prices and whether it is for sale; with --check the block of <file>, a candidate settings.json, checked whole as a reload checks it and against the catalogue, before it is installed. Exit 1 and the key and reason for a wrong one. Nothing is written.
+    admin price-refund [--apply] [--accounts] (docs/server.md#price-refunds) says, per price that went down, how many accounts get how much: the recorded cuts and, without --apply, what the settings in force here (SERVER_SETTINGS may name a candidate file) would cut. --apply pays the recorded ones, also those that wait; --accounts adds the account numbers.
+    admin price-refund --cut <ISO time> --items <id,id> [--apply] [--accounts] does it for a cut made before the server recorded prices: from the catalogue's price to the one in force, for who bought in the 14 days before that time (no zone means UTC).
     admin referral list [--account <id or handle>] lists the recruiters with their code, their recruits (hours and hunterscore since the entry of 'referral' in settings.json, and the state: waiting, qualified over the weekly cap, qualified (same device) (never counted), qualified (same device, not stored yet), qualified (held), qualified (not counted yet), paid, dropped; 'held: paid nothing' on a held recruiter) and the tiers and Discord milestones reached (docs/server.md#referrals); with --account, that account as recruiter and as recruit. Nothing is written.
     admin referral revoke <recruit: id or handle> drops his entry while the recruiter has not been paid for him (the entry stays on record: he cannot enter another code; paid rewards stay).
     admin referral take-back <recruiter: id or handle> <recruit: id or handle>... [--keep-rewards] [--keep-step <n>]... [--apply] cancels those recruits of the recruiter (they stay on record and cannot enter another code; their own codes take nobody) and takes back what only they earned him, paid rewards too: the reward items he still holds, then em$ and gm$ from his wallet, never below 0, then for what is missing what he bought since, newest first (docs/server.md#referrals). With --keep-rewards nothing is taken: he keeps what he was paid, and those steps are not paid again. --keep-step spares the step at n recruits (tier or Discord milestone) for good. Without --apply it only lists what would happen; without --keep-rewards he must not be in a hunt for --apply.
@@ -800,6 +802,28 @@ void Admin(string[] a)
                 }
                 break;
         }
+        return;
+    }
+    if (a.Length > 0 && a[0] == "price-refund")
+    {
+        var (apply, accounts) = (a.Contains("--apply"), a.Contains("--accounts"));
+        var rest = a[1..].Where(x => x is not ("--apply" or "--accounts")).ToArray();
+        long? cut = null;
+        var ids = new List<long>();
+        if (rest is ["--cut", var time, "--items", var list])
+        {
+            cut = RewardEvents.ParseTime(time);
+            foreach (var word in list.Split(','))
+                if (long.TryParse(word, NumberStyles.None, CultureInfo.InvariantCulture, out var id)) ids.Add(id);
+                else cut = null;
+            if (cut is null) { Die("price-refund: --cut needs an ISO time (no zone means UTC) and --items item ids with commas between"); return; }
+        }
+        else if (rest.Length > 0) { Die(AdminUsage); return; }
+        var loaded = CommandState(readOnly: !apply);
+        if (loaded == null) { Die("no connect sample in the install: no catalogue to know the prices by"); return; }
+        if (loaded.StoreItemsRefused) { Die("store_items is refused by the catalogue, so these are not your prices: `admin store-items` says why"); return; }
+        try { foreach (var line in cut is { } ts ? loaded.PastPriceCut(ts, ids, apply, accounts) : loaded.PriceRefundReport(apply, accounts)) Console.WriteLine(line); }
+        catch (InvalidDataException e) { Die(e.Message); }
         return;
     }
     if (a is ["store-items"] or ["store-items", "--check", _])

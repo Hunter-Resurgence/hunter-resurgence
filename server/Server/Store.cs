@@ -1259,6 +1259,7 @@ public sealed class Store
         // additive column (#1677), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: the reason code the player picked with a report (NULL: none, and every report before this column)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('message_reports') WHERE name = 'reason'")! == 0)
             con.Script("ALTER TABLE message_reports ADD COLUMN reason TEXT");
+        PriceRefunds.Migrate(con);  // #2712, every start and guarded by its own IF NOT EXISTS and column check (an older server names the columns it writes, so `Version` stays)
         Holds.Migrate(con);  // #1760, every start and guarded by its own IF NOT EXISTS and by the placeholder rows themselves (not by the version): the operator's holds, and the hand-written `held` claim rows turned into profile holds
         Locks.Migrate(con);  // the same, guarded by its own IF NOT EXISTS: the operator's account locks
         AccountDeletes.Migrate(con);  // #2502, the same, guarded by its own IF NOT EXISTS (an older server ignores the table, so `Version` stays): the delete orders

@@ -476,6 +476,6 @@ public sealed class Claims(State state, Archive archive, string dataDir)
     {
         ["huntsSinceRestore"] = (long)mine.Scalar("SELECT COUNT(*) FROM expeditions WHERE account_id = $a AND start_ts >= ?", since)!,
         ["eventsSinceRestore"] = (long)mine.Scalar("SELECT COUNT(*) FROM events WHERE account_id = $a AND ts >= ?", since)!,
-        ["walletChangesSinceRestore"] = (long)mine.Scalar("SELECT COUNT(*) FROM wallet_log WHERE account_id = $a AND ts >= ? AND summary <> ? AND summary NOT LIKE ?", since, State.GrantSummary, State.REFUNDED + "%")!,  // the restore's own refunds and an admin grant's record are no play
+        ["walletChangesSinceRestore"] = (long)mine.Scalar("SELECT COUNT(*) FROM wallet_log WHERE account_id = $a AND ts >= ? AND summary <> ? AND summary NOT LIKE ? AND summary NOT LIKE ?", since, State.GrantSummary, State.REFUNDED + "%", State.PRICE_REFUND + "%")!,  // the restore's own refunds, a price refund and an admin grant's record are no play
     };
 }

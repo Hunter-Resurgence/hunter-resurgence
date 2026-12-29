@@ -543,8 +543,9 @@ Without a restart, in the `store_items` block of `settings.json` ([server.md](se
 
 1. Edit a copy of `settings.json` beside it (the container sees that folder as `/srv`).
 2. `docker compose exec server dotnet server.dll admin store-items --check /srv/<name of the copy>` prints each item's old and new values, or the wrong key.
-3. Install the copy as `settings.json`.
-4. It worked when the log has a `store_items:` line for each changed item. The website shows the new prices within 5 minutes.
+3. A lower price refunds recent buyers: look at the dry run first, `docker compose exec -e SERVER_SETTINGS=/srv/<name of the copy> server dotnet server.dll admin price-refund` ([price refunds](server.md#price-refunds)).
+4. Install the copy as `settings.json`.
+5. It worked when the log has a `store_items:` line for each changed item, and after a cut a `price refunds:` line. The website shows the new prices within 5 minutes.
 
 ### Monthly and other regular tasks
 

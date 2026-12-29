@@ -14,6 +14,11 @@ public sealed partial class State
     /// <summary>What selling a copy pays: the item, the currency of the wallet (em, gm) and the amount.</summary>
     public sealed record SellBackOffer(long ItemId, string Currency, long Refund);
 
+    /// <summary>Why no copy of the item is ever sold back (the reason key of <see cref="SellCheck"/>), or null: a copy of it can be. A price refund counts the pieces of such an item by the wallet history alone (PriceRefunds.cs).</summary>
+    string? NeverSold(long itemId, JsonObject item) =>
+        IsAmmo(itemId) ? "ammunition" : Box(itemId) is not null ? "consumable" : IsLicense(item) ? "license" : facts.LodgeOfItem(itemId) is not null ? "lodge"
+        : itemId is LoadoutItem or MissionResetItem or RefillService ? "service" : null;  // a loadout the player may have filled, a reset done at once, a refill: nothing to give back
+
     /// <summary>The offer for one inventory copy, or null and why not (the reason key `POST /account/sell` answers: `unknown`, `hunting`, `equipped`, `placed`, `ammunition`, `consumable`,
     /// `license`, `lodge`, `service`, `start_kit`, `not_sold`, `no_proof`, `no_wallet`, `too_cheap`). Only a copy in the lodge (slot 0, not placed, on no weapon rack of a lodge that may show it) that a purchase of this server (its price paid, in its currency) or a restore
     /// (the catalogue's gm$ price, or `store_items`' when that is lower; a start item only beyond the kit's count, never an item the catalogue's store does not sell for gm$) tied to it in `purchases` is sold; no time limit. Call inside the account's connection.</summary>
@@ -23,12 +28,12 @@ public sealed partial class State
         if (slot != 0) return (null, "equipped");
         if (metadata.Contains(POSITION, StringComparison.Ordinal) || metadata.Contains(CLONE, StringComparison.Ordinal) || reads.OnRack(itemId)) return (null, "placed");
         if (items.GetValueOrDefault(itemId) is not { } item) return (null, "not_sold");
-        if (IsAmmo(itemId)) return (null, "ammunition");
-        if (units is long || Box(itemId) is not null) return (null, "consumable");
-        if (IsLicense(item) || metadata.Contains("\"expires\"", StringComparison.Ordinal)) return (null, "license");
-        if (facts.LodgeOfItem(itemId) is not null) return (null, "lodge");
-        if (itemId == LoadoutItem) return (null, "service");  // delivering it made a loadout row the player may have filled: selling the item would leave that unlockable state behind
-        if (itemId == MissionResetItem) return (null, "service");  // it is not delivered any more; a copy from before, or a restore's, is inert and sells for nothing
+        var never = NeverSold(itemId, item);
+        if (never == "ammunition") return (null, never);
+        if (units is long) return (null, "consumable");
+        if (never == "consumable") return (null, never);
+        if (never == "license" || metadata.Contains("\"expires\"", StringComparison.Ordinal)) return (null, "license");
+        if (never is not null) return (null, never);
         if (reads.Purchase(guid, itemId) is not { } p) return (null, "no_proof");
         var (currency, paid) = (p.Currency, p.Paid);
         if (p.Restored == 1)

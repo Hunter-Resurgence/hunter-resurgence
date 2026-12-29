@@ -1170,4 +1170,28 @@ public partial class RestoreKeepTests : StateTestBase
 
         Assert.Equal((Skills.Xp(999), Skills.Xp(Skills.MAX_LEVEL)), (Xp("tracking", 5), Xp("spotting", 5)));
     }
+
+    // ---- #2712: a price refund and a restore's refund of the same copy
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void APriceRefundAndARestoresRefundOfACopyNeverExceedItsPrice(bool priceFirst)
+    {
+        state.RecordPriceCuts();
+        Buy(6101);  // 100 em$
+        var em = (double)state.Wallet(ME)!["em"]!;
+        void Cut()
+        {
+            state.LoadStoreItems(O("""{"items": {"6101": {"em": 80}}}"""));
+            state.RecordPriceCuts();
+            state.PayPriceCuts();
+        }
+        void Restore() => Restorer.Import(state, Zip(Copy(6101, 9201), wallet: false), ME, tmp);  // over the limit of one: the bought copy is refunded
+
+        if (priceFirst) { Cut(); Restore(); }
+        else { Restore(); Cut(); }
+
+        Assert.Equal(em + 100, (double)state.Wallet(ME)!["em"]!);
+    }
 }

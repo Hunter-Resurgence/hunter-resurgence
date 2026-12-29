@@ -3068,6 +3068,8 @@ public sealed partial class State
         var balance = AddCurrency(con, currency, -price, PAYMENT, ids);
         if (balance is null)
             return default;
+        if (bundle is not null)  // which bundle it was: a lowered price of it is refunded (PriceRefunds.cs)
+            con.Exec("UPDATE wallet_log SET bundle = ? WHERE account_id = $a AND n = last_insert_rowid()", Py.L(bundle["id"]));
         if (ids is [MissionResetItem])  // a service done at once: no copy is delivered (nothing to use, nothing to sell back)
             ResetMissions(con);
         else
