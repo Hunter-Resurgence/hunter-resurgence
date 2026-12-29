@@ -1093,9 +1093,10 @@ public sealed partial class State
     /// knows stops it before it updates the game. `box(item)` is the stack size of an item that may be copied, null for any other: an entry for it creates nothing; so does an item the account does not own yet.
     /// An item the account has <see cref="MaxAmmoRows"/> rows of gets no new row: its oldest hidden lodge stack (<see cref="HIDDEN"/>) becomes the box instead (shown again, full, the placeholder's copy) and its guid is the answer;
     /// with none hidden nothing is created. A placeholder left without a number would reach the game's loadout as a text, and the inventory page never resumes the game.
-    /// mapping: [{"item_guid": guid or placeholder, "slot_id": N}] sets slots; unknown guids are ignored. parkMisfits runs last in the transaction: an ammunition the save leaves beside a weapon or barrel it does not fit goes to the lodge (#1680).
+    /// mapping: [{"item_guid": guid or placeholder, "slot_id": N}] sets slots; unknown guids are ignored. An item that `fits(item, slot)` refuses (a weapon, <see cref="SlotFits"/>; a slot that is no whole number is judged as -1) goes to the lodge (slot 0)
+    /// instead, not back to its old slot, which another entry of a swap may take. parkMisfits runs last in the transaction: an ammunition the save leaves beside a weapon or barrel it does not fit goes to the lodge (#1680).
     /// The account's copies and row counts are read once, and only when the request has a placeholder, so a request of any size costs one scan under the write lock.</summary>
-    public static JsonObject? MoveMultiple2(Db con, JsonArray mapping, JsonArray cloned, Func<long, long?> box, Action<Db>? parkMisfits = null)
+    public static JsonObject? MoveMultiple2(Db con, JsonArray mapping, JsonArray cloned, Func<long, long?> box, Action<Db>? parkMisfits = null, Func<long, long, bool>? fits = null)
     {
         var fresh = new JsonObject();
         var known = new Lazy<Dictionary<string, long>>(() =>
@@ -1129,6 +1130,7 @@ public sealed partial class State
             fresh[placeholder] = known.Value[placeholder] = next++;
             counts.Value[id]++;
         }
+        var held = new Lazy<Dictionary<long, long>>(() => con.Rows("SELECT guid, item_id FROM items WHERE account_id = $a").ToDictionary(r => Convert.ToInt64(r[0]), r => Convert.ToInt64(r[1])));
         foreach (var node in mapping)
         {
             var m = node!.AsObject();
@@ -1138,8 +1140,19 @@ public sealed partial class State
                 row = long.TryParse(name, out var number) ? number : null;
             else if (IsPlaceholder(m["item_guid"], out var placeholder) && known.Value.TryGetValue(placeholder, out var copy))
                 row = copy;
-            if (row is { } guid)
-                con.Exec($"UPDATE items SET slot = ? WHERE account_id = $a AND guid = ? AND {Shown}", m["slot_id"], guid);  // a hidden lodge stack is no guid the game or the page knows
+            if (row is not { } guid)
+                continue;
+            object? slot = m["slot_id"];
+            if (fits is not null && held.Value.TryGetValue(guid, out var item))
+            {
+                var named = long.TryParse(Py.Str(m["slot_id"]), out var n) ? n : -1;
+                if (!fits(item, named))
+                {
+                    slot = 0L;
+                    Console.WriteLine($"weapon parked in the lodge: account {con.Account} slot {named} item {item}");
+                }
+            }
+            con.Exec($"UPDATE items SET slot = ? WHERE account_id = $a AND guid = ? AND {Shown}", slot, guid);  // a hidden lodge stack is no guid the game or the page knows
         }
         parkMisfits?.Invoke(con);
         con.Commit();
@@ -3513,7 +3526,7 @@ public sealed partial class State
         var mapping = JsonNode.Parse(form.TryGetValue("mapping", out var m) ? m[0] : "[]")!.AsArray();
         using var con = Con(account);
         var cloned = JsonNode.Parse(form.TryGetValue("clonedItems", out var c) ? c[0] : "[]")!.AsArray();
-        var fresh = MoveMultiple2(con, mapping, cloned, CloneBox, ParkMisfits);
+        var fresh = MoveMultiple2(con, mapping, cloned, CloneBox, ParkMisfits, SlotFits);
         if (mapping.Count > 0)
             LogEquipped(con, "inventory-save");
         if (fresh is not null)

@@ -13,6 +13,11 @@ public sealed partial class State
     internal const long WeaponCategory = 1;
     const int MinName = 2, MaxName = 50, MaxColor = 11, MaxItems = 200;  // the limits of the page's rename box, its 12 colours, and a loadout's items
 
+    /// <summary>A weapon goes only into the lodge (slot 0) and the slots of its own list (the catalogue's `inventory.slots`, the game's `allowedSlots`). Any other item, an item the catalogue lacks and a weapon without a list go anywhere.</summary>
+    bool SlotFits(long itemId, long slot) =>
+        slot == 0 || items.GetValueOrDefault(itemId) is not { } item || !Is(G(item, "cat", null), WeaponCategory)
+        || (item["inventory"] as JsonObject)?["slots"] is not JsonArray { Count: > 0 } slots || slots.Any(s => Is(s, slot));
+
     static JsonObject Loadout(long id, string name, JsonNode? color, JsonNode items) => new() { ["name"] = name, ["color"] = color, ["items"] = items, ["id"] = id };
 
     static bool IntOf(JsonNode? v, out long l)
@@ -57,7 +62,7 @@ public sealed partial class State
 
     /// <summary>`PUT loadout/<id>` `{name, color, items}`: replaces all three of the account's loadout; the inventory is not touched. 200 with the saved loadout;
     /// 400 for a body that is not as sent (a name of 2 to 50 characters, a color 0 to 11, a list of at most MaxItems items); 404 for a loadout the account has not. An entry that is
-    /// no usable item (see <see cref="Entry"/>) is left out and the rest is saved, as one bad entry must not lose the whole kit. One log line per save: its outcome (a 400 names the
+    /// no usable item (see <see cref="Entry"/>), and a weapon in a slot it does not fit (<see cref="SlotFits"/>), is left out and the rest is saved, as one bad entry must not lose the whole kit. One log line per save: its outcome (a 400 names the
     /// field that failed), how many entries each slot group has and the entries left out with their field and slot (#1105).</summary>
     public (int Status, byte[] Body) SaveLoadout(long account, long id, byte[] body)
     {
@@ -87,7 +92,10 @@ public sealed partial class State
             foreach (var entry in list)
                 try
                 {
-                    items.Add(Entry(entry));
+                    var usable = Entry(entry);
+                    if (!SlotFits((long)usable["item_id"]!, (long)usable["slot_id"]!))
+                        throw new FormatException("slot");
+                    items.Add(usable);
                 }
                 catch (FormatException e)
                 {
@@ -147,7 +155,7 @@ public sealed partial class State
     /// <summary>The launch's `loadout_id`, inside the launch's transaction: the account's loadout of that id sets the item slots as the page does when it is clicked.
     /// Every owned item goes to slot 0 (a placed one stays), then each entry in order takes the owned row of its `item_guid`, else the first row of its `item_id` still in
     /// slot 0, and gives it the entry's slot; an entry with no such row is skipped. Without unlimited ammunition, an ammunition box with no rounds, or a named one that no longer exists, gives way to the oldest box of its item with rounds in slot 0 (#2344). While unlimited ammunition is on (<see cref="UnlimitedAmmo"/>, or the connect template has it), an ammunition entry with no
-    /// free row clones a row the account owns of it. An ammunition entry for the ammunition slot (8 to 10, or 40 to 42 on a combination gun) of a weapon the loadout puts in the slot below that it does not fit (<see cref="Suits"/>, the slot's barrel included, #1680) is skipped (#1009).
+    /// free row clones a row the account owns of it. An entry that puts a weapon in a slot it does not fit (<see cref="SlotFits"/>) is skipped. An ammunition entry for the ammunition slot (8 to 10, or 40 to 42 on a combination gun) of a weapon the loadout puts in the slot below that it does not fit (<see cref="Suits"/>, the slot's barrel included, #1680) is skipped (#1009).
     /// 0, a loadout of another account or none: nothing changes and the answer is null, else the loadout's id.
     /// The slots set stay after the hunt (they are the equipment last saved); a tutorial start puts no loadout on.</summary>
     long? ApplyLoadout(Db con, string loadoutId)
@@ -170,7 +178,7 @@ public sealed partial class State
         // the weapons go first, so an ammunition entry is judged against the weapon really placed in its slot (an entry for a weapon the account lacks places none), whatever the order of the entries
         foreach (var e in entries.OrderBy(e => IntOf(e["slot_id"], out var s) && s is >= 2 and <= 4 ? 0 : 1).ThenBy(Rank))
         {
-            if (!IntOf(e["slot_id"], out var slot) || !IntOf(e["item_id"], out var itemId) || slot < 1 || slot == PLACED_SLOT) continue;
+            if (!IntOf(e["slot_id"], out var slot) || !IntOf(e["item_id"], out var itemId) || slot < 1 || slot == PLACED_SLOT || !SlotFits(itemId, slot)) continue;
             if (slot is >= 8 and <= 10 or >= 40 and <= 42 && con.Scalar("SELECT item_id FROM items WHERE account_id = $a AND slot = ? ORDER BY guid DESC LIMIT 1", WeaponSlot(slot)) is long weapon && !Suits(weapon, itemId, slot)) continue;
             long? guid = IntOf(e["item_guid"], out var g) ? g : null;
             // a consumable's used-up row (#1802) is deleted anyway: the oldest row with units is taken. Any other item keeps the oldest row, 0 units or not: the launch refills the oldest free item after this (RefillFreeItems), so a bought copy must not take its place

@@ -1,0 +1,113 @@
+using System.Text;
+using System.Text.Json.Nodes;
+using Resurgence.Server;
+using static Resurgence.Server.Tests.Fixtures;
+
+namespace Resurgence.Server.Tests;
+
+/// <summary>A weapon goes only into the lodge and the slots of its own list; every other item goes where it is put.</summary>
+public class WeaponSlotTests : StateTestBase
+{
+    const long OWNER = 8;
+    const long Rifle = 900, Handgun = 901, CrossbowPistol = 902, NoList = 903, Gear = 904, Unknown = 999;
+    static readonly long[] TwoSlots = [0, 1, 2, 3, 32, 45], ThreeSlots = [0, 1, 2, 3, 4, 32, 45];
+    static readonly (long Item, long[] Slots)[] Weapons = [(Rifle, TwoSlots), (Handgun, ThreeSlots), (CrossbowPistol, ThreeSlots)];
+
+    public WeaponSlotTests()
+    {
+        var app = APP;
+        var items = app["items"]!.AsArray();
+        foreach (var (id, slots) in Weapons)
+            items.Add(O($$$"""{"id": {{{id}}}, "name": "Test Weapon {{{id}}}", "cat": 1, "inventory": {"slots": [{{{string.Join(", ", slots)}}}]}}"""));
+        items.Add(O($$"""{"id": {{NoList}}, "name": "Test Weapon Without A List", "cat": 1}"""));
+        items.Add(O($$$"""{"id": {{{Gear}}}, "name": "Test Gear", "cat": 4, "inventory": {"slots": [0, 1, 11]}}"""));
+        state = new(Db, Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false);
+        state.CreateAccount(OWNER, "owner");
+        using var con = state.Store.Open(OWNER);
+        foreach (var item in new[] { Rifle, Handgun, CrossbowPistol, NoList, Gear, Unknown })
+            PlayerRows.AddItem(con, item + 1000, item, 0, null, new JsonObject());  // one copy of each, its guid 1000 above its number
+        con.Exec("INSERT INTO loadouts (account_id, name, color, entries) VALUES ($a, 'Mine', 0, '[]')");
+    }
+
+    static string Entry(long slot, long item) => $$"""{"slot_id": {{slot}}, "item_id": {{item}}}""";
+
+    long LoadoutId()
+    {
+        using var con = state.Store.Open(OWNER);
+        return Convert.ToInt64(con.Scalar("SELECT id FROM loadouts WHERE account_id = $a"));
+    }
+
+    /// <summary>The slot of the test's copy of each item.</summary>
+    long[] SlotsOf(params long[] items)
+    {
+        using var con = state.Store.Open(OWNER);
+        return [.. items.Select(i => Convert.ToInt64(con.Scalar("SELECT slot FROM items WHERE account_id = $a AND guid = ?", i + 1000)))];
+    }
+
+    /// <summary>A save of these entries: the stored ones, as (slot, item).</summary>
+    (long, long)[] Save(params string[] entries)
+    {
+        var (status, body) = state.SaveLoadout(OWNER, LoadoutId(), Encoding.UTF8.GetBytes($$"""{"name": "My hunt", "color": 3, "items": [{{string.Join(", ", entries)}}]}"""));
+        Assert.Equal(200, status);
+        return [.. Reply(body)["items"]!.AsArray().Select(e => ((long)e!["slot_id"]!, (long)e["item_id"]!))];
+    }
+
+    /// <summary>A launch with a loadout stored with these entries, as one stored before the rule.</summary>
+    void Launch(params string[] entries)
+    {
+        var id = LoadoutId();
+        using (var con = state.Store.Open(OWNER))
+            con.Exec("UPDATE loadouts SET entries = ? WHERE account_id = $a AND id = ?", $"[{string.Join(", ", entries)}]", id);
+        state.NoteLaunch(OWNER, Encoding.ASCII.GetBytes($"start=100&reserve=2&loadout_id={id}"));
+    }
+
+    void InventorySave(params (long Item, long Slot)[] moves) => state.MoveMultiple2Reply(OWNER, Encoding.ASCII.GetBytes("mapping=" + Uri.EscapeDataString(
+        $"[{string.Join(", ", moves.Select(m => $$"""{"item_guid": {{m.Item + 1000}}, "slot_id": {{m.Slot}}}"""))}]")));
+
+    [Fact]
+    public void ASavedLoadoutLeavesOutAWeaponInASlotItDoesNotFit()
+    {
+        var own = Weapons.SelectMany(w => w.Slots.Where(s => s > 0).Select(s => (Slot: s, w.Item))).ToArray();
+        var others = new[] { (Slot: 4L, Item: NoList), (Slot: 18L, Item: NoList), (Slot: 2L, Item: Gear), (Slot: 4L, Item: Unknown) };
+        var kept = own.Concat(others).ToArray();
+        string[] refused = [Entry(4, Rifle), Entry(8, Handgun), Entry(11, CrossbowPistol)];
+        (long, long)[] stored = [];
+        var line = ConsoleLines(() => stored = Save([.. refused, .. kept.Select(e => Entry(e.Slot, e.Item))])).Single();
+        Assert.Equal(kept, stored);
+        Assert.EndsWith(" skipped 3 (slot 4: slot, slot 8: slot, slot 11: slot)", line);
+    }
+
+    [Fact]
+    public void ALaunchSkipsAStoredWeaponInASlotItDoesNotFit()
+    {
+        // the refused entry takes no copy: the later one for the same weapon still gets it
+        Launch(Entry(4, Rifle), Entry(2, Rifle), Entry(11, Handgun), Entry(5, Gear), Entry(6, Unknown), Entry(7, NoList));
+        Assert.Equal([2L, 0, 5, 6, 7], SlotsOf(Rifle, Handgun, Gear, Unknown, NoList));
+        foreach (var (item, slots) in Weapons)
+            foreach (var slot in slots.Where(s => s > 0))
+            {
+                Launch(Entry(slot, item));
+                Assert.Equal([slot], SlotsOf(item));
+            }
+    }
+
+    [Fact]
+    public void AnInventorySavePutsAWeaponInASlotItDoesNotFitInTheLodge()
+    {
+        foreach (var (item, slots) in Weapons)
+            foreach (var slot in slots)
+            {
+                InventorySave((item, slot));
+                Assert.Equal([slot], SlotsOf(item));
+            }
+        InventorySave((Rifle, 2), (Handgun, 4), (CrossbowPistol, 0));
+        // a swap: the rifle does not fit the handgun's slot, and the handgun takes the rifle's
+        InventorySave((Rifle, 4), (Handgun, 2));
+        Assert.Equal([0L, 2], SlotsOf(Rifle, Handgun));
+        InventorySave((Gear, 4), (Unknown, 8), (NoList, 11));
+        Assert.Equal([4L, 8, 11], SlotsOf(Gear, Unknown, NoList));
+        var line = ConsoleLines(() => InventorySave((CrossbowPistol, 8)));
+        Assert.Contains($"weapon parked in the lodge: account {OWNER} slot 8 item {CrossbowPistol}", line);
+        Assert.Equal([0L], SlotsOf(CrossbowPistol));
+    }
+}
