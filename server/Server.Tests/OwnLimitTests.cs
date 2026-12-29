@@ -10,7 +10,7 @@ public class OwnLimitTests : StateTestBase
 {
     static JsonObject Item(long id, long clientType, bool multiple, long price = 10, int cat = 1) => O($$"""
         {"id": {{id}}, "name": "Item {{id}}", "description": "", "define": "TEST_{{id}}", "type": 41, "group": 13, "cat": {{cat}}, "client_type": {{clientType}}, "image": "x", "variationname": null,
-         "units": null, "fit": {}, "inventory": {"slots": [0, 1], "capacity": 0, "weight": 1},
+         "units": null, "fit": {}, "inventory": {"slots": [0, 1, 5], "capacity": 0, "weight": 1},
          "price": {{price}}, "silver_price": 100, "notbuyable": 0, "ownMultiple": {{(multiple ? "true" : "false")}}, "subcat": {"id": 0}, "hidden": 0}
         """);
 

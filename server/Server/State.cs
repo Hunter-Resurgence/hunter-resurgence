@@ -250,7 +250,8 @@ public sealed partial class State
     /// credit (<see cref="TryCredit"/>) is asked for each harvest (event 3) with the connection and the event's stored row: true when the harvest is not this account's (the shooter's, written in this transaction, or a second one of the animal) and is dropped here;
     /// false (also when the shooter's write failed and was undone) leaves it the account's. isFeeder(item id) is true for a feeder, the items whose event 23 `bait_amount` is a refill.
     /// A photo request (event 4) past the <see cref="PhotosPerHunt"/> the account made since its latest hunt's first event (<see cref="HuntPhotoRequests"/>) gets no row and no link but the photo discard (update 12, with the request's hash), which the game
-    /// answers by dropping the pending photo; photosRefused gets the cap's text.</summary>
+    /// answers by dropping the pending photo; photosRefused gets the cap's text. A move (event 8) that `fits(item, slot)` refuses (a weapon, <see cref="SlotFits"/>) puts the item in the lodge, not back where it was,
+    /// which a later move may take.</summary>
     public static JsonArray Heartbeat(Db con, double now, JsonArray events, Func<long, string, string> uploadUrl,
                                       Func<Db, JsonObject, JsonObject, JsonNode?, JsonNode?, JsonNode?, string?, JsonObject> harvestPage,
                                       Func<JsonObject, JsonObject, JsonObject, JsonObject?, (JsonNode? Score, string? Type, double Css)> trophy,
@@ -260,7 +261,8 @@ public sealed partial class State
                                       double gmMultiplier = 1, (double X, double Z)? standingAt = null, long? gmEvent = null,
                                       Func<Db, JsonObject, long, JsonArray, bool>? credit = null, Func<long, bool>? isFeeder = null, Action<Db>? parkMisfits = null,
                                       Action<string>? photosRefused = null, Action<Db, HitJudged>? recordHit = null, KillRecorder? recordKill = null, string? settings = null,
-                                      HarvestCheck? checkHarvest = null, Action<Db, JsonObject, long>? checkPickup = null, Action<Db>? beforeCommit = null, Func<bool>? otherRunMayHold = null)
+                                      HarvestCheck? checkHarvest = null, Action<Db, JsonObject, long>? checkPickup = null, Action<Db>? beforeCommit = null, Func<bool>? otherRunMayHold = null,
+                                      Func<long, long, bool>? fits = null)
     {
         // a harvest's kill id reads all the account's restored photos and payments (NextKillId): read them once before the lock, so the disk reads are not made while the
         // heartbeats of every player wait for it (#1159); the transaction reads them again, from memory
@@ -409,13 +411,19 @@ public sealed partial class State
             }
             else if (Is(e["event"], 8) && ItemGuid(e["item"]) is { } moved && Py.IsInt(e["slot"]))
             {
-                var was = con.Scalar($"SELECT slot FROM items WHERE account_id = $a AND guid = ? AND {Shown}", moved);
+                var row = con.Rows($"SELECT slot, item_id FROM items WHERE account_id = $a AND guid = ? AND {Shown}", moved).FirstOrDefault();
+                var slot = Py.L(e["slot"]);
+                if (row is not null && fits?.Invoke(Convert.ToInt64(row[1]), slot) == false)
+                {
+                    LogWeaponParked(con, slot, Convert.ToInt64(row[1]));
+                    slot = 0;
+                }
                 // (without the removal a picked-up item would be placed again at the next connect)
                 // a slot other than 23 is a pick-up: the item keeps no placement
                 con.Exec("UPDATE items SET slot = ?1, metadata = CASE WHEN ?1 = 23 THEN metadata"
                          + $" ELSE json_remove(metadata, '$.__position', '$.__direction', '$.__reserve') END WHERE account_id = $a AND guid = ?2 AND {Shown}",
-                         e["slot"], moved);
-                equippedMoved |= was is long before && (Equips(before) || Equips(Py.L(e["slot"])));
+                         slot, moved);
+                equippedMoved |= row?[0] is long before && (Equips(before) || Equips(slot));
             }
             else if (Is(e["event"], 33))
                 MoveUnits(con, e);
@@ -1149,7 +1157,7 @@ public sealed partial class State
                 if (!fits(item, named))
                 {
                     slot = 0L;
-                    Console.WriteLine($"weapon parked in the lodge: account {con.Account} slot {named} item {item}");
+                    LogWeaponParked(con, named, item);
                 }
             }
             con.Exec($"UPDATE items SET slot = ? WHERE account_id = $a AND guid = ? AND {Shown}", slot, guid);  // a hidden lodge stack is no guid the game or the page knows
@@ -1158,6 +1166,9 @@ public sealed partial class State
         con.Commit();
         return fresh.Count == 0 ? null : fresh;
     }
+
+    /// <summary>One console line for a weapon a move named a slot it does not fit (<see cref="SlotFits"/>).</summary>
+    static void LogWeaponParked(Db con, long slot, long item) => Console.WriteLine($"weapon parked in the lodge: account {con.Account} slot {slot} item {item}");
 
     /// <summary>The page's name for a copy it has not had a guid for yet: `new_item_` and the time in milliseconds.</summary>
     static bool IsPlaceholder(JsonNode? n, out string placeholder)
@@ -3616,7 +3627,7 @@ public sealed partial class State
                                 (c, e, id, u) => TryCredit(c, e, id, u, shooters, x => (harvested, creditedTo) = (true, x), g => harvest = (true, g)), id => items.GetValueOrDefault(id)?["bait_item"] is not null, ParkMisfits,
                                 limit => photoCap = limit, recordHit: (c, j) => RecordHit(c, j, session.Value), recordKill: (c, e, id, o) => RecordKill(c, e, id, o, harvest.Read ? harvest.Game : session.Value), settings: gm.Settings,
                                 checkHarvest: CheckHarvest, checkPickup: CheckPickup, beforeCommit: beat is null ? null : c => beat.Read(c, account, under),
-                                otherRunMayHold: () => held ??= OtherRunMayHold(account, under));
+                                otherRunMayHold: () => held ??= OtherRunMayHold(account, under), fits: SlotFits);
             if (harvested)
                 NoteHarvestScreen(account, creditedTo);
         }

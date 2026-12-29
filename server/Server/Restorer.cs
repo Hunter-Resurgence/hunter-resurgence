@@ -560,8 +560,12 @@ public static class Restorer
             // a player owns at most as many of an item as its limit: the copies in use stay (equipped, placed), then the oldest (State.Excess); the rest are not restored
             var over = state.Excess(m.Items, i => i.ItemId, i => i.Slot > 0 || i.Position is not null, i => i.Guid).Select(i => i.Guid).ToHashSet();
             if (over.Count > 0) lines.Add($"items over their own limit, not restored: {over.Count}");
+            var misplaced = 0;  // weapons the zip holds in a slot they do not fit: they come back in the lodge
             foreach (var i in m.Items.Where(x => !over.Contains(x.Guid)))
             {
+                var slot = i.Slot;
+                if (!state.SlotFits(i.ItemId, slot))
+                    (slot, misplaced) = (0, misplaced + 1);
                 var metadata = (JsonObject)i.Metadata.DeepClone();
                 metadata.Remove(State.POSITION);  // the zip's own metadata cannot claim a placement
                 metadata.Remove(State.DIRECTION);
@@ -569,7 +573,7 @@ public static class Restorer
                 if (i.Direction is { } dir) metadata[State.DIRECTION] = Vec(dir);
                 metadata.Remove(State.RESERVE);
                 if (i.WebReserve is { } reserve) metadata[State.RESERVE] = reserve;
-                PlayerRows.AddItem(con, i.Guid, i.ItemId, i.Slot, i.Units, metadata);
+                PlayerRows.AddItem(con, i.Guid, i.ItemId, slot, i.Units, metadata);
                 PlayerRows.MarkRestored(con, i.Guid, i.ItemId);
             }
 
@@ -588,7 +592,7 @@ public static class Restorer
                     PlayerRows.MarkRestored(con, (long)r[0], (long)r[1]);
 
             // one weapon to a weapon slot and one fitting ammunition to its ammunition slot (the zip's two inventory replies can each hold one): the others go to the lodge (#1009)
-            var lodged = state.SettleEquipped(con);
+            var lodged = misplaced + state.SettleEquipped(con);
             if (lodged > 0) lines.Add($"weapons and ammunition not fitting the equipped slots, put in the lodge: {lodged}");
         }
 

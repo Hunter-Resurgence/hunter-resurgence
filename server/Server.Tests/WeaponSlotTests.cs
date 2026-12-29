@@ -21,6 +21,8 @@ public class WeaponSlotTests : StateTestBase
             items.Add(O($$$"""{"id": {{{id}}}, "name": "Test Weapon {{{id}}}", "cat": 1, "inventory": {"slots": [{{{string.Join(", ", slots)}}}]}}"""));
         items.Add(O($$"""{"id": {{NoList}}, "name": "Test Weapon Without A List", "cat": 1}"""));
         items.Add(O($$$"""{"id": {{{Gear}}}, "name": "Test Gear", "cat": 4, "inventory": {"slots": [0, 1, 11]}}"""));
+        foreach (var item in items)  // a restore builds the definition of every item it counts: these two it must have
+            (item!["inventory"], item["fit"]) = (item["inventory"]?.DeepClone() ?? new JsonObject(), item["fit"]?.DeepClone() ?? new JsonObject());
         state = new(Db, Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false);
         state.CreateAccount(OWNER, "owner");
         using var con = state.Store.Open(OWNER);
@@ -109,5 +111,49 @@ public class WeaponSlotTests : StateTestBase
         var line = ConsoleLines(() => InventorySave((CrossbowPistol, 8)));
         Assert.Contains($"weapon parked in the lodge: account {OWNER} slot 8 item {CrossbowPistol}", line);
         Assert.Equal([0L], SlotsOf(CrossbowPistol));
+    }
+
+    /// <summary>The game's moves of one heartbeat.</summary>
+    void Move(params (long Item, long Slot)[] moves) =>
+        state.HeartbeatReply(OWNER, Events([.. moves.Select(m => JsonNode.Parse($$"""{"event": 8, "item": {{m.Item + 1000}}, "slot": {{m.Slot}}}""")!)]));
+
+    [Fact]
+    public void AMoveFromTheGamePutsAWeaponInASlotItDoesNotFitInTheLodge()
+    {
+        foreach (var (item, slots) in Weapons)
+            foreach (var slot in slots)
+            {
+                Move((item, slot));
+                Assert.Equal([slot], SlotsOf(item));
+            }
+        // two moves that swap, in either order: the refused weapon is not left in the slot the other one takes
+        foreach (var rifleFirst in new[] { true, false })
+        {
+            Move((Rifle, 2), (Handgun, 4));
+            (long, long)[] swap = [(Rifle, 4), (Handgun, 2)];
+            Move(rifleFirst ? swap : [.. swap.Reverse()]);
+            Assert.Equal([0L, 2], SlotsOf(Rifle, Handgun));
+        }
+        Move((Gear, 4), (Unknown, 8), (NoList, 11));
+        Assert.Equal([4L, 8, 11], SlotsOf(Gear, Unknown, NoList));
+    }
+
+    [Fact]
+    public void ARestorePutsAWeaponInASlotItDoesNotFitInTheLodge()
+    {
+        static string Copy(long item, long guid, long slot) => $$"""
+            "{{item}}": [{"id": {{guid}}, "slot": {{slot}}, "units": null, "metadata": {}, "location": null}]
+            """;
+        // a weapon whose slot fits keeps it, whatever the numbers; the others come back in the lodge
+        var zip = TestZip.Own().Replace("Inventory_dict.json",
+            $"{{{Copy(Rifle, 30, 4)}, {Copy(Handgun, 20, 4)}, {Copy(Gear, 40, 2)}, {Copy(Unknown, 50, 8)}, {Copy(CrossbowPistol, 60, 11)}}}");
+        const string expected = "20:4 30:0 40:2 50:8 60:0";
+        foreach (var run in new[] { "first.zip", "again.zip" })
+        {
+            var result = Restorer.Import(state, zip.Write(tmp, run), null, tmp);
+            using var con = state.Store.Open(result.Account);
+            Assert.Equal(expected, string.Join(" ", con.Rows("SELECT guid, slot FROM items WHERE account_id = $a AND guid IN (20, 30, 40, 50, 60) ORDER BY guid").Select(r => $"{r[0]}:{r[1]}")));
+            Assert.Contains("put in the lodge: 2", result.Report);
+        }
     }
 }

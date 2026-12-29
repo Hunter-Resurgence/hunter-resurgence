@@ -14,7 +14,7 @@ public sealed partial class State
     const int MinName = 2, MaxName = 50, MaxColor = 11, MaxItems = 200;  // the limits of the page's rename box, its 12 colours, and a loadout's items
 
     /// <summary>A weapon goes only into the lodge (slot 0) and the slots of its own list (the catalogue's `inventory.slots`, the game's `allowedSlots`). Any other item, an item the catalogue lacks and a weapon without a list go anywhere.</summary>
-    bool SlotFits(long itemId, long slot) =>
+    internal bool SlotFits(long itemId, long slot) =>
         slot == 0 || items.GetValueOrDefault(itemId) is not { } item || !Is(G(item, "cat", null), WeaponCategory)
         || (item["inventory"] as JsonObject)?["slots"] is not JsonArray { Count: > 0 } slots || slots.Any(s => Is(s, slot));
 
