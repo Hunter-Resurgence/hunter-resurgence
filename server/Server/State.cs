@@ -1524,11 +1524,39 @@ public sealed partial class State
     public void RecountHunterscores()
     {
         foreach (var id in Store.AccountIds())
-            StartPasses.Retry(() =>
+            StartPasses.Retry(() => RecountHunterscore(id));
+    }
+
+    /// <summary>Tests' hooks of <see cref="RecountHunterscore"/>: after an account is read and worked out, with no lock held, and before its writes, under the write lock.</summary>
+    internal Action<long>? AfterScoreRead, BeforeScoreWrite;
+
+    /// <summary>One account of the start's recount, beside players: read and worked out without the write lock; the lock is held to check that everything read still reads the same, and to write. After three
+    /// changes in between, the account is done under the lock as a heartbeat does it, so that it is finished and nothing older is ever written over anything newer.</summary>
+    // Under the lock for the whole of it, the pass held the lock nearly all the time and heartbeats gave up waiting (#2080).
+    void RecountHunterscore(long id)
+    {
+        using var con = Store.Open(id);
+        var yield = TimeSpan.FromSeconds(0.5);  // for the account, over all its tries: under writers that never stop, the pass still ends
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            Action<Db> write = null!;
+            con.BeginRead();
+            var reads = con.Note(() => write = ReadHunterscore(con, id, closing: true));
+            con.Commit();
+            AfterScoreRead?.Invoke(id);
+            yield -= con.YieldToWriters(yield);
+            con.Begin();
+            if (con.Unchanged(reads))
             {
-                using var con = Store.Open(id);
-                UpdateHunterscore(con, id);
-            });
+                BeforeScoreWrite?.Invoke(id);
+                write(con);
+                con.Commit();
+                return;
+            }
+            con.Rollback();
+        }
+        con.YieldToWriters(yield);
+        UpdateHunterscore(con, id);
     }
 
     /// <summary>The start's `account`: the template of every new account. Never the sample's.</summary>
@@ -2096,7 +2124,7 @@ public sealed partial class State
         return Py.DumpBytes(read(con, other == account));
     }
 
-    /// <summary>Achievement/stats for a user_id: the restored achievements with the times this server stored (<see cref="AwardAchievements"/>).
+    /// <summary>Achievement/stats for a user_id: the restored achievements with the times this server stored (<see cref="ReadHunterscore"/>).
     /// On a community server the account's of one the player may see (<see cref="SeenAccount"/>), null for anyone else; otherwise as <see cref="StatisticsReply"/>.</summary>
     public byte[]? AchievementReply(long account, byte[] formBody) => PublicReply(account, formBody, (con, _) => RestoredReads.AchievementStats(con));
 

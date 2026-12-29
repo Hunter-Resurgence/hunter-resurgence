@@ -38,8 +38,9 @@ public sealed record ReferralDiscord(int LinkedCount, ReferralTier[] Milestones,
 /// <param name="CountedCount">Qualified recruits counted for the reward levels, which the levels and their bars follow; it can be below <paramref name="QualifiedCount"/>. The server counts at most its weekly cap of them in any 7 days, never one who shared a device with the recruiter when he qualified, and a recruit is not counted at a check while a hold applies to him; one already counted stays counted.</param>
 /// <param name="RecruitReward">What a player gets for entering a code (null: to be announced).</param>
 /// <param name="ExtraRecruit">The reward of every counted recruit past the last tier (<see cref="Discord"/>'s <c>Extra</c> is the same for the Discord milestones); null from a server that has none.</param>
+/// <param name="Stopped">The player's code can no longer be used and recruiting pays him nothing.</param>
 public sealed record Referral(string Code, string Link, bool CanEnter, long? EnterUntil, string? EnteredCode, string? Recruiter, ReferralQualification Qualification,
-    ReferralRecruit[] Recruits, int QualifiedCount, int CountedCount, ReferralTier[] Tiers, ReferralDiscord Discord, ReferralReward? RecruitReward, ReferralExtra? ExtraRecruit = null);
+    ReferralRecruit[] Recruits, int QualifiedCount, int CountedCount, ReferralTier[] Tiers, ReferralDiscord Discord, ReferralReward? RecruitReward, ReferralExtra? ExtraRecruit = null, bool Stopped = false);
 
 /// <param name="Recruiter">The handle of the code's owner.</param>
 /// <param name="Reward">What the player got at once; null: to be announced.</param>
@@ -52,7 +53,7 @@ public interface IReferralService
     Task<Referral?> GetAsync();
 
     /// <summary>Enters <paramref name="code"/> (case, spaces and dashes do not matter). The error is a text key: <c>Referral.Error.</c> and the server's reason <c>unknown</c>, <c>own</c>, <c>already</c>,
-    /// <c>expired</c> or <c>banned</c>; <c>Referral.Error.rate_limited</c> when the server says to wait (429);
+    /// <c>expired</c>, <c>banned</c> or <c>closed</c> (the code takes nobody any more); <c>Referral.Error.rate_limited</c> when the server says to wait (429);
     /// <c>Referral.Error.failed</c> for an answer that does not come.</summary>
     Task<Result<ReferralEntered>> EnterAsync(string code);
 }

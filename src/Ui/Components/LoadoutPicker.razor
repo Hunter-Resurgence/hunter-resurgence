@@ -3,18 +3,18 @@
 @inject Modals.ModalService Modal
 @inject IJSRuntime JS
 
-@* "Starting Loadout" of the launch map, the server preview and the join map: empty loadouts are left out, nothing when none holds an item, otherwise the last used equipment (id 0) first.
+@* "Starting Loadout" of the launch map, the server preview and the join map: nothing without saved loadouts, otherwise the last used equipment (id 0) first.
    It reads the list itself: the loadouts page is in the game (or another tab), so it reads again when a game has ended and when the window gets the focus back *@
-@if (offered.Count > 0)
+@if (saved.Count > 0)
 {
     <div class="loadout">
         <label class="label" for="@Id">@L["Launch.Loadout"]</label>
-        <Select Id="@Id" Width="282" Options="names" Value="@names[offered.FindIndex(l => l.Id == Value) + 1]" Ids="ids" ChosenId="Value" IdChosen="Pick" />
+        <Select Id="@Id" Width="282" Options="names" Value="@names[saved.FindIndex(l => l.Id == Value) + 1]" Ids="ids" ChosenId="Value" IdChosen="Pick" />
     </div>
 }
 
 @code {
-    List<Loadout> offered = [];
+    List<Loadout> saved = [];
     IReadOnlyList<string> names = [];
     IReadOnlyList<int> ids = [];
     int reads, applied;
@@ -24,7 +24,7 @@
 
     /// <summary>Id of the chosen loadout; 0 is the last used equipment.</summary>
     [Parameter] public int Value { get; set; }
-    /// <summary>Also called with 0 when a read no longer offers <see cref="Value"/>.</summary>
+    /// <summary>Also called with 0 when a read no longer has <see cref="Value"/>.</summary>
     [Parameter] public EventCallback<int> ValueChanged { get; set; }
     [Parameter] public string Id { get; set; } = "loadout";
 
@@ -62,9 +62,9 @@
         var mine = ++reads;
         if (await Servers.LoadoutsAsync() is not { } answer || gone || mine < applied) return;
         applied = mine;
-        offered = [.. answer.Where(l => !l.Empty)];
-        names = [L["Launch.LoadoutCurrent"].Value, .. offered.Select(l => l.Name)];
-        ids = [0, .. offered.Select(l => l.Id)];
+        saved = [.. answer];
+        names = [L["Launch.LoadoutCurrent"].Value, .. saved.Select(l => l.Name)];
+        ids = [0, .. saved.Select(l => l.Id)];
         if (Value != 0 && !ids.Contains(Value)) await ValueChanged.InvokeAsync(0);
         StateHasChanged();
     }

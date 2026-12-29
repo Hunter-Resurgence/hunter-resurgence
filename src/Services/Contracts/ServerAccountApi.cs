@@ -86,7 +86,7 @@ public static class ServerAccountApi
     public const string Discord = "/account/discord";
     /// <summary>GET with the cookie: 200 <see cref="Resurgence.Services.Referral"/>, the player's referral code, recruits and tiers (camelCase JSON); 401 <c>signed_out</c> without a session.</summary>
     public const string Referral = "/account/referral";
-    /// <summary>POST with <c>X-Requested-With</c> and the JSON <c>{"code": "..."}</c>: 200 <see cref="ReferralEntered"/> (<c>status: ok</c>), or 409 <c>{"status": reason}</c> with the reason <c>unknown</c>, <c>own</c>, <c>already</c>, <c>expired</c> or <c>banned</c>; 429 <c>rate_limited</c> with <c>Retry-After</c>.</summary>
+    /// <summary>POST with <c>X-Requested-With</c> and the JSON <c>{"code": "..."}</c>: 200 <see cref="ReferralEntered"/> (<c>status: ok</c>), or 409 <c>{"status": reason}</c> with the reason <c>unknown</c>, <c>own</c>, <c>already</c>, <c>expired</c>, <c>banned</c> or <c>closed</c>; 429 <c>rate_limited</c> with <c>Retry-After</c>.</summary>
     public const string ReferralCode = "/account/referral/code";
     /// <summary>GET with the cookie: 200 <see cref="Resurgence.Services.DailyLinks"/>, the operator's links with their rewards and whether each was claimed today (camelCase JSON; no links when none is set); 401 <c>signed_out</c> without a session.</summary>
     public const string DailyLinks = "/account/daily-links";
@@ -215,8 +215,8 @@ public sealed record ServerPlacedItem(long Id, int Reserve, string Kind, string 
 
 public sealed record ServerPlaced(ServerPlacedItem[] Items);
 
-/// <summary>A saved loadout of <see cref="ServerAccountApi.Loadouts"/>; its <c>Id</c> is what <see cref="ServerLaunchApi.Launch"/> takes as <c>loadout</c>. <c>Items</c> are its entries (only their count is read here); absent from a server that does not say.</summary>
-public sealed record ServerLoadout(int Id, string Name, System.Text.Json.JsonElement[]? Items = null);
+/// <summary>A saved loadout of <see cref="ServerAccountApi.Loadouts"/>; its <c>Id</c> is what <see cref="ServerLaunchApi.Launch"/> takes as <c>loadout</c>.</summary>
+public sealed record ServerLoadout(int Id, string Name);
 
 /// <summary>A mission of <see cref="ServerAccountApi.Missions"/>: <c>State</c> is active, available, completed or locked; <c>Reserve</c>, <c>Species</c> and <c>Weapon</c> are "" for none;
 /// <c>ObjectiveCounts</c> how far each open counted objective of an active mission is, one entry per objective, null for the others (absent without one, and from an earlier server: none shown),

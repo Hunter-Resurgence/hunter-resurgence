@@ -9,7 +9,7 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// inventory for him: the area's own "entered" is reported again. The game's answer opens it at once, so this happens once per arrival.
 ///
 /// It cannot stay open away from a tent: only an area that holds this hunter himself reports, and such an area always reports "left" for him later, also when the tent is taken down. An area holds every living
-/// character in it (a friend, a dog, an animal), so the routine looks for his own character in the area's list. The distance is for the frame of the travel, in which the area of the tent left behind still holds him.
+/// hunter in it, a friend too, so the routine looks for his own character in the area's list. The distance is for the frame of the travel, in which the area of the tent left behind still holds him.
 #[derive(Debug, Clone, Copy)]
 pub struct TentLodgeAccess {
     /// Offset from the image base of the jump a standing tent takes in its step of the frame: its 4-byte distance (from the third byte on) is pointed at the routine.

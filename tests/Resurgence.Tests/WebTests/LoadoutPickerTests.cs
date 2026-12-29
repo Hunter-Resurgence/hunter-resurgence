@@ -43,11 +43,15 @@ public sealed class LoadoutPickerTests : UiContext
     }
 
     [Fact]
-    public void AnEmptyLoadoutIsNotListed() =>
-        Assert.Equal(["Last used equipment", "Filled"], Titles(Picker(0, new Loadout(1, "Empty", Empty: true), new Loadout(2, "Filled"))));
+    public void TheOnlyLoadoutIsListedAndCanBePicked()
+    {
+        var cut = Picker(0, new Loadout(7, "Bare"));
+        Assert.Equal(["Last used equipment", "Bare"], Titles(cut));
 
-    [Fact]
-    public void WithOnlyEmptyLoadoutsThereIsNoList() => Assert.Equal("", Picker(0, new Loadout(1, "Empty", Empty: true)).Markup.Trim());
+        cut.FindAll(".pop li button")[1].Click();
+
+        Assert.Equal(7, pick);
+    }
 
     [Fact]
     public void OfTwoLoadoutsWithOneNameThePickedOneIsChosen()
@@ -61,9 +65,9 @@ public sealed class LoadoutPickerTests : UiContext
     }
 
     [Fact]
-    public async Task ALoadoutFilledInTheGameIsListedWhenTheGameHasEnded()
+    public async Task ALoadoutMadeInTheGameIsListedWhenTheGameHasEnded()
     {
-        var cut = Picker(0, new Loadout(1, "Kit", Empty: true));
+        var cut = Picker(0);
         var modal = Services.GetRequiredService<ModalService>();
         var game = new TaskCompletionSource<GameExit?>();
         await cut.InvokeAsync(() => modal.GameStarted(game.Task));
@@ -75,10 +79,10 @@ public sealed class LoadoutPickerTests : UiContext
     }
 
     [Fact]
-    public async Task APickEmptiedInTheGameGoesBackToLastUsedEquipment()
+    public async Task APickDeletedInTheGameGoesBackToLastUsedEquipment()
     {
         var cut = Picker(1, new Loadout(1, "Kit"), new Loadout(2, "Other"));
-        server.Saved = [new(1, "Kit", Empty: true), new(2, "Other")];
+        server.Saved = [new(2, "Other")];
 
         await Focus(cut);
 

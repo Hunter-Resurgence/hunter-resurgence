@@ -2104,6 +2104,8 @@
   <data name="Referral.Error.already" xml:space="preserve"><value>Вы уже вводили код.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Время для ввода кода истекло.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Этот код нельзя использовать.</value></data>
+  <data name="Referral.Error.closed" xml:space="preserve"><value>Этот код больше нельзя использовать.</value></data>
+  <data name="Referral.Stopped" xml:space="preserve"><value>Ваш реферальный код больше нельзя использовать, и вы не получаете наград за приглашения.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Сервер не ответил. Повторите попытку позже.</value></data>
   <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Слишком много попыток. Подождите немного и повторите попытку.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Охотничий домик</value></data>

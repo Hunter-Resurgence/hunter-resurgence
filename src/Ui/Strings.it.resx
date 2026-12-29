@@ -2104,6 +2104,8 @@ Disattivo: il launcher lo avvia direttamente.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>Hai già inserito un codice.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Il tempo per inserire un codice è scaduto.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Questo codice non può essere usato.</value></data>
+  <data name="Referral.Error.closed" xml:space="preserve"><value>Questo codice non può più essere usato.</value></data>
+  <data name="Referral.Stopped" xml:space="preserve"><value>Il tuo codice di invito non può più essere usato e non ricevi premi per gli inviti.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Il server non ha risposto. Riprova più tardi.</value></data>
   <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Troppi tentativi. Aspetta un po', poi riprova.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Casa dei trofei</value></data>

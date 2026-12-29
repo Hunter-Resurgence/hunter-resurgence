@@ -81,9 +81,10 @@ public sealed partial class State
     /// them off exactly the statistics without it: nothing else can make it take a real animal off.</summary>
     const string CarcassesLeftOut = "noCarcasses";
 
-    /// <summary>Store the statistics (<see cref="HuntStatsOf"/>) of every expedition of the account <see cref="Unstored"/>; call it inside a transaction. An open expedition's are flagged `open` and made again every time.</summary>
-    void StoreHuntStats(Db con, long account)
+    /// <summary>The statistics (<see cref="HuntStatsOf"/>) every expedition of the account <see cref="Unstored"/> is to be stored with, by expedition id. An open expedition's are flagged `open` and made again every time.</summary>
+    Dictionary<long, string> HuntStatsToStore(Db con, long account)
     {
+        Dictionary<long, string> hunts = [];
         foreach (var e in con.Rows("SELECT id, start_ts, end_ts, first_event, distance, (SELECT MIN(n.first_event) FROM expeditions n"
                                    + " WHERE n.account_id = $a AND n.id > e.id) FROM expeditions e"
                                    + " WHERE account_id = $a AND " + Unstored))
@@ -91,8 +92,9 @@ public sealed partial class State
             var stats = HuntStatsOf(con, account, e);
             if (e[2] is DBNull)
                 stats["open"] = true;
-            con.Exec("UPDATE expeditions SET stats = ? WHERE account_id = $a AND id = ?", Py.Dumps(stats), e[0]);
+            hunts[(long)e[0]] = Py.Dumps(stats);
         }
+        return hunts;
     }
 
     /// <summary>The kills of the hunt <paramref name="hunt"/> (its harvests' pages name it; a carcass pick-up is none), newest first: (individual, harvest, the coat the page holds). Read through `harvests_expedition`, not every harvest
@@ -180,21 +182,22 @@ public sealed partial class State
         return Sum((stats["data"] as JsonObject)?[segments[0] == "collectable" ? "collectables" : segments[0]], 1);
     }
 
-    /// <summary>The achievement rows <see cref="AwardAchievements"/> writes for these statistics, each with how many thresholds it newly earns and whether the row is new or its counter or times change: for every definition of the connect reply's
+    /// <summary>The achievement rows <see cref="ReadHunterscore"/> writes for these statistics, each with how many thresholds it newly earns and whether the row is new or its counter or times change: for every definition of the connect reply's
     /// `achievements` (`value` path, `triggers` thresholds), `now` for each threshold at most its value (<see cref="AchievementValue"/>) that has no time yet (a stored 0 is none), and that value
     /// (a stored larger one stays); a row is planned when the account has one or the value is above 0. Reads only.</summary>
     List<(long Id, long Category, long Group, JsonNode Value, JsonObject Triggers, int Earned, bool Changed)> AchievementPlan(Db con, JsonObject stats, long now)
     {
         var plan = new List<(long, long, long, JsonNode, JsonObject, int, bool)>();
+        var rows = con.Rows("SELECT id, triggers, value FROM achievements WHERE account_id = $a").Where(r => r[0] is long).ToDictionary(r => (long)r[0]);
         foreach (var def in Arr(G(connect, "achievements", null)).OfType<JsonObject>())
         {
             if (!TryKey(def["id"], out var id) || !Py.IsStr(def["value"]))
                 continue;
             var value = AchievementValue(stats, (string)def["value"]!);
-            var row = con.Rows("SELECT triggers, value FROM achievements WHERE account_id = $a AND id = ?", id).FirstOrDefault();
+            var row = rows.GetValueOrDefault(id);
             if (row is null && value <= 0)
                 continue;
-            var triggers = row is null ? new JsonObject() : Parse(row[0]);
+            var triggers = row is null ? new JsonObject() : Parse(row[1]);
             var earned = 0;
             foreach (var t in Arr(def["triggers"]))
                 if (Py.IsNum(t) && Py.D(t) <= value && !(triggers[Py.Str(t)] is { } had && Py.IsNum(had) && Py.D(had) > 0))
@@ -202,7 +205,7 @@ public sealed partial class State
                     triggers[Py.Str(t)] = now;
                     earned++;
                 }
-            var stored = row is null ? null : JsonNode.Parse((string)row[1]);
+            var stored = row is null ? null : JsonNode.Parse((string)row[2]);
             JsonNode written = Py.IsNum(stored) && Py.D(stored) > value ? stored! : (long)Math.Clamp(Math.Floor(value), 0, 1e15);
             plan.Add((id, TryKey(def["category"], out var c) ? c : 0, TryKey(def["group"], out var g) ? g : 0, written, triggers,
                       earned, row is null || earned > 0 || !(Py.IsNum(stored) && Py.D(stored) == Py.D(written))));
@@ -210,29 +213,17 @@ public sealed partial class State
         return plan;
     }
 
-    /// <summary>Award the achievements the account's statistics reach (<see cref="AchievementPlan"/>): store `now` (the close of the hunt that earned it, else the current time) for each threshold at most its value
-    /// that has no time yet, and that value, in the account's achievement row. Times already stored, a restore's too, are kept. Call it inside a transaction.
-    /// ponytail: one query per definition (a few hundred) at every close and, for every account, at every start; read the
-    /// account's rows once if that gets slow.</summary>
-    // The game works out an unlock by itself and never tells the server, so the server works out the same ones from the statistics.
-    // A stored earn time is never changed: the game would announce the achievement again.
-    void AwardAchievements(Db con, JsonObject stats, long now)
-    {
-        foreach (var (id, category, group, value, triggers, _, _) in AchievementPlan(con, stats, now))
-            PlayerRows.AddAchievement(con, id, category, group, value, triggers);
-    }
-
     /// <summary>A closed expedition whose statistics are not final: none yet, or the counts it had while it was open.</summary>
     public const string ClosedUnstored = "end_ts IS NOT NULL AND (stats IS NULL OR json_extract(stats, '$.open') = 1)";
 
-    /// <summary>Store the statistics of the account's hunts that need them (<see cref="StoreHuntStats"/>: the newly closed ones and the open one), then recompute its
+    /// <summary>Store the statistics of the account's hunts that need them (<see cref="HuntStatsToStore"/>: the newly closed ones and the open one), then recompute its
     /// hunterscore and store it in its connect `account` and, for a restored account, its Me/me profile, and, when <paramref name="closing"/>, award the
-    /// achievements its closed hunts reach (<see cref="AwardAchievements"/>; the open hunt's counts so far earn none). Every close path, a restore and the start passes (the recount of a start whose stamp differs, `StartPasses`) call it with `closing`, outside a transaction; a heartbeat that brings
+    /// achievements its closed hunts reach (<see cref="ReadHunterscore"/>; the open hunt's counts so far earn none). Every close path, a restore and the start passes (the recount of a start whose stamp differs, `StartPasses`) call it with `closing`, outside a transaction; a heartbeat that brings
     /// events of the open hunt calls it without, so the hunterscore counts the hunt so far but an achievement is earned, and its time set, only when the hunt closes (the hunt's page lists the ones earned at its close).
     /// The hunterscore and achievements are computed on a community server only; the recorded account
     /// (LocalAccount) keeps the recorded player's values. Always the computed value: what cannot be read counts 0, so a close, a
     /// restore or the start never fails and a backup's own value never stays.
-    /// ponytail: sums every stored hunt of the account at every close and every heartbeat with hunt events; keep a running total if that gets slow.</summary>
+    /// ponytail: sums every stored hunt of the account at every close and every heartbeat with hunt events; a running total was measured as not needed (#2080).</summary>
     public void UpdateHunterscore(Db con, long account, bool closing = true)
     {
         con.Begin();
@@ -242,30 +233,49 @@ public sealed partial class State
 
     /// <summary><see cref="UpdateHunterscore"/> inside the caller's transaction (a view of another account's, <see cref="Db.Sharing"/>, works too). A restore or claim passes `scoreBefore`, the account's hunterscore before it: what the
     /// backup added moves the score a referral entry counts from (<see cref="RebaseReferral"/>), so it is never "gained"; the archived ranks base moves it the first time it is counted, whenever that is.</summary>
-    internal void HunterscoreIn(Db con, long account, bool closing, double? scoreBefore = null)
+    internal void HunterscoreIn(Db con, long account, bool closing, double? scoreBefore = null) => ReadHunterscore(con, account, closing, scoreBefore)(con);
+
+    /// <summary>The reading half of <see cref="HunterscoreIn"/>: everything it writes, worked out without writing, and returned as the writing half. The start's recount (<see cref="RecountHunterscores"/>) runs this half
+    /// without the write lock, so it must only read, and only through <paramref name="con"/> (<see cref="Db.Note"/>).</summary>
+    // Each of the hunt statistics not stored yet is counted below as if it were (`recounted`). Achievements are awarded here, when a hunt closes: `now` (that close, else the current time) is stored for each
+    // threshold reached that has no time yet; times already stored, a restore's too, are kept. The game works out an unlock by itself and never tells the server, and it would announce a changed earn time again.
+    Action<Db> ReadHunterscore(Db con, long account, bool closing, double? scoreBefore = null)
     {
         // the hunts closed since the last time carry their close as the earn time, so a hunt's page lists what it earned (several closed at once share the latest)
         var closedAt = closing ? con.Scalar("SELECT MAX(end_ts) FROM expeditions WHERE account_id = $a AND " + ClosedUnstored) : null;
-        StoreHuntStats(con, account);
-        if (Online && account != LocalAccount)
+        var hunts = HuntStatsToStore(con, account);
+        void StoreHunts(Db to)
         {
-            var stats = StoredStats(con, account);
-            var data = (JsonObject)stats["data"]!;
-            var archived = ArchivedRanks(con, account);
-            var score = Score(facts, data, archived);
-            StoreScore(con, account, score);
-            if (con.Filtering) ((ICampaignCount)this).StoreShownScore(con);
-            if (scoreBefore is { } before) RebaseReferral(con, account, before, score);
-            // the first time the archived base is counted (a start recount, a heartbeat or a close, whichever comes first: a claim made before this was counted) moves the entry by it: it is never "gained"
-            if (archived is not null && PlayerRows.AddExtra(con, RanksBaseCounted, JsonValue.Create(true)) && scoreBefore is null)
-                RebaseReferral(con, account, Score(facts, data), score);
-            SettleReferralOf(con, account);  // a recruit's hours and score gained may qualify him (Referrals.cs)
-            if (closing)
-            {
-                var closed = con.Scalar("SELECT 1 FROM expeditions WHERE account_id = $a AND end_ts IS NULL") is null ? stats : StoredStats(con, account, withOpen: false);
-                AwardAchievements(con, closed, closedAt is null or DBNull ? (long)Clock() : (long)Convert.ToDouble(closedAt));
-            }
+            foreach (var (id, text) in hunts)
+                to.Exec("UPDATE expeditions SET stats = ? WHERE account_id = $a AND id = ?", text, id);
         }
+        if (!Online || account == LocalAccount)
+            return StoreHunts;
+        var stats = StoredStats(con, account, recounted: hunts);
+        var data = (JsonObject)stats["data"]!;
+        var archived = ArchivedRanks(con, account);
+        var score = Score(facts, data, archived);
+        var shown = con.Filtering ? ShownScore(con, hunts) : null;
+        var unarchived = archived is null ? 0 : Score(facts, data);
+        List<(long Id, long Category, long Group, JsonNode Value, JsonObject Triggers, int Earned, bool Changed)> achievements = [];
+        if (closing)
+        {
+            var closed = con.Scalar("SELECT 1 FROM expeditions WHERE account_id = $a AND end_ts IS NULL") is null ? stats : StoredStats(con, account, withOpen: false, recounted: hunts);
+            achievements = AchievementPlan(con, closed, closedAt is null or DBNull ? (long)Clock() : (long)Convert.ToDouble(closedAt));
+        }
+        return to =>
+        {
+            StoreHunts(to);
+            StoreScore(to, account, score);
+            if (to.Filtering) StoreShown(to, shown);
+            if (scoreBefore is { } before) RebaseReferral(to, account, before, score);
+            // the first time the archived base is counted (a start recount, a heartbeat or a close, whichever comes first: a claim made before this was counted) moves the entry by it: it is never "gained"
+            if (archived is not null && PlayerRows.AddExtra(to, RanksBaseCounted, JsonValue.Create(true)) && scoreBefore is null)
+                RebaseReferral(to, account, unarchived, score);
+            SettleReferralOf(to, account);  // a recruit's hours and score gained may qualify him (Referrals.cs)
+            foreach (var (id, category, group, value, triggers, _, _) in achievements)
+                PlayerRows.AddAchievement(to, id, category, group, value, triggers);
+        };
     }
 
     /// <summary>The hunterscore in the account's connect `account` and, for a restored account, its Me/me profile.</summary>
