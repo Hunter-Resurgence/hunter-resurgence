@@ -215,16 +215,16 @@ function github(env, { labels = false } = {}) {
   return {
     defaultBranch,
     prsIn,
-    // the server-X.Y.Z tags whose deploy run succeeded, highest first, with the time it did: a tag whose deploy failed shipped nothing
+    // the server-X.Y.Z tags whose deploy run succeeded, highest first, with the time it did (`at`) and the time it was started (`start`, which a re-run of the run does not move): a tag whose deploy failed shipped nothing
     // (not the last run of this bot that worked: a failed or missed run is not caught up, start it by hand with that tag; an empty green deploy counts as deployed)
     async deployed() {
       const { workflow_runs } = await rest(`/repos/${repo}/actions/workflows/deploy.yml/runs?event=push&status=success&per_page=100`);
-      const runs = new Map(workflow_runs.filter((r) => version(r.head_branch)).map((r) => [r.head_branch, r.updated_at]));
-      return [...runs].map(([tag, at]) => ({ tag, at })).sort((a, b) => byVersion(version(b.tag), version(a.tag)));
+      const runs = new Map(workflow_runs.filter((r) => version(r.head_branch)).map((r) => [r.head_branch, { tag: r.head_branch, at: r.updated_at, start: r.created_at }]));
+      return [...runs.values()].sort((a, b) => byVersion(version(b.tag), version(a.tag)));
     },
     // the stable releases, newest first (drafts and prereleases are not what a player had)
     async releases() {
-      return (await rest(`/repos/${repo}/releases?per_page=100`)).filter((r) => !r.draft && !r.prerelease && /^v\d+\.\d+\.\d+$/.test(r.tag_name)).map((r) => ({ tag: r.tag_name, at: r.published_at }));
+      return (await rest(`/repos/${repo}/releases?per_page=100`)).filter((r) => !r.draft && !r.prerelease && /^v\d+\.\d+\.\d+$/.test(r.tag_name)).map((r) => ({ tag: r.tag_name, at: r.published_at, start: r.published_at }));
     },
     committedAt: async (ref) => (await rest(`/repos/${repo}/commits/${encodeURIComponent(ref)}`)).commit.committer.date,
     async issues(wanted) {
@@ -276,12 +276,29 @@ const earliest = (a, b) => (!a || b < a ? b : a);
 // ---- which links and replies the range holds ----
 
 /**
+ * When all of a merged change was out for the first time: for each of its sides the first release or deploy started after the merge, the latest of them. The bot posts a prepared reply only then,
+ * so an earlier message of the bot account (an answer a maintainer sent by hand) is not that reply. The merge where this cannot be told: a side not out yet, or a list that does not reach back
+ * past the merge (GitHub gives the last 100), where an earlier one may be missing.
+ */
+function firstOut(pr, shipped) {
+  let out = pr.mergedAt;
+  for (const side of pr.sides) {
+    const list = shipped[side];
+    const first = list.reduce((min, s) => (s.start > pr.mergedAt ? earliest(min, s.start) : min), null);
+    if (!first || !list.some((s) => s.start <= pr.mergedAt)) return pr.mergedAt;
+    if (first > out) out = first;
+  }
+  return out;
+}
+
+/**
  * Every Discord target (a channel, or a message in it) of the pull requests of the range. `current`: a pull request of this run's side, in this run's range, holds it.
  * `older` are pull requests from before the range: their replies are still posted when they had to wait. They can only have when this run's change of that target was already merged
  * at the last deploy or release before this one (`shippedBefore`); otherwise nothing was open for it then, and the old text is settled (posted, answered by hand, or covered by a fixed sentence).
+ * `shipped`: side -> its releases or deploys, for `firstOut`.
  * A target has one reply. Two different texts in the range hold the target back (`conflict`); older ones give way to the range's, else to the newest.
  */
-function collect(current, older, kind, guild, shippedBefore) {
+function collect(current, older, kind, guild, shippedBefore, shipped) {
   const targets = new Map(), malformed = new Map(), foreign = new Set();
   const now = new Set(current.map((pr) => pr.number));
   for (const pr of [...current, ...older]) {
@@ -308,17 +325,18 @@ function collect(current, older, kind, guild, shippedBefore) {
         }
       }
       if (problems.length) continue;
+      const out = firstOut(pr, shipped);
       for (const reply of replies) {
         if (reply.guild !== guild) continue;
         const t = targets.get(keyOf(reply));
-        const r = t.replies.get(reply.text) ?? { text: reply.text, open: false, current: false, inRange: false, since: null, opened: null, refs: new Set() };
+        const r = t.replies.get(reply.text) ?? { text: reply.text, open: false, current: false, inRange: false, since: null, out: null, opened: null, refs: new Set() };
         r.refs.add(source.ref);
         r.open ||= reply.open;
         r.inRange ||= now.has(pr.number);
         r.opened = earliest(r.opened, source.opened);
-        // `since`: the merge of the change that ships now, where there is one
-        if (isCurrent && !r.current) [r.current, r.since] = [true, pr.mergedAt];
-        else if (isCurrent === r.current) r.since = earliest(r.since, pr.mergedAt);
+        // `since` and `out`: the merge of the change that ships now, where there is one, and when it was first out
+        if (isCurrent && !r.current) [r.current, r.since, r.out] = [true, pr.mergedAt, out];
+        else if (isCurrent === r.current) [r.since, r.out] = [earliest(r.since, pr.mergedAt), earliest(r.out, out)];
         t.replies.set(reply.text, r);
       }
     }
@@ -387,7 +405,7 @@ async function answer(env, kind, tag, targets, open, items) {
     }
     throw new Error('too many newer messages to tell whether the reply was posted: not posted');
   }
-  // 'same': that message is there; 'changed': another reply to the same message, posted since the change merged
+  // 'same': that message is there; 'changed': another reply to the same message, posted since the change was first out
   async function posted(channel, send) {
     const said = await mine(channel, send.after);
     if (said.some(send.match)) return 'same';
@@ -457,8 +475,8 @@ async function answer(env, kind, tag, targets, open, items) {
       if (!isPost || id !== channel.id) return null;
       ref = null;
     }
-    // the same text is looked for since its issue or pull request was opened (a second change of the same issue says nothing again); a different one since the change merged (an edited text is not sent as a second message)
-    const opened = snowflake(reply.opened), merged = BigInt(snowflake(reply.since));
+    // the same text is looked for since its issue or pull request was opened (a second change of the same issue says nothing again); a different one since the change was first out (an edited text is not sent as a second message; before that the bot cannot have posted it)
+    const opened = snowflake(reply.opened), out = BigInt(snowflake(reply.out));
     // with the message deleted, a reply that answered it before or one that answers none; never a reply to another message of the post
     const answers = (m) => (ref ? m.message_reference?.message_id === ref : !m.message_reference || m.message_reference.message_id === id);
     return {
@@ -466,7 +484,7 @@ async function answer(env, kind, tag, targets, open, items) {
       ref,
       after: String(BigInt(ref ?? 0) > BigInt(opened) ? ref : opened),
       match: (m) => answers(m) && m.content === reply.text,
-      other: (m) => answers(m) && BigInt(m.id) > merged,
+      other: (m) => answers(m) && BigInt(m.id) > out,
       note: ref ? undefined : 'the first message is deleted: nobody is notified',
       target,
     };
@@ -589,10 +607,10 @@ async function answer(env, kind, tag, targets, open, items) {
       if (waits(isPost ? t.channel : keyOf(t)).length) continue;
       for (const reply of t.replies.values()) {
         if (reply.handled) continue;
-        // posted: the same text, or any reply to that message since its change merged
-        const merged = BigInt(snowflake(reply.since));
+        // posted: the same text, or any reply to that message since its change was first out
+        const out = BigInt(snowflake(reply.out));
         const said = await mine(channel.id, snowflake(reply.opened));
-        if (said.some((m) => m.content === reply.text || (m.message_reference?.message_id === (t.message ?? t.channel) && BigInt(m.id) > merged))) continue;
+        if (said.some((m) => m.content === reply.text || (m.message_reference?.message_id === (t.message ?? t.channel) && BigInt(m.id) > out))) continue;
         items.push({ refs: [...reply.refs].join(', '), state: 'skipped', why: 'a prepared reply was never posted and no longer counts as waiting: send it by hand if it is still due', warn: true });
       }
     }
@@ -647,7 +665,7 @@ async function release(env, log) {
 
   const shippedAt = Date.parse(ownShipped.find((s) => s.tag === tag)?.at ?? new Date().toISOString());
   open.shippedBefore = Math.max(...[...ownShipped, ...otherShipped].map((s) => Date.parse(s.at)).filter((at) => at < shippedAt));
-  const { targets, malformed, foreign } = collect(current, older, kind, guild, open.shippedBefore);
+  const { targets, malformed, foreign } = collect(current, older, kind, guild, open.shippedBefore, { [kind]: ownShipped, [other]: otherShipped });
   const items = [];
   // said, so that a renamed account cannot silence the bot unnoticed
   const ignored = current.flatMap((pr) => pr.sources).filter((s) => !s.trusted && Object.values(parse(s.body)).some((found) => found.length));
