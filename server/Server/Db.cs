@@ -90,7 +90,15 @@ public sealed class Db : IDisposable
     public Db Sharing(long other) => Unnoted(new Db(con, other) { Campaign = Campaign, Filtering = Filtering });
 
     // what a noted read does past Rows and Scalar is not checked again, so it is refused (Note)
-    T Unnoted<T>(T passed) => noted is null ? passed : throw new InvalidOperationException("a noted read goes through Rows and Scalar only");
+    T Unnoted<T>(T passed) => noted is null ? passed : throw Refused();
+
+    bool refused;  // the read half catches what a player's data throws, so a refusal is also kept for Note to throw
+
+    InvalidOperationException Refused()
+    {
+        refused = true;
+        return new("a noted read goes through Rows and Scalar only");
+    }
 
     /// <summary>Run statements as written, no account check: the schema and the pragmas.</summary>
     internal void Script(string sql)
@@ -168,9 +176,10 @@ public sealed class Db : IDisposable
     internal List<(string Sql, object?[] Args, List<object[]> Rows)> Note(Action read)
     {
         var made = noted = [];
+        refused = false;
         try { read(); }
         finally { noted = null; }
-        return made;
+        return refused ? throw Refused() : made;
     }
 
     /// <summary>Whether every noted query still returns the rows it returned: what was worked out from them is what would be worked out now.</summary>

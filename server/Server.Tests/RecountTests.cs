@@ -210,6 +210,36 @@ public class RecountTests : StateTestBase
     }
 
     [Fact]
+    public void TestAChangedArchivedRankIsCountedAgain()  // read by Db.Scalar, not by Db.Rows
+    {
+        state = Online(Db);
+        state.CreateAccount(Plain, "player");
+        Sql(Plain, "INSERT INTO extras (account_id, path, body) VALUES ($a, 'game_user_3001_ranks.json', ?)", """[{"category_id": 1, "id": 1, "value": 1}]""");
+        var reads = 0;
+        state.AfterScoreRead = id =>
+        {
+            if (id == Plain && ++reads == 1)
+                Sql(Plain, "UPDATE extras SET body = ? WHERE account_id = $a", """[{"category_id": 1, "id": 1, "value": 2}]""");
+        };
+        state.RecountHunterscores();
+        Assert.Equal(2, reads);
+        Assert.Equal(2, Stored(Plain));
+    }
+
+    [Fact]
+    public void TestARefusedQueryFailsTheReadEvenWhenCaught()
+    {
+        state = Online(Db);
+        using var con = state.Store.Open(state.Store.AccountIds().First());
+        // as the hunt statistics and the stored totals catch what they read: a swallowed refusal would leave a part out and store a lower score
+        Assert.Throws<InvalidOperationException>(() => con.Note(() =>
+        {
+            try { con.UncheckedRows("SELECT 1"); }
+            catch (InvalidOperationException) { }
+        }));
+    }
+
+    [Fact]
     public void TestAWaitingWriterGetsTheLockBeforeThePassTakesItAgain()
     {
         state = Online(Db);
