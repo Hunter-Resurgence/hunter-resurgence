@@ -276,16 +276,19 @@ const earliest = (a, b) => (!a || b < a ? b : a);
 // ---- which links and replies the range holds ----
 
 /**
- * When all of a merged change was out for the first time: for each of its sides the first release or deploy started after the merge, the latest of them. The bot posts a prepared reply only then,
- * so an earlier message of the bot account (an answer a maintainer sent by hand) is not that reply. The merge where this cannot be told: a side not out yet, or a list that does not reach back
- * past the merge (GitHub gives the last 100), where an earlier one may be missing.
+ * When all of a merged change was out for the first time: for each of its sides the first release or deploy that holds it, the latest of them. The bot posts a prepared reply only then,
+ * so an earlier message of the bot account (an answer a maintainer sent by hand) is not that reply. Held by: started after the merge and after `lacks[side]`, the time of one known not to hold
+ * the change (`base`, on this run's side, for a pull request of the range). Elsewhere the merge alone decides: a release published after it from an earlier commit counts too, which is early and
+ * so errs towards not posting. The merge where this cannot be told: a side not out yet, or a list that does not reach back that far (GitHub gives the last 100), where an earlier one may be missing.
+ * One that left the list after the bot answered (a release withdrawn, a deploy whose re-run failed) lets the next one count, and an edited text then goes out a second time.
  */
-function firstOut(pr, shipped) {
+function firstOut(pr, shipped, lacks) {
   let out = pr.mergedAt;
   for (const side of pr.sides) {
     const list = shipped[side];
-    const first = list.reduce((min, s) => (s.start > pr.mergedAt ? earliest(min, s.start) : min), null);
-    if (!first || !list.some((s) => s.start <= pr.mergedAt)) return pr.mergedAt;
+    const after = lacks[side] > pr.mergedAt ? lacks[side] : pr.mergedAt;
+    const first = list.reduce((min, s) => (s.start > after ? earliest(min, s.start) : min), null);
+    if (!first || !list.some((s) => s.start <= after)) return pr.mergedAt;
     if (first > out) out = first;
   }
   return out;
@@ -295,10 +298,10 @@ function firstOut(pr, shipped) {
  * Every Discord target (a channel, or a message in it) of the pull requests of the range. `current`: a pull request of this run's side, in this run's range, holds it.
  * `older` are pull requests from before the range: their replies are still posted when they had to wait. They can only have when this run's change of that target was already merged
  * at the last deploy or release before this one (`shippedBefore`); otherwise nothing was open for it then, and the old text is settled (posted, answered by hand, or covered by a fixed sentence).
- * `shipped`: side -> its releases or deploys, for `firstOut`.
+ * `shipped`: side -> its releases or deploys, and `baseAt`: when the one the range starts at was started, both for `firstOut`.
  * A target has one reply. Two different texts in the range hold the target back (`conflict`); older ones give way to the range's, else to the newest.
  */
-function collect(current, older, kind, guild, shippedBefore, shipped) {
+function collect(current, older, kind, guild, shippedBefore, shipped, baseAt) {
   const targets = new Map(), malformed = new Map(), foreign = new Set();
   const now = new Set(current.map((pr) => pr.number));
   for (const pr of [...current, ...older]) {
@@ -325,7 +328,7 @@ function collect(current, older, kind, guild, shippedBefore, shipped) {
         }
       }
       if (problems.length) continue;
-      const out = firstOut(pr, shipped);
+      const out = firstOut(pr, shipped, now.has(pr.number) ? { [kind]: baseAt } : {});
       for (const reply of replies) {
         if (reply.guild !== guild) continue;
         const t = targets.get(keyOf(reply));
@@ -475,7 +478,7 @@ async function answer(env, kind, tag, targets, open, items) {
       if (!isPost || id !== channel.id) return null;
       ref = null;
     }
-    // the same text is looked for since its issue or pull request was opened (a second change of the same issue says nothing again); a different one since the change was first out (an edited text is not sent as a second message; before that the bot cannot have posted it)
+    // the same text, as a reply or sent by hand as a plain message, is looked for since its issue or pull request was opened (a second change of the same issue says nothing again); a different one since the change was first out (an edited text is not sent as a second message; before that the bot cannot have posted it)
     const opened = snowflake(reply.opened), out = BigInt(snowflake(reply.out));
     // with the message deleted, a reply that answered it before or one that answers none; never a reply to another message of the post
     const answers = (m) => (ref ? m.message_reference?.message_id === ref : !m.message_reference || m.message_reference.message_id === id);
@@ -483,7 +486,7 @@ async function answer(env, kind, tag, targets, open, items) {
       content: reply.text,
       ref,
       after: String(BigInt(ref ?? 0) > BigInt(opened) ? ref : opened),
-      match: (m) => answers(m) && m.content === reply.text,
+      match: (m) => (answers(m) || !m.message_reference) && m.content === reply.text,
       other: (m) => answers(m) && BigInt(m.id) > out,
       note: ref ? undefined : 'the first message is deleted: nobody is notified',
       target,
@@ -665,7 +668,8 @@ async function release(env, log) {
 
   const shippedAt = Date.parse(ownShipped.find((s) => s.tag === tag)?.at ?? new Date().toISOString());
   open.shippedBefore = Math.max(...[...ownShipped, ...otherShipped].map((s) => Date.parse(s.at)).filter((at) => at < shippedAt));
-  const { targets, malformed, foreign } = collect(current, older, kind, guild, open.shippedBefore, { [kind]: ownShipped, [other]: otherShipped });
+  const baseAt = ownShipped.find((s) => s.tag === base)?.start;
+  const { targets, malformed, foreign } = collect(current, older, kind, guild, open.shippedBefore, { [kind]: ownShipped, [other]: otherShipped }, baseAt);
   const items = [];
   // said, so that a renamed account cannot silence the bot unnoticed
   const ignored = current.flatMap((pr) => pr.sources).filter((s) => !s.trusted && Object.values(parse(s.body)).some((found) => found.length));

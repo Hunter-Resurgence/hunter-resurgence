@@ -647,8 +647,8 @@ test('one reply per message: not repeated by a second change, not sent again whe
 });
 
 // an answer a maintainer wrote by hand, sent through the bot account right after the last merge, tag or deploy
-const byHand = (w, channel, to) =>
-  w.messages.get(channel).push({ id: String((BigInt(w.stamp() + 1) - 1420070400000n) << 22n), author: { id: BOT }, content: 'by hand', message_reference: { message_id: to } });
+const byHand = (w, channel, to, content = 'by hand') =>
+  w.messages.get(channel).push({ id: String((BigInt(w.stamp() + 1) - 1420070400000n) << 22n), author: { id: BOT }, content, message_reference: to && { message_id: to } });
 
 test('an answer sent by hand between the merge and the release does not stand for the prepared reply', async (t) => {
   const w = world(t);
