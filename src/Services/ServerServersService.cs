@@ -107,7 +107,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
             using var request = cookie.Request(HttpMethod.Get, ServerAccountApi.Loadouts);
             using var response = await http.SendAsync(request);
             if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<ServerLoadout[]>() is { } loadouts)
-                return [.. loadouts.Select(l => new Loadout(l.Id, l.Name, l.Items is { Length: 0 }))];
+                return [.. loadouts.Select(l => new Loadout(l.Id, l.Name))];
             log.LogWarning("The server answered {Path} with {Status}: no loadouts", ServerAccountApi.Loadouts, (int)response.StatusCode);
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)

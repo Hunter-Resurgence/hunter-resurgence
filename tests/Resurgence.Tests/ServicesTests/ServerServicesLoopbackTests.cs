@@ -41,15 +41,6 @@ public class ServerServicesLoopbackTests
     }
 
     [Fact]
-    public async Task ALoadoutWithoutItemsIsReadAsEmptyAndOneThatDoesNotSayIsNot()
-    {
-        using var server = new Loopback(_ => (200, """[{"id": 1, "name": "Bare", "items": []}, {"id": 2, "name": "Kit", "items": [{"slot_id": 2, "item_id": 5, "item_guid": null}]}, {"id": 3, "name": "Old"}]"""));
-        var servers = new ServerServersService(server.Client(), Cookie(), new ServerCache<ServerLaunchCatalogue>(), new BareBridge(), new MockGameSettingsService(NullLogger<MockGameSettingsService>.Instance), new MockAddonsService(), NullLogger<ServerServersService>.Instance);
-
-        Assert.Equal([new(1, "Bare", Empty: true), new(2, "Kit"), new(3, "Old")], await servers.LoadoutsAsync());
-    }
-
-    [Fact]
     public async Task AStartIsALaunchFormOfTheServerAndItsAddressGoesToTheLauncher()
     {
         using var server = new Loopback(r => r.Path == "/auth/launch" ? (200, """{"url": "https://game.test/launch/session"}""") : (404, "{}"));
