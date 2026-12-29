@@ -662,6 +662,35 @@ test('an answer sent by hand between the merge and the release does not stand fo
   assert.deepEqual(w.texts(bug), ['by hand', 'Fixed.']);
 });
 
+test('an answer sent by hand after a release published after the merge but not holding the change does not stand for the prepared reply', async (t) => {
+  const w = world(t);
+  const bug = w.thread(1);
+  w.issue(100, reply(link(bug), 'Fixed.'));
+  w.pr(9, [LAUNCHER]);
+  w.pr(10, [LAUNCHER], { closes: [100] });
+  w.release('v1.1.0', 1); // tagged before the change, published after its merge
+  byHand(w, bug, bug);
+  w.release('v1.2.0');
+  await w.run('v1.2.0');
+  await w.run('v1.2.0');
+  assert.deepEqual(w.texts(bug), ['by hand', 'Fixed.']);
+});
+
+test('the prepared text sent by hand as a plain message is not posted again, at a re-run and at a later release that links the post', async (t) => {
+  const w = world(t);
+  const bug = w.thread(1);
+  w.issue(100, reply(link(bug), 'Fixed.'));
+  w.pr(10, [SERVER], { closes: [100] });
+  w.deploy('server-1.1.0');
+  byHand(w, bug, undefined, 'Fixed.');
+  await w.run('server-1.1.0');
+  w.issue(101, `Discord report: ${link(bug)}`);
+  w.pr(11, [LAUNCHER], { closes: [101] });
+  w.release('v1.1.0');
+  await w.run('v1.1.0');
+  assert.deepEqual(w.texts(bug), ['Fixed.']);
+});
+
 test('a change of both sides, answered by hand while the second side is not out: the prepared reply still goes out, once', async (t) => {
   const w = world(t);
   const bug = w.thread(1), general = w.textChannel(2, [3]);
