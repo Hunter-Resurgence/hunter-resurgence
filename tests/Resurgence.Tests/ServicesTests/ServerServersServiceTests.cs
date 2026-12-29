@@ -500,6 +500,18 @@ public class ServerServersServiceTests
     }
 
     [Fact]
+    public async Task ALoadoutWithoutItemsIsListedAndItsIdGoesToTheStart()
+    {
+        var fake = new Fake(r => r.RequestUri!.AbsolutePath == ServerAccountApi.Loadouts ? Json(HttpStatusCode.OK, """[{"id": 4, "name": "Bare", "items": []}]""") : Answer(r));
+        var service = Make(fake, new Bridge());
+
+        var only = Assert.Single((await service.LoadoutsAsync())!);
+        Assert.Equal(new Loadout(4, "Bare"), only);
+        Assert.True((await service.StartSingleAsync(2, 101, 480, only.Id)).Ok);
+        Assert.Contains("&loadout=4&", fake.Seen.Last().Body);
+    }
+
+    [Fact]
     public async Task AStartAsksTheServerAndHandsTheAddressToTheGame()
     {
         var fake = new Fake(Answer);

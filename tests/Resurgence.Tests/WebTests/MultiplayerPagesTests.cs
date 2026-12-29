@@ -468,9 +468,9 @@ public sealed class MultiplayerPagesTests : UiContext
     }
 
     [Fact]
-    public void AJoinWindowDoesNotStartWithALoadoutThatWasEmptiedSinceItWasPicked()
+    public void AJoinWindowDoesNotStartWithALoadoutThatWasDeletedSinceItWasPicked()
     {
-        var fake = new Fake { Games = [Open], Saved = [new(4, "Emptied", Empty: true), new(5, "Kit")] };
+        var fake = new Fake { Games = [Open], Saved = [new(5, "Kit")] };
         Services.AddSingleton<IServersService>(fake);
 
         var map = Render<JoinMapModal>(p => p.Add(m => m.Server, Open).Add(m => m.Loadout, 4));
@@ -491,7 +491,7 @@ public sealed class MultiplayerPagesTests : UiContext
         map.WaitForAssertion(() => Assert.NotEmpty(map.FindAll("button.marker")));
         Click(map, "button.marker");
         Assert.Empty(fake.JoinLoadouts);
-        read.SetResult([new(4, "Emptied", Empty: true)]);
+        read.SetResult([new(5, "Kit")]);
 
         map.WaitForAssertion(() => Assert.Equal([0], fake.JoinLoadouts));
     }
