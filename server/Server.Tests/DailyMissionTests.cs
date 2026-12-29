@@ -163,6 +163,28 @@ public class DailyMissionTests : StateTestBase
     }
 
     [Fact]
+    public void TestADailyMissionThatNamesAReserveTheFactsFileLacksShowsItsCatalogueName()
+    {
+        var facts = Facts.Parse("""
+            {"format": 1,
+             "reserves": [{"id": 2, "name": "Test Reserve", "species": [1]}],
+             "daily_missions": {
+              "cycle": [1],
+              "difficulties": [{"id": 1, "title": "Easy", "alias": "EASY", "cooldown": 30, "color": "green", "reward_id": 130, "reward": 100}],
+              "templates": [{
+                "id": 32, "difficulty": 1, "title": "Spot a male Test Deer in Alpha Reserve", "giver": {"id": 15, "alias": "TEST_GIVER"},
+                "objectives": ["Spot a male Test Deer in Alpha Reserve"]
+              }]
+             }
+            }
+            """);
+        var s = New("daily-catalogue-reserve.db", facts: facts);
+        On(D0, s);
+        Assert.Equal("Alpha Reserve", (string)TodayOf(Calendar(s: s))["mission"]!["reserves"]!);
+        Assert.Equal("Alpha Reserve", (string)s.WebDaily(ME)!["missions"]![0]!["reserve"]!);
+    }
+
+    [Fact]
     public void TestADailyMissionThatNamesNoReserveKeepsItsSpeciesReserves()
     {
         var s = New("daily-unnamed.db", facts: Named("Spot a male Test Deer", "Spot a male Test Deer"));
