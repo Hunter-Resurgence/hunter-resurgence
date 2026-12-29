@@ -412,6 +412,7 @@ public static class HrCore
         ["stand_outline"] = ("The game's stand outline patch is applied", "The game's stand outline patch is not applied, the game starts without it: {Why}"),
         ["left_player"] = ("The game's left player patch is applied", "The game's left player patch is not applied, the game starts without it: {Why}"),
         ["dead_bodies"] = ("The game's dead animal patch is applied", "The game's dead animal patch is not applied, the game starts without it: {Why}"),
+        ["sunken_animals"] = ("The game's sunken animal patch is applied", "The game's sunken animal patch is not applied, the game starts without it: {Why}"),
         ["overheating"] = ("The game's overheating patch is applied", "The game's overheating patch is not applied, the game starts without it: {Why}"),
         ["dog_stay"] = ("The game's dog stay patch is applied", "The game's dog stay patch is not applied, the game starts without it: {Why}"),
         ["frameless_start"] = ("The game's frameless start patch is applied", "The game's frameless start patch is not applied, the window is made borderless after it opens: {Why}"),
