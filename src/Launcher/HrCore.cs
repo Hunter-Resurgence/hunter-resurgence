@@ -391,6 +391,7 @@ public static class HrCore
         ["remote_kill"] = ("The game's remote kill patch is applied", "The game's remote kill patch is not applied, the game starts without it: {Why}"),
         ["stuck_death"] = ("The game's stuck death patch is applied", "The game's stuck death patch is not applied, the game starts without it: {Why}"),
         ["spawn_fuel"] = ("The game's spawn fuel patch is applied", "The game's spawn fuel patch is not applied, the game starts without it: {Why}"),
+        ["tent_lodge_access"] = ("The game's tent lodge access patch is applied", "The game's tent lodge access patch is not applied, the game starts without it: {Why}"),
         ["lost_track"] = ("The game's lost track patch is applied", "The game's lost track patch is not applied, the game starts without it: {Why}"),
         ["track_jam"] = ("The game's track jam patch is applied", "The game's track jam patch is not applied, the game starts without it: {Why}"),
         ["track_pictures"] = ("The game's track pictures patch is applied", "The game's track pictures patch is not applied, the game starts without it: {Why}"),
