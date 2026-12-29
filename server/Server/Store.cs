@@ -1190,8 +1190,8 @@ public sealed class Store
             con.Script("ALTER TABLE expeditions ADD COLUMN max_gap REAL");
         // additive columns (#1764), guarded by the column and not by the version (every start); an older server ignores them, so `Version` stays: `launch` is the launch a token was made for (NULL: a token from before the column,
         // the uploader's and the local server's), `idle_s` marks a refresh token and is the seconds it may go unused (NULL: every other token), `range_session` (#2574) is 1 on the session token of a range session
-        // (RangeSession.cs; NULL: every other token)
-        foreach (var column in (string[])["launch TEXT", "idle_s INTEGER", "range_session INTEGER"])
+        // (RangeSession.cs; NULL: every other token), `tutorial` is the tutorial's id on the session token of a tutorial's start (SetTutorial; NULL: every other token)
+        foreach (var column in (string[])["launch TEXT", "idle_s INTEGER", "range_session INTEGER", "tutorial INTEGER"])
             if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('tokens') WHERE name = ?", column.Split(' ')[0])! == 0)
                 con.Script($"ALTER TABLE tokens ADD COLUMN {column}");
         con.Script("CREATE INDEX IF NOT EXISTS tokens_launch ON tokens (account_id, launch)");  // #1764, every start: the launch's deadline is read at every refresh
@@ -2185,6 +2185,40 @@ public sealed class Store
         if (con.Scalar("SELECT account_id FROM tokens WHERE hash = ? AND launch IS NULL", Hash(token)) is long account)  // its end is the launch's at the latest, as AddTokenUnder's
             con.Exec("UPDATE tokens SET launch = ?2, expires_ts = CASE WHEN ?3 IS NULL THEN expires_ts ELSE MIN(COALESCE(expires_ts, ?3), ?3) END WHERE hash = ?1", Hash(token), launch, LaunchDeadline(con, account, launch));
         con.Commit();
+    }
+
+    // ---- tutorials: the mark is on the start's session token, so it outlives a restart and goes with the token (no token of its launch lasts longer). It speaks for the whole launch: the game's pages move items with
+    // the launch's access token, not with its session. A game has one launch and cannot start a hunt by itself; a start made with its token all the same ends the mark (EndTutorial)
+
+    /// <summary>Make <paramref name="session"/> the session of a start of the catalogue's tutorial <paramref name="tutorial"/>.</summary>
+    public void SetTutorial(string session, long tutorial)
+    {
+        using var con = Open();
+        con.Exec("UPDATE tokens SET tutorial = ? WHERE hash = ?", tutorial, Hash(session));
+    }
+
+    /// <summary>The tutorial <paramref name="session"/> was started for, else null.</summary>
+    public long? TutorialOf(string session)
+    {
+        using var con = Open();
+        return con.Scalar("SELECT tutorial FROM tokens WHERE hash = ?", Hash(session)) as long?;
+    }
+
+    /// <summary>Whether the launch of <paramref name="token"/> is a tutorial's; null when it names no launch (no token, a web session, a token made for none).</summary>
+    public bool? InTutorial(Credential? token)
+    {
+        if (token is not { WebSession: false } game) return null;
+        using var con = Open();
+        return con.Scalar("SELECT EXISTS (SELECT 1 FROM tokens m WHERE m.account_id = t.account_id AND m.launch = t.launch AND m.tutorial IS NOT NULL) FROM tokens t WHERE t.hash = ? AND t.launch IS NOT NULL",
+            game.Hash) is long marked ? marked != 0 : null;
+    }
+
+    /// <summary>A hunt started with <paramref name="token"/> shares its launch: that launch is a tutorial's no more.</summary>
+    public void EndTutorial(Credential? token)
+    {
+        if (token is not { WebSession: false } game) return;
+        using var con = Open();
+        con.Exec("UPDATE tokens SET tutorial = NULL WHERE tutorial IS NOT NULL AND (account_id, launch) IN (SELECT account_id, launch FROM tokens WHERE hash = ?)", game.Hash);
     }
 
     // ---- range sessions (RangeSession.cs, #2574): the mark is on the launch's session token, so it outlives a restart and goes with the token; the launch is at the range as long as it lives

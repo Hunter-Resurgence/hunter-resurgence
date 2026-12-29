@@ -73,8 +73,9 @@ public class UnlimitedAmmoTests : StateTestBase
     public void TheTutorialConnectCarriesItToo()
     {
         var s = Make(true);
-        s.NoteTutorial(ME, "tutorial-session", 1);
-        Eq("1", Reply(s.ConnectReply(ME, "tutorial-session"))["inventory"]!["active_services"]!["UNLIMITED_AMMO"]);
+        var session = s.Store.CreateToken(ME);
+        s.NoteTutorial(ME, session, 1);
+        Eq("1", Reply(s.ConnectReply(ME, session))["inventory"]!["active_services"]!["UNLIMITED_AMMO"]);
     }
 
     [Fact]
