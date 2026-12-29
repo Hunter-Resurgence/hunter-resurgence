@@ -79,8 +79,8 @@ public sealed class MockServersService(ILogger<MockServersService> log, ILaunche
     public Task<IReadOnlyList<GameServer>> ServersAsync() => Task.FromResult<IReadOnlyList<GameServer>>(mock switch { "servers:none" => [], "servers:nodots" => [.. Servers.Select(s => s with { Distance = null })], _ => Servers });
     public Task<IReadOnlyList<Tutorial>> TutorialsAsync() => Task.FromResult<IReadOnlyList<Tutorial>>(Tutorials);
 
-    public Task<IReadOnlyList<Loadout>> LoadoutsAsync() =>
-        Task.FromResult<IReadOnlyList<Loadout>>([.. Enumerable.Range(1, mock switch { "loadouts" => 3, "loadouts:many" => 30, _ => 0 }).Select(i => new Loadout(i, $"Loadout {i}"))]);
+    public Task<IReadOnlyList<Loadout>?> LoadoutsAsync() =>
+        Task.FromResult<IReadOnlyList<Loadout>?>([.. Enumerable.Range(1, mock switch { "loadouts" => 3, "loadouts:many" => 30, _ => 0 }).Select(i => new Loadout(i, $"Loadout {i}"))]);
 
     public Task<Result> StartSingleAsync(int reserve, int marker, int minutes, int loadout) => Launch($"single reserve {reserve} marker {marker} at {minutes} min, loadout {loadout}");
     public Task<Result> CreateAsync(NewGame game, int reserve, int marker, int minutes, int loadout) => Launch($"multiplayer \"{game.Name}\" reserve {reserve} marker {marker} at {minutes} min, max {game.MaxPlayers}, language {game.Language}, loadout {loadout}");

@@ -604,6 +604,18 @@ public sealed class ReferralTests : UiContext
     }
 
     [Fact]
+    public async Task OfACancelledAccountTheCodeItEnteredIsNotSaid()
+    {
+        var entered = await new MockReferralService("referral:entered").GetAsync();
+        Services.AddSingleton<IReferralService>(new Fixed(entered! with { Stopped = true }));
+        Shell();
+        var cut = Render<ReferralProgress>();
+
+        Assert.Contains(T("Referral.Stopped"), cut.Markup);
+        Assert.DoesNotContain(T("Referral.EnteredBy", "BEAR4TWC", "Moss_Walker"), cut.Markup);
+    }
+
+    [Fact]
     public void TheSettingsMenuLeadsToThePage()
     {
         Assert.Contains(Render<SettingsMenu>().FindAll("a"), a => a.GetAttribute("href") == "/rewards");

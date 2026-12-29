@@ -349,6 +349,8 @@ This comparison counts, also where the script says `none recorded, only with the
 
 | Going back to before | Do |
 |---|---|
+| the release with `admin referral take-back` (#2678) | Only when `--apply` was run. The older server does not pay back what was taken, and pays a taken step again only when enough other recruits reach it; but it accepts the codes of cancelled accounts and pays those accounts as recruiters. After the roll-forward, `admin referral list` shows such recruits under them: take those back the same way. It also leaves `referral_takebacks` rows behind when it adopts or deletes an account: check them for such accounts |
+| the release with the key file check (#2667) | Only when the anti-cheat service is or was on. The older server does not check `state.db.jwtkey`: with a missing or different file it deletes the stored anti-cheat decisions when it starts. If this release's server refused to start over that file, put the right one back **before** an older server starts. The automatic way back starts the older server too, so check **before** you deploy this release that the file is in place |
 | the release with the small installer (#2630) | When `SETUP_RELEASE` names an `installer-` tag: **first** put a launcher release's tag into the repository variable and into `~/web/.env`, or the older page's Download button leads to no file. After an automatic way back, do it then and run `docker compose up -d web` in `~/web` |
 | the release with the harvest card's "with position" tick (#2655) | Run the card command below before the older server starts, or right after an automatic way back. The older server cannot read a card with the tick on: it shows the default card, and a player who saves it loses their own. The command keeps the cards and turns the tick off |
 | the release with daily 2107 by clue or spot (#2601) | **When you upload its [mission texts](server.md#mission-texts),** keep the previous `<lang>.mt.json` files and put them back **before** the older server starts (after an automatic way back, put them back and restart the server): it asks for a spot only |
@@ -838,8 +840,43 @@ Optional and **off**: the server is complete without it ([anti-cheat.md](server/
 - **Do not set `attestation` to `observe` or `enforce` on a server with players** until the delete dialog and the "Your data" page say, in every language, what is sent and kept and how it is deleted.
 - The first start in `enforce`, and a start that leaves it, rebuilds the boards before serving (about a minute on live data): plan it as downtime.
 - **Rotating the shared secret:** service file: old and new; server file: new then old, restart; service: new only; server: remove the old line, restart. While the server's file is missing or too short, no edit of `settings.json` is applied.
-- **Never replace `state.db.jwtkey` while decisions are stored**, and back it up with the database: with another key every stored player is taken as deleted at the next start, which drops decisions and lifts limits.
+- **Never replace `state.db.jwtkey` once the service has been on**, and back it up with the database. While the database names players by hashes made with it (solo-only limits, brought harvests and the decisions about them), the server refuses to start with another key, or none, also when the mode is `off` again. It drops nothing: put the right file back and start it again. When that is not possible: [The server refuses to start over its key file](#the-server-refuses-to-start-over-its-key-file).
 
+### The server refuses to start over its key file
+
+The log says `anti-cheat decisions are stored that … does not match`. **Don't go back to an older server:** one without this check deletes the stored decisions when it starts. Look for your own copy of `state.db.jwtkey` first (the backups don't hold it). Copy it into `~/server/`, then:
+
+```sh
+cd ~/web && docker compose stop server server-backup
+chmod 644 ~/server/state.db.jwtkey
+docker compose run --rm --no-deps --entrypoint sh server-backup -c 'cp /srv/state.db.jwtkey /data/ && chmod 600 /data/state.db.jwtkey'
+rm ~/server/state.db.jwtkey
+docker compose up -d
+```
+
+**The file is lost for good, no copy anywhere.** Lost with it: solo-only limits, the decisions kept for later brought harvests, the times of deleted accounts, and which player and hunt a brought harvest came from. Everything stored with an account stays, also what was decided before: a shadowed hunt stays shadowed and a left-out brought harvest stays left out, and neither the service nor `admin restore-brought` can change that any more. As with any lost key file, every player signs in again, the photos' addresses and the Discord links are lost, and a reward of a deleted account could be paid twice.
+
+```sh
+cd ~/web && docker compose stop server server-backup
+docker run --rm --user 1654 -v web_serverdata:/data -v web_serverbackups:/backups python:3.12-alpine python -c "import os, sqlite3; k = '/data/state.db.jwtkey'; c = sqlite3.connect('/data/state.db'); c.execute('VACUUM INTO ?', ('/backups/state-before-key.db',)); c.executescript('BEGIN; DELETE FROM solo_players; DELETE FROM brought_decisions; DELETE FROM decision_deletions; UPDATE brought_harvests SET player = NULL, hunt = NULL; COMMIT'); c.close(); os.path.exists(k) and os.replace(k, k + '.wrong')"
+docker compose up -d
+```
+
+It first copies the database to `/backups/state-before-key.db` (this needs the database's size in free space; when the file exists already, it stops there and changes nothing) and puts a wrong or empty key file aside as `state.db.jwtkey.wrong`; the server then makes a new one. Copy the new file off the host. Once the server runs well, delete both files, the copy holds players' data: `docker compose exec -T server-backup rm -f /backups/state-before-key.db /data/state.db.jwtkey.wrong`.
+
+**The file in place is the right one and the server still refuses.** Only when you are sure, and with the file there before you run it: with a wrong file the stored decisions are deleted and the limits no longer apply. Keep a copy of the database first ([Backups](#backups)). Stored values of players who had an account, but have none under this file, count as those of deleted accounts from then on. The server replaces the value with the file's fingerprint at that start.
+
+```sh
+cd ~/web && docker compose stop server server-backup
+docker run --rm --user 1654 -v web_serverdata:/data python:3.12-alpine python -c "import sqlite3; c = sqlite3.connect('/data/state.db'); c.execute('INSERT OR REPLACE INTO decision_key VALUES (1, \'accept\')'); c.commit(); c.close()"
+docker compose up -d
+```
+
+**The server starts and logs `nothing tells whether … made them`.** This can happen once, at the first start with this check. If the key file was never replaced, do nothing. If it was, put the right one back as above, and before `docker compose up -d` run:
+
+```sh
+docker run --rm --user 1654 -v web_serverdata:/data python:3.12-alpine python -c "import sqlite3; c = sqlite3.connect('/data/state.db'); c.execute('DELETE FROM decision_key'); c.commit(); c.close()"
+```
 
 ## Picture storage (R2)
 
@@ -1104,7 +1141,7 @@ Same rates as [the pictures' bucket](#cost-of-the-bucket). With about 8 days of 
 
 ### Disaster recovery on a new VPS from R2
 
-A backup holds `state.db` and nothing else: up to a day of progress is lost, more when uploads had failed. **Keep these off the VPS, now and after each change:** `~/server/settings.json` (the one thing the bucket cannot give back), `state.db.jwtkey` (`docker compose cp server:/data/state.db.jwtkey ./state.db.jwtkey`, into the password manager, then delete the file), both bucket keys, `~/server/data-files/`, `images/`, `mirror/`, `geoip.mmdb`, `avatar-uploads/`, `~/web/.env`, `compose.override.yml`, `sites/`, `missions-audit.sh` and its crontab line. Of `/data`: `spawn.json` and `named_animals.json` (the server writes them), `content/` (republish otherwise), `news/`, `mission-texts/`, `item-texts/`, `page-texts/`, `archive/archive.db`, `evidence/`, `restores/`. Without `state.db.jwtkey` every player signs in again, links Discord again, a reward can be paid twice and stored picture links and anti-cheat decisions no longer match; without `named_animals.json` a stored harvest can count for another animal.
+A backup holds `state.db` and nothing else: up to a day of progress is lost, more when uploads had failed. If the anti-cheat service is or was on, the server may refuse to start without the `state.db.jwtkey` of that database ([what to do then](#the-server-refuses-to-start-over-its-key-file)). **Keep these off the VPS, now and after each change:** `~/server/settings.json` (the one thing the bucket cannot give back), `state.db.jwtkey` (`docker compose cp server:/data/state.db.jwtkey ./state.db.jwtkey`, into the password manager, then delete the file), both bucket keys, `~/server/data-files/`, `images/`, `mirror/`, `geoip.mmdb`, `avatar-uploads/`, `~/web/.env`, `compose.override.yml`, `sites/`, `missions-audit.sh` and its crontab line. Of `/data`: `spawn.json` and `named_animals.json` (the server writes them), `content/` (republish otherwise), `news/`, `mission-texts/`, `item-texts/`, `page-texts/`, `archive/archive.db`, `evidence/`, `restores/`. Without `state.db.jwtkey` every player signs in again, links Discord again, a reward can be paid twice and stored picture links no longer match; without `named_animals.json` a stored harvest can count for another animal.
 
 **Start no service before step 7.** A server on an empty database deletes our Cloudflare rules, hands out account ids the restore reuses, and its backup job sends an empty copy to the bucket, which is then the newest.
 
@@ -1205,7 +1242,7 @@ The script is [`deploy/missions-audit.sh`](../deploy/missions-audit.sh). A deplo
 
 A private copy of the stack on the production VPS, to try a commit on a scrubbed copy of the live data before a `server-X.Y.Z` tag: it covers Cloudflare, Caddy, the direct host, multiplayer, a real launcher and a data migration, which CI does not. Nobody but the operator can reach it, and **stage only commits you trust**: their code runs on the players' data. It runs as compose project `staging` in `~/staging/` (volume `staging_serverdata`, network `staging-edge` `172.30.20.0/24`, hosts `staging.<domain>` and `play-staging.<domain>`); nothing of production changes except that Caddy joins that network. No backups, no `natpt` of its own, no error tracking ([what the server refuses](server.md#staging)).
 
-**What the copy holds:** `state.db` of production's newest backup, with these emptied: website sessions, launcher tokens, device keys, stored and banned addresses, crash reports, read counts, private messages with their reports and blocks, the anti-cheat decision tables and what they leave out of the boards, the chat conversations kept with restored profiles; the Discord tokens and the address, network, country and anti-cheat mark of hunts are cleared. **Accounts, handles, Steam and Discord ids, inventories, wallets, hunts and moderation records stay**: it is real player data. It lives at most 7 days after the date of its backup (less one hour), and the hourly wipe removes it then; staging's log lines (accounts and handles) stay up to the journal's 30 days. No pictures are copied (profile pages show none).
+**What the copy holds:** `state.db` of production's newest backup, with these emptied: website sessions, launcher tokens, device keys, stored and banned addresses, crash reports, read counts, private messages with their reports and blocks, the anti-cheat decision tables (with the key file's fingerprint) and what they leave out of the boards, the chat conversations kept with restored profiles; the Discord tokens and the address, network, country and anti-cheat mark of hunts are cleared. **Accounts, handles, Steam and Discord ids, inventories, wallets, hunts and moderation records stay**: it is real player data. It lives at most 7 days after the date of its backup (less one hour), and the hourly wipe removes it then; staging's log lines (accounts and handles) stay up to the journal's 30 days. No pictures are copied (profile pages show none).
 
 ### Use it
 
@@ -1380,13 +1417,62 @@ In the browser's network tab a WebSocket to `/_blazor` (101) stays open while yo
 
 ## Discord threads at release
 
-A workflow tells the Discord threads that a fix or idea reached players, after a successful `release` (launcher side) and a successful `deploy` (server side). Closing an issue changes nothing on Discord.
+A workflow answers on Discord when a fix or idea reached players, after a successful `release` (launcher side) and a successful `deploy` (server side). Closing an issue changes nothing on Discord.
 
-**Your step:** put the thread's link (`https://discord.com/channels/<guild id>/<thread id>`) in the body of the pull request or of the issue it closes, in the forum `bug-reports` or `ideas`. Only bodies of the owner, a member or a collaborator count. The files the pull request changes decide the side: `server/`, `src/Web/`, `src/Shared/`, `deploy/` are the server; `src/Launcher/`, `tools/backup/` the launcher; `src/Ui/`, `src/Services/`, `src/Restore/` both; anything else (also `native/`) is skipped: for a change only there, answer and tag by hand. The thread is resolved and archived when every side is out; `Won't fix` and `Not planned` are set by hand. A prerelease resolves nothing.
+**Your step:** put the Discord link of the post or message in the body of the pull request, or of the issue it closes. Only bodies opened by a maintainer count (the list `MAINTAINERS` in `.github/scripts/discord-release-threads.mjs`); comments are not read. A pull request that only says "part of" an issue does not close it: write the link into the pull request's own body.
 
-Once: the repository secrets `DISCORD_BOT_TOKEN` and `DISCORD_GUILD_ID` (without them the run ends with a notice); the bot needs view, read history, send messages in posts and manage threads on both forums, whose names (`bug-reports`, `ideas`) and status tags (`Open`, `In progress`, `Resolved`, `Won't fix`; `Idea`, `Planned`, `Done`, `Not planned`) must stay.
+### Prepared replies
 
-To run it again or catch up: Actions → discord-release-threads → Run workflow with the `vX.Y.Z` or `server-X.Y.Z` tag, optionally `from`. It does not post a reply the thread already holds (it reads the newest 100 messages). The run fails on an API error or a mistyped tag, not on a skipped link. With one run working and one waiting, a third cancels the waiting one: run it by hand.
+Without one, a post in `bug-reports` or `ideas` gets a fixed sentence and every other link gets nothing. To say something else, or to answer a message in another channel or a post that is already `Resolved` or `Done`, write under the first line of the issue or pull request (only a text you have approved; drafts stay out):
+
+```
+Discord reply: https://discord.com/channels/<server>/<post>
+> The text the player will read.
+>
+> A second paragraph.
+
+Discord reply (stays open): https://discord.com/channels/<server>/<channel>/<message>
+> Can you try again and tell us?
+```
+
+- The text starts on the line right under `Discord reply:`, every line with `>`; an empty line inside it is a lone `>`; an empty line ends it. Blank space at the start and end of the text is dropped.
+- One block per link, at most 2000 characters. For a message outside a forum, copy the message's own link; a link to a thread there is refused.
+- One text per link: different ones (in an issue and its pull request, or in two issues for one post) are not posted and the run fails. Take one block out or make them the same, then run the workflow again.
+- `(stays open)`: the player still has to confirm, so the post keeps its tags and is not archived by the bot, also when Discord had archived it before. A locked post stays locked.
+- A block written wrongly: nothing from that issue or pull request is posted and the run fails.
+- The bot replies to the message and notifies its author only, whatever the text mentions. For a post link that is the post's first message; if it was deleted, the text is posted in the post and nobody is notified. An author who left the server is not notified either.
+- A post with a prepared reply gets no fixed sentence. A post already `Resolved` or `Done` keeps its tag. An archived or locked post is left archived or locked, except an archived one that gets a `(stays open)` reply.
+
+### What is posted when
+
+The files the pull request changes decide. Server: `server/`, `src/Web/`, `src/Shared/`, `deploy/`. Launcher: `src/Launcher/`, `native/`, `tools/backup/`. Shared pages, both: `src/Ui/`, `src/Services/`, `src/Restore/`. Anything else: nothing. A line `Ships with: launcher` in the pull request's body counts it as launcher only (for shared pages the website does not show).
+
+| Changed | After the deploy | After the release |
+|---|---|---|
+| server or website only | "✅ Fixed, it's live now. Nothing to install." | nothing |
+| launcher only | nothing | "✅ Fixed in the launcher (vX.Y.Z). It updates itself the next time you open it." |
+| launcher and server | "✅ Fixed. It comes with the next launcher version." | "✅ Fixed in the launcher (vX.Y.Z). …" |
+| shared pages | "✅ Fixed. It's on the website now, and in the launcher with its next version." | "✅ Fixed in the launcher (vX.Y.Z). …" |
+
+`ideas` says "Done" for "Fixed". If the launcher part is already released at the deploy, the first sentence is posted. A sentence a post already holds is not posted again before the next launcher release. A prepared reply is posted once, when every side is out; only then is the post tagged and archived. `Won't fix` and `Not planned` are set by hand. A prerelease posts nothing.
+
+### Before a release
+
+On your PC, in an up-to-date checkout, with `gh` signed in (it only reads GitHub and needs no Discord token):
+
+```
+node .github/scripts/discord-release-threads.mjs check launcher     # or: check server, check v0.83.0..v0.84.0
+```
+
+For every change not out yet it lists the links without a prepared reply, the replies in full, malformed blocks, pull requests that close no issue, open issues and issues whose first line would miss the [bug bounty](server.md#bug-bounty). Its output holds Discord links: do not paste it in public. With `DISCORD_GUILD_ID` set it also flags links to another server.
+
+### After the run
+
+The log ends with a summary: one line per link or post (answered, resolved, left open, skipped and why, failed), by issue or pull request. A deleted post or message is a warning. So is a prepared reply that was never posted and no longer counts as waiting (send it by hand if it is still due), and a link or reply block in a body whose author is not in `MAINTAINERS`. The run fails when a player could not be answered (a permission, a rate limit, a Discord or GitHub error, a malformed block); the others are still answered.
+
+To run it again or catch up: Actions → discord-release-threads → Run workflow with the `vX.Y.Z` or `server-X.Y.Z` tag, optionally `from`. It posts nothing that its earlier messages there already say. A text you changed after it was posted is not sent again: the run says so, and you correct the message by hand. A new text for a later change is posted. With one run working and one waiting, a third cancels the waiting one: run it by hand.
+
+Once: the repository secrets `DISCORD_BOT_TOKEN` and `DISCORD_GUILD_ID` (without them the run ends with a notice). The bot needs, on both forums and on every channel a reply goes to, view, read history and send messages (also in threads and posts), plus manage threads for tags and archived or locked posts. Both forums, `bug-reports` and `ideas` (an emoji before the name is fine), and their status tags (`Open`, `In progress`, `Resolved`, `Won't fix`; `Idea`, `Planned`, `Done`, `Not planned`) must stay: without one of the forums the run fails and posts nothing.
 
 ## Code signing
 

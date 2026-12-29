@@ -2106,6 +2106,8 @@ Off: the launcher starts it directly.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>You have already entered a code.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>The time to enter a code is over.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>This code can not be used.</value></data>
+  <data name="Referral.Error.closed" xml:space="preserve"><value>This code can no longer be used.</value></data>
+  <data name="Referral.Stopped" xml:space="preserve"><value>Your referral code can no longer be used, and you get no rewards for recruiting.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>The server did not answer. Try again later.</value></data>
   <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Too many attempts. Wait a while, then try again.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Trophy Lodge</value></data>

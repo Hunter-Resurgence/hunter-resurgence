@@ -1,7 +1,11 @@
 namespace Resurgence.Services;
 
-/// <summary>The status bar's balances; a days count of null is unknown and its pill is not shown.</summary>
-public sealed record Balances(int Ems, int Gms, int? AmmoDays, int? FuelDays);
+/// <summary>The status bar's balances; a days count of null is unknown and its pill is not shown.
+/// <paramref name="Score"/> comes with the same read; null is a source that has no score of its own.</summary>
+public sealed record Balances(int Ems, int Gms, int? AmmoDays, int? FuelDays, OwnScore? Score = null);
+
+/// <summary>The HunterScore and whose it is (the account's number, which a rename keeps): a kept one is never shown for another account.</summary>
+public sealed record OwnScore(long UserId, int HunterScore);
 
 /// <summary>The wallet header: balances and totals spent, shown with two decimals.</summary>
 public sealed record WalletSummary(decimal Ems, decimal Gms, decimal EmsSpent, decimal GmsSpent);

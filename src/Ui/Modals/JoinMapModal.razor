@@ -37,7 +37,7 @@
             @* Join.EventHost names no cause on purpose: event_differs is true both when the player's own setting differs and when the event's window is closed for him *@
             <p class="event">@(Server.Event is null ? L["Join.EventWithout"].Value : L["Join.EventWith"].Value)@if (Server.EventDiffers) { <small>@L["Join.EventHost"]</small> }</p>
         }
-        <LoadoutPicker Loadouts="loadouts" Value="loadout" ValueChanged="PickLoadout" Id="join-loadout" />
+        <LoadoutPicker @ref="picker" Value="loadout" ValueChanged="PickLoadout" Id="join-loadout" />
         <h5 class="players-title">@L["Servers.PlayerList", Server.Players, Server.Max]</h5>
         @foreach (var (p, i) in Server.Roster.Select((p, i) => (p, i)))
         {
@@ -68,7 +68,6 @@
     string? error;
     bool loading = true, checking;
     bool AsksPassword => !loading && markers is null && Server.Password && !Server.Refused;
-    IReadOnlyList<Loadout> loadouts = [];
     int loadout;
 
     /// <summary>The game to join; set by the dashboard's Quick Join and the server list's Join Game.</summary>
@@ -90,7 +89,6 @@
     {
         loadout = Loadout;
         if (!Server.Refused && !Server.Password) await Load(null);
-        loadouts = await Servers.LoadoutsAsync();
         reserve = (await Servers.ReservesAsync()).FirstOrDefault(r => r.Id == Server.Reserve)?.Name ?? "";
         loading = false;
     }
@@ -112,6 +110,8 @@
 
     Task Pick(MapMarker marker) => Join(marker, Server.Password ? password : null);
 
+    LoadoutPicker? picker;
+
     bool joining;  // a second click while the join runs would open another hunt
 
     async Task Join(MapMarker marker, string? pass)
@@ -121,6 +121,7 @@
         try
         {
             if (!await Modal.SetUpFirst(GameSettings) || !await Modal.ModsFirst(Bridge) || !await Modal.LowDiskFirst(Bridge, L) || !await Modal.ClockFirst(Bridge, L) || !await Modal.MaintenanceFirst(Maintenance, L)) return;
+            if (picker is not null) await picker.FirstRead;  // the preview's pick may be deleted by now; the map does not wait for this
             var result = await Servers.JoinAsync(Server.Id, marker.Id, pass, loadout);
             // the map stays until the "Done hunting" window replaces it, as in the old app
             if (result.Ok) { await PickLoadout(0); Modal.GameStarted(Bridge); } else Modal.StartFailed(result);

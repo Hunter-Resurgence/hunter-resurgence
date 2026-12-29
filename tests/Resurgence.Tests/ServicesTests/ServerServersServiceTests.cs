@@ -496,7 +496,19 @@ public class ServerServersServiceTests
         Assert.Equal([(4, "My hunt"), (9, "Second")], (await Make(fake, new Bridge()).LoadoutsAsync()).Select(l => (l.Id, l.Name)));
         Assert.Equal(("hr_session=secret", ServerAccountApi.Loadouts), (fake.Seen.Single().Cookie, fake.Seen.Single().Path));
         Assert.Empty(await Make(new Fake(Answer), new Bridge(), session: null).LoadoutsAsync());  // signed out: none, and no request
-        Assert.Empty(await Make(new Fake(_ => Json(HttpStatusCode.Unauthorized, "{}")), new Bridge()).LoadoutsAsync());
+        Assert.Null(await Make(new Fake(_ => Json(HttpStatusCode.Unauthorized, "{}")), new Bridge()).LoadoutsAsync());  // no answer is not an empty list
+    }
+
+    [Fact]
+    public async Task ALoadoutWithoutItemsIsListedAndItsIdGoesToTheStart()
+    {
+        var fake = new Fake(r => r.RequestUri!.AbsolutePath == ServerAccountApi.Loadouts ? Json(HttpStatusCode.OK, """[{"id": 4, "name": "Bare", "items": []}]""") : Answer(r));
+        var service = Make(fake, new Bridge());
+
+        var only = Assert.Single((await service.LoadoutsAsync())!);
+        Assert.Equal(new Loadout(4, "Bare"), only);
+        Assert.True((await service.StartSingleAsync(2, 101, 480, only.Id)).Ok);
+        Assert.Contains("&loadout=4&", fake.Seen.Last().Body);
     }
 
     [Fact]

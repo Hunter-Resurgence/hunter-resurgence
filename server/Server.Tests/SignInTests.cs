@@ -1276,7 +1276,9 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
         var http = new HttpClient(new Via(server.Http)) { BaseAddress = new Uri("http://web.test/") };
         var browser = new Resurgence.Services.ServerCookie { Value = cookie, Host = "web.test" };
         var sessions = new Resurgence.Services.ServerSessionService(http, browser, Microsoft.Extensions.Logging.Abstractions.NullLogger<Resurgence.Services.ServerSessionService>.Instance);
-        Assert.Equal(new Resurgence.Services.Session("Hunter_One", (int)served, Avatar: "avatar-1000000", SteamLicence: "unknown", DateFormat: "yyyy-MM-dd", TimeFormat: "HH:mm"), await sessions.CurrentAsync());
+        var session = await sessions.CurrentAsync();
+        Assert.True(session!.UserId > 0);
+        Assert.Equal(new Resurgence.Services.Session("Hunter_One", (int)served, Avatar: "avatar-1000000", SteamLicence: "unknown", DateFormat: "yyyy-MM-dd", TimeFormat: "HH:mm", UserId: session.UserId), session);
 
         var boards = new Resurgence.Services.ServerLeaderboardsService(http, browser, Microsoft.Extensions.Logging.Abstractions.NullLogger<Resurgence.Services.ServerLeaderboardsService>.Instance);
         var row = Assert.Single((await boards.RowsAsync("hunterscore", 0, 1, 0)).Rows);

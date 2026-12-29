@@ -2105,6 +2105,8 @@ Uit: de launcher start het rechtstreeks.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>Je hebt al een code ingevoerd.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>De tijd om een code in te voeren is voorbij.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Deze code kan niet worden gebruikt.</value></data>
+  <data name="Referral.Error.closed" xml:space="preserve"><value>Deze code kan niet meer worden gebruikt.</value></data>
+  <data name="Referral.Stopped" xml:space="preserve"><value>Je uitnodigingscode kan niet meer worden gebruikt en je krijgt geen beloningen voor uitnodigen.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>De server antwoordde niet. Probeer het later opnieuw.</value></data>
   <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Te veel pogingen. Probeer het later opnieuw.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Trofeeënhut</value></data>

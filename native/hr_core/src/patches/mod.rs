@@ -78,11 +78,15 @@ pub mod sound_device;
 pub mod spawn_fuel;
 pub mod species_kin;
 pub mod species_slots;
+pub mod stand_outline;
 pub mod stand_pickup;
 pub mod stuck_death;
+pub mod sunken_animals;
+pub mod tent_lodge_access;
 pub mod track_fade;
 pub mod track_jam;
 pub mod track_pick;
+pub mod track_pictures;
 pub mod trophy_drag;
 #[cfg(test)]
 mod vectors;
@@ -211,8 +215,16 @@ pub fn apply_all(
     fix!("remote_kill", remote_kill::RemoteKill::KNOWN.apply(game),);
     fix!("stuck_death", stuck_death::StuckDeath::KNOWN.apply(game),);
     fix!("spawn_fuel", spawn_fuel::SpawnFuel::KNOWN.apply(game),);
+    fix!(
+        "tent_lodge_access",
+        tent_lodge_access::TentLodgeAccess::KNOWN.apply(game),
+    );
     fix!("lost_track", lost_track::LostTrack::KNOWN.apply(game),);
     fix!("track_jam", track_jam::TrackJam::KNOWN.apply(game),);
+    fix!(
+        "track_pictures",
+        track_pictures::TrackPictures::KNOWN.apply(game),
+    );
     fix!("track_pick", track_pick::TrackPick::KNOWN.apply(game),);
     fix!(
         "collectable_pick",
@@ -247,8 +259,16 @@ pub fn apply_all(
         decoy_message::DecoyMessage::KNOWN.apply(game),
     );
     fix!("stand_pickup", stand_pickup::StandPickup::KNOWN.apply(game),);
+    fix!(
+        "stand_outline",
+        stand_outline::StandOutline::KNOWN.apply(game),
+    );
     fix!("left_player", left_player::LeftPlayer::KNOWN.apply(game),);
     fix!("dead_bodies", dead_bodies::DeadBodies::KNOWN.apply(game),);
+    fix!(
+        "sunken_animals",
+        sunken_animals::SunkenAnimals::KNOWN.apply(game),
+    );
     fix!("overheating", overheating::Overheating::KNOWN.apply(game));
     fix!("dog_stay", dog_stay::DogStay::KNOWN.apply(game),);
     if start.frameless {
@@ -468,11 +488,15 @@ mod tests {
             small_turns::SmallTurns,
             sound_device::SoundDevice,
             spawn_fuel::SpawnFuel,
+            stand_outline::StandOutline,
             stand_pickup::StandPickup,
             stuck_death::StuckDeath,
+            sunken_animals::SunkenAnimals,
+            tent_lodge_access::TentLodgeAccess,
             track_fade::TrackFade,
             track_jam::TrackJam,
             track_pick::TrackPick,
+            track_pictures::TrackPictures,
             trophy_drag::TrophyDrag,
             wide_view::WideView,
         );
@@ -524,7 +548,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 73);
+        assert_eq!(fixes.len(), 77);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes

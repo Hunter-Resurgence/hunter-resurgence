@@ -527,6 +527,9 @@ public sealed class Uploads(State state, string dataDir)
     /// <summary>The account a waiting upload belongs to, null: no such id.</summary>
     public long? AccountOf(long id) => Rows(id).SingleOrDefault()?.Account;
 
+    /// <summary>The path of the kept zip of a waiting row, or null without the row.</summary>
+    public string? KeptZip(long id) => Rows(id).SingleOrDefault() is { } row ? Kept(row) : null;
+
     /// <summary>The operator's `--account` check: the refusal when waiting upload `id` belongs to another account than `want`, else null (also for an unknown id: approve and reject say that).</summary>
     public string? WrongAccount(long id, long want) =>
         AccountOf(id) is { } have && have != want ? $"kept zip {id} belongs to account {have}, not {want}. Nothing was changed." : null;

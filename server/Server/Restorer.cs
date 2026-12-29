@@ -227,6 +227,7 @@ public static class Restorer
         {
             itemsWritten = !merge && (fill is null || con.Scalar("SELECT 1 FROM items WHERE account_id = $a") is null);  // the same test as Rows' `empty` for the items
             pictures = state.PreparePictures(con, read, hashes, replace: fill is null && !merge, keepFiles: fill is not null || merge);
+            if (!merge) state.UpgradeStartKit(con, current);  // an account the server's start has not reached gets its kit's additions first, with the records the restore keeps them by
             report = merge ? Merge(con, model, read.Report, sha, pictures.Report) : Rows(con, model, avatarUrl.EndsWith("/" + State.ImportedAvatar, StringComparison.Ordinal) ? read.Report with { Warnings = [.. read.Report.Warnings.Where(w => !w.StartsWith("the avatar picture address matches no avatar", StringComparison.Ordinal))] } : read.Report,
                           finalId, handle, exists, sha, backup, pictures.Report, avatarUrl, state.StartItems(), fill, state);  // the importer warns of an address that is no stock avatar; a stored picture is no default
             within?.Invoke(con);
@@ -244,7 +245,7 @@ public static class Restorer
         try
         {
             if (!exists)
-                store.CreateAccount(current, handle, account, null, Write);
+                store.CreateAccount(current, handle, account, null, Write, state.KitVersion);  // the restore adds the whole kit
             else
             {
                 using var con = store.Open(current);
@@ -384,7 +385,7 @@ public static class Restorer
         // the other side of a multiplayer harvest (#1041): the kills of this account a harvester's trophy shot links, and the trophy shots of others' kills this account's game took
         con.Exec("UPDATE harvest_links SET owner = ? WHERE owner = $a", to);
         con.Exec("UPDATE photos SET taker = ? WHERE taker = $a", to);
-        foreach (var table in new[] { "tokens", "web_sessions", "restored_ids", "claims", "claim_lookups", "community_progress", "event_prizes", "competition_voids", "competition_prizes", "harvest_flags", "brought_harvests", "mission_rewards", "present_hunts", "present_pickups", "present_prizes", "restore_repairs", "bundle_share_payments", "crash_reports", "admin_messages", "discord_links", "discord_rewards", "bug_bounty", "handle_history", "held_renames", "local_shots", "hit_context", "trophy_posts", "species_reports", "addon_reports", "heartbeat_marks" })
+        foreach (var table in new[] { "tokens", "web_sessions", "restored_ids", "claims", "claim_lookups", "community_progress", "event_prizes", "competition_voids", "competition_prizes", "harvest_flags", "brought_harvests", "mission_rewards", "present_hunts", "present_pickups", "present_prizes", "restore_repairs", "bundle_share_payments", "crash_reports", "admin_messages", "discord_links", "discord_rewards", "bug_bounty", "referral_takebacks", "handle_history", "held_renames", "local_shots", "hit_context", "trophy_posts", "species_reports", "addon_reports", "heartbeat_marks" })
             con.Exec($"UPDATE {table} SET account_id = ? WHERE account_id = ?", to, from);
         con.Exec("UPDATE accounts SET id = ? WHERE id = ?", to, from);
         con.Exec("UPDATE OR IGNORE account_ips SET account_id = ? WHERE account_id = ?", to, from);  // the addresses (#1758, no foreign key); one the new id has already stays
@@ -482,6 +483,17 @@ public static class Restorer
 
     static JsonObject Vec(Vec3I v) => new() { ["x"] = v.X, ["y"] = v.Y, ["z"] = v.Z };
 
+    /// <summary>The zip's hunt list names a hunt the account played here, by its id and start, as a backup made on this server from this account does. A zip edited to name one passes too: that only makes a restore add less.
+    /// Without one (another zip, or no hunt played before the backup) nothing proves it, and no copy is taken for one the zip holds.</summary>
+    static bool MadeHere(Db con, PlayerModel m) =>
+        m.Extras.Where(e => e.Key.StartsWith("Expedition_list", StringComparison.Ordinal))
+            .SelectMany(e => (e.Value as JsonObject)?["expeditions"] as JsonArray ?? [])
+            .Any(h => h is JsonObject o && Number(o["id"]) is { } id && Number(o["start_ts"]) is { } ts
+                      && con.Scalar("SELECT 1 FROM expeditions WHERE account_id = $a AND id = ? AND CAST(start_ts AS INTEGER) = ?", id, ts) is not null);
+
+    /// <summary>A number of a zip that fits a column, else null.</summary>
+    static long? Number(JsonNode? n) => Py.IsNum(n) && Math.Abs(Py.D(n)) < 9e18 ? Py.L(n) : null;
+
     /// <summary>Replace the account's profile rows with the model's (inside the caller's transaction) and add the audit row; `filled` not null: replace nothing, fill what the account lacks (see <see cref="Apply"/>).
     /// returns the report.</summary>
     static string Rows(Db con, PlayerModel m, Report layerA, long id, string handle, bool replaced, string sha, string? backup, string pictures, string avatarUrl, JsonArray kit, HashSet<string>? filled, State state)
@@ -498,7 +510,10 @@ public static class Restorer
         var (ownEm, ownGm) = (Own("em"), Own("gm"));
         var archived = sha.StartsWith("archive:", StringComparison.Ordinal);
         var claim = archived && filled is null;  // a plain archive claim keeps the account's missions (#2199), and the items and trophies won or given here (#2206)
-        var bought = filled is null ? state.BoughtBefore(con) : null;
+        // only in a backup proven to be made here does a copy number name one of the account's copies (#2673): the start kit's numbers are the same on every account, and other zips count their own
+        HashSet<(long, long)> inZip = filled is null && MadeHere(con, m) ? m.Items.Select(i => ((long)i.Guid, (long)i.ItemId)).ToHashSet() : [];
+        var bought = filled is null ? state.BoughtBefore(con, inZip) : null;
+        var ownLoadouts = filled is null ? State.SavedLoadouts(con) : [];
         var wonTrophies = filled is null ? state.WonTrophies(con) : [];
         var ownSkills = filled is null ? State.SkillRows(con) : [];
         State.KeptLodges? keptLodges = null;
@@ -640,6 +655,7 @@ public static class Restorer
         if (onlyReserve) State.TickOnlyReserve(con);
         con.Exec(Store.RestoredChallenges);  // the saved completed challenges too (a challenge the account has stays)
         var loadouts = filled is null || (filled.Contains("game_user_loadout.json") && empty.Contains("loadouts")) ? con.Exec(Store.RestoredLoadouts) : 0;  // the saved loadouts, now under this server's ids
+        State.PutBackLoadouts(con, ownLoadouts, m.Items.Count(i => i.ItemId == State.LoadoutItem));
         var loadoutsAdded = State.AddMissingLoadouts(con);  // a zip with fewer loadouts than units of the loadout item, a public restore or an archive claim (no loadouts at all) still gets one empty loadout per unit
 
         lines.Add($"{(filled is null ? "stored" : "offered, stored only where the account had no row")}: items {m.Items.Count}, wallet 2, skills {skills}, profile 1, statistics {(m.Stats is null ? 0 : 1)}, achievements {m.Achievements.Count}, "

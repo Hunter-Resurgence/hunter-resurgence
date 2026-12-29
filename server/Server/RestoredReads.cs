@@ -74,14 +74,20 @@ public static class RestoredReads
 
     /// <summary>Add the stored statistics of the account's hunts, the open one's so far included (State.HuntStats), to data's `animal`, `weapon` and `collectables`: counters
     /// add up (a collectable's `sum`, a text, too), a weapon's `distance` (its longest hit) and a collectable's `max` are the largest, a counter of data that is no number is replaced. Returns the
-    /// hunts' summed distance and duration; without <paramref name="withOpen"/> the open hunt's counts so far are left out. A hunt that cannot be read back (a number that is not finite) is skipped and logged.</summary>
+    /// hunts' summed distance and duration; without <paramref name="withOpen"/> the open hunt's counts so far are left out. A hunt that cannot be read back (a number that is not finite) is skipped and logged.
+    /// A hunt of <paramref name="recounted"/> counts as if its text were stored, whether it has statistics or not ("": left out).</summary>
     public static (double Distance, double Duration) AddHunts(Db con, JsonObject data, bool withOpen = true, IReadOnlyDictionary<long, string>? recounted = null)
     {
         double distance = 0, duration = 0;
-        foreach (var r in con.Rows("SELECT stats, id FROM expeditions WHERE account_id = $a AND stats IS NOT NULL" + (withOpen ? "" : " AND json_extract(stats, '$.open') IS NOT 1") + " ORDER BY id"))
+        // with `recounted`, every row is read and the two filters are applied here, to what counts for the row
+        var rows = recounted is null
+            ? "SELECT stats, id, 0 FROM expeditions WHERE account_id = $a AND stats IS NOT NULL" + (withOpen ? "" : " AND json_extract(stats, '$.open') IS NOT 1")
+            : $"SELECT stats, id, {(withOpen ? "0" : "json_extract(stats, '$.open') IS 1")} FROM expeditions WHERE account_id = $a";
+        foreach (var r in con.Rows(rows + " ORDER BY id"))
         {
             JsonObject hunt;
-            var text = recounted?.GetValueOrDefault((long)r[1]) ?? (string)r[0];
+            var instead = recounted?.GetValueOrDefault((long)r[1]);
+            var text = instead ?? (r[0] is string stored && (long)r[2] == 0 ? stored : "");
             if (text.Length == 0) continue;  // a hunt left out
             try
             {
@@ -92,6 +98,7 @@ public static class RestoredReads
                 Console.WriteLine($"statistics: a hunt is not counted: {State.Printable(e.Message, int.MaxValue, '?')}");
                 continue;
             }
+            if (!withOpen && instead is not null && Py.Truthy(hunt["open"])) continue;
             distance += Py.IsNum(hunt["distance"]) ? Py.D(hunt["distance"]) : 0;
             duration += Py.D(hunt["duration"]);
             foreach (var kind in new[] { "animal", "weapon", "collectables" })

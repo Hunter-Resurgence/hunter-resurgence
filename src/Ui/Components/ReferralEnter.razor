@@ -29,7 +29,7 @@ else if (Compact)
                 @Until
                 <label class="sr" for="referral-enter">@L["Referral.EnterLabel"]</label>
                 @Field
-                @if (error is not null) { <p class="error" role="alert">@L[error]</p> }
+                @if (error is not null) { <p class="@ErrorClass" role="@ErrorRole">@L[error]</p> }
                 <p class="note">@(Data.RecruitReward is { Any: true } reward ? L["Referral.EnterReward", L.Reward(reward)] : Tba)</p>
             </form>
         </details>
@@ -57,7 +57,7 @@ else if (done is not null || Data.CanEnter)
                 <form @onsubmit="Submit">
                     <label for="referral-enter">@L["Referral.EnterLabel"]</label>
                     @Field
-                    <p id="referral-enter-error" class="error" role="alert">@(error is null ? null : L[error].Value)</p>
+                    <p id="referral-enter-error" class="@ErrorClass" role="@ErrorRole">@(error is null ? null : L[error].Value)</p>
                 </form>
             }
             else { <div class="accepted" role="status"><span class="ok"><Icon Name="check" /></span><span>@L["Referral.Accepted", done.Recruiter]</span>@if (reward is { Any: true }) { <span class="sr">@L["Referral.Received"] @string.Join(", ", L.Received(reward))</span> }</div> }
@@ -65,7 +65,7 @@ else if (done is not null || Data.CanEnter)
         @if (reward?.Items is { Length: > 0 } items) { <ReferralItems Items="items" Look="ReferralItems.Looks.Tile" /> }
     </section>
 }
-else if (Data.EnteredCode is not null)
+else if (Data.EnteredCode is not null && !Data.Stopped)  // a stopped account's entry is cancelled: it is not said to stand
 {
     <p class="now-row">@L["Referral.EnteredBy", Data.EnteredCode, Data.Recruiter ?? ""]</p>
 }
@@ -97,12 +97,16 @@ else if (SayClosed)
     /// <summary>No reward set yet: said in brackets, so it never reads as the reward itself.</summary>
     string Tba => $"({L["Referral.Tba"]})";
 
+    /// <summary>A code that takes nobody any more is nothing the player typed wrong: said as a plain note, the field not marked invalid.</summary>
+    string ErrorClass => error == "Referral.Error.closed" ? "note" : "error";
+    string ErrorRole => ErrorClass == "note" ? "status" : "alert";
+
     RenderFragment Until => @<text>
         @if (Data.EnterUntil is { } until) { <p class="note"><Phrase Text="@L["Referral.EnterUntil"].Value"><b class="time">@Fmt.Clock(DateTimeOffset.FromUnixTimeSeconds(until).UtcDateTime, Zone, DateFormat, TimeFormat)</b></Phrase></p> }
     </text>;
 
     RenderFragment Field => @<div class="row">
-        <input id="referral-enter" class="field" type="text" @bind="code" @bind:event="oninput" maxlength="24" autocomplete="off" spellcheck="false" aria-invalid="@(error is not null ? "true" : null)" aria-describedby="@(Compact ? null : "referral-enter-error")" />
+        <input id="referral-enter" class="field" type="text" @bind="code" @bind:event="oninput" maxlength="24" autocomplete="off" spellcheck="false" aria-invalid="@(error is not null && ErrorClass == "error" ? "true" : null)" aria-describedby="@(Compact ? null : "referral-enter-error")" />
         <button type="submit" class="btn btn-primary" disabled="@busy">@L["Referral.Enter"]</button>
     </div>;
 

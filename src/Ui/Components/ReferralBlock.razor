@@ -7,36 +7,43 @@
 {
     <section class="card panel" aria-labelledby="referral-block-title">
         <h3 id="referral-block-title">@L["Referral.Title"]</h3>
-        <div class="group">
-            <ReferralCopy Id="referral-code" Label="@L["Referral.Code"].Value" Value="@data.Code" />
-            <ReferralCopy Value="@data.Link" Text="@L["Referral.CopyLink"].Value" />
-            @* asks to share the code with friends, not in other players' games: a text only, no server rule enforces it *@
-            <p class="note">@L["Referral.FriendsOnly"]</p>
-        </div>
-        <div class="group">
-            <p class="summary">@Summary(data)</p>
-            @if (data.Tiers.FirstOrDefault(t => !t.Reached) is { } next)
-            {
-                <ReferralBar Percent="ReferralBar.Of(data.CountedCount, next.Recruits)" Label="@Summary(data)" />
-            }
-            @if (data.Tiers.FirstOrDefault(t => !t.Reached)?.Reward is { Any: true } reward)
-            {
-                <a class="next" href="/rewards">
-                    <span class="head">
-                        <span class="label">@L["Referral.NextReward"]</span>
-                        @if (Fmt.Cash(reward) is { Length: > 0 } cash) { <span class="cash">@cash</span> }
-                    </span>
-                    @if (reward.Items is { Length: > 0 } items)
-                    {
-                        <span class="pics">
-                            @foreach (var i in items.Take(Pictures)) { <span title="@Said(i)"><AssetSlot Name="@Mode.ItemSlot(i.Id)" Alt="@Said(i)" Width="52" Height="38" Class="pic" /></span> }
-                            @if (items.Length > Pictures) { <span class="more" role="img" aria-label="@Rest(items)" title="@Rest(items)">+@(items.Length - Pictures)</span> }
+        @if (data.Stopped)
+        {
+            <p class="note">@L["Referral.Stopped"]</p>
+        }
+        else
+        {
+            <div class="group">
+                <ReferralCopy Id="referral-code" Label="@L["Referral.Code"].Value" Value="@data.Code" />
+                <ReferralCopy Value="@data.Link" Text="@L["Referral.CopyLink"].Value" />
+                @* asks to share the code with friends, not in other players' games: a text only, no server rule enforces it *@
+                <p class="note">@L["Referral.FriendsOnly"]</p>
+            </div>
+            <div class="group">
+                <p class="summary">@Summary(data)</p>
+                @if (data.Tiers.FirstOrDefault(t => !t.Reached) is { } next)
+                {
+                    <ReferralBar Percent="ReferralBar.Of(data.CountedCount, next.Recruits)" Label="@Summary(data)" />
+                }
+                @if (data.Tiers.FirstOrDefault(t => !t.Reached)?.Reward is { Any: true } reward)
+                {
+                    <a class="next" href="/rewards">
+                        <span class="head">
+                            <span class="label">@L["Referral.NextReward"]</span>
+                            @if (Fmt.Cash(reward) is { Length: > 0 } cash) { <span class="cash">@cash</span> }
                         </span>
-                    }
-                </a>
-            }
-            <p><a href="/rewards">@L["Referral.Progress"]</a></p>
-        </div>
+                        @if (reward.Items is { Length: > 0 } items)
+                        {
+                            <span class="pics">
+                                @foreach (var i in items.Take(Pictures)) { <span title="@Said(i)"><AssetSlot Name="@Mode.ItemSlot(i.Id)" Alt="@Said(i)" Width="52" Height="38" Class="pic" /></span> }
+                                @if (items.Length > Pictures) { <span class="more" role="img" aria-label="@Rest(items)" title="@Rest(items)">+@(items.Length - Pictures)</span> }
+                            </span>
+                        }
+                    </a>
+                }
+                <p><a href="/rewards">@L["Referral.Progress"]</a></p>
+            </div>
+        }
         <ReferralEnter Data="data" Compact Entered="Reload" />
     </section>
 }
