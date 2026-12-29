@@ -416,6 +416,7 @@ public static class HrCore
         ["sunken_animals"] = ("The game's sunken animal patch is applied", "The game's sunken animal patch is not applied, the game starts without it: {Why}"),
         ["overheating"] = ("The game's overheating patch is applied", "The game's overheating patch is not applied, the game starts without it: {Why}"),
         ["dog_stay"] = ("The game's dog stay patch is applied", "The game's dog stay patch is not applied, the game starts without it: {Why}"),
+        ["stuck_item_sound"] = ("The game's stuck item sound patch is applied", "The game's stuck item sound patch is not fully applied: {Why}"),
         ["frameless_start"] = ("The game's frameless start patch is applied", "The game's frameless start patch is not applied, the window is made borderless after it opens: {Why}"),
         ["day_end"] = ("The game's end of day patch is applied", "The game's end of day patch is not applied: {Why}"),
         ["key_bindings"] = ("The game's key binding patch is applied", "The game's key binding patch is not applied, the game starts anyway (each template keeps its length, a template written calls the pages' callback object, one not written does nothing as before): {Why}"),
