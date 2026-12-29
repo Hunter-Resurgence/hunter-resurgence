@@ -8,8 +8,8 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// Every tent has a step of its own in each frame. For a tent that stands already, that step now goes through a routine: the tent's area holds the hunter, he is within 6 m of it, but no tent has opened the lodge
 /// inventory for him: the area's own "entered" is reported again. The game's answer opens it at once, so this happens once per arrival.
 ///
-/// It cannot stay open away from a tent: only an area that holds the hunter reports, and such an area always reports "left" later, also when the tent is taken down. The distance is for the frame of the travel, in
-/// which the area of the tent left behind still holds him.
+/// It cannot stay open away from a tent: only an area that holds this hunter himself reports, and such an area always reports "left" for him later, also when the tent is taken down. An area holds every living
+/// character in it (a friend, a dog, an animal), so the routine looks for his own character in the area's list. The distance is for the frame of the travel, in which the area of the tent left behind still holds him.
 #[derive(Debug, Clone, Copy)]
 pub struct TentLodgeAccess {
     /// Offset from the image base of the jump a standing tent takes in its step of the frame: its 4-byte distance (from the third byte on) is pointed at the routine.
@@ -50,11 +50,26 @@ impl TentLodgeAccess {
                 976762,
                 "8B 8E 58 01 00 00 8B 51 18 8B 82 80 00 00 00 83 C1 18 6A 00 FF D0",
             ),
-            // switching an area off: bit 1 of its word at +104 is cleared, and "left" is reported for all it holds (its list at +64)
+            // switching an area off: the lowest bit (value 1) of its word at +104 is cleared, and "left" is reported for all it holds (its observer at +64)
             (307296, "B9 FE FF 00 00 66 21 4B 50"),
             (307325, "8D 7B 28 52 57"),
-            // the number of those it holds is at +16 of the list
+            // the observer's list: its length is at +16, its entries at +12, 8 bytes each: an instance and the block that counts its uses
             (6363082, "8B 74 24 10 8B 46 10"),
+            (
+                6363209,
+                "8B 46 0C 8B 3C D0 8D 04 D0 89 39 8B 40 04 89 41 04 85 C0 74 0C",
+            ),
+            // an entry without a block, or with no use left (+4 of the block), is an instance that is gone
+            (
+                1264662,
+                "8B 47 04 89 46 04 85 C0 74 2F 8B 48 04 8D 50 04 53 55 85 C9 74 1A",
+            ),
+            // the instance's object (+12) is what "left" is reported for
+            (307381, "8B 4C 24 18 8B 41 0C 6A 01 8D 4B E8 E8 EA 05 00 00"),
+            (308950, "89 44 24 10"),
+            (309022, "8B 44 24 10 50 81 C6 D8 00 00 00 56 E8 F1 4B 65 00"),
+            // the hunter himself in an area is his character (+5620)
+            (307938, "8B 80 F4 15 00 00 85 C0 74 05 8D 50 04"),
             // an area reports "entered": only when it is on, its event (+208) with the character
             (308685, "0F B7 46 68 A8 01"),
             (308816, "57 81 C6 D0 00 00 00 56 E8 C3 4C 65 00"),
@@ -69,50 +84,88 @@ impl TentLodgeAccess {
     };
 
     /// The whole of the routine.
-    pub const SIZE: usize = 129;
+    pub const SIZE: usize = 163;
 
     /// The routine for an image loaded at `image`, written at `page`; esi is the tent, and the flags are those of the comparison of its state with 1.
     pub fn code(&self, image: u32, page: u32) -> Vec<u8> {
+        /// A short jump whose distance is set by `land`.
+        fn jump(c: &mut Vec<u8>, op: u8) -> usize {
+            c.extend([op, 0]);
+            c.len()
+        }
+        fn land(c: &mut [u8], from: usize, to: usize) {
+            c[from - 1] = (to as i32 - from as i32) as i8 as u8;
+        }
+        const JAE: u8 = 0x73;
+        const JE: u8 = 0x74;
+        const JNE: u8 = 0x75;
+        const JS: u8 = 0x78;
+        const JMP: u8 = 0xEB;
+
         let mut c = Vec::with_capacity(Self::SIZE);
-        // the short jumps to the end, by their place in the code
         let mut ends = Vec::new();
-        let mut end_if = |c: &mut Vec<u8>, jump: &str| {
-            c.extend(h(jump));
-            c.push(0);
-            ends.push(c.len());
-        };
-        // jae: the tent does not stand (2)
-        end_if(&mut c, "73");
-        // mov eax, [esi+328]; test eax, eax; je: no object in the world
+        // the tent does not stand (2)
+        ends.push(jump(&mut c, JAE));
+        // mov eax, [esi+328]; test eax, eax: no object in the world
         c.extend(h("8B8648010000 85C0"));
-        end_if(&mut c, "74");
-        // mov edx, [eax+344]; test edx, edx; je: no area
+        ends.push(jump(&mut c, JE));
+        // mov edx, [eax+344]; test edx, edx: no area
         c.extend(h("8B9058010000 85D2"));
-        end_if(&mut c, "74");
-        // test byte [edx+104], 1; je: the area is off
+        ends.push(jump(&mut c, JE));
+        // test byte [edx+104], 1: the area is off
         c.extend(h("F6426801"));
-        end_if(&mut c, "74");
-        // cmp dword [edx+80], 0; je: nobody in it (it only ever holds the living hunter of this PC)
-        c.extend(h("837A5000"));
-        end_if(&mut c, "74");
+        ends.push(jump(&mut c, JE));
         // the player: mov eax, [characters]; mov eax, [eax+88]; mov eax, [eax]
         c.extend(h("A1"));
         c.extend(d(image.wrapping_add(self.characters)));
         c.extend(h("8B4058 8B00"));
-        // test byte [eax+4824], 32; jne: a tent has opened the lodge inventory already
+        // test byte [eax+4824], 32: a tent has opened the lodge inventory already
         c.extend(h("F680D812000020"));
-        end_if(&mut c, "75");
+        ends.push(jump(&mut c, JNE));
         // mov ecx, [eax+5620]: his character
         c.extend(h("8B88F4150000"));
         // the square of the distance on the ground, as in the tent's own step: xmm0 = ([ecx+272] - [esi+112])² + ([ecx+280] - [esi+120])²
         c.extend(h(
             "F30F108110010000 F30F5C4670 F30F59C0 F30F108918010000 F30F5C4E78 F30F59C9 F30F58C1",
         ));
-        // mov eax, 36.0; movd xmm1, eax; comiss xmm1, xmm0; jb: more than 6 m
+        // mov eax, 36.0; movd xmm1, eax; comiss xmm1, xmm0: at most 6 m
         c.extend(h("B8"));
         c.extend(36f32.to_le_bytes());
         c.extend(h("660F6EC8 0F2FC8"));
-        end_if(&mut c, "72");
+        let near = jump(&mut c, JAE);
+        // end: where the tent's step went on before. It stands here, so that every short jump reaches it
+        let end = c.len();
+        c.extend(h("E9"));
+        c.extend(rel(
+            page + c.len() as u32 - 1,
+            5,
+            image.wrapping_add(self.end),
+        ));
+        let here = c.len();
+        land(&mut c, near, here);
+        // push ebx; push edi; mov eax, [edx+80]: the length of the area's list, taken from its last entry on
+        c.extend(h("53 57 8B4250"));
+        // next: dec eax: the list has no more
+        let next = c.len();
+        c.extend(h("48"));
+        let none = jump(&mut c, JS);
+        // mov ebx, [edx+76]; lea ebx, [ebx+eax*8]; mov edi, [ebx+4]; test edi, edi: an entry without a block
+        c.extend(h("8B5A4C 8D1CC3 8B7B04 85FF"));
+        let empty = jump(&mut c, JE);
+        // cmp dword [edi+4], 0: its instance is gone
+        c.extend(h("837F0400"));
+        let gone = jump(&mut c, JE);
+        // mov edi, [ebx]; cmp [edi+12], ecx: another character
+        c.extend(h("8B3B 394F0C"));
+        let other = jump(&mut c, JNE);
+        for from in [empty, gone, other] {
+            land(&mut c, from, next);
+        }
+        // none: pop edi; pop ebx (the flags stay: less than zero without him, equal with him)
+        let restore = c.len();
+        land(&mut c, none, restore);
+        c.extend(h("5F 5B"));
+        ends.push(jump(&mut c, JS));
         // push ecx; add edx, 208; push edx; call: "entered" with his character
         c.extend(h("51 81C2D0000000 52 E8"));
         c.extend(rel(
@@ -120,15 +173,10 @@ impl TentLodgeAccess {
             5,
             image.wrapping_add(self.send),
         ));
+        ends.push(jump(&mut c, JMP));
         for from in ends {
-            c[from - 1] = (c.len() - from) as u8;
+            land(&mut c, from, end);
         }
-        c.extend(h("E9"));
-        c.extend(rel(
-            page + c.len() as u32 - 1,
-            5,
-            image.wrapping_add(self.end),
-        ));
         c
     }
 
@@ -192,18 +240,29 @@ mod tests {
             assert_eq!(PAGE, site[0].near_branch32());
 
             let code = decode(&g.writes[0].1, PAGE);
-            let last = code.last().unwrap();
-            assert_eq!(Mnemonic::Jmp, last.mnemonic());
-            assert_eq!(image + K.end, last.near_branch32());
+            // the one way out goes where the site's jump went
+            let out = code
+                .iter()
+                .find(|i| i.near_branch32() == image + K.end)
+                .unwrap();
+            assert_eq!(Mnemonic::Jmp, out.mnemonic());
+            assert_eq!(Mnemonic::Jmp, code.last().unwrap().mnemonic());
             let jumps: Vec<u32> = code
                 .iter()
                 .filter(|i| {
                     use Mnemonic::*;
-                    matches!(i.mnemonic(), Jae | Jb | Je | Jne)
+                    matches!(i.mnemonic(), Jae | Je | Jmp | Jne | Js)
                 })
                 .map(|i| i.near_branch32())
                 .collect();
-            assert_eq!(vec![last.ip32(); 7], jumps);
+            // every other jump ends there or at an instruction of the routine
+            let to_out = jumps.iter().filter(|j| **j == out.ip32()).count();
+            assert_eq!((7, 13), (to_out, jumps.len()));
+            assert!(
+                jumps
+                    .iter()
+                    .all(|j| *j == image + K.end || code.iter().any(|i| i.ip32() == *j))
+            );
             let calls: Vec<u32> = code
                 .iter()
                 .filter(|i| i.mnemonic() == Mnemonic::Call)
@@ -276,7 +335,7 @@ mod tests {
     /// The patched step run as code: which tents report "entered".
     #[cfg(all(windows, target_arch = "x86"))]
     #[test]
-    fn entered_is_reported_only_for_a_standing_tent_that_holds_a_hunter_without_lodge_access() {
+    fn entered_is_reported_only_for_a_standing_tent_that_holds_this_hunter_without_lodge_access() {
         use windows_sys::Win32::System::Memory::{
             MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_EXECUTE_READWRITE, VirtualAlloc, VirtualFree,
         };
@@ -315,6 +374,7 @@ mod tests {
             area,
             seen,
         ] = [1, 2, 3, 4, 12, 16, 17, 18, 19].map(|n| DATA + n * 1024);
+        let [held, me, friend, used, unused] = [20, 21, 22, 23, 24].map(|n| DATA + n * 1024);
         let mut fake = game(image);
         fake.page_at = image + page;
         assert_eq!(Ok(()), K.apply(&mut fake));
@@ -348,15 +408,31 @@ mod tests {
         set(list + 88, image + first);
         set(first, image + player);
         set(player + 5620, image + character);
+        // the instances of this hunter and of another one, and the blocks of an instance in use and of one that is gone
+        set(me + 12, image + character);
+        set(friend + 12, image + tent);
+        set(used + 4, 1);
+        set(unused + 4, 0);
         // SAFETY: the routine takes the tent and keeps the registers a C function keeps.
         let run: extern "C" fn(u32) = unsafe { std::mem::transmute(base.add(entry as usize)) };
 
+        #[derive(Clone, Copy)]
+        enum Held {
+            Me,
+            Friend,
+            /// This hunter's instance, gone.
+            Gone,
+            /// Gone, with an address that cannot be read.
+            Lost,
+            Empty,
+        }
+        use Held::*;
         struct Case {
             state: u32,
             object: bool,
             area: bool,
             word: u32,
-            held: u32,
+            held: &'static [Held],
             places: u32,
             away: (f32, f32),
         }
@@ -365,7 +441,7 @@ mod tests {
             object: true,
             area: true,
             word: 11,
-            held: 1,
+            held: &[Me],
             places: 0,
             away: (3.0, -4.0),
         };
@@ -430,7 +506,56 @@ mod tests {
             (
                 "nobody in the area",
                 Case {
-                    held: 0,
+                    held: &[],
+                    ..at_tent()
+                },
+                0,
+            ),
+            (
+                "a friend stays, this hunter walks away",
+                Case {
+                    held: &[Friend],
+                    away: (5.5, 0.0),
+                    ..at_tent()
+                },
+                0,
+            ),
+            (
+                "a friend first, then this hunter",
+                Case {
+                    held: &[Friend, Me],
+                    ..at_tent()
+                },
+                1,
+            ),
+            (
+                "this hunter first, then a friend",
+                Case {
+                    held: &[Me, Friend],
+                    ..at_tent()
+                },
+                1,
+            ),
+            (
+                "in the middle, between entries that are gone",
+                Case {
+                    held: &[Lost, Friend, Me, Empty, Gone],
+                    ..at_tent()
+                },
+                1,
+            ),
+            (
+                "gone from the area",
+                Case {
+                    held: &[Gone],
+                    ..at_tent()
+                },
+                0,
+            ),
+            (
+                "an instance that cannot be read, an empty entry and a friend",
+                Case {
+                    held: &[Lost, Empty, Friend],
                     ..at_tent()
                 },
                 0,
@@ -465,7 +590,20 @@ mod tests {
             set(tent + 328, if c.object { image + object } else { 0 });
             set(object + 344, if c.area { image + area } else { 0 });
             set(area + 104, c.word);
-            set(area + 80, c.held);
+            set(area + 76, image + held);
+            set(area + 80, c.held.len() as u32);
+            // an entry behind the list's end holds this hunter: it must not be looked at
+            for (i, e) in c.held.iter().chain([&Me]).enumerate() {
+                let (instance, block) = match e {
+                    Me => (image + me, image + used),
+                    Friend => (image + friend, image + used),
+                    Gone => (image + me, image + unused),
+                    Lost => (16, image + unused),
+                    Empty => (16, 0),
+                };
+                set(held + 8 * i as u32, instance);
+                set(held + 8 * i as u32 + 4, block);
+            }
             set(player + 4824, c.places);
             set(tent + 112, 100.0f32.to_bits());
             set(tent + 120, (-200.0f32).to_bits());
