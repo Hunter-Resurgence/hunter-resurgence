@@ -565,6 +565,16 @@ public partial class RestoreKeepTests : StateTestBase
     }
 
     [Fact]
+    public void TestTheRepairDoesNotGiveBackWhatAReferralTakeBackLetGo()
+    {
+        Assert.True(state.GrantItems(ME, 6101));
+        DroppedByAnOlderRestore(6101);
+        Sql("INSERT INTO referral_takebacks (account_id, ts, record) VALUES ($a, 1, '{\"goneItems\": [6101]}')");
+
+        Assert.Empty(Parts(state.RepairRestores(apply: false)).Items);
+    }
+
+    [Fact]
     public void TestTheRepairGivesBackTheItemsGotHereOnceAndItsUndoTakesThemBack()
     {
         Assert.True(state.GrantItems(ME, 6101));

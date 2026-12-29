@@ -9,7 +9,7 @@ namespace Resurgence.Server.Tests;
 /// bans, the settings' reload and validation, the operator's commands and the two endpoints. The recruits' hunterscore is set through restored statistics (species 1 is the one rank row: n kills are a hunterscore of n)
 /// and their hours through closed hunts; the clock is `at`. The catalogue has items 0, 2 and 3, rewards give those.</summary>
 [Collection("ProcessState")]  // one test captures the console
-public class ReferralTests : StateTestBase
+public partial class ReferralTests : StateTestBase
 {
     static readonly JsonObject Cfg = new(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
     static readonly Facts Ranks = Facts.Parse("""{"format": 1, "ranks": {"cap": 1000, "rows": [{"id": 1, "title": "One", "category": "animal", "species": 1}]}}""");
@@ -58,7 +58,7 @@ public class ReferralTests : StateTestBase
         Sql("UPDATE referral_release SET ts = ?", (long)at - 10 * Day);  // the feature is ten days old: an account made now is a new one
     }
 
-    State Open(bool live = true, bool free = false, JsonObject? catalogue = null) => new(Db, Py.DumpBytes(CONNECT), BASE, ICON, catalogue ?? (JsonObject)JsonNode.Parse(Catalogue)!, LOCALE, TEXTURES, offline: false, facts: Ranks,
+    State Open(bool live = true, bool free = false, JsonObject? catalogue = null, Facts? facts = null) => new(Db, Py.DumpBytes(CONNECT), BASE, ICON, catalogue ?? (JsonObject)JsonNode.Parse(Catalogue)!, LOCALE, TEXTURES, offline: false, facts: facts ?? Ranks,
         sampleInfos: (JsonArray)JsonNode.Parse("""[{"item_id": 20, "units": 10}]""")!)
     { Clock = () => at, PlaytimeSince = 0, LiveReferrals = live, AllLicenses = free, UnlimitedAmmo = free };
 
