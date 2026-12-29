@@ -131,7 +131,7 @@ function world(t) {
   globalThis.fetch = async (url, { method, body }) => {
     const sent = body && JSON.parse(body);
     const respond = (status, answer) => ({ ok: status < 300, status, json: async () => answer, text: async () => JSON.stringify(answer) });
-    if (url.startsWith('https://api.github.com')) return respond(200, github(url.slice('https://api.github.com'.length), sent));
+    if (url.startsWith('https://api.github.com/')) return respond(200, github(url.slice('https://api.github.com'.length), sent));
     const path = url.slice('https://discord.com/api/v10'.length);
     w.calls.push({ method, path, body: sent });
     const failure = w.fail(method, path, sent);
