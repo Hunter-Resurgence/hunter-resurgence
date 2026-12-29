@@ -120,7 +120,7 @@ public class PriceRefundTests : StateTestBase
 
         Assert.Equal((em + 70, gm + 1190 + 1020), (Balance("em"), Balance("gm")));
         Assert.Equal(["em 70 Price refund: Test Camp (50 Pack) []", "gm 1190 Price refund: Test Camp (50 Pack) []", "gm 1020 Price refund: Test Camp (100 Pack) []"], Refunds());
-        Assert.Equal(["The price of an item went down within 14 days of your purchase. The difference is back in your wallet: Test Camp (50 Pack): 70 em$ and 1190 gm$; Test Camp (100 Pack): 1020 gm$."], Messages());
+        Assert.Equal(["The price of an item went down less than 14 days after you bought it, so we refunded the difference. Test Camp (50 Pack): 70 em$ and 1190 gm$; Test Camp (100 Pack): 1020 gm$."], Messages());
         var page = state.WalletPage(ME, "em", 0)[0]!;
         Assert.Equal(("Price refund: Test Camp (50 Pack)", "C", 70.0), ((string)page["summary"]!, (string)page["type"]!["id"]!, (double)page["amount"]!));
     }
