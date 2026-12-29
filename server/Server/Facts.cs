@@ -570,6 +570,13 @@ public sealed class Facts
     public string ReserveNames(long species) => string.Join(", ", Arr("reserves").Where(r => (r!["species"] as JsonArray ?? []).Any(s => Py.L(s) == species))
         .OrderBy(r => Py.L(r!["id"])).Select(r => (string)r!["name"]!));
 
+    /// <summary>The names of these reserves, in the order given and each once (ids the file does not list are left out), joined by ", ".</summary>
+    public string ReserveNames(IEnumerable<long> reserves)
+    {
+        var names = Arr("reserves").ToDictionary(r => Py.L(r!["id"]), r => (string?)r!["name"]);
+        return string.Join(", ", reserves.Distinct().Select(id => names.GetValueOrDefault(id)).Where(n => !string.IsNullOrEmpty(n)));
+    }
+
     /// <summary>{texture id: name} of the kill page.</summary>
     public Dictionary<long, string> Textures => Obj("textures").ToDictionary(kv => long.Parse(kv.Key), kv => (string)kv.Value!);
 

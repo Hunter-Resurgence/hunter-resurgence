@@ -466,7 +466,7 @@ Words of the in-game web pages that the original left in English are filled from
 
 ## Daily missions
 
-A community server gives each player one mission a day (facts file, `daily_missions`), shown by the website and the launcher. Players with the same day and difficulty get the same one, except during an event or where their game's content cannot show a coat. Difficulty follows the streak day; the gm$ reward rises 10 % per completed 16-day cycle, up to 10 cycles.
+A community server gives each player one mission a day (facts file, `daily_missions`), shown by the website and the launcher. Players with the same day and difficulty get the same one, except during an event or where their game's content cannot show a coat. Difficulty follows the streak day; the gm$ reward rises 10 % per completed 16-day cycle, up to 10 cycles. A mission shows the reserves its objectives name, in their order; one that names none shows where its animal lives.
 
 <a id="event-dailies"></a>**Event templates.** While a seasonal event runs (on whole UTC days), its templates replace the year-round ones for every player, also those who switched events off. A template with `needs_content` is offered only to an account that plays events and whose newest launch reported the event's content. Completing enough event days earns the event's daily trophy. A `Christmas Red Fox` is a red fox in any of the event's coats.
 

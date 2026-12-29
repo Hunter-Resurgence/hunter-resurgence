@@ -41,6 +41,7 @@ public class DailyMissionTests : StateTestBase
     internal static JsonObject Application()
     {
         var app = APP;
+        app["reserves"]!.AsArray().Add(O("""{"id": 1, "name": "Alpha Reserve"}"""));
         app["species"]!.AsArray().Add(O("""{"id": 2, "name": "Test Goose", "define": "TEST_GOOSE"}"""));
         // the original's Resume Streak service: a store item of the services category, 200 em$ or 3400 gm$, any number of copies
         app["items"]!.AsArray().Add(O("""
@@ -136,6 +137,62 @@ public class DailyMissionTests : StateTestBase
         Hb(Easy());
         On(D0.AddDays(2));
         Assert.Equal(first, MissionOf(Calendar()));
+    }
+
+    Facts Named(string title, params string[] objectives) => Facts.Parse($$"""
+        {"format": 1,
+         "reserves": [{"id": 2, "name": "Test Reserve", "species": [1]}, {"id": 1, "name": "Alpha Reserve", "species": [1, 56]}],
+         "daily_missions": {
+          "cycle": [1],
+          "difficulties": [{"id": 1, "title": "Easy", "alias": "EASY", "cooldown": 30, "color": "green", "reward_id": 130, "reward": 100}],
+          "templates": [{
+            "id": 31, "difficulty": 1, "title": {{Py.Dumps(JsonValue.Create(title))}}, "giver": {"id": 15, "alias": "TEST_GIVER"},
+            "objectives": [{{string.Join(", ", objectives.Select(o => Py.Dumps(JsonValue.Create(o))))}}]
+          }]
+        }
+        }
+        """);
+
+    [Fact]
+    public void TestADailyMissionThatNamesAReserveShowsOnlyThatReserve()
+    {
+        var s = New("daily-named.db", facts: Named("Spot a male Test Deer in Test Reserve", "Spot a male Test Deer in Test Reserve"));
+        On(D0, s);
+        Assert.Equal("Test Reserve", (string)TodayOf(Calendar(s: s))["mission"]!["reserves"]!);
+        Assert.Equal("Test Reserve", (string)s.WebDaily(ME)!["missions"]![0]!["reserve"]!);
+    }
+
+    [Fact]
+    public void TestADailyMissionThatNamesNoReserveKeepsItsSpeciesReserves()
+    {
+        var s = New("daily-unnamed.db", facts: Named("Spot a male Test Deer", "Spot a male Test Deer"));
+        On(D0, s);
+        Assert.Equal("Alpha Reserve, Test Reserve", (string)TodayOf(Calendar(s: s))["mission"]!["reserves"]!);
+        Assert.Equal("Alpha Reserve, Test Reserve", (string)s.WebDaily(ME)!["missions"]![0]!["reserve"]!);
+    }
+
+    [Fact]
+    public void TestADailyMissionOfTwoObjectivesWithDifferentReservesShowsEachOnceInTheirOrder()
+    {
+        var s = New("daily-two.db", facts: Named("Hunt a Test Deer",
+            "ID tracks from a Test Deer in Test Reserve", "Spot a Test Deer in Alpha Reserve", "Harvest a Test Deer in Test Reserve"));
+        On(D0, s);
+        Assert.Equal("Test Reserve, Alpha Reserve", (string)TodayOf(Calendar(s: s))["mission"]!["reserves"]!);
+        Assert.Equal("Test Reserve, Alpha Reserve", (string)s.WebDaily(ME)!["missions"]![0]!["reserve"]!);
+    }
+
+    [Fact]
+    public async Task TestTheGameAndTheWebsiteShowTheSameReserveOfANamedDailyMission()
+    {
+        var s = New("daily-named-web.db", facts: Named("ID tracks from a Test Deer in Test Reserve", "ID tracks from a Test Deer in Test Reserve"));
+        On(D0, s);
+        await using var server = await Loopback.StartAsync(new Replay.Game(WebCfg, s, tmp), tmp);
+        var cookie = ("Cookie", $"{SignIn.SessionCookie}={s.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}");
+        var page = JsonNode.Parse((await server.SendAsync("GET", "web.test", "/account/missions/daily", [cookie])).Body)!;
+        var game = JsonNode.Parse((await server.SendAsync("POST", "api.test", Replay.DAILY_CALENDAR, [("Content-Type", "application/x-www-form-urlencoded")],
+            Encoding.ASCII.GetBytes("oauth_access_token=" + s.Store.CreateToken(ME)))).Body)!;
+        var gameReserve = (string)game["calendar"]!.AsArray().Single(e => (bool)e!["today"]!)!["mission"]!["reserves"]!;
+        Assert.Equal(("Test Reserve", "Test Reserve"), ((string)page["missions"]![0]!["reserve"]!, gameReserve));
     }
 
     [Fact]
