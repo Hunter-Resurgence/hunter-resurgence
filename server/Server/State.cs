@@ -2375,7 +2375,7 @@ public sealed partial class State
             return RangeConnectReply(account);
         if (connection is not null) Console.WriteLine($"connect account {account} via {connection}");
         var shop = GameShop(account, session);
-        var tutorial = session is not null && latestTutorial.TryGetValue(account, out var latest) && latest.Session == session ? Tutorial(latest.Id) : null;
+        var tutorial = session is not null && Store.TutorialOf(session) is { } started ? Tutorial(started) : null;
         var inventory = connect["inventory"]!.AsObject();
         JsonArray rows;
         JsonNode? expeditionId, locationId, reserve, startTime = null;
@@ -3351,8 +3351,12 @@ public sealed partial class State
             UpdateHunterscore(con, account);
     }
 
-    // ponytail: in memory, a restart forgets it (the next connect is a normal hunt); a table if that matters
-    readonly System.Collections.Concurrent.ConcurrentDictionary<long, (string Session, long Id)> latestTutorial = new();
+    // What tells a tutorial's game is the mark on its start's token (Store.SetTutorial), which a restart keeps. This one, in memory, is only for a request whose token names no launch, so no start's mark can be matched to it: a
+    // token made for no launch, and on a local server, which needs no sign-in, one the server never issued. For those a restart forgets it, and a running tutorial's next inventory save reaches the account's items.
+    readonly System.Collections.Concurrent.ConcurrentDictionary<long, bool> latestTutorial = new();
+
+    /// <summary>Whether the game that sent <paramref name="under"/> is a tutorial's: its items are the tutorial's own, whose numbers overlap the account's, so nothing it moves may be written.</summary>
+    bool OfTutorial(long account, Store.Credential? under) => Store.InTutorial(under) ?? latestTutorial.ContainsKey(account);
 
     /// <summary>The catalogue's tutorial with this id, else null.</summary>
     public JsonObject? Tutorial(long id) => Arr(G(application, "tutorials", null)).OfType<JsonObject>().FirstOrDefault(t => TryKey(t["id"], out var k) && k == id);
@@ -3530,19 +3534,20 @@ public sealed partial class State
         return TentAt(con, guid, reserve);
     }
 
-    /// <summary>start_tutorial: the session opens that tutorial, and the account's latest launch is a tutorial until the next hunt starts.</summary>
+    /// <summary>start_tutorial: the session opens that tutorial, marked on its token for as long as the token lasts.</summary>
     public void NoteTutorial(long account, string session, long tutorialId)
     {
         games.Leave(Clock(), account);
-        latestTutorial[account] = (session, tutorialId);
+        Store.SetTutorial(session, tutorialId);
+        latestTutorial[account] = true;
         // a tutorial opens no hunt, so its events follow the latest hunt's: that hunt's event judges none of them (HuntEvent)
         using var con = Con(account);
         con.Exec("UPDATE expeditions SET event_until = COALESCE(event_until, ?) WHERE account_id = $a AND id = (SELECT MAX(id) FROM expeditions WHERE account_id = $a)", LastEvent(con));
     }
 
-    public byte[] MoveMultiple2Reply(long account, byte[] formBody)
+    public byte[] MoveMultiple2Reply(long account, byte[] formBody, Store.Credential? under = null)
     {
-        if (latestTutorial.ContainsKey(account))
+        if (OfTutorial(account, under))
             return "null"u8.ToArray();  // the tutorial's own item numbers are not the account's
         var form = Py.ParseQs(Encoding.UTF8.GetString(formBody));
         var mapping = JsonNode.Parse(form.TryGetValue("mapping", out var m) ? m[0] : "[]")!.AsArray();
@@ -3615,6 +3620,9 @@ public sealed partial class State
         }
         beat?.Note(events);
         facts.FoldEvents(events);  // a client-side species is stored as its base species: nothing below scores, credits or counts one, nor does any copy of an event for a game's other members (a harvest event keeps the id as sent under `client_species`, for the harvest page's `content` record)
+        static bool Moves(JsonNode? e) => e is JsonObject o && Is(o["event"], 8);
+        if (events.Any(Moves) && OfTutorial(account, under))
+            events.RemoveAll(Moves);  // as at MoveMultiple2Reply
         NoteNetwork(account, events, positions);
         using var con = Con(account);
         var harvesting = events.OfType<JsonObject>().Any(e => Is(e["event"], 3));
@@ -3669,15 +3677,16 @@ public sealed partial class State
     /// <summary>Launch/start: close any open expedition and open a new one at form `start` (location) in `reserve`. With a tent's define (<see cref="TentDefine"/>) as `loctype` `start` is the guid of
     /// one of the account's placed tents in that reserve: the hunt records the tent, and its location is the reserve's first location number (the game's `lodge`, of which it
     /// reads the reserve as `lodge / 100`); a `start` that is no such tent opens the hunt with no location.</summary>
-    public void NoteLaunch(long account, byte[] formBody, Req? from = null)
+    public void NoteLaunch(long account, byte[] formBody, Req? from = null, Store.Credential? under = null)
     {
         games.Leave(Clock(), account);  // a hunt of one's own ends the session one was in
-        NoteLaunch(account, Py.ParseQs(Encoding.UTF8.GetString(formBody)), from: from);
+        NoteLaunch(account, Py.ParseQs(Encoding.UTF8.GetString(formBody)), from: from, under: under);
     }
 
     /// <summary>`hostTent`: the start is a tent of the game's host (checked by <see cref="Games.Join"/>), not of this account: the hunt is recorded at the reserve's first location with no tent but `host_tent` 1 (the hunt history reads it as a tent start), and the connect finds the tent's place in the host's items.</summary>
-    void NoteLaunch(long account, OrderedDictionary<string, List<string>> form, bool hostTent = false, Req? from = null)
+    void NoteLaunch(long account, OrderedDictionary<string, List<string>> form, bool hostTent = false, Req? from = null, Store.Credential? under = null)
     {
+        Store.EndTutorial(under);  // a start made with a game's token shares its launch: the launch's latest start says whether it is a tutorial's
         latestTutorial.TryRemove(account, out _);
         var time = Form1(form, "time");
         var (reserve, start) = (Form1(form, "reserve"), Form1(form, "start") is { Length: > 0 } s ? s : Form1(form, "lodge_id"));  // the current build calls the lodge `lodge_id`

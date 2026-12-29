@@ -122,8 +122,9 @@ public class SeasonalEventTests : StateTestBase
     public void TestATutorialHasNoEvent()
     {
         var s = New(Season(1));
-        s.NoteTutorial(ME, "tutorial-session", 1);
-        Assert.Null(Reply(s.ConnectReply(ME, "tutorial-session"))["ingame_event"]);
+        var session = s.Store.CreateToken(ME);
+        s.NoteTutorial(ME, session, 1);
+        Assert.Null(Reply(s.ConnectReply(ME, session))["ingame_event"]);
         Assert.NotNull(Connect(s)["ingame_event"]);  // a hunt without that session
     }
 
@@ -311,8 +312,9 @@ public class SeasonalEventTests : StateTestBase
         var s = Hunt(1);
         Connect(s);
         Assert.True(Disqualified(Harvest(s, 401, 14, 962)));
-        s.NoteTutorial(ME, "tutorial-session", 1);
-        Eq("[241, 14]", Reply(s.ConnectReply(ME, "tutorial-session"))["ethical"]![17]);
+        var session = s.Store.CreateToken(ME);
+        s.NoteTutorial(ME, session, 1);
+        Eq("[241, 14]", Reply(s.ConnectReply(ME, session))["ethical"]![17]);
         var tutorial = Harvest(s, 402, 14);
         Assert.False(Warned(tutorial));
         Assert.False(Disqualified(tutorial));
