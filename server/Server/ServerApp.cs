@@ -672,7 +672,13 @@ public sealed class Loopback : IAsyncDisposable
     {
         Http.Dispose();
         await app.StopAsync();
-        await loops.Ended;  // however long it takes on a busy PC: a loop still in the database keeps the test's folder from being deleted
-        await app.DisposeAsync();
+        try
+        {
+            await loops.Ended;  // however long it takes on a busy PC: a loop still in the database keeps the test's folder from being deleted
+        }
+        finally
+        {
+            await app.DisposeAsync();
+        }
     }
 }

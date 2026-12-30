@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -122,18 +121,29 @@ public class TrophyFeedTests : SeasonTestBase
         Shot(20, 1);
         clock += 16 * 60;
         var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var answer = new ManualResetEventSlim();
         hook.Replies.Enqueue(() =>
         {
             asked.SetResult();
-            Thread.Sleep(300);  // the stop begins while Discord answers
+            answer.Wait(TimeSpan.FromSeconds(90));
             return Json(HttpStatusCode.OK, """{"id": "m1"}""");
         });
+        server.Service<Loops>().Wait = TimeSpan.FromMinutes(1);  // the limit is not this test's: the post is held while the stop runs
         state.TrophyLoopOff = false;  // the server's own loop posts at its next tick
-        await asked.Task.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
-        var since = Stopwatch.GetTimestamp();
-        await server.Services.GetRequiredService<IHost>().StopAsync(TestContext.Current.CancellationToken);  // the live server's stop; the test server's own waits longer
-        if (Stopwatch.GetElapsedTime(since) < Loops.StopWait)  // a PC so busy that the post outlasts the limit: cut off, as meant
-            Assert.Equal("posted", StateOf(Assert.Single(Posts())));
+        try
+        {
+            await asked.Task.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+            var host = server.Service<IHost>();
+            var stop = Task.Run(() => host.StopAsync(TestContext.Current.CancellationToken), TestContext.Current.CancellationToken);  // the live server's stop; the test server's own waits longer
+            Assert.NotSame(stop, await Task.WhenAny(stop, Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken)));  // held by the post
+            answer.Set();
+            await stop;
+        }
+        finally
+        {
+            answer.Set();
+        }
+        Assert.Equal("posted", StateOf(Assert.Single(Posts())));
     }
 
     [Theory]
