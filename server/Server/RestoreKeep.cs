@@ -14,7 +14,7 @@ public sealed partial class State
 
     /// <summary>One copy of an item the account bought in the store here (a `purchases` row that is not `restored`) and still holds, as it was stored. Currency null (and nothing paid): not a purchase but a copy got here
     /// (<see cref="GotHere"/>), which gets no `purchases` row.</summary>
-    internal sealed record Bought(long Guid, long ItemId, string Metadata, object Units, string? Currency, long Paid, long Ts, bool Swapped = false);
+    internal sealed record Bought(long Guid, long ItemId, string Metadata, object Units, string? Currency, long Paid, long Ts, bool Swapped = false, long? Payment = null);
 
     /// <summary>What a restore is about to wipe and puts back: the copies bought here, oldest first, then those got here (<see cref="GotHere"/>), and the rows of the lodges the server made
     /// (ids from <see cref="ServerLodgeBase"/>) when one of the copies is a lodge item.</summary>
@@ -32,9 +32,9 @@ public sealed partial class State
     /// A lodge with an id below 10,000,000 (granted before #1337) is never kept: the lodge pass after the restore makes the lodge of a kept item again, new and empty.</summary>
     internal BoughtHere? BoughtBefore(Db con, IReadOnlySet<(long Guid, long Item)> backup)
     {
-        List<Bought> copies = [.. con.Rows("SELECT i.guid, i.item_id, i.metadata, i.units, p.currency, p.paid, p.ts FROM items i JOIN purchases p ON p.guid = i.guid AND p.item_id = i.item_id"
+        List<Bought> copies = [.. con.Rows("SELECT i.guid, i.item_id, i.metadata, i.units, p.currency, p.paid, p.ts, p.payment FROM items i JOIN purchases p ON p.guid = i.guid AND p.item_id = i.item_id"
                                            + " WHERE i.account_id = $a AND p.account_id = $a AND p.restored = 0 ORDER BY i.guid")
-            .Select(r => new Bought((long)r[0], (long)r[1], (string)r[2], r[3], (string)r[4], (long)r[5], (long)r[6]))];
+            .Select(r => new Bought((long)r[0], (long)r[1], (string)r[2], r[3], (string)r[4], (long)r[5], (long)r[6], Payment: r[7] as long?))];
         List<long> left = [];
         copies.AddRange(GotHere(con, left, backup));  // after the bought ones: over an item's limit a purchase is kept first
         copies.AddRange(Swapped(con, copies));
@@ -271,7 +271,7 @@ public sealed partial class State
                 if (c.Currency is { } currency)
                 {
                     kept++;
-                    PlayerRows.MarkBought(con, guid, c.ItemId, currency, c.Paid, c.Ts);
+                    PlayerRows.MarkBought(con, guid, c.ItemId, currency, c.Paid, c.Ts, c.Payment);
                 }
                 else got++;
                 put++;
@@ -305,7 +305,7 @@ public sealed partial class State
             if (placed?[key] is { } value)
                 data[key] = value.DeepClone();
         con.Exec("UPDATE items SET metadata = ?, units = ? WHERE account_id = $a AND guid = ?", Py.Dumps(data), c.Units is DBNull ? null : c.Units, c.Guid);
-        if (c.Currency is { } currency) PlayerRows.MarkBought(con, c.Guid, c.ItemId, currency, c.Paid, c.Ts);
+        if (c.Currency is { } currency) PlayerRows.MarkBought(con, c.Guid, c.ItemId, currency, c.Paid, c.Ts, c.Payment);
         else if (!c.Swapped) con.Exec("DELETE FROM purchases WHERE account_id = $a AND guid = ?", c.Guid);
     }
 

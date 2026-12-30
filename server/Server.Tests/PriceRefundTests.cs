@@ -25,6 +25,7 @@ public class PriceRefundTests : StateTestBase
         (ammo["units"], ammo["type"], ammo["cat"], ammo["client_type"]) = (O("""{"count": 20}"""), 3, 3, 3);
         app["items"] = new JsonArray(Item(9101, "Test Rifle", 100, 1700), Item(9102, "Test Scope", 50, 850), small, big, ammo, Item(9106, "Test Odd", 100, 1001));
         app["bundles"] = JsonNode.Parse("""[{"id": 9131, "name": "Test Pack", "price": 130.0, "items": [9101, 9102]}, {"id": 9133, "name": "Test Big Pack", "price": 200.0, "items": [9101, 9102, 9106]}]""");
+        (app["items"] as JsonArray)!.Add((JsonNode)Item((int)State.ResumeItem, "Test Card", 100, 1700));
         return app;
     }
 
@@ -321,10 +322,10 @@ public class PriceRefundTests : StateTestBase
     }
 
     [Fact]
-    public void ABannedAccountIsPaidByTheCommandAfterTheUnbanAndAHeldOneLikeAnyOther()
+    public void ABannedOrLockedAccountIsPaidByTheCommandAfterwardsAndAHeldOneLikeAnyOther()
     {
-        const long held = 1000, banned = 1001, deleting = 1002;
-        foreach (var (id, steam) in ((long, string)[])[(held, "76561190000000003"), (banned, "76561190000000001"), (deleting, "76561190000000002")])
+        const long held = 1000, banned = 1001, deleting = 1002, locked = 1003;
+        foreach (var (id, steam) in ((long, string)[])[(held, "76561190000000003"), (banned, "76561190000000001"), (deleting, "76561190000000002"), (locked, "76561190000000004")])
         {
             state.CreateAccount(id, $"player{id}", steam);
             state.Give(id, "em", 1000);
@@ -333,16 +334,22 @@ public class PriceRefundTests : StateTestBase
         state.Store.HoldAccount("76561190000000003", "watched");
         state.Store.Ban("76561190000000001", "test", (long)Py.Now());
         using (var con = state.Store.Open()) con.Exec("UPDATE accounts SET banned = ? WHERE id = ?", AccountDeletes.Flag, deleting);
+        using (var con = state.Store.Open()) con.Exec("UPDATE accounts SET banned = ? WHERE id = ?", Locks.Flag, locked);
         var (watched, theirs, gone) = (Balance("em", held), Balance("em", banned), Balance("em", deleting));
+        var shut = Balance("em", locked);
 
         var said = Price((9101, 80, 1700));
 
         Assert.Equal((watched + 20, theirs, gone), (Balance("em", held), Balance("em", banned), Balance("em", deleting)));
         Assert.Equal("item 9101 \"Test Rifle\": em$ 100 -> 80: 1 account(s), 1 piece(s), 20 em$", said[0]);
         Assert.Single(Messages(held));
+        Assert.Equal((shut, 0), (Balance("em", locked), Messages(locked).Count));
         state.Store.Unban("76561190000000001", (long)Py.Now());
         Assert.Contains($"item 9101 \"Test Rifle\": em$ 100 -> 80: 1 account(s), 1 piece(s), 20 em$ (account(s) {banned})", state.PriceRefundReport(apply: true, accounts: true));
-        Assert.Equal((theirs + 20, gone), (Balance("em", banned), Balance("em", deleting)));
+        Assert.Equal((theirs + 20, gone, shut), (Balance("em", banned), Balance("em", deleting), Balance("em", locked)));
+        using (var con = state.Store.Open()) con.Exec("UPDATE accounts SET banned = 0 WHERE id = ?", locked);
+        state.PriceRefundReport(apply: true, accounts: false);
+        Assert.Equal(shut + 20, Balance("em", locked));
     }
 
     object? Scalar(string sql, params object?[] args)
@@ -358,7 +365,7 @@ public class PriceRefundTests : StateTestBase
         var em = Balance("em");
         Scalar("CREATE TRIGGER stop BEFORE INSERT ON messages BEGIN SELECT RAISE(ABORT, 'stopped'); END");
 
-        Assert.ThrowsAny<Exception>(() => Price((9101, 80, 1700)));
+        Price((9101, 80, 1700));  // the account fails, and is logged
         Assert.Equal((em, 100L), (Balance("em"), Paid(9101)));
         Assert.Empty(Refunds());
 
@@ -403,6 +410,239 @@ public class PriceRefundTests : StateTestBase
         Assert.Empty(Pass());
         Assert.Equal(em, Balance("em"));
     }
+
+    [Fact]
+    public void AUsedUpResumeCardCountsAndASoldOneDoesNot()
+    {
+        const int card = (int)State.ResumeItem;
+        Buy(card, count: 3);
+        var sold = Guid(card);
+        Assert.NotNull(state.WebSell(ME, sold).Offer);
+        using (var con = state.Store.Open(ME))  // one card used, as DailyResume does
+        {
+            var used = Guid(card);
+            con.Exec("DELETE FROM items WHERE account_id = $a AND guid = ?", used);
+            con.Exec("DELETE FROM purchases WHERE account_id = $a AND guid = ?", used);
+        }
+        var em = Balance("em");
+
+        Price((card, 80, 1700));
+
+        Assert.Equal(em + 2 * 20, Balance("em"));
+        Assert.Equal(80, Paid(card));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASmallCutAfterAWaitingOnePaysItsStepAndTheCommandTheRest(bool commandFirst)
+    {
+        Buy(9101);  // at 100: inside the first cut's 14 days only
+        Age(10);
+        Buy(9101);  // at 100
+        Assert.Single(Price((9101, 40, 1700)));  // said
+        Assert.Empty(Pass());  // once
+        Buy(9101);  // at 40
+        Age(5);
+        Scalar("UPDATE price_cuts SET ts = ts - 5 * 86400");
+        var em = Balance("em");
+        if (commandFirst)
+        {
+            state.PriceRefundReport(apply: true, accounts: false);
+            Assert.Equal(em + 2 * 60, Balance("em"));
+            Price((9101, 35, 1700));
+            Assert.Equal(em + 2 * 60 + 2 * 5, Balance("em"));
+        }
+        else
+        {
+            Price((9101, 35, 1700));
+            Assert.Equal(em + 2 * 5, Balance("em"));
+            state.PriceRefundReport(apply: true, accounts: false);
+            Assert.Equal(em + 2 * 65 + 5, Balance("em"));  // those bought at 100 get 65 each in all, the one bought at 40 its 5
+        }
+        var paid = Balance("em");
+        state.PriceRefundReport(apply: true, accounts: false);
+        Assert.Equal(paid, Balance("em"));
+    }
+
+    [Theory]
+    [InlineData(100, true)]
+    [InlineData(70, false)]
+    public void AnOlderPaymentWithOneItemOfABundleIsTheItemsOnlyAtItsPrice(int cost, bool itemsOwn)
+    {
+        Buy(9101);
+        using (var con = state.Store.Open(ME)) con.Exec($"UPDATE wallet_log SET amount = -{cost} WHERE account_id = $a AND summary = '{State.PAYMENT}'");
+        Scalar("UPDATE schema_marks SET last_event = 1000000000 WHERE version = 2712");
+        var em = Balance("em");
+
+        var said = Price((9101, 60, 1700));
+
+        Assert.Equal(em + (itemsOwn ? 40 : 0), Balance("em"));
+        Assert.Equal(!itemsOwn, said[0].Contains("1 older bundle payment(s) cannot be told", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void APieceTheOperatorRemovedGetsNothing()
+    {
+        Buy(9105, count: 2);
+        using (var con = state.Store.Open(ME))
+        {
+            var box = Guid(9105);
+            con.Exec("DELETE FROM items WHERE account_id = $a AND guid = ?", box);
+            con.Exec("DELETE FROM purchases WHERE account_id = $a AND guid = ?", box);
+            State.AddCurrency(con, "gm", 0, State.TakenBackSummary, [9105]);
+        }
+        var em = Balance("em");
+
+        Price((9105, 30, 680));
+
+        Assert.Equal(em + 10, Balance("em"));
+    }
+
+    [Fact]
+    public void ADatabaseWithoutPriceRecordsIsSaidInASentence()
+    {
+        Scalar("ALTER TABLE wallet_log DROP COLUMN refund");
+
+        Assert.Contains("no price records", Assert.Single(state.PriceRefundReport(apply: false, accounts: false)));
+        Assert.Contains("no price records", Assert.Single(state.PastPriceCut(1, [9101], apply: false, accounts: false)));
+    }
+
+    [Fact]
+    public void AFailingAccountDoesNotStopTheOthersAndIsTriedAgain()
+    {
+        const long other = 1000;
+        state.CreateAccount(other, "other");
+        state.Give(other, "em", 1000);
+        Buy(9101);
+        Buy(9101, account: other);
+        var (mine, theirs) = (Balance("em"), Balance("em", other));
+        Scalar($"CREATE TRIGGER stop BEFORE INSERT ON wallet_log WHEN new.account_id = {ME} AND new.summary LIKE 'Price refund%' BEGIN SELECT RAISE(ABORT, 'stopped'); END");
+        Set((9101, 80, 1700));
+        state.RecordPriceCuts();
+        var failed = new List<long>();
+
+        state.PayPriceCuts(failed);
+
+        Assert.Equal([ME], failed);
+        Assert.Equal((mine, theirs + 20), (Balance("em"), Balance("em", other)));
+        Scalar("DROP TRIGGER stop");
+        state.PayPriceCuts();
+        Assert.Equal((mine + 20, theirs + 20), (Balance("em"), Balance("em", other)));
+        Assert.Empty(state.PayPriceCuts());
+    }
+
+    [Fact]
+    public void ABundleTakenOutAndShownAgainIsNoCut()
+    {
+        BuyBundle(9131);
+        var em = Balance("em");
+        state.LoadStoreItems(O("""{"bundles": {"9131": {"buyable": false}}}"""));
+        Assert.Empty(Pass());
+        state.LoadStoreItems(new JsonObject());
+        Assert.Empty(Pass());
+        Assert.Equal(em, Balance("em"));
+    }
+
+    [Fact]
+    public void ABundleRefundGoesByTheSharesOfThePurchaseWhateverTheItemsCostSince()
+    {
+        var em = Balance("em");
+        BuyBundle(9131);
+        var shares = (Paid(9101), Paid(9102));
+        Assert.NotNull(state.WebSell(ME, Guid(9101)).Offer);
+        Set((9101, 1, 17), (9102, 5000, 85000));
+        state.LoadStoreItems(O("""{"items": {"9101": {"em": 1, "gm": 17}, "9102": {"em": 5000, "gm": 85000}}, "bundles": {"9131": {"em": 70}}}"""));
+        state.RecordPriceCuts();
+        var before = Balance("em");
+
+        state.PriceRefundReport(apply: true, accounts: false);
+
+        Assert.Equal(before + 60 * shares.Item2 / (shares.Item1 + shares.Item2), Balance("em"));
+        Assert.InRange(Balance("em"), 0, em);
+    }
+
+    [Fact]
+    public void TwoPurchasesOfOneSecondKeepTheirOwnCopies()
+    {
+        Buy(9101);  // 100
+        var dear = Guid(9101);
+        state.LoadStoreSales((JsonArray)JsonNode.Parse("""[{"name": "Sale", "from": "2020-01-01T00:00:00Z", "until": "2100-01-01T00:00:00Z", "percent": 50, "currencies": ["em"], "items": [9101]}]""")!);
+        Buy(9101);  // 50
+        state.LoadStoreSales(new JsonArray());
+        Assert.NotNull(state.WebSell(ME, dear).Offer);
+        var em = Balance("em");
+
+        Price((9101, 60, 1700));
+
+        Assert.Equal((em, 50L), (Balance("em"), Paid(9101)));  // the sold one paid 100; the one held paid less than the new price
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    public void OverRandomPricesBuysAndSalesTheRefundsStayWithinWhatWasPaidAndTheDryRunSaysWhatIsPaid(int seed)
+    {
+        var random = new Random(seed);
+        state.Give(ME, "em", 100_000);
+        var start = Balance("em");
+        int[] levels = [20, 40, 60, 80, 100, 120];
+        var price = new Dictionary<int, int> { [9101] = 100, [9102] = 50, [9131] = 130 };
+        // the model: per payment what a piece cost and the lowest price of what was bought since
+        var bought = new List<(int What, int Pieces, double Each, int Lowest)>();
+        for (var step = 0; step < 80; step++)
+        {
+            var move = random.Next(7);
+            var what = price.Keys.ElementAt(random.Next(price.Count));
+            Age(10.0 / Day);  // each step is seconds after the last
+            Scalar("UPDATE price_cuts SET ts = ts - 10");
+            var before = Balance("em");
+            if (move is 0 or 1)
+            {
+                var count = what == 9131 ? 1 : 1 + random.Next(2);
+                if (state.WebBuy(ME, what, what == 9131, count) is not null)
+                    bought.Add((what, count, (before - Balance("em")) / count, price[what]));
+            }
+            else if (move == 2)
+            {
+                using var con = state.Store.Open(ME);
+                var held = con.Rows("SELECT guid FROM purchases WHERE account_id = $a ORDER BY guid").Select(r => (long)r[0]).ToList();
+                if (held.Count > 0) state.WebSell(ME, held[random.Next(held.Count)]);
+            }
+            else if (move == 3)
+            {
+                Age(3);
+                Scalar("UPDATE price_cuts SET ts = ts - 3 * 86400");
+            }
+            else
+            {
+                price[what] = what == 9131 ? levels[random.Next(levels.Length)] + 30 : levels[random.Next(levels.Length)];
+                Set((9101, price[9101], 1700), (9102, price[9102], 850), price[9131]);
+                bought = [.. bought.Select(b => b with { Lowest = Math.Min(b.Lowest, price[b.What]) })];
+                var told = Total(state.PriceRefundReport(apply: false, accounts: false));
+                before = Balance("em");
+                Pass();
+                if (move != 4)  // else the waiting cuts stay so
+                {
+                    state.PriceRefundReport(apply: true, accounts: false);
+                    Assert.Equal(told, Balance("em") - before);
+                }
+            }
+            var refunded = Refunds().Where(r => r.StartsWith("em ", StringComparison.Ordinal)).Sum(r => double.Parse(r.Split(' ')[1], System.Globalization.CultureInfo.InvariantCulture));
+            Assert.InRange(refunded, 0, bought.Sum(b => b.Pieces * Math.Max(0, b.Each - b.Lowest)));
+            Assert.InRange(Balance("em"), 0, start);
+        }
+    }
+
+    void Set((int Item, int Em, int Gm) first, (int Item, int Em, int Gm) second, int bundle) => state.LoadStoreItems(O(
+        "{\"items\": {" + string.Join(", ", new[] { first, second }.Select(p => $"\"{p.Item}\": {{\"em\": {p.Em}, \"gm\": {p.Gm}}}")) + "}, \"bundles\": {\"9131\": {\"em\": " + bundle + "}}}"));
+
+    static double Total(List<string> report) =>
+        System.Text.RegularExpressions.Regex.Match(report[^1], @"(\d+) em\$") is { Success: true } m ? double.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : 0;
 
     /// <summary>The cut made before the server recorded prices: 100 -> 80 em$ on the rifle, 10 days ago.</summary>
     State AfterAnOlderCut()
