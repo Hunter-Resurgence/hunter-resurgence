@@ -36,7 +36,7 @@ Bundled with the server (`server/Server`; NuGet packages, direct and transitive;
 | `Swashbuckle.AspNetCore.SwaggerUI` (embeds the Swagger UI files that the server's admin pages serve) | 10.3.0 | MIT; Swagger UI: Apache-2.0 |
 | `SQLitePCLRaw.bundle_e_sqlite3` (with `.core`, `.provider.e_sqlite3`, `.lib.e_sqlite3`; the native SQLite library) | 2.1.12 | Apache-2.0, copyright 2014-2024 SourceGear, LLC; SQLite itself is in the public domain |
 | `SkiaSharp` and `SkiaSharp.NativeAssets.Linux.NoDependencies` (the harvest card drawn on a shared picture) | 3.119.1 | MIT, copyright Microsoft Corporation and Xamarin, Inc.; Skia itself: BSD 3-clause, copyright Google Inc. |
-| [Sentry](https://github.com/getsentry/sentry-dotnet) (`Sentry.AspNetCore`, with `Sentry.Extensions.Logging` and `Sentry`; error tracking, started only with `sentry_dsn`) | 7.1.0 | MIT, copyright 2018 Sentry; the permission notice is below, and both images ship this file |
+| [Sentry](https://github.com/getsentry/sentry-dotnet) (`Sentry.AspNetCore`, with `Sentry.Extensions.Logging` and `Sentry`; error tracking, started only with `sentry_dsn`) | 7.1.1 | MIT, copyright 2018 Sentry; the permission notice is below, and both images ship this file |
 
 The SkiaSharp native library (`libSkiaSharp.so`) contains HarfBuzz, FreeType, libjpeg-turbo, libpng, libwebp, expat and zlib, each under its own permissive licence (the SkiaSharp.NativeAssets package's `THIRD-PARTY-NOTICES.txt`, with Skia's BSD terms, has their texts, and its `LICENSE.txt`: both are published with the server in `licences/`, `SkiaSharp-THIRD-PARTY-NOTICES.txt` and `SkiaSharp-LICENSE.txt`, and the image build fails without them). This software is based in part on the work of the FreeType Team (FreeType licence) and in part on the work of the Independent JPEG Group (libjpeg-turbo's IJG licence).
 
@@ -48,7 +48,7 @@ Bundled with the website (`src/Web`; NuGet packages besides those of `src/Ui`, d
 
 | What | Version | Licence |
 |---|---|---|
-| [Sentry](https://github.com/getsentry/sentry-dotnet) (`Sentry.AspNetCore`, with `Sentry.Extensions.Logging` and `Sentry`; error tracking, started only with `SENTRY_DSN`) | 7.1.0 | MIT, copyright 2018 Sentry; the permission notice is below, and both images ship this file |
+| [Sentry](https://github.com/getsentry/sentry-dotnet) (`Sentry.AspNetCore`, with `Sentry.Extensions.Logging` and `Sentry`; error tracking, started only with `SENTRY_DSN`) | 7.1.1 | MIT, copyright 2018 Sentry; the permission notice is below, and both images ship this file |
 
 The punch-through server's image (`server/natpt`) is built from RakNet (commit `44ec8ec` of the public repository, one line of its message numbers changed at build time), copyright Oculus VR, LLC and its contributors, under the BSD 2-clause licence; RakNet's source is cloned during the build and is not in this repository.
 
@@ -58,7 +58,7 @@ The server's tests also use `xunit.v3` (Apache-2.0) and `Microsoft.NET.Test.Sdk`
 
 Font Awesome Free 6.7.2 by [@fontawesome](https://fontawesome.com), copyright 2024 Fonticons, Inc.; the icons are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); they were cut out of the SVG files unchanged except for being merged into one sprite, except `paw-regular`, which is the solid paw redrawn as an outline.
 
-The licence of Sentry's .NET SDK (`Sentry.AspNetCore`, `Sentry.Extensions.Logging`, `Sentry`; server and website), version 7.1.0:
+The licence of Sentry's .NET SDK (`Sentry.AspNetCore`, `Sentry.Extensions.Logging`, `Sentry`; server and website), version 7.1.1:
 
 ```
 MIT License
