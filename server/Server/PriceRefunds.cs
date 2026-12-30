@@ -441,6 +441,7 @@ public sealed partial class State
     {
         using var pin = PinNow();
         using var con = Con(account);
+        if (apply) con.YieldToWriters(TimeSpan.FromSeconds(0.5));  // the pass takes the lock account after account: players waiting for it go first (#2080)
         con.Begin(apply);
         var shares = new List<CutShare>();
         if (NoRefund(con)) return shares;
