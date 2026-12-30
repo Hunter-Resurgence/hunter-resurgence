@@ -37,8 +37,9 @@ public sealed record ResumeItem(int Id, string Name, int Owned);
 /// <param name="EndsIn">Seconds until the day ends; the page is read again at 0.</param>
 /// <param name="Resume">Null when the player has no resume item to offer.</param>
 /// <param name="ResumeUntil">A broken streak can be resumed up to and including this date (UTC) while a new one runs; null when there is none.</param>
+/// <param name="StreakLonger">The running streak is already longer than the broken one.</param>
 /// <param name="ProtectionFrom">The date the streak's protection is ready again; null while it is ready.</param>
-public sealed record DailyCalendar(int Today, IReadOnlyList<DailyDay> Days, IReadOnlyList<DailyMission> Missions, int EndsIn, ResumeItem? Resume, DateOnly? ResumeUntil = null, DateOnly? ProtectionFrom = null)
+public sealed record DailyCalendar(int Today, IReadOnlyList<DailyDay> Days, IReadOnlyList<DailyMission> Missions, int EndsIn, ResumeItem? Resume, DateOnly? ResumeUntil = null, DateOnly? ProtectionFrom = null, bool StreakLonger = false)
 {
     /// <summary>The mission of the day numbered <see cref="Today"/>; null when the calendar has none.</summary>
     public DailyMission? TodayMission
