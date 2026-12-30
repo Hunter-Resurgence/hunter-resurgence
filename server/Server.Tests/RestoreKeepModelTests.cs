@@ -41,6 +41,7 @@ public partial class RestoreKeepTests
         Dictionary<long, (long Item, From From)> repaired = [];
         bool claimed, ownRestore, prize;
         long guid = 50_000;
+        (string Zip, List<(long Guid, long Item)> Rows)? saved;  // a backup made here, restored later
         // how the account got the item it can hold once: it keeps it through any backup's copy that takes its place, until it sells it
         readonly HashSet<From> own = [];
         public string? Failure;
@@ -87,6 +88,13 @@ public partial class RestoreKeepTests
                 case 0 or 1 or 2: NewRestore(); break;
                 case 3: Repair(); break;
                 case 4: Undo(); break;
+                case 7 when random.Next(2) == 0:
+                    Trace.Add("back up");
+                    saved = (t.Here($"saved{guid++}.zip"), Rows());
+                    break;
+                case 8 when saved is { } made:
+                    RestoreMadeHere(made.Zip, made.Rows);
+                    break;
                 case 5 when random.Next(4) == 0: Revoke(); break;
                 // a gift recorded and not handed over, as the account holds the item already: it must add nothing to a later sale
                 case 6 when random.Next(2) == 0 && own.Count > 0 && held.Values.Any(c => c.Item == Limited):
@@ -311,7 +319,32 @@ public partial class RestoreKeepTests
                 if (rows.Count > due + doubt) Fail($"item {item}: {rows.Count} copies, at most {due + doubt} (backup {z}, bought {b}, given {g}, in doubt {doubt})");
                 if (rows.Count < due) Fail($"item {item}: {rows.Count} copies, at least {due} (backup {z}, bought {b}, given {g}, in doubt {doubt})");
             }
-            repaired = [];
+            // a kept copy stays under its number (#2673): one the repair gave is still the repair's
+            repaired = repaired.Where(r => held.TryGetValue(r.Key, out var c) && c.Item == r.Value.Item && c.From != From.Backup).ToDictionary();
+            Covered();
+        }
+
+        /// <summary>A backup made here, restored after whatever happened since: never more copies than the account and the backup hold by number, never fewer than it bought or got and still holds.</summary>
+        void RestoreMadeHere(string zip, List<(long Guid, long Item)> backup)
+        {
+            Trace.Add("restore made here");
+            var (before, was) = (Rows(), held.ToDictionary());
+            Restorer.Import(t.state, zip, ME, t.tmp);
+            ownRestore = true;
+            held.Clear();
+            using var con = t.state.Store.Open(ME);
+            foreach (var item in Tracked)
+            {
+                var rows = con.Rows("SELECT i.guid, p.restored FROM items i LEFT JOIN purchases p ON p.account_id = $a AND p.guid = i.guid AND p.item_id = i.item_id WHERE i.account_id = $a AND i.item_id = ?", item).ToList();
+                foreach (var r in rows)
+                    held[(long)r[0]] = (item, r[1] is long mark ? mark == 0 ? From.Bought : From.Backup
+                        : was.TryGetValue((long)r[0], out var c) && c.Item == item && c.From != From.Backup ? c.From : From.Grant);
+                var most = Math.Max(before.Concat(backup).Where(r => r.Item == item).Distinct().Count(), item == Kit ? 1 : 0);
+                var least = was.Values.Count(c => c.Item == item && (c.From == From.Bought || item != Kit && item != Stack && c.From is From.Grant or From.Present));
+                if (item == Limited) least = Math.Min(least, 1);
+                if (rows.Count > most || rows.Count < least) Fail($"item {item}: {rows.Count} copies after a backup made here, {least} to {most}");
+            }
+            repaired = repaired.Where(r => held.TryGetValue(r.Key, out var c) && c.Item == r.Value.Item && c.From != From.Backup).ToDictionary();
             Covered();
         }
 

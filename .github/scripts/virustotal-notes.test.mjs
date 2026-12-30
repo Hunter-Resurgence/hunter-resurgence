@@ -1,7 +1,7 @@
 // node --test .github/scripts: the parsing of a VirusTotal analysis (the fields of GET /analyses/{id} that the script reads) and the text it appends to the notes.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { section, summarize } from './virustotal-notes.mjs';
+import { isReleaseTag, section, summarize } from './virustotal-notes.mjs';
 
 const analysis = (stats, results) => ({ data: { attributes: { status: 'completed', stats, results } } });
 const engine = (engine_name, category, result) => ({ [engine_name]: { engine_name, category, result } });
@@ -11,6 +11,11 @@ const flagged = analysis(
   { ...engine('Trapmine', 'malicious', 'ML'), ...engine('AVG', 'malicious', 'FileRepMalware'), ...engine('Avast', 'malicious', 'FileRepMalware'), ...engine('Other', 'undetected', null) },
 );
 const clean = analysis({ malicious: 0, suspicious: 0, undetected: 70, harmless: 0 }, engine('Other', 'undetected', null));
+
+test('the launcher\'s and the small installer\'s releases are scanned, nothing else', () => {
+  for (const tag of ['v0.83.0', 'v0.83.0-rc.1', 'installer-1.0.0']) assert.ok(isReleaseTag(tag), tag);
+  for (const tag of ['', 'server-1.113.0', 'installer-1.0', 'installer-1.0.0/../x', 'xinstaller-1.0.0']) assert.ok(!isReleaseTag(tag), tag);
+});
 
 test('summarize counts the verdicts and groups the flagging engines by result', () => {
   assert.deepEqual(summarize(flagged), { flagged: 3, total: 68, engines: 'Avast, AVG: FileRepMalware; Trapmine: ML' });

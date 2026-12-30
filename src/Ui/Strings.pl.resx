@@ -276,6 +276,8 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Zestaw wyposażenia startowego</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Ostatnio używany zestaw wyposażenia</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Coś poszło nie tak podczas tworzenia sesji gry. Odśwież listę serwerów i spróbuj dołączyć do innej gry.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>Wciąż trwa Twoje polowanie albo gra, której jesteś gospodarzem. Zamknij tę grę i spróbuj ponownie. Jeśli jest już zamknięta, poczekaj do 10 minut.</value></data>
+  <data name="Launch.NoRange" xml:space="preserve"><value>Serwer nie udostępnia teraz strzelnicy.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Gra jest już uruchomiona.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Kopia gry nadal działa w tle bez okna, prawdopodobnie po awarii. Zamknij ją i uruchom grę ponownie.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>Działa kopia gry, której ten launcher nie uruchomił (inny launcher, Steam, skrót albo ten sam launcher przed ponownym uruchomieniem), albo inny launcher właśnie uruchamia grę. Zamknij tę grę samodzielnie lub chwilę poczekaj, a potem uruchom ponownie.</value></data>
@@ -370,6 +372,9 @@
   <data name="Tut.Intro" xml:space="preserve"><value>Zalecamy przejście podstawowych samouczków, zanim rozpoczniesz pierwsze prawdziwe polowanie w pierwszym rezerwacie. W samouczkach poznasz miejscowego strażnika tego rezerwatu. Wprowadzi Cię w podstawy i nauczy wszystkiego, co potrzebne, by odnosić sukcesy jako myśliwy.</value></data>
   <data name="Tut.Start" xml:space="preserve"><value>Rozpocznij samouczek</value></data>
   <data name="Tut.Location" xml:space="preserve"><value>Lokalizacja: {0}</value></data>
+  <data name="Range.Title" xml:space="preserve"><value>Strzelnica</value></data>
+  <data name="Range.Text" xml:space="preserve"><value>Wypróbuj broń, celowniki i amunicję ze sklepu, zanim je kupisz. Na tę wizytę są Ci wypożyczone: stań na macie strzeleckiej i otwórz ekwipunek, aby je wziąć. Nic nie jest zaliczane i nic się nie zużywa. Aby wyjść, zamknij grę.</value></data>
+  <data name="Range.Start" xml:space="preserve"><value>Idź na strzelnicę</value></data>
   <data name="GameSettings.Title" xml:space="preserve"><value>Ustawienia gry</value></data>
   <data name="GameSettings.Initial" xml:space="preserve"><value>Ustawienia początkowe</value></data>
   <data name="GameSettings.Save" xml:space="preserve"><value>Zapisz</value></data>
@@ -1251,8 +1256,6 @@
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Czy na pewno chcesz usunąć to zdjęcie? Tej czynności nie można cofnąć!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Upolowane przez {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Karta punktów</value></data>
-  <data name="Prof.GalleryPosition" xml:space="preserve"><value>Pozycja na mapie: {0}, {1}</value></data>
-  <data name="Prof.GalleryShareDetails" xml:space="preserve"><value>Pokazuj innym czas i pozycję na mapie moich zdjęć</value></data>
   <data name="Prof.DogLvl" xml:space="preserve"><value>Poziom:</value></data>
   <data name="Prof.DogSkills" xml:space="preserve"><value>Umiejętności</value></data>
   <data name="Prof.DogNoSkills" xml:space="preserve"><value>Ten pies nie odblokował jeszcze żadnych umiejętności.</value></data>
@@ -1560,6 +1563,7 @@
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Poradnik gracza: każdy krok i rozwiązania częstych problemów</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Pobierz launcher</value></data>
   <data name="Download.Newest" xml:space="preserve"><value>Launcher nie może sam się zaktualizować? Zamknij go i {0}zainstaluj najnowszą wersję, nadpisując go{1}.</value></data>
+  <data name="Download.Full" xml:space="preserve"><value>Instalator nie może pobrać launchera? {0}Pobierz pełny instalator{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Krok {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Nic nie trzeba konfigurować: launcher sam łączy grę z serwerem społeczności. Proponuje przejęcie przycisku Graj w Steamie, najwyżej raz dziennie, dopóki nie zaakceptujesz lub nie zaznaczysz „Nie pytaj ponownie”: wybierz „Zamknij Steam i ustaw” (Steam sam uruchomi się ponownie). Pliki gry nigdy nie są zmieniane.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Naciśnij „Zaloguj się przez Steam” w launcherze i zaloguj się w otwartej przeglądarce na konto Steam, na którym grasz. Wybierz rezerwat i punkt startowy, a potem naciśnij Start gry. Za pierwszym razem Zapora systemu Windows zapyta o grę: wybierz Zezwalaj. Nie zamykaj launchera podczas gry.</value></data>
@@ -1688,7 +1692,6 @@
   <data name="Data.Stored.Title" xml:space="preserve"><value>Co jest przechowywane</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Twój identyfikator Steam, Twoja nazwa myśliwego, dane z gry (polowania, wyniki, wiadomości, znajomi), Twoje obrazy, wysyłane przez Ciebie zipy kopii zapasowych i zgłoszenia problemów oraz Twój identyfikator Discord, jeśli go połączysz. Także dane o połączeniu: Twój adres IP, Twój kraj oraz przeglądarka lub komputer, z którego się logujesz.</value></data>
   <data name="Data.Stored.Others" xml:space="preserve"><value>Inni zalogowani myśliwi widzą Twoją nazwę, polowania, wyniki i obrazy. Każdy może otworzyć Twój awatar i obrazy, które udostępnisz linkiem. Wyjątkowe trofea są publikowane na naszym serwerze Discord; możesz to wyłączyć w ustawieniach swojej karty trofeum. Podczas polowania wieloosobowego gry graczy mogą widzieć nawzajem swoje adresy IP.</value></data>
-  <data name="Data.Stored.Photos" xml:space="preserve"><value>Inni widzą czas i pozycję na mapie zdjęcia z galerii tylko wtedy, gdy włączysz to w swojej galerii. Karta trofeum i karta punktów pokazują wszystkim datę zdobycia, a karta punktów także czas i miejsce.</value></data>
   <data name="Data.Stored.Report" xml:space="preserve"><value>Zgłoszenie problemu zawiera logi i informacje o Twoim komputerze. Po awarii może też zawierać fragment pamięci gry, w którym mogą być prywatne dane, na przykład Twoje logowanie. Automatyczne zgłoszenia możesz wyłączyć w launcherze. Gra wysyła nam także własne zgłoszenia o awariach. Przełącznik automatycznych zgłoszeń ich nie zatrzymuje. Zgłoszenia są usuwane po 30 dniach; dopóki konto jest zablokowane lub obserwowane, są przechowywane dłużej.</value></data>
   <data name="Data.Stored.Archive" xml:space="preserve"><value>Przechowujemy też archiwum publicznych profili z oryginalnej gry, aby gracze mogli przejąć swój dawny profil.</value></data>
   <data name="Data.Stored.Cookies" xml:space="preserve"><value>Pliki cookie utrzymują Twoje zalogowanie i pamiętają ustawienia. Żadnych nie używamy do śledzenia.</value></data>
@@ -2101,6 +2104,8 @@ Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>Kod został już wpisany.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Czas na wpisanie kodu minął.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Tego kodu nie można użyć.</value></data>
+  <data name="Referral.Error.closed" xml:space="preserve"><value>Tego kodu nie można już użyć.</value></data>
+  <data name="Referral.Stopped" xml:space="preserve"><value>Twojego kodu polecającego nie można już użyć i nie dostajesz nagród za polecanie.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Serwer nie odpowiedział. Spróbuj ponownie później.</value></data>
   <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Zbyt wiele prób. Spróbuj ponownie później.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Chata trofeów</value></data>
@@ -2478,6 +2483,7 @@ Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
   <data name="Card.Fields" xml:space="preserve"><value>Pola i ich kolejność</value></data>
   <data name="Card.Distance" xml:space="preserve"><value>Odległość strzału</value></data>
   <data name="Card.Organs" xml:space="preserve"><value>Trafione narządy</value></data>
+  <data name="Card.ReservePosition" xml:space="preserve"><value>z pozycją</value></data>
   <data name="Card.Up" xml:space="preserve"><value>Przesuń w górę</value></data>
   <data name="Card.Down" xml:space="preserve"><value>Przesuń w dół</value></data>
   <data name="Card.Place" xml:space="preserve"><value>Położenie</value></data>

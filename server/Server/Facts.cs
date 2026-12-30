@@ -883,8 +883,13 @@ public sealed class Facts
 
     /// <summary><c>start.version</c> (1 when absent): raised when items are added to the kit, so accounts with an older kit get the new ones once.</summary>
     // What the versions hold: 1 the original's free start; 2 added the original's free Steam extra equipment and further items; 3 the sawed-off shotgun and silver slugs
-    // (the ammunition allowed for the werewolf and the wendigo); 4 the Bust Through minigame (item 65).
+    // (the ammunition allowed for the werewolf and the wendigo); 4 the Bust Through minigame (item 65); 5 the inventory loadout (item 811), one more of it for every older account (`one_more`).
     public long StartVersion() => Obj("start")["version"] is { } v ? Py.L(v) : 1;
+
+    /// <summary><c>start.one_more</c>: the versions of the kit that give an older account one more copy of each of their items, whether or not it owns one. Such a version adds nothing else to it
+    /// (<see cref="State"/>'s start pass); the items are start items too.</summary>
+    public Dictionary<long, long[]> StartOneMore() =>
+        (Obj("start")["one_more"] as JsonObject ?? []).ToDictionary(v => long.Parse(v.Key, System.Globalization.CultureInfo.InvariantCulture), v => v.Value!.AsArray().Select(Py.L).ToArray());
 
     /// <summary><c>start.stored</c>: start items given in the inventory (slot 0), never equipped.</summary>
     public long[] StartStored() => [.. (Obj("start")["stored"] as JsonArray ?? []).Select(Py.L)];

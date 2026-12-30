@@ -1,0 +1,124 @@
+name: installer-test
+# The small installer used as a player would, on throwaway PCs, with a table of what was measured (.github/scripts/installer-test/run.ps1; docs/deploy.md, "The small installer"). Before each of its releases, and on every change of it.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "native/installer/**"
+      - ".github/scripts/installer-test/**"
+      - ".github/workflows/installer-test.yml"
+permissions:
+  contents: read
+jobs:
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    env:
+      TEST_WHERE: runner ${{ matrix.os }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build, certificates, test files
+        id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github\scripts\installer-test\run.ps1 prepare
+      - run: .github\scripts\installer-test\run.ps1 network
+      - if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: .github\scripts\installer-test\run.ps1 files
+      - if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: .github\scripts\installer-test\run.ps1 people
+      - if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: .github\scripts\installer-test\run.ps1 window
+      - if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: .github\scripts\installer-test\run.ps1 real
+      - if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: .github\scripts\installer-test\run.ps1 offline
+      - name: Table
+        if: ${{ !cancelled() }}
+        run: |
+          $rows = Get-ChildItem C:\installer-test\out\rows-*.json | ForEach-Object { Get-Content -Raw $_ | ConvertFrom-Json }
+          $cell = { param($t) "$t" -replace '\|', '\|' -replace '\r?\n', ' ' }
+          @("| Subject | What | Result | Proof |", "|---|---|---|---|") + ($rows | ForEach-Object { "| $(& $cell $_.group) | $(& $cell $_.what) | $($_.result) | $(& $cell $_.proof) |" }) >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: installer-test-${{ matrix.os }}
+          path: C:\installer-test\out
+  # Windows a runner does not have: Server 2019 is build 17763, the same Windows as the oldest supported Windows 10 (1809); and Windows 10 itself. Microsoft's evaluation images, thrown away after the run.
+  vm-files:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github\scripts\installer-test\run.ps1 prepare
+      # only the test build: the other one holds the publisher's names
+      - run: |
+          $to = New-Item -ItemType Directory "$env:RUNNER_TEMP\vm"
+          Copy-Item C:\installer-test\test, C:\installer-test\latest, C:\installer-test\local.exe, C:\installer-test\good.exe, C:\installer-test\ca.cer $to -Recurse
+          Copy-Item $PSHOME "$to\pwsh" -Recurse
+          Copy-Item .github\scripts\installer-test "$to\scripts" -Recurse
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vm-files
+          path: ${{ runner.temp }}\vm
+          retention-days: 1
+  vm:
+    needs: vm-files
+    strategy:
+      fail-fast: false
+      matrix:
+        windows: ["2019", "10e"]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vm-files
+          path: oem
+      - name: Install Windows and run the test in it
+        env:
+          VERSION: ${{ matrix.windows }}
+        run: |
+          mkdir -p shared storage
+          printf 'xcopy /e /i /y C:\\OEM C:\\installer-test\r\nC:\\installer-test\\pwsh\\pwsh.exe -ExecutionPolicy Bypass -File C:\\installer-test\\scripts\\vm.ps1 first > \\\\host.lan\\Data\\first.log 2>&1\r\n' > oem/install.bat
+          docker run -d --name windows --device /dev/kvm --device /dev/net/tun --cap-add NET_ADMIN --stop-timeout 5 \
+            -e VERSION="$VERSION" -e RAM_SIZE=8G -e CPU_CORES=4 -e DISK_SIZE=40G \
+            -v "$PWD/storage:/storage" -v "$PWD/shared:/shared" -v "$PWD/oem:/oem" \
+            dockurr/windows@sha256:16fd7c39a3e48bb946d29c59dc6015942e5b900a1fa5d7e5552053bfc48ee2ea
+          for i in $(seq 1 200); do
+            [ -f shared/done.txt ] && break
+            # Windows 10 without updates on some AMD runners: "doesn't fully support CET"
+            if grep -qs 'Fatal error' shared/first.log; then echo "::error::PowerShell did not start in this Windows, so the installer was not tested: $(tr -d '\r' < shared/first.log | tr '\n' ' ')"; exit 1; fi
+            sleep 30; [ $((i % 10)) = 0 ] || continue
+            docker logs --tail 2 windows; ls shared
+          done
+          docker logs --tail 30 windows
+          [ -f shared/done.txt ] || { echo "::error::Windows never finished the test"; exit 1; }
+          cat shared/done.txt
+          ! grep -l '"FAILED"' shared/rows-*.json
+      - name: Table
+        if: ${{ !cancelled() }}
+        run: |
+          { echo '| Subject | What | Result | Proof |'; echo '|---|---|---|---|'; cat shared/rows-vm-*.json | jq -r '.[] | [.group, .what, .result, .proof] | map(tostring | gsub("\\|"; "\\|") | gsub("\r?\n"; " ")) | "| " + join(" | ") + " |"'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: installer-test-vm-${{ matrix.windows }}
+          path: shared

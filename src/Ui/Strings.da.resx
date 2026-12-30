@@ -276,6 +276,8 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Starting Loadout</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Last used equipment</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Noget gik galt under oprettelsen af din spilsession. Genindlæs serverlisten, og prøv at deltage i et andet spil.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>En af dine jagter, eller et spil, du er vært for, kører stadig. Luk det spil, og prøv igen. Hvis det allerede er lukket, så vent op til 10 minutter.</value></data>
+  <data name="Launch.NoRange" xml:space="preserve"><value>Serveren tilbyder ikke skydebanen lige nu.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Spillet kører allerede.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>En kopi af spillet kører stadig i baggrunden uden vindue, sandsynligvis efter et nedbrud. Luk den, og start igen.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>En kopi af spillet kører, som denne launcher ikke har startet (en anden launcher, Steam, en genvej eller denne launcher før den blev genstartet), eller en anden launcher starter spillet lige nu. Luk det spil selv, eller vent et øjeblik, og start igen.</value></data>
@@ -370,6 +372,9 @@
   <data name="Tut.Intro" xml:space="preserve"><value>Det anbefales, at du gennemfører de grundlæggende selvstudier, før du går på din første rigtige jagt i det første jagtområde. I selvstudierne møder du områdets faste jagtbetjent. Han gennemgår det grundlæggende og lærer dig, hvad du skal vide for at få succes som jæger.</value></data>
   <data name="Tut.Start" xml:space="preserve"><value>Start selvstudium</value></data>
   <data name="Tut.Location" xml:space="preserve"><value>Sted: {0}</value></data>
+  <data name="Range.Title" xml:space="preserve"><value>Skydebane</value></data>
+  <data name="Range.Text" xml:space="preserve"><value>Prøv butikkens våben, sigter og ammunition, før du køber. Du låner dem til dette besøg: stil dig på en skydemåtte, og åbn inventaret for at tage dem. Intet tæller med, og intet bliver brugt op. Luk spillet, når du vil gå.</value></data>
+  <data name="Range.Start" xml:space="preserve"><value>Gå på skydebanen</value></data>
   <data name="GameSettings.Title" xml:space="preserve"><value>Spilindstillinger</value></data>
   <data name="GameSettings.Initial" xml:space="preserve"><value>Grundopsætning</value></data>
   <data name="GameSettings.Save" xml:space="preserve"><value>Gem</value></data>
@@ -1251,8 +1256,6 @@
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Er du sikker på, at du vil slette dette billede? Handlingen kan ikke fortrydes!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Nedlagt af {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Scoreark</value></data>
-  <data name="Prof.GalleryPosition" xml:space="preserve"><value>Position på kortet: {0}, {1}</value></data>
-  <data name="Prof.GalleryShareDetails" xml:space="preserve"><value>Vis andre tidspunkt og position på kortet for mine billeder</value></data>
   <data name="Prof.DogLvl" xml:space="preserve"><value>Niv.:</value></data>
   <data name="Prof.DogSkills" xml:space="preserve"><value>Færdigheder</value></data>
   <data name="Prof.DogNoSkills" xml:space="preserve"><value>Denne hund har endnu ikke låst nogen færdigheder op.</value></data>
@@ -1560,6 +1563,7 @@
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Spillerguide: hvert trin og løsninger på almindelige problemer</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Download launcheren</value></data>
   <data name="Download.Newest" xml:space="preserve"><value>Kan launcheren ikke opdatere sig selv? Luk den, og {0}installer den nyeste version oven på den{1}.</value></data>
+  <data name="Download.Full" xml:space="preserve"><value>Kan installationsprogrammet ikke hente launcheren? {0}Download det fulde installationsprogram{1} i stedet.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Trin {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Der skal ikke indstilles noget: launcheren forbinder selv spillet til fællesskabsserveren. Den tilbyder at overtage Spil-knappen i Steam, højst én gang om dagen, til du accepterer eller sætter kryds ved »Spørg ikke igen«: vælg »Luk Steam og indstil« (Steam starter selv igen). Spillets filer ændres aldrig.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Tryk på »Log ind med Steam« i launcheren, og log ind i den browser, der åbner, med den Steam-konto du spiller med. Vælg et reservat og et startpunkt, og tryk på Start spillet. Første gang spørger Windows Firewall om spillet: vælg Tillad. Hold launcheren åben, mens du spiller.</value></data>
@@ -1688,7 +1692,6 @@
   <data name="Data.Stored.Title" xml:space="preserve"><value>Hvad der gemmes</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Dit Steam-id, dit jægernavn, dine spildata (jagter, point, beskeder, venner), dine billeder, de backup-zips og problemrapporter du sender, og dit Discord-id, hvis du forbinder det. Desuden forbindelsesdata: din IP-adresse, dit land og den browser eller pc, du logger ind med.</value></data>
   <data name="Data.Stored.Others" xml:space="preserve"><value>Andre indloggede jægere kan se dit navn, dine jagter, point og billeder. Alle kan åbne din avatar og de billeder, du deler med et link. Særlige trofæer slås op på vores Discord-server; det kan du slå fra i indstillingerne for dit nedlægningskort. I en multiplayer-jagt kan spillernes spil se hinandens IP-adresser.</value></data>
-  <data name="Data.Stored.Photos" xml:space="preserve"><value>Andre ser kun tidspunkt og position på kortet for et galleribillede, hvis du slår det til i dit galleri. Nedlægningskortet og scorearket viser alle datoen for nedlæggelsen, scorearket også tidspunkt og sted.</value></data>
   <data name="Data.Stored.Report" xml:space="preserve"><value>En problemrapport indeholder logfiler og oplysninger om din pc. Efter et nedbrud kan den også indeholde en del af spillets hukommelse, som kan rumme private data, f.eks. dit login. Du kan slå automatiske rapporter fra i launcheren. Spillet sender os også sine egne nedbrudsrapporter. Kontakten til automatiske rapporter stopper ikke dem. Rapporter slettes efter 30 dage; så længe en konto er udelukket eller overvåget, gemmes de længere.</value></data>
   <data name="Data.Stored.Archive" xml:space="preserve"><value>Vi har også et arkiv med offentlige profiler fra det oprindelige spil, så spillere kan overtage deres gamle.</value></data>
   <data name="Data.Stored.Cookies" xml:space="preserve"><value>Cookies holder dig logget ind og husker dine indstillinger. Vi bruger ingen til sporing.</value></data>
@@ -2101,6 +2104,8 @@ Fra: launcheren starter det direkte.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>Du har allerede indtastet en kode.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Tiden til at indtaste en kode er gået.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Denne kode kan ikke bruges.</value></data>
+  <data name="Referral.Error.closed" xml:space="preserve"><value>Denne kode kan ikke længere bruges.</value></data>
+  <data name="Referral.Stopped" xml:space="preserve"><value>Din henvisningskode kan ikke længere bruges, og du får ingen belønninger for at henvise.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Serveren svarede ikke. Prøv igen senere.</value></data>
   <data name="Referral.Error.rate_limited" xml:space="preserve"><value>For mange forsøg. Prøv igen senere.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Trofæhytte</value></data>
@@ -2478,6 +2483,7 @@ Fra: launcheren starter det direkte.</value></data>
   <data name="Card.Fields" xml:space="preserve"><value>Felter og deres rækkefølge</value></data>
   <data name="Card.Distance" xml:space="preserve"><value>Skudafstand</value></data>
   <data name="Card.Organs" xml:space="preserve"><value>Ramte organer</value></data>
+  <data name="Card.ReservePosition" xml:space="preserve"><value>med position</value></data>
   <data name="Card.Up" xml:space="preserve"><value>Flyt op</value></data>
   <data name="Card.Down" xml:space="preserve"><value>Flyt ned</value></data>
   <data name="Card.Place" xml:space="preserve"><value>Placering</value></data>

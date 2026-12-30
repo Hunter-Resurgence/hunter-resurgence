@@ -38,7 +38,7 @@ The other `*_host` keys are optional; one left out is a placeholder no client as
 
 **Keep these yourself.** `backup` copies only `state.db`, not:
 
-- `state.db.jwtkey`: it is part of every stored photo's file name and seals the stored Discord tokens. Without it the photos' addresses are lost and the tokens cannot be read.
+- `state.db.jwtkey`: it is part of every stored photo's file name and seals the stored Discord tokens. Without it the photos' addresses are lost and the tokens cannot be read, and a server whose anti-cheat service is or was on may refuse to start ([deploy](deploy.md#anti-cheat-service)).
 - `named_animals.json` (with `spawn_named_animals`, [named animals](#named-animals)): population ids given out again could make a stored harvest count for another animal.
 - `evidence/`: what is kept when a held or banned account is deleted.
 - `photos/`, the players' pictures;
@@ -148,7 +148,7 @@ The game's catalogue, avatar list and challenge definitions are the publisher's 
 
 The player state is built from the data files, the operator's install and [the facts file](#the-facts-file), so a new server works without any data file (with fewer features: no catalogue means no missions, bundles or achievements). Without the install's sample connect reply the player state is off.
 
-A new account is neutral and the same for everyone: the original game's free start and a few later additions ([guide](guide.md)). The start kit is in the facts file. When you add items to it, raise `start.version`: older accounts then get what they lack once, at the next start (banned accounts after the ban is lifted).
+A new account is neutral and the same for everyone: the original game's free start and a few later additions ([guide](guide.md)). The start kit is in the facts file, and holds one inventory loadout with its empty [loadout](#loadouts). When you add items to it, raise `start.version`: older accounts then get what they lack once, at the next start (banned accounts after the ban is lifted), or at a restore of the account before that. To give older accounts one more copy of an item instead, whether or not they own it, also list it under `start.one_more` with the new version.
 
 Promises to players:
 
@@ -579,8 +579,6 @@ A running server picks it up at the next heartbeat. Players in a hunt get an in-
 
 The gallery holds camera photos, trophy shots and restored pictures; other pictures the game sends are stored but never listed. Links cannot be guessed.
 
-<a id="photo-details"></a>**Time and map position.** The website's gallery can say when a picture was taken and where on the map (the hunter's position at the harvest, from the stored harvest; an imported picture has only the date of its file). Nothing is guessed: a picture without a stored value shows none, and restored pictures have neither. The owner sees them; anyone else only after the owner switched it on in the gallery (off by default), and otherwise the server leaves them out of its answers. The exception: the harvest card and the score sheet show the harvest's date to everyone, and the score sheet also its time and shot location. The picture file is not changed.
-
 <a id="where-the-pictures-are-stored"></a>**Where the pictures are stored.** On the data volume under `photos/`, or in a private R2 bucket with the `photo_store` setting ([Run it](#run-it)); see [picture commands](#picture-admin-commands) and [deploy.md](deploy.md#picture-storage-r2). Limits and promises:
 
 - The server answers every picture itself: no redirect, signed link or public bucket, because a signed link would outlive a ban and a delete.
@@ -857,6 +855,17 @@ The `referral` block (read without a restart) sets these limits and `recruit_rew
 - A reward set or raised later pays only later milestones. For earlier ones run `admin referral pay-qualified`, read the dry run, then `--apply` (`pay-welcome` for welcome rewards).
 - A tier added above recruits already paid as extras pays nothing for them: pay a difference by hand.
 - A dropped entry (ban, `admin referral revoke`) is skipped by `pay-welcome` for good, also after an unban: pay by hand.
+- `admin referral take-back <recruiter> <recruit>... [--keep-rewards] [--keep-step <n>]... [--apply]` is for recruits that were second accounts, paid ones too (run without `--apply` first). Nobody is banned.
+  - Their entries stay, cancelled: they enter no other code, their own codes take nobody and pay them nothing.
+  - A step comes off his record only when one of them had counted when it was paid and his other recruits do not reach it. It is paid again only when other recruits reach it. Name all of them in one command: split over several, less may go.
+  - The dry run marks a step that goes but was paid late: if a real recruit deleted his account or unlinked Discord since, it may be his. `--keep-step <n>` (repeatable) spares the step at n recruits, tier or Discord milestone, for good.
+  - Taken back, only as far as the records prove it; the rest is let go, and the dry run names it with the reason, to decide by hand:
+    - A reward item only when nothing else can have given him a copy of it (start kit, purchase, other reward or present, restored backup).
+    - Steps paid in the same moment (or with his welcome reward) only when all of them go.
+    - em$ and gm$ never below the lowest balance he has had since just before the first of those payments.
+    - For what is still missing, what he bought after that first payment, newest first, at the price paid and never more than is missing.
+  - His inbox names what was taken. `referral_takebacks` keeps the changed items, purchases, lodges and Steam marks as they were and the numbers of the wallet rows, to put them back by hand. `--apply` is refused while he is locked or being deleted, and, unless with `--keep-rewards`, while he is in a hunt.
+  - `--keep-rewards` cancels the recruits and takes nothing; his inbox says he keeps what he got: the steps paid by then are his for good and are not paid again. A hunt does not delay it; a locked or deleting account does.
 - Deploy a server with `referrals.welcome_ts` before first setting `recruit_reward`, and never roll back past it afterwards, or recruits are paid twice ([deploy.md](deploy.md#rollback)).
 
 ## Daily links

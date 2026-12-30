@@ -60,13 +60,14 @@ public static class ClientCopies
     /// <summary>The decision: whether one of the <paramref name="copies"/> is a reason to refuse (a start, a save, a file check, a cache clearing). None left, or every one <see cref="ClientCopy.Stuck"/>: no refusal.</summary>
     public static bool Blocking(IEnumerable<ClientCopy> copies) => copies.Any(c => !c.Stuck);
 
-    /// <summary>Every process named like <paramref name="clientExe"/>, with what the problem report needs; empty without an exe. <paramref name="modules"/>: also read the known overlay modules loaded in each (slower; the report only). Never throws for a process that is gone or that Windows does not let be read.</summary>
+    /// <summary>Every process named like <paramref name="clientExe"/> that has not ended (<see cref="GameFiles.Named"/>), with what the problem report needs; empty without an exe. <paramref name="modules"/>: also read the known overlay modules loaded in each (slower; the report only). Never throws for a process that is gone or that Windows does not let be read.</summary>
     /// <param name="endDenied">Whether Windows refuses the launcher the right to end a process by id; null: asks Windows (<see cref="TerminateDenied"/>). A test feeds the answer: what a PC grants depends on its rights (an administrator with the debug privilege can end anything).</param>
-    public static IReadOnlyList<ClientCopy> Read(string? clientExe, bool modules = false, Func<int, bool>? endDenied = null)
+    /// <param name="ended">The same seam as <see cref="GameFiles.Named"/>'s.</param>
+    public static IReadOnlyList<ClientCopy> Read(string? clientExe, bool modules = false, Func<int, bool>? endDenied = null, Func<int, bool>? ended = null)
     {
         if (string.IsNullOrEmpty(clientExe)) return [];
         var details = Details(Path.GetFileName(clientExe));
-        var all = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(clientExe));
+        var all = GameFiles.Named(clientExe, ended);
         try
         {
             var name = Path.GetFileNameWithoutExtension(clientExe);

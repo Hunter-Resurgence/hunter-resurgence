@@ -1,0 +1,40 @@
+# The small installer (docs/deploy.md, "The small installer"). A workspace of its own: the launcher's build compiles every member of native/'s workspace, and this program must not be rebuilt or change with a launcher release.
+[workspace]
+
+[package]
+name = "installer"
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+
+[[bin]]
+name = "HunterResurgence-Installer"
+path = "src/main.rs"
+
+[dependencies]
+windows-sys = { version = "0.101", features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Networking_WinHttp",
+    "Win32_Networking_WinInet",
+    "Win32_Security_Cryptography",
+    "Win32_Security_Cryptography_Catalog",
+    "Win32_Security_Cryptography_Sip",
+    "Win32_Security_WinTrust",
+    "Win32_Storage_FileSystem",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_UI_Controls",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+panic = "abort"
+lto = true
+codegen-units = 1
+strip = true

@@ -276,6 +276,8 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Starting Loadout</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Last used equipment</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Ceva nu a mers bine la crearea sesiunii de joc. Reîncărcați lista de servere și încercați să vă alăturați altui joc.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>O vânătoare a dvs. sau un joc găzduit de dvs. este încă în desfășurare. Închideți jocul respectiv și încercați din nou. Dacă este deja închis, așteptați până la 10 minute.</value></data>
+  <data name="Launch.NoRange" xml:space="preserve"><value>Serverul nu oferă momentan poligonul de tragere.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Jocul rulează deja.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>O copie a jocului încă rulează în fundal, fără fereastră, probabil după o blocare. Închideți-o și porniți din nou.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>Rulează o copie a jocului pe care acest launcher nu a pornit-o (alt launcher, Steam, o comandă rapidă sau acest launcher înainte de repornire), sau alt launcher pornește jocul chiar acum. Închideți singur acel joc sau așteptați puțin, apoi porniți din nou.</value></data>
@@ -370,6 +372,9 @@
   <data name="Tut.Intro" xml:space="preserve"><value>Vă recomandăm să parcurgeți tutorialele de bază înainte de prima vânătoare adevărată din prima rezervație. În aceste tutoriale îl veți întâlni pe paznicul rezervației, care vă va ghida prin noțiunile de bază și vă va învăța ce trebuie să știți pentru a avea succes ca vânător.</value></data>
   <data name="Tut.Start" xml:space="preserve"><value>Începeți tutorialul</value></data>
   <data name="Tut.Location" xml:space="preserve"><value>Locație: {0}</value></data>
+  <data name="Range.Title" xml:space="preserve"><value>Poligon de tragere</value></data>
+  <data name="Range.Text" xml:space="preserve"><value>Încercați armele, optica și muniția din magazin înainte de a cumpăra. Vă sunt împrumutate pentru această vizită: așezați-vă pe o saltea de tir și deschideți inventarul ca să le luați. Nimic nu se contorizează și nimic nu se consumă. Pentru a pleca, închideți jocul.</value></data>
+  <data name="Range.Start" xml:space="preserve"><value>Mergeți la poligon</value></data>
   <data name="GameSettings.Title" xml:space="preserve"><value>Setările de joc</value></data>
   <data name="GameSettings.Initial" xml:space="preserve"><value>Configurare inițială</value></data>
   <data name="GameSettings.Save" xml:space="preserve"><value>Salvați</value></data>
@@ -1251,8 +1256,6 @@
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Sigur doriți să ștergeți această imagine? Acțiunea nu poate fi anulată!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Doborât de {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Fișă de scor</value></data>
-  <data name="Prof.GalleryPosition" xml:space="preserve"><value>Poziția pe hartă: {0}, {1}</value></data>
-  <data name="Prof.GalleryShareDetails" xml:space="preserve"><value>Arată altora ora și poziția pe hartă a fotografiilor mele</value></data>
   <data name="Prof.DogLvl" xml:space="preserve"><value>Niv.:</value></data>
   <data name="Prof.DogSkills" xml:space="preserve"><value>Abilități</value></data>
   <data name="Prof.DogNoSkills" xml:space="preserve"><value>Acest câine nu a deblocat încă nicio abilitate.</value></data>
@@ -1560,6 +1563,7 @@
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Ghidul jucătorului: fiecare pas și soluții pentru problemele frecvente</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Descărcați launcherul</value></data>
   <data name="Download.Newest" xml:space="preserve"><value>Launcherul nu se poate actualiza singur? Închideți-l și {0}instalați peste el cea mai nouă versiune{1}.</value></data>
+  <data name="Download.Full" xml:space="preserve"><value>Programul de instalare nu poate descărca launcherul? {0}Descărcați în schimb programul de instalare complet{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Pasul {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Nu trebuie configurat nimic: launcherul conectează singur jocul la serverul comunității. Se oferă să preia butonul Joacă din Steam, cel mult o dată pe zi, până acceptați sau bifați „Nu mai întrebați”: alegeți „Închideți Steam și setați” (Steam pornește din nou singur). Fișierele jocului nu sunt modificate niciodată.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Apăsați „Conectare cu Steam” în launcher și conectați-vă în browserul care se deschide, cu contul Steam cu care jucați. Alegeți o rezervație și un punct de start, apoi apăsați Începeți jocul. Prima dată, Windows Firewall întreabă despre joc: alegeți Permite. Țineți launcherul deschis cât jucați.</value></data>
@@ -1688,7 +1692,6 @@
   <data name="Data.Stored.Title" xml:space="preserve"><value>Ce este stocat</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>ID-ul dvs. Steam, numele de vânător, datele de joc (vânători, scoruri, mesaje, prieteni), imaginile dvs., zip-urile de backup și rapoartele de probleme pe care le trimiteți și id-ul dvs. Discord dacă îl asociați. De asemenea, date de conexiune: adresa IP, țara și browserul sau PC-ul cu care vă autentificați.</value></data>
   <data name="Data.Stored.Others" xml:space="preserve"><value>Ceilalți vânători autentificați vă pot vedea numele, vânătorile, scorurile și imaginile. Oricine poate deschide avatarul dvs. și imaginile pe care le partajați prin link. Trofeele speciale sunt postate pe serverul nostru Discord; puteți dezactiva acest lucru în setările cartonașului dvs. de vânătoare. Într-o vânătoare multiplayer, jocurile jucătorilor își pot vedea reciproc adresele IP.</value></data>
-  <data name="Data.Stored.Photos" xml:space="preserve"><value>Ceilalți văd ora și poziția pe hartă ale unei fotografii din galerie doar dacă activați asta în galeria dvs. Cartonașul de vânătoare și fișa de scor arată tuturor data doborârii, iar fișa de scor și ora și locul.</value></data>
   <data name="Data.Stored.Report" xml:space="preserve"><value>Un raport de probleme conține jurnale și detalii despre PC-ul dvs. După o blocare cu închidere a jocului, poate conține și o parte din memoria jocului, care poate include date private, cum ar fi autentificarea dvs. Puteți dezactiva rapoartele automate în launcher. Jocul ne trimite și propriile rapoarte de blocare. Comutatorul pentru rapoarte automate nu le oprește. Rapoartele sunt șterse după 30 de zile; cât timp un cont este banat sau supravegheat, sunt păstrate mai mult.</value></data>
   <data name="Data.Stored.Archive" xml:space="preserve"><value>Păstrăm și o arhivă de profiluri publice din jocul original, pentru ca jucătorii să îl poată revendica pe cel vechi.</value></data>
   <data name="Data.Stored.Cookies" xml:space="preserve"><value>Cookie-urile vă țin autentificat și vă rețin setările. Nu folosim niciunul pentru urmărire.</value></data>
@@ -2101,6 +2104,8 @@ Dezactivat: launcherul îl pornește direct.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>Ați introdus deja un cod.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Timpul pentru introducerea unui cod a expirat.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Acest cod nu poate fi folosit.</value></data>
+  <data name="Referral.Error.closed" xml:space="preserve"><value>Acest cod nu mai poate fi folosit.</value></data>
+  <data name="Referral.Stopped" xml:space="preserve"><value>Codul dvs. de recomandare nu mai poate fi folosit și nu primiți recompense pentru recomandări.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Serverul nu a răspuns. Încercați din nou mai târziu.</value></data>
   <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Prea multe încercări. Așteptați puțin, apoi încercați din nou.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Cabana de trofee</value></data>
@@ -2478,6 +2483,7 @@ Dezactivat: launcherul îl pornește direct.</value></data>
   <data name="Card.Fields" xml:space="preserve"><value>Câmpuri și ordinea lor</value></data>
   <data name="Card.Distance" xml:space="preserve"><value>Distanța tragerii</value></data>
   <data name="Card.Organs" xml:space="preserve"><value>Organe lovite</value></data>
+  <data name="Card.ReservePosition" xml:space="preserve"><value>cu poziția</value></data>
   <data name="Card.Up" xml:space="preserve"><value>Mutați în sus</value></data>
   <data name="Card.Down" xml:space="preserve"><value>Mutați în jos</value></data>
   <data name="Card.Place" xml:space="preserve"><value>Poziție</value></data>

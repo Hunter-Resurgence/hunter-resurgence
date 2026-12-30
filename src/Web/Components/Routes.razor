@@ -2,11 +2,13 @@
 @inject ISessionService Sessions
 @inject ServerCookie ServerCookie
 @inject Resurgence.Web.ClientAgents.Client Client
+@inject NavigationManager Nav
 
 <Router AppAssembly="typeof(Program).Assembly"
         AdditionalAssemblies="new[] { typeof(Strings).Assembly }"
         NotFoundPage="typeof(Resurgence.Ui.Pages.NotFound)">
     <Found Context="routeData">
+        @{ Client.Route = ClientAgents.Pattern(routeData.PageType, new Uri(Nav.Uri).AbsolutePath); }
         <RouteView RouteData="routeData" DefaultLayout="typeof(Resurgence.Ui.Layouts.ShellLayout)" />
         <SeoLinks Route="routeData" />
     </Found>

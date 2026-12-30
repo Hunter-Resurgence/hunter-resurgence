@@ -134,7 +134,7 @@ public static class GameApi
         var api = Group(app, game.Api, "Web API (api_host, /v1)");
         if (s != null)
         {
-            api.MapExactPost(game, MOVE_MULTIPLE2, r => Own(game, r, a => new(200, JsonAnyOrigin(), s.MoveMultiple2Reply(a, r.Body), "state")))
+            api.MapExactPost(game, MOVE_MULTIPLE2, r => Own(game, r, (a, under) => new(200, JsonAnyOrigin(), s.MoveMultiple2Reply(a, r.Body, under), "state")))
                .WithName("MoveItems").WithSummary("Move inventory items between slots, clone ammunition stacks")
                .WithDescription("Reply `null`, or `{placeholder: new guid}` (a number) for the stacks cloned by this request: a full box of an owned ammunition per placeholder, with unlimited ammunition on. Plain HTTP in the client.")
                .Body<MoveMultiple2Form>(Form).Produces(200, contentType: "application/json");
@@ -165,7 +165,7 @@ public static class GameApi
                 {
                     var launched = s.Online ? game.Tokens!.Launch(a, null, under) : null;
                     if (s.Online && launched is null) return Denied(game, r);  // Sign out everywhere ended the token meanwhile
-                    s.NoteLaunch(a, r.Body, r);
+                    s.NoteLaunch(a, r.Body, r, under);
                     return launched is null ? null : new(200, JsonAnyOrigin(), Py.DumpBytes(launched), "state");  // offline: the miss reply
                 }))
                .WithName("LaunchStart").WithSummary("Launch a hunt in a reserve")
@@ -181,7 +181,7 @@ public static class GameApi
                         s.Store.DeleteToken(session);
                         return Denied(game, r);
                     }
-                    s.HostGame(a, session, r.Body, r);  // only once every token is issued
+                    s.HostGame(a, session, r.Body, r, under);  // only once every token is issued
                     return new(200, JsonAnyOrigin(), Py.DumpBytes(launched), "state");
                 }))
                .WithName("LaunchStartMp").WithSummary("Host a multiplayer hunt")
@@ -215,7 +215,7 @@ public static class GameApi
                .WithName("MapLocations").WithSummary("The locations of a multiplayer session's reserve")
                .WithDescription("`[{id, define, name, description, reserve, type, pos, metadata}]` of the catalogue's locations in the reserve of the session `network_id` (else of `reserve`).")
                .Body<MapLocationsForm>(Form).Produces(200, contentType: "application/json");
-            api.MapExactPost(game, START_SINGLE_PLAYER, r => Own(game, r, (a, under) => LaunchSession(game, r, a, under, _ => s.NoteLaunch(a, r.Body, r))))
+            api.MapExactPost(game, START_SINGLE_PLAYER, r => Own(game, r, (a, under) => LaunchSession(game, r, a, under, _ => s.NoteLaunch(a, r.Body, r, under))))
                .WithName("StartSinglePlayer").WithSummary("Start a single-player session in a reserve")
                .WithDescription("Opens a new expedition at `lodge_id` in `reserve` (closing any open one). Reply `{session_id, network_id}`: the session is the "
                                 + "first segment of the launch URL (and the game's `X-Hun-Session`), and it is set as cookies too. `loadout_id` as at LaunchStart.")
@@ -227,7 +227,7 @@ public static class GameApi
                 }))
                .WithName("StartTutorial").WithSummary("Start a tutorial")
                .WithDescription("Like StartSinglePlayer, for the catalogue's tutorial `tutorial_id` (0 is 1; 400 for any other). Opens no expedition: the session's connect "
-                                + "carries the tutorial (`mode` 1) and, until the next hunt starts, Inventory/move_multiple2 is ignored.")
+                                + "carries the tutorial (`mode` 1), and nothing its game moves (Inventory/move_multiple2, heartbeat event 8) changes the account's items.")
                .Body<StartTutorialForm>("application/json").Produces(200, contentType: "application/json");
             // the previous in-game page (PreviousPage.cs) asks this before it reads the catalogue, and keeps a catalogue while the answer is the same
             api.MapExactPost(game, APPLICATION_TOKEN, r => new(200, JsonAnyOrigin(), Py.DumpBytes(new JsonObject { ["token"] = s.CatalogueVersion() }), "state"))

@@ -377,6 +377,8 @@ public sealed class Store
             PRIMARY KEY (recruiter_id, kind, recruits)) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS referral_release (ts INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS referral_steam (steam_id64 TEXT PRIMARY KEY, ts INTEGER NOT NULL) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS referral_takebacks (id INTEGER PRIMARY KEY, account_id INTEGER NOT NULL, ts INTEGER NOT NULL, record TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS referral_takebacks_account ON referral_takebacks (account_id);
         """;
 
     // the daily links (#1563, DailyLinks.cs, docs/server.md#daily-links): a claim of an account for a link (`link`, the setting's key in lower case) on a UTC date (`day`, yyyy-MM-dd) at `ts`. The unique key decides a claim made twice, also at once. Rows older
@@ -740,8 +742,11 @@ public sealed class Store
         con.Commit();
     }
 
+    /// <summary>Where <see cref="JwtKey"/> is kept.</summary>
+    internal string KeyFile => path + ".jwtkey";
+
     /// <summary>The key file of the values of the anti-cheat service's calls exists (reading <see cref="JwtKey"/> makes one when it does not).</summary>
-    internal bool HasKey => jwtKey is not null || File.Exists(path + ".jwtkey");
+    internal bool HasKey => jwtKey is not null || File.Exists(KeyFile);
 
     /// <summary>The hunterscore of the account row <paramref name="a"/> as <paramref name="viewer"/> sees it (null: another player): its own for the viewer's row, else the shown one.</summary>
     internal string ScoreSql(string a, long? viewer = null)
@@ -1079,9 +1084,6 @@ public sealed class Store
         // additive column (#1961), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: the player's harvest card as JSON (NULL is the default card)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'harvest_card'")! == 0)
             con.Script("ALTER TABLE accounts ADD COLUMN harvest_card TEXT");
-        // additive column (#2573), guarded like `card_token`: 1 when others see the time and map position of the account's gallery photos; NULL or 0 (the default): only the account itself
-        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'photo_details'")! == 0)
-            con.Script("ALTER TABLE accounts ADD COLUMN photo_details INTEGER");
         // schema 38, every start and guarded by its own IF NOT EXISTS (not by the version): what the pass at start removed, and the mark that it has run
         con.Script(OwnLimitRemovals);
         con.Script(HandleHistoryTable);  // #1268, every start and guarded by its own IF NOT EXISTS (not by the version): an older server ignores the table, so `Version` stays
@@ -1188,8 +1190,8 @@ public sealed class Store
             con.Script("ALTER TABLE expeditions ADD COLUMN max_gap REAL");
         // additive columns (#1764), guarded by the column and not by the version (every start); an older server ignores them, so `Version` stays: `launch` is the launch a token was made for (NULL: a token from before the column,
         // the uploader's and the local server's), `idle_s` marks a refresh token and is the seconds it may go unused (NULL: every other token), `range_session` (#2574) is 1 on the session token of a range session
-        // (RangeSession.cs; NULL: every other token)
-        foreach (var column in (string[])["launch TEXT", "idle_s INTEGER", "range_session INTEGER"])
+        // (RangeSession.cs; NULL: every other token), `tutorial` is the tutorial's id on the session token of a tutorial's start (SetTutorial; NULL: every other token)
+        foreach (var column in (string[])["launch TEXT", "idle_s INTEGER", "range_session INTEGER", "tutorial INTEGER"])
             if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('tokens') WHERE name = ?", column.Split(' ')[0])! == 0)
                 con.Script($"ALTER TABLE tokens ADD COLUMN {column}");
         con.Script("CREATE INDEX IF NOT EXISTS tokens_launch ON tokens (account_id, launch)");  // #1764, every start: the launch's deadline is read at every refresh
@@ -1221,6 +1223,10 @@ public sealed class Store
             // those who qualified before the column and are not counted yet: judged now, from the keys there are before the start's purge (only here, with the column; the next check judges a row an older image left NULL after a rollback)
             con.Exec($"UPDATE referrals SET same_device = {SharedDevice("referrals.recruit_id", "referrals.recruiter_id", "?1")} WHERE qualified_ts IS NOT NULL AND paid_ts IS NULL", Now() - DeviceKeys.DeviceDays * 86400L);
         }
+        // additive columns (#2678), as `welcome_ts`: when `admin referral take-back` cancelled an entry (NULL: it did not). The entry is also `revoked` with no `paid_ts`, so an older server neither counts it nor pays for it
+        foreach (var table in new[] { "referrals", "referral_steam" })
+            if ((long)con.Scalar($"SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name = 'cancelled_ts'")! == 0)
+                con.Script($"ALTER TABLE {table} ADD COLUMN cancelled_ts INTEGER");
         con.Script(DailyLinkTables);  // #1563, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         con.Exec("DELETE FROM daily_link_claims WHERE day < ?", DateTime.UnixEpoch.AddSeconds(Now() - 30 * 86400).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
         con.Script(EventPrizes);  // #962, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
@@ -1567,19 +1573,6 @@ public sealed class Store
         con.Exec("UPDATE accounts SET time_zone = ? WHERE id = ?", zone, id);
     }
 
-    /// <summary>Whether others see the time and map position of the account's gallery photos (<see cref="SetPhotoDetails"/>); false until the player switches it on.</summary>
-    public bool PhotoDetailsShared(long id)
-    {
-        using var con = Open();
-        return con.Scalar("SELECT photo_details FROM accounts WHERE id = ?", id) is 1L;
-    }
-
-    public void SetPhotoDetails(long id, bool on)
-    {
-        using var con = Open();
-        con.Exec("UPDATE accounts SET photo_details = ? WHERE id = ?", on ? 1 : 0, id);
-    }
-
     /// <summary>The date formats a player can choose for the pages (<c>DisplayFormats.Dates</c> of the pages; a test keeps the two lists equal): year-month-day, day/month/year, month/day/year; the first is the default.</summary>
     public static readonly string[] DateFormats = ["yyyy-MM-dd", "dd/MM/yyyy", "MM/dd/yyyy"];
 
@@ -1701,7 +1694,7 @@ public sealed class Store
     /// sessions, its Steam id and handle, its Discord link and tokens; its friend edges both ways; and its private messages (sent and received), blocks and reports. Files are the caller's.
     /// What outlives the delete (a promise to players): `steam_deletions` (Steam id and time `at`, default now, for the claim cooldown); `banned_steam` (a delete does not undo a ban; a lifted row stays too);
     /// `held_accounts`, `held_notes`, `held_profiles` and `locked_accounts` (until the operator lifts them); `discord_rewards` and `bug_bounty_paid` (keyed hashes, the account cleared, so nothing is paid twice);
-    /// `referral_steam` (Steam id and time, so no second entry); `competition_prizes` and `photo_versions` (no Steam id or name); a banned account's `account_ips` rows (under the negative id, until the ban ends);
+    /// `referral_steam` (Steam id and times, so no second entry and a cancelled one stays cancelled); `competition_prizes` and `photo_versions` (no Steam id or name); a banned account's `account_ips` rows (under the negative id, until the ban ends);
     /// the anti-cheat decisions' keyed values (`attestation_keep_days`); a trophy shot taken of another member's kill (that member's photo, only `taker` is cleared).
     /// The restore page's delete box (`Restore.Delete.*` and `Data.Delete.Records`, which the privacy page shows too) tells the player: a new record that survives needs its words there, in every language.</summary>
     public void DeleteAccount(long id, long? at = null)
@@ -1717,6 +1710,7 @@ public sealed class Store
         con.Exec("DELETE FROM message_blocks WHERE blocker = ?1 OR blocked = ?1", id);
         con.Exec("DELETE FROM message_reports WHERE reporter = ?1 OR sender = ?1", id);
         con.Exec("DELETE FROM bug_bounty WHERE account_id = ?", id);  // no foreign key (the table's comment); bug_bounty_paid stays
+        con.Exec("DELETE FROM referral_takebacks WHERE account_id = ?", id);  // no foreign key
         con.Exec("DELETE FROM local_shots WHERE account_id = ?", id);
         con.Exec("DELETE FROM hit_context WHERE account_id = ?", id);  // no foreign key (the table's comment)
         con.Exec("DELETE FROM read_days WHERE account_id = ?", id);  // no foreign key (the table's comment)
@@ -2193,6 +2187,40 @@ public sealed class Store
         con.Commit();
     }
 
+    // ---- tutorials: the mark is on the start's session token, so it outlives a restart and goes with the token (no token of its launch lasts longer). It speaks for the whole launch: the game's pages move items with
+    // the launch's access token, not with its session. A game has one launch and cannot start a hunt by itself; a start made with its token all the same ends the mark (EndTutorial)
+
+    /// <summary>Make <paramref name="session"/> the session of a start of the catalogue's tutorial <paramref name="tutorial"/>.</summary>
+    public void SetTutorial(string session, long tutorial)
+    {
+        using var con = Open();
+        con.Exec("UPDATE tokens SET tutorial = ? WHERE hash = ?", tutorial, Hash(session));
+    }
+
+    /// <summary>The tutorial <paramref name="session"/> was started for, else null.</summary>
+    public long? TutorialOf(string session)
+    {
+        using var con = Open();
+        return con.Scalar("SELECT tutorial FROM tokens WHERE hash = ?", Hash(session)) as long?;
+    }
+
+    /// <summary>Whether the launch of <paramref name="token"/> is a tutorial's; null when it names no launch (no token, a web session, a token made for none).</summary>
+    public bool? InTutorial(Credential? token)
+    {
+        if (token is not { WebSession: false } game) return null;
+        using var con = Open();
+        return con.Scalar("SELECT EXISTS (SELECT 1 FROM tokens m WHERE m.account_id = t.account_id AND m.launch = t.launch AND m.tutorial IS NOT NULL) FROM tokens t WHERE t.hash = ? AND t.launch IS NOT NULL",
+            game.Hash) is long marked ? marked != 0 : null;
+    }
+
+    /// <summary>A hunt started with <paramref name="token"/> shares its launch: that launch is a tutorial's no more.</summary>
+    public void EndTutorial(Credential? token)
+    {
+        if (token is not { WebSession: false } game) return;
+        using var con = Open();
+        con.Exec("UPDATE tokens SET tutorial = NULL WHERE tutorial IS NOT NULL AND (account_id, launch) IN (SELECT account_id, launch FROM tokens WHERE hash = ?)", game.Hash);
+    }
+
     // ---- range sessions (RangeSession.cs, #2574): the mark is on the launch's session token, so it outlives a restart and goes with the token; the launch is at the range as long as it lives
 
     // the marked launches, so a server with no range session reads nothing per request
@@ -2348,7 +2376,8 @@ public sealed class Store
     /// <summary>The HMAC key of the JWTs (HS256): 32 random bytes in a file beside the database, made on first use. The
     /// client never checks a signature; the server does when a refresh token comes back.
     /// Keep `&lt;db&gt;.jwtkey` with the database: it also keys every stored photo's file name, the stored Discord tokens (sealed) and the paid-reward ledgers. A missing file is made again silently; then photo
-    /// addresses are lost, Discord tokens unreadable (players link again) and rewards of deleted accounts could be paid twice. `backup` does not copy it, so that a copy of the database holds no readable token: copy it off the host by hand.</summary>
+    /// addresses are lost, Discord tokens unreadable (players link again) and rewards of deleted accounts could be paid twice. Where stored anti-cheat decisions need the lost key, none is made: the server does
+    /// not start (<see cref="Decisions.CheckKey"/>). `backup` does not copy it, so that a copy of the database holds no readable token: copy it off the host by hand.</summary>
     public byte[] JwtKey
     {
         get
@@ -2356,9 +2385,12 @@ public sealed class Store
             if (jwtKey is { } known) return known;
             lock (keyGate)
             {
-                var file = path + ".jwtkey";
-                if (!File.Exists(file)) File.WriteAllBytes(file, RandomNumberGenerator.GetBytes(32));
-                return jwtKey = File.ReadAllBytes(file);
+                if (!File.Exists(KeyFile))
+                {
+                    Decisions.RequireNoneStored(this);  // a new key would name none of the anti-cheat decisions' values
+                    File.WriteAllBytes(KeyFile, RandomNumberGenerator.GetBytes(32));
+                }
+                return jwtKey = File.ReadAllBytes(KeyFile);
             }
         }
     }

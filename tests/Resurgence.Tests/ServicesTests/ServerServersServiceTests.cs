@@ -496,7 +496,19 @@ public class ServerServersServiceTests
         Assert.Equal([(4, "My hunt"), (9, "Second")], (await Make(fake, new Bridge()).LoadoutsAsync()).Select(l => (l.Id, l.Name)));
         Assert.Equal(("hr_session=secret", ServerAccountApi.Loadouts), (fake.Seen.Single().Cookie, fake.Seen.Single().Path));
         Assert.Empty(await Make(new Fake(Answer), new Bridge(), session: null).LoadoutsAsync());  // signed out: none, and no request
-        Assert.Empty(await Make(new Fake(_ => Json(HttpStatusCode.Unauthorized, "{}")), new Bridge()).LoadoutsAsync());
+        Assert.Null(await Make(new Fake(_ => Json(HttpStatusCode.Unauthorized, "{}")), new Bridge()).LoadoutsAsync());  // no answer is not an empty list
+    }
+
+    [Fact]
+    public async Task ALoadoutWithoutItemsIsListedAndItsIdGoesToTheStart()
+    {
+        var fake = new Fake(r => r.RequestUri!.AbsolutePath == ServerAccountApi.Loadouts ? Json(HttpStatusCode.OK, """[{"id": 4, "name": "Bare", "items": []}]""") : Answer(r));
+        var service = Make(fake, new Bridge());
+
+        var only = Assert.Single((await service.LoadoutsAsync())!);
+        Assert.Equal(new Loadout(4, "Bare"), only);
+        Assert.True((await service.StartSingleAsync(2, 101, 480, only.Id)).Ok);
+        Assert.Contains("&loadout=4&", fake.Seen.Last().Body);
     }
 
     [Fact]
@@ -508,6 +520,35 @@ public class ServerServersServiceTests
         Assert.Equal([$"game://play.test/{Session}/lang/en_US/access_token/a/refresh_token/b"], bridge.Started);
         var post = Assert.Single(fake.Seen);
         Assert.Equal((HttpMethod.Post, ServerLaunchApi.Launch, "hr_session=secret", "reserve=2&lodge=101&time=480&loadout=4&lang=en_US"), (post.Method, post.Path, post.Cookie, post.Body));
+    }
+
+    [Fact]
+    public async Task TheShootingRangeIsOfferedWhileTheCatalogueHasIt()
+    {
+        var offered = Make(new Fake(r => r.RequestUri!.AbsolutePath == ServerCatalogApi.Reserves ? Json(HttpStatusCode.OK, """{"reserves": [], "tutorials": [], "range": {"reserve": 2}}""") : Answer(r)), new Bridge());
+        Assert.Equal(2, await offered.RangeAsync());
+        Assert.Null(await Make(new Fake(Answer), new Bridge()).RangeAsync());  // switched off, or a server that does not know it
+    }
+
+    [Fact]
+    public async Task ARangeStartSendsOnlyTheRangeAndTheLanguage()
+    {
+        var fake = new Fake(Answer);
+        var bridge = new Bridge();
+        Assert.True((await Make(fake, bridge).StartRangeAsync()).Ok);
+        Assert.Equal("range=1&lang=en_US", Assert.Single(fake.Seen, s => s.Path == ServerLaunchApi.Launch).Body);
+        Assert.Single(bridge.Started);
+    }
+
+    [Theory]
+    [InlineData("hunt_running", "Launch.HuntRunning")]
+    [InlineData("the shooting range is not offered", "Launch.NoRange")]
+    public async Task ARefusedRangeStartSaysWhyAndTheGameIsNotStarted(string error, string key)
+    {
+        var bridge = new Bridge();
+        var service = Make(new Fake(r => r.RequestUri!.AbsolutePath == ServerLaunchApi.Launch ? Json(HttpStatusCode.BadRequest, $$"""{"error": "{{error}}"}""") : Answer(r)), bridge);
+        Assert.Equal(Result.Fail(key), await service.StartRangeAsync());
+        Assert.Empty(bridge.Started);
     }
 
     // #1832: a Play the launcher refuses (another game runs, the start lock is held, already starting) leaves no trace on the server; the launcher is asked before the launch endpoint

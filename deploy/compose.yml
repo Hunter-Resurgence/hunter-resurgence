@@ -11,7 +11,7 @@ services:
       SERVER_URL: http://server:8080 # the website's server-side calls to the community server
       LINK_DISCORD: ${LINK_DISCORD:-} # the Discord invite, written into .env by every deploy (docs/deploy.md; empty: settings.json decides): the feed's widget, the footer icon and the support tab's line
       LINK_SOURCE: ${LINK_SOURCE:-} # the project's repository, written like LINK_DISCORD: the feed's posts that link `link:source` and the download page link it
-      SETUP_RELEASE: ${SETUP_RELEASE:-} # the release tag whose Setup the download page links (docs/deploy.md#the-pinned-setup), written into .env by every deploy from the repository variable of the same name; empty: the latest release
+      SETUP_RELEASE: ${SETUP_RELEASE:-} # the release tag whose Setup or small installer the download page links (docs/deploy.md#the-pinned-setup), written into .env by every deploy from the repository variable of the same name; empty: the latest release
       IMAGES_DIR: /images # the operator's pictures, never committed (docs/images.md); an empty folder: the labelled boxes
       SENTRY_DSN: ${SENTRY_DSN:-} # error tracking (docs/deploy.md#error-tracking): the DSN of the website's project, a line of .env written by the operator; empty: off
       SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-} # empty: production

@@ -634,19 +634,18 @@ public static class AccountApi
                 var zone = form.TryGetValue("time_zone", out var tz) ? tz[0] : null;
                 var dateFormat = form.TryGetValue("date_format", out var df) ? df[0] : null;
                 var timeFormat = form.TryGetValue("time_format", out var tf) ? tf[0] : null;
-                var photoDetails = form.TryGetValue("photo_details", out var pd) ? pd[0] : null;
-                if (imperial is null && zone is null && dateFormat is null && timeFormat is null && photoDetails is null || imperial is not (null or "1" or "0") || photoDetails is not (null or "1" or "0") || zone is not null && !Store.ValidTimeZone(zone)
+                // `photo_details` is a gallery switch that no longer exists: a page loaded before this server may still send it, so it is taken and ignored, not refused
+                if (imperial is null && zone is null && dateFormat is null && timeFormat is null && !form.ContainsKey("photo_details") || imperial is not (null or "1" or "0") || zone is not null && !Store.ValidTimeZone(zone)
                     || dateFormat is not null && !Store.DateFormats.Contains(dateFormat) || timeFormat is not null && !Store.TimeFormats.Contains(timeFormat))
-                    return Refuse(400, "invalid", "This needs use_imperial=1 or use_imperial=0, and/or time_zone=<a tz database name, or empty for the browser's>, and/or date_format=<yyyy-MM-dd, dd/MM/yyyy or MM/dd/yyyy>, and/or time_format=<HH:mm or h:mm tt>, and/or photo_details=1 or photo_details=0.");
+                    return Refuse(400, "invalid", "This needs use_imperial=1 or use_imperial=0, and/or time_zone=<a tz database name, or empty for the browser's>, and/or date_format=<yyyy-MM-dd, dd/MM/yyyy or MM/dd/yyyy>, and/or time_format=<HH:mm or h:mm tt>.");
                 if (imperial is not null) state.Store.SetUsesImperial(account, imperial == "1");
                 if (zone is not null) state.Store.SetTimeZone(account, zone);
                 if (dateFormat is not null) state.Store.SetDateFormat(account, dateFormat);
                 if (timeFormat is not null) state.Store.SetTimeFormat(account, timeFormat);
-                if (photoDetails is not null) state.Store.SetPhotoDetails(account, photoDetails == "1");
-                return Json(200, new JsonObject { ["use_imperial"] = state.Store.UsesImperial(account), ["time_zone"] = state.Store.TimeZoneOf(account), ["date_format"] = state.Store.DateFormatOf(account), ["time_format"] = state.Store.TimeFormatOf(account), ["photo_details"] = state.Store.PhotoDetailsShared(account) });
+                return Json(200, new JsonObject { ["use_imperial"] = state.Store.UsesImperial(account), ["time_zone"] = state.Store.TimeZoneOf(account), ["date_format"] = state.Store.DateFormatOf(account), ["time_format"] = state.Store.TimeFormatOf(account) });
             })
-            .WithName("AccountSettings").WithSummary("Imperial units or metric (form `use_imperial=1` or `use_imperial=0`), the time zone of the pages' times (form `time_zone=Europe/Paris`, empty for the browser's), how the pages write a date (form `date_format=dd/MM/yyyy`) and a time (form `time_format=h:mm tt`), and whether others see the time and map position of the player's gallery photos (form `photo_details=1` or `0`, off by default); any of them")
-            .WithDescription("Stored with the account, so it follows the player to another PC. The game's next connect carries `account.use_imperial` (1 or 0: it shows yards and pounds when non-zero), and `GET /auth/me` says it as `imperial`, the time zone as `timeZone` (empty: the browser's) and the date format as `dateFormat` (`yyyy-MM-dd`, `dd/MM/yyyy` or `MM/dd/yyyy`; the first until one is chosen) and the time format as `timeFormat` (`HH:mm` or `h:mm tt`, the first until one is chosen). Answers `{use_imperial, time_zone, date_format, time_format, photo_details}`.")
+            .WithName("AccountSettings").WithSummary("Imperial units or metric (form `use_imperial=1` or `use_imperial=0`), the time zone of the pages' times (form `time_zone=Europe/Paris`, empty for the browser's) and how the pages write a date (form `date_format=dd/MM/yyyy`) and a time (form `time_format=h:mm tt`); any of them")
+            .WithDescription("Stored with the account, so it follows the player to another PC. The game's next connect carries `account.use_imperial` (1 or 0: it shows yards and pounds when non-zero), and `GET /auth/me` says it as `imperial`, the time zone as `timeZone` (empty: the browser's) and the date format as `dateFormat` (`yyyy-MM-dd`, `dd/MM/yyyy` or `MM/dd/yyyy`; the first until one is chosen) and the time format as `timeFormat` (`HH:mm` or `h:mm tt`, the first until one is chosen). Answers `{use_imperial, time_zone, date_format, time_format}`.")
             .Produces(200, contentType: "application/json");
 
         group.MapGet("/harvest-card", (HttpContext ctx) => Account(ctx) is { } account
@@ -668,14 +667,14 @@ public static class AccountApi
                 catch (BadHttpRequestException e) when (e.StatusCode == StatusCodes.Status413PayloadTooLarge) { return Refuse(413, "too_large", "Too large."); }
                 var form = Py.ParseQs(text, keepBlank: true);
                 if (form.TryGetValue("reset", out var reset) && reset[0] == "1") state.Store.SetHarvestCard(account, null);
-                else if (form.TryGetValue("card", out var card) && HarvestCardSettings.Parse(card[0]) is { } settings) state.Store.SetHarvestCard(account, settings);
+                else if (form.TryGetValue("card", out var card) && HarvestCardSettings.Parse(card[0], reservePosition: state.Store.HarvestCardOf(account).ReservePosition) is { } settings) state.Store.SetHarvestCard(account, settings);
                 else if (form.TryGetValue("card", out var old) && HarvestCardSettings.Parse(old[0], stored: true) is not null) return Refuse(400, "invalid", "This card is in the old format (a corner or band name for place, a name for size): update the app or reload the page.");
                 else return Refuse(400, "invalid", "This needs card=<the settings as JSON>, or reset=1.");
                 state.DropCardCopies(account);  // the share links' server-drawn cards (#1962) were drawn from the old settings
                 return Json(200, state.Store.HarvestCardOf(account).ToJson());
             })
             .WithName("AccountHarvestCardSet").WithSummary("Save the harvest card (form `card`: the settings as JSON) or go back to the default one (form `reset=1`)")
-            .WithDescription("`card` is `{fields, place, x, y, layout, colors: {bg, fg, accent}, opacity, size, gap, pad, radius, shadow, bare, accented, mark}` (`x`, `y`, `layout`, `gap`, `pad`, `radius`, `shadow`, `bare` and `accented` may be left out, as today's card) with exactly these keys: `fields` the shown fields in their order (any of `species`, `score`, `weapon`, `distance`, `organs`, `shooter`, `reserve`, `date`, `weight`, none twice), "
+            .WithDescription("`card` is `{fields, place, x, y, layout, colors: {bg, fg, accent}, opacity, size, gap, pad, radius, shadow, bare, accented, mark, reservePosition}` (`x`, `y`, `layout`, `gap`, `pad`, `radius`, `shadow`, `bare` and `accented` may be left out, as today's card; `reservePosition` left out keeps the saved one) with exactly these keys: `fields` the shown fields in their order (any of `species`, `score`, `weapon`, `distance`, `organs`, `shooter`, `reserve`, `date`, `weight`, none twice), "
                              + "`place` (`free` at `x`, `y` 0 to 1, or `band` at `y`), `layout` (`column`, `lines`, `line`), `colors` each `#rrggbb`, `opacity` 0 to 1, `size` 0.01 to 0.05 of the picture's width, `gap` and `pad` 0 to 3, `radius` 0 to 2, `shadow`, `bare` and `accented` (lists of fields), `mark` true or false. The old names (a corner or `top-band`/`bottom-band` for `place`, `small`/`medium`/`large` for `size`) are read from a stored card only: saved, they are 400 `invalid`. Anything else is 400 `invalid` and nothing is stored; a body over 8 KB (by its length, or while it is read when chunked) is 413 `too_large`, unread. Answers like `GET /account/harvest-card`.")
             .Produces(200, contentType: "application/json");
 
@@ -738,7 +737,7 @@ public static class AccountApi
                              + "`qualification` `{hours, score}`: the hours played here and hunterscore gained since the code was entered that make a recruit count; `recruits` `[{handle, hours, score, qualified, qualifiedAt, discordLinked, paid}]` "
                              + "(`hours` and `score` since his entry; not qualified first, the closest to qualifying first, then the qualified, the latest first; `paid`: counted for the tiers, a recruit over the weekly cap, or held, stays qualified and unpaid until a later check counts him; one on the recruiter's device when he qualified is never counted); "
                              + "`qualifiedCount` and `countedCount` (the qualified recruits, and those counted: under the weekly cap, not on the same device or held; the tiers follow the latter); `tiers` `[{recruits, reward, reached}]` (reached by the counted recruits); `discord` `{linkedCount, milestones: [{recruits, reward, reached}]}` (counted recruits who linked Discord); `recruitReward`: what a recruit gets when he enters a code. "
-                             + "A reward is `{gm, em, items: [{id, name, count}]}`, null while the operator has not set one (to be announced). The recruits are brought up to date first. 401 `signed_out`.")
+                             + "A reward is `{gm, em, items: [{id, name, count}]}`, null while the operator has not set one (to be announced). `stopped`: the operator closed the account's recruiting, its code takes nobody and it is paid nothing as a recruiter. The recruits are brought up to date first. 401 `signed_out`.")
             .Produces(200, contentType: "application/json");
 
         group.MapPost("/referral/code", async (HttpContext ctx) =>
@@ -759,7 +758,7 @@ public static class AccountApi
             })
             .WithName("AccountReferralCode").WithSummary("Enter a referral code (JSON `{code}`)")
             .WithDescription("Once per account, never changed. The code is read without case, spaces and dashes. Answers `{status: ok, recruiter, reward}` (the recruiter's handle; `reward` the recruit reward paid at once, null when none is set; its `gm` includes the price of items paid in gm$ instead, listed in `instead`; the game gets it with its next heartbeat or connect), "
-                             + "or 409 `{status}` with `unknown` (no such code), `own` (his own), `already` (he entered one), `expired` (the window closed) or `banned` (the code's owner is banned); 400 `invalid` for another body; 401 `signed_out`; "
+                             + "or 409 `{status}` with `unknown` (no such code), `own` (his own), `already` (he entered one), `expired` (the window closed), `banned` (the code's owner is banned) or `closed` (the code can no longer be used); 400 `invalid` for another body; 401 `signed_out`; "
                              + "429 `rate_limited` with `Retry-After` after 5 refused codes in an hour of the account or 20 of its address.")
             .Produces(200, contentType: "application/json");
 

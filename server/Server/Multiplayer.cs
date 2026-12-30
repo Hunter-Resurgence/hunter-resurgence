@@ -579,7 +579,7 @@ public sealed partial class State
     /// <summary>Launch/start_mp: the account opens a session as its host and a hunt at the form's start (as <see cref="NoteLaunch(long, byte[], Req)"/>); `session` is the token the game
     /// will connect with. The form: `reserve`, `start` and `loctype` (or `lodge_id`), `time`, `loadout_id`, and the session's `name` (up to 25 characters, else "&lt;handle&gt;'s game"),
     /// `description` (255), `language` (one of <see cref="Games.HostLanguages"/>, else none), `public_game` (0: friends only), `free_players`, `hs_min`, `hs_max`, `password` (20) and `max_players` (2 to 8, else 8).</summary>
-    public void HostGame(long account, string session, byte[] formBody, Req? from = null)
+    public void HostGame(long account, string session, byte[] formBody, Req? from = null, Store.Credential? under = null)
     {
         var form = Py.ParseQs(Encoding.UTF8.GetString(formBody));
         games.Create(Clock(), new Games.Game
@@ -590,7 +590,7 @@ public sealed partial class State
             Language = Games.HostLanguageOf(Form1(form, "language")), HsMin = Hs(Form1(form, "hs_min")), HsMax = Hs(Form1(form, "hs_max")), Password = Cut(Form1(form, "password"), 20),
             Max = (int)Math.Clamp(Num(Form1(form, "max_players")) ?? 8, 2, 8),
         }, session);
-        NoteLaunch(account, form, from: from);
+        NoteLaunch(account, form, from: from, under: under);
     }
 
     /// <summary>Launch/join: the account joins session `network_id` (form as at <see cref="HostGame"/>: `start` and `loctype` or `lodge_id`, `loadout_id`, `password`) and a hunt opens in the
@@ -627,7 +627,7 @@ public sealed partial class State
         {
             if (opening?.Invoke(session!) != false)
             {
-                NoteLaunch(account, form, hostTent is not null, from);
+                NoteLaunch(account, form, hostTent is not null, from, under);
                 opened = true;
             }
         }

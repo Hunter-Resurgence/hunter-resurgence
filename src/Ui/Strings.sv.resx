@@ -276,6 +276,8 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>start upplägg</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>senast använd utrustning</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Något gick fel när din spelsession skulle skapas. Ladda om serverlistan och försök gå med i ett annat spel.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>En av dina jakter, eller ett spel som du är värd för, pågår fortfarande. Stäng det spelet och försök igen. Om det redan är stängt, vänta upp till 10 minuter.</value></data>
+  <data name="Launch.NoRange" xml:space="preserve"><value>Servern erbjuder inte skjutbanan just nu.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Spelet körs redan.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>En kopia av spelet körs fortfarande i bakgrunden utan fönster, troligen efter en krasch. Stäng den och starta igen.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>En kopia av spelet körs som den här launchern inte startade (en annan launcher, Steam, en genväg eller den här launchern före omstarten), eller så startar en annan launcher spelet just nu. Stäng det spelet själv eller vänta ett ögonblick och starta sedan igen.</value></data>
@@ -370,6 +372,9 @@
   <data name="Tut.Intro" xml:space="preserve"><value>Vi rekommenderar att du går igenom de grundläggande guiderna innan du ger dig ut på din första riktiga jakt i det första jaktområdet. I guiderna träffar du områdets uppsyningsman, som går igenom grunderna och lär dig det du behöver veta för att lyckas som jägare.</value></data>
   <data name="Tut.Start" xml:space="preserve"><value>Starta guide</value></data>
   <data name="Tut.Location" xml:space="preserve"><value>Plats: {0}</value></data>
+  <data name="Range.Title" xml:space="preserve"><value>Skjutbana</value></data>
+  <data name="Range.Text" xml:space="preserve"><value>Prova butikens vapen, sikten och ammunition innan du köper. Du får låna dem under det här besöket: ställ dig på en skyttematta och öppna inventariet för att ta dem. Inget räknas och inget förbrukas. Stäng spelet för att lämna.</value></data>
+  <data name="Range.Start" xml:space="preserve"><value>Gå till skjutbanan</value></data>
   <data name="GameSettings.Title" xml:space="preserve"><value>Spelinställningar</value></data>
   <data name="GameSettings.Initial" xml:space="preserve"><value>Grundinställning</value></data>
   <data name="GameSettings.Save" xml:space="preserve"><value>Spara</value></data>
@@ -1251,8 +1256,6 @@
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Är du säker på att du vill ta bort den här bilden? Det går inte att ångra!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Fälld av {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Poängblad</value></data>
-  <data name="Prof.GalleryPosition" xml:space="preserve"><value>Position på kartan: {0}, {1}</value></data>
-  <data name="Prof.GalleryShareDetails" xml:space="preserve"><value>Visa tid och kartposition för mina bilder för andra</value></data>
   <data name="Prof.DogLvl" xml:space="preserve"><value>Nv:</value></data>
   <data name="Prof.DogSkills" xml:space="preserve"><value>Färdigheter</value></data>
   <data name="Prof.DogNoSkills" xml:space="preserve"><value>Den här hunden har inte låst upp några färdigheter ännu.</value></data>
@@ -1560,6 +1563,7 @@
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Spelarguide: varje steg och lösningar på vanliga problem</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Ladda ner launchern</value></data>
   <data name="Download.Newest" xml:space="preserve"><value>Kan launchern inte uppdatera sig själv? Stäng den och {0}installera den senaste versionen ovanpå{1}.</value></data>
+  <data name="Download.Full" xml:space="preserve"><value>Kan installationsprogrammet inte ladda ner launchern? {0}Ladda ner det fullständiga installationsprogrammet{1} i stället.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Steg {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Inget behöver ställas in: launchern kopplar själv spelet till community-servern. Den erbjuder sig att ta över Spela-knappen i Steam, högst en gång om dagen, tills du accepterar eller kryssar i ”Fråga inte igen”: välj ”Stäng Steam och ställ in” (Steam startar om av sig självt). Spelets filer ändras aldrig.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Tryck på ”Logga in med Steam” i launchern och logga in i webbläsaren som öppnas, med det Steam-konto du spelar med. Välj ett reservat och en startpunkt och tryck på Starta spel. Första gången frågar Windows-brandväggen om spelet: välj Tillåt. Låt launchern vara öppen medan du spelar.</value></data>
@@ -1688,7 +1692,6 @@
   <data name="Data.Stored.Title" xml:space="preserve"><value>Vad som lagras</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Ditt Steam-id, ditt jägarnamn, dina speldata (jakter, poäng, meddelanden, vänner), dina bilder, de backup-zip och problemrapporter du skickar och ditt Discord-id om du länkar det. Även anslutningsdata: din IP-adress, ditt land och webbläsaren eller datorn du loggar in med.</value></data>
   <data name="Data.Stored.Others" xml:space="preserve"><value>Andra inloggade jägare kan se ditt namn, dina jakter, poäng och bilder. Vem som helst kan öppna din avatar och de bilder som du delar med en länk. Särskilda troféer läggs upp på vår Discord-server; du kan stänga av det i inställningarna för ditt fällningskort. I en flerspelarjakt kan spelarnas spel se varandras IP-adresser.</value></data>
-  <data name="Data.Stored.Photos" xml:space="preserve"><value>Andra ser tid och kartposition för en bild i galleriet bara om du slår på det i ditt galleri. Fällningskortet och poängbladet visar alla datumet för det fällda djuret, poängbladet även tid och plats.</value></data>
   <data name="Data.Stored.Report" xml:space="preserve"><value>En problemrapport innehåller loggar och uppgifter om din dator. Efter en krasch kan den också innehålla en del av spelets minne, som kan innehålla privata uppgifter, till exempel din inloggning. Du kan stänga av automatiska rapporter i launchern. Spelet skickar oss även sina egna kraschrapporter. Reglaget för automatiska rapporter stoppar inte dem. Rapporter raderas efter 30 dagar; så länge ett konto är avstängt eller övervakat sparas de längre.</value></data>
   <data name="Data.Stored.Archive" xml:space="preserve"><value>Vi har också ett arkiv med offentliga profiler från originalspelet, så att spelare kan ta över sin gamla.</value></data>
   <data name="Data.Stored.Cookies" xml:space="preserve"><value>Kakor håller dig inloggad och kommer ihåg dina inställningar. Vi använder inga för spårning.</value></data>
@@ -2101,6 +2104,8 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>Du har redan angett en kod.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Tiden för att ange en kod är slut.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Den här koden kan inte användas.</value></data>
+  <data name="Referral.Error.closed" xml:space="preserve"><value>Den här koden kan inte längre användas.</value></data>
+  <data name="Referral.Stopped" xml:space="preserve"><value>Din hänvisningskod kan inte längre användas och du får inga belöningar för att värva.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Servern svarade inte. Försök igen senare.</value></data>
   <data name="Referral.Error.rate_limited" xml:space="preserve"><value>För många försök. Vänta en stund och försök igen.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Trofékoja</value></data>
@@ -2478,6 +2483,7 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="Card.Fields" xml:space="preserve"><value>Fält och deras ordning</value></data>
   <data name="Card.Distance" xml:space="preserve"><value>Skottavstånd</value></data>
   <data name="Card.Organs" xml:space="preserve"><value>Träffade organ</value></data>
+  <data name="Card.ReservePosition" xml:space="preserve"><value>med position</value></data>
   <data name="Card.Up" xml:space="preserve"><value>Flytta upp</value></data>
   <data name="Card.Down" xml:space="preserve"><value>Flytta ned</value></data>
   <data name="Card.Place" xml:space="preserve"><value>Placering</value></data>

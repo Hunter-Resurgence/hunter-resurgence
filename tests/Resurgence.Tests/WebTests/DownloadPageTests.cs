@@ -32,6 +32,14 @@ public sealed class DownloadPageTests : UiContext
     }
 
     [Fact]
+    public void WithTheSmallInstallersReleaseTheButtonIsTheSmallInstallerAndTheNewestSetupIsTheSecondLink()
+    {
+        Assert.Equal("https://repo.test/o/r/releases/download/installer-1.0.0/HunterResurgence-Installer.exe", SetupLink(new() { ["link_source"] = "https://repo.test/o/r", ["setup_release"] = "installer-1.0.0" }, out var page));
+        Assert.Equal("https://repo.test/o/r/releases/latest/download/HunterResurgence-win-Setup.exe", page.Find(".newest a").GetAttribute("href"));
+        Assert.StartsWith("Installer can't download the launcher?", page.Find(".newest").TextContent);
+    }
+
+    [Fact]
     public void WithoutAPinThereIsNoSecondLink()
     {
         SetupLink(new() { ["link_source"] = "https://repo.test/o/r" }, out var page);

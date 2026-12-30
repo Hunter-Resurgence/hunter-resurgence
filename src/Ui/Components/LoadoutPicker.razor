@@ -1,20 +1,95 @@
-@* "Starting Loadout" of the launch map, the server preview and the join map: nothing without saved loadouts, otherwise the last used equipment (id 0) first *@
-@if (Loadouts.Count > 0)
+@implements IAsyncDisposable
+@inject IServersService Servers
+@inject Modals.ModalService Modal
+@inject IJSRuntime JS
+
+@* "Starting Loadout" of the launch map, the server preview and the join map: nothing without saved loadouts, otherwise the last used equipment (id 0) first.
+   It reads the list itself: the loadouts page is in the game (or another tab), so it reads again when a game has ended and when the window gets the focus back *@
+@if (saved.Count > 0)
 {
     <div class="loadout">
         <label class="label" for="@Id">@L["Launch.Loadout"]</label>
-        <Select Id="@Id" Width="282" Options="names" Value="@names[Loadouts.ToList().FindIndex(l => l.Id == Value) + 1]" ValueChanged="Pick" />
+        <Select Id="@Id" Width="282" Options="names" Value="@names[saved.FindIndex(l => l.Id == Value) + 1]" Ids="ids" ChosenId="Value" IdChosen="Pick" />
     </div>
 }
 
 @code {
-    IReadOnlyList<string> names => [L["Launch.LoadoutCurrent"].Value, .. Loadouts.Select(l => l.Name)];
+    List<Loadout> saved = [];
+    IReadOnlyList<string> names = [];
+    IReadOnlyList<int> ids = [];
+    int reads, applied;
+    bool gone;
+    IJSObjectReference? module, focus;
+    DotNetObjectReference<LoadoutPicker>? self;
 
-    [Parameter, EditorRequired] public IReadOnlyList<Loadout> Loadouts { get; set; } = [];
     /// <summary>Id of the chosen loadout; 0 is the last used equipment.</summary>
     [Parameter] public int Value { get; set; }
+    /// <summary>Also called with 0 when a read no longer has <see cref="Value"/>.</summary>
     [Parameter] public EventCallback<int> ValueChanged { get; set; }
     [Parameter] public string Id { get; set; } = "loadout";
 
-    Task Pick(string name) => ValueChanged.InvokeAsync(Loadouts.FirstOrDefault(l => l.Name == name)?.Id ?? 0);
+    /// <summary>Done when the read of the opening is: <see cref="Value"/> is checked against it (a failed read leaves it).</summary>
+    public Task FirstRead { get; private set; } = Task.CompletedTask;
+
+    protected override Task OnInitializedAsync()
+    {
+        Modal.GameRunningChanged += GameChanged;
+        return FirstRead = Read();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Resurgence.Ui/shell.js");
+            if (!gone) focus = await module.InvokeAsync<IJSObjectReference>("watchFocus", self = DotNetObjectReference.Create(this));
+            if (gone) await Release();  // the picker went while this was being set up
+        }
+        catch (JSException) { } // no read on focus: a game's end and the next opening of the page still read
+        catch (JSDisconnectedException) { }
+    }
+
+    /// <summary>Called by shell.js when the window gets the focus.</summary>
+    [JSInvokable]
+    public Task Focused() => Read();
+
+    void GameChanged() => _ = InvokeAsync(() => Modal.GameRunning ? Task.CompletedTask : Read());
+
+    // a failed read keeps the list and the pick; an answer of an earlier read than the one shown is dropped
+    async Task Read()
+    {
+        var mine = ++reads;
+        if (await Servers.LoadoutsAsync() is not { } answer || gone || mine < applied) return;
+        applied = mine;
+        saved = [.. answer];
+        names = [L["Launch.LoadoutCurrent"].Value, .. saved.Select(l => l.Name)];
+        ids = [0, .. saved.Select(l => l.Id)];
+        if (Value != 0 && !ids.Contains(Value)) await ValueChanged.InvokeAsync(0);
+        StateHasChanged();
+    }
+
+    // by id: two loadouts may have the same name, and a click can be on a list read before the one held now
+    Task Pick(int id) => ValueChanged.InvokeAsync(ids.Contains(id) ? id : 0);
+
+    public async ValueTask DisposeAsync()
+    {
+        gone = true;
+        Modal.GameRunningChanged -= GameChanged;
+        await Release();
+    }
+
+    async Task Release()
+    {
+        var (watching, imported) = (focus, module);
+        (focus, module) = (null, null);
+        try
+        {
+            if (watching is not null) { await watching.InvokeVoidAsync("stop"); await watching.DisposeAsync(); }
+            if (imported is not null) await imported.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { } // the circuit is already gone
+        catch (JSException) { } // launcher: after a reload the JS runtime talks to the new page
+        self?.Dispose();
+    }
 }

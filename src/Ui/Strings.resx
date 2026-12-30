@@ -276,6 +276,8 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Starting Loadout</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Last used equipment</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Something went wrong when creating your game session. Please reload the server list and try joining another game.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>A hunt of yours, or a game you host, is still running. Close that game and try again. If it is already closed, wait up to 10 minutes.</value></data>
+  <data name="Launch.NoRange" xml:space="preserve"><value>The server does not offer the shooting range right now.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>The game is already running.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>A copy of the game is still running in the background without a window, probably after a crash. Close it and start again.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>A copy of the game is running that this launcher did not start (another launcher, Steam, a shortcut, or this launcher before it was restarted), or another launcher is starting the game right now. Close that game yourself or wait a moment, then start again.</value></data>
@@ -370,6 +372,9 @@
   <data name="Tut.Intro" xml:space="preserve"><value>It's recommended that you play through the basic tutorials before you start your first real hunt in the first reserve. In these tutorials you will meet the resident warden of that reserve. He will take you through the basics and teach you what you need to know to be a successful hunter.</value></data>
   <data name="Tut.Start" xml:space="preserve"><value>Start tutorial</value></data>
   <data name="Tut.Location" xml:space="preserve"><value>Location: {0}</value></data>
+  <data name="Range.Title" xml:space="preserve"><value>Shooting range</value></data>
+  <data name="Range.Text" xml:space="preserve"><value>Try the store’s weapons, sights and ammunition before you buy. They are lent to you for this visit: step onto a shooting mat and open the inventory to take them. Nothing counts and nothing is used up. To leave, close the game.</value></data>
+  <data name="Range.Start" xml:space="preserve"><value>Go to the shooting range</value></data>
   <data name="GameSettings.Title" xml:space="preserve"><value>Game settings</value></data>
   <data name="GameSettings.Initial" xml:space="preserve"><value>Initial setup</value></data>
   <data name="GameSettings.Save" xml:space="preserve"><value>Save</value></data>
@@ -1251,8 +1256,6 @@
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Are you sure you want to delete this image? This action cannot be undone!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Kill by {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Score sheet</value></data>
-  <data name="Prof.GalleryPosition" xml:space="preserve"><value>Map position: {0}, {1}</value></data>
-  <data name="Prof.GalleryShareDetails" xml:space="preserve"><value>Show others the time and map position of my photos</value></data>
   <data name="Prof.DogLvl" xml:space="preserve"><value>Lvl:</value></data>
   <data name="Prof.DogSkills" xml:space="preserve"><value>Skills</value></data>
   <data name="Prof.DogNoSkills" xml:space="preserve"><value>This dog has not unlocked any skills yet.</value></data>
@@ -1560,6 +1563,7 @@
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Player guide: every step, and fixes for common problems</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Download the launcher</value></data>
   <data name="Download.Newest" xml:space="preserve"><value>Launcher can't update itself? Close it and {0}install the newest version over it{1}.</value></data>
+  <data name="Download.Full" xml:space="preserve"><value>Installer can't download the launcher? {0}Download the full installer{1} instead.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Step {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>There is nothing to set up: the launcher connects the game to the community server by itself. It offers to take over Steam's Play button, once a day at most until you accept or tick “Don't ask again”: choose “Close Steam and set it” (Steam starts again by itself). The game's files are never changed.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Press “Sign in with Steam” in the launcher and sign in in the browser that opens, with the Steam account you play with. Choose a reserve and a start, then press Start Game. The first time, Windows Firewall asks about the game: choose Allow. Keep the launcher open while you play.</value></data>
@@ -1688,7 +1692,6 @@
   <data name="Data.Stored.Title" xml:space="preserve"><value>What is stored</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Your Steam id, your hunter name, your game data (hunts, scores, messages, friends), your pictures, the backup zips and problem reports you send, and your Discord id if you link it. Also connection data: your IP address, your country, and the browser or PC you sign in with.</value></data>
   <data name="Data.Stored.Others" xml:space="preserve"><value>Other signed-in hunters can see your name, hunts, scores and pictures. Anyone can open your avatar and the pictures you share by link. Special trophies are posted on our Discord server; you can turn this off in your harvest card settings. In a multiplayer hunt, the players' games can see each other's IP address.</value></data>
-  <data name="Data.Stored.Photos" xml:space="preserve"><value>Others see the time and map position of a gallery photo only if you switch that on in your gallery. The harvest card and score sheet show everyone the harvest's date, the score sheet also time and place.</value></data>
   <data name="Data.Stored.Report" xml:space="preserve"><value>A problem report holds logs and details of your PC. After a crash it can also hold a piece of the game's memory, which may contain private data such as your sign-in. You can turn automatic reports off in the launcher. The game also sends us its own crash reports. The switch for automatic reports doesn't stop those. Reports are deleted after 30 days; while an account is banned or on hold, they are kept longer.</value></data>
   <data name="Data.Stored.Archive" xml:space="preserve"><value>We also keep an archive of public profiles from the original game, so that players can claim their old one.</value></data>
   <data name="Data.Stored.Cookies" xml:space="preserve"><value>Cookies keep you signed in and remember your settings. We use none for tracking.</value></data>
@@ -2102,6 +2105,8 @@ Off: the launcher starts it directly.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>You have already entered a code.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>The time to enter a code is over.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>This code can not be used.</value></data>
+  <data name="Referral.Error.closed" xml:space="preserve"><value>This code can no longer be used.</value></data>
+  <data name="Referral.Stopped" xml:space="preserve"><value>Your referral code can no longer be used, and you get no rewards for recruiting.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>The server did not answer. Try again later.</value></data>
   <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Too many attempts. Wait a while, then try again.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Trophy Lodge</value></data>
@@ -2479,6 +2484,7 @@ Off: the launcher starts it directly.</value></data>
   <data name="Card.Fields" xml:space="preserve"><value>Fields and their order</value></data>
   <data name="Card.Distance" xml:space="preserve"><value>Shot distance</value></data>
   <data name="Card.Organs" xml:space="preserve"><value>Organs hit</value></data>
+  <data name="Card.ReservePosition" xml:space="preserve"><value>with position</value></data>
   <data name="Card.Up" xml:space="preserve"><value>Move up</value></data>
   <data name="Card.Down" xml:space="preserve"><value>Move down</value></data>
   <data name="Card.Place" xml:space="preserve"><value>Placement</value></data>

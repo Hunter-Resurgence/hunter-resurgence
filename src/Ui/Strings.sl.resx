@@ -276,6 +276,8 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Starting Loadout</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Last used equipment</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Pri ustvarjanju seje igre je prišlo do napake. Osveži seznam strežnikov in se poskusi pridružiti drugi igri.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>Tvoj lov ali igra, ki jo gostiš, še teče. Zapri to igro in poskusi znova. Če je že zaprta, počakaj do 10 minut.</value></data>
+  <data name="Launch.NoRange" xml:space="preserve"><value>Strežnik trenutno ne ponuja strelišča.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Igra že teče.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Kopija igre še vedno teče v ozadju brez okna, verjetno po sesutju. Zapri jo in zaženi znova.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>Teče kopija igre, ki je ta launcher ni zagnal (drug launcher, Steam, bližnjica ali ta launcher pred ponovnim zagonom), ali pa drug launcher ravno zdaj zaganja igro. To igro zapri sam ali malo počakaj in nato zaženi znova.</value></data>
@@ -370,6 +372,9 @@
   <data name="Tut.Intro" xml:space="preserve"><value>Priporočamo, da preden začneš prvi pravi lov v prvem rezervatu, opraviš osnovne vadnice. V njih spoznaš lovskega čuvaja tamkajšnjega rezervata, ki ti bo predstavil osnove in te naučil vsega, kar potrebuješ za uspeh kot lovec.</value></data>
   <data name="Tut.Start" xml:space="preserve"><value>Začni vadnico</value></data>
   <data name="Tut.Location" xml:space="preserve"><value>Lokacija: {0}</value></data>
+  <data name="Range.Title" xml:space="preserve"><value>Strelišče</value></data>
+  <data name="Range.Text" xml:space="preserve"><value>Preizkusi orožje, optiko in strelivo iz trgovine, preden kaj kupiš. Za ta obisk ti vse to posodimo: stopi na strelsko podlogo in odpri inventar, da si izbereš. Nič ne šteje in nič se ne porabi. Za odhod zapri igro.</value></data>
+  <data name="Range.Start" xml:space="preserve"><value>Pojdi na strelišče</value></data>
   <data name="GameSettings.Title" xml:space="preserve"><value>Nastavitve igre</value></data>
   <data name="GameSettings.Initial" xml:space="preserve"><value>Začetna nastavitev</value></data>
   <data name="GameSettings.Save" xml:space="preserve"><value>Shrani</value></data>
@@ -1251,8 +1256,6 @@
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Ali res želiš izbrisati to sliko? Tega dejanja ni mogoče razveljaviti!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Uplenil {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Točkovna lista</value></data>
-  <data name="Prof.GalleryPosition" xml:space="preserve"><value>Položaj na zemljevidu: {0}, {1}</value></data>
-  <data name="Prof.GalleryShareDetails" xml:space="preserve"><value>Drugim pokaži čas in položaj na zemljevidu mojih fotografij</value></data>
   <data name="Prof.DogLvl" xml:space="preserve"><value>Raven:</value></data>
   <data name="Prof.DogSkills" xml:space="preserve"><value>Spretnosti</value></data>
   <data name="Prof.DogNoSkills" xml:space="preserve"><value>Ta pes še ni odklenil nobene spretnosti.</value></data>
@@ -1560,6 +1563,7 @@
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Vodnik za igralce: vsak korak in rešitve pogostih težav</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Prenesi zaganjalnik</value></data>
   <data name="Download.Newest" xml:space="preserve"><value>Se zaganjalnik ne more posodobiti sam? Zapri ga in {0}čezenj namesti najnovejšo različico{1}.</value></data>
+  <data name="Download.Full" xml:space="preserve"><value>Namestitveni program ne more prenesti zaganjalnika? {0}Prenesite celoten namestitveni program{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Korak {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Nič ni treba nastavljati: zaganjalnik sam poveže igro s strežnikom skupnosti. Ponudi, da prevzame gumb Igraj v Steamu, največ enkrat na dan, dokler ne sprejmeš ali ne označiš „Ne vprašaj več“: izberi „Zapri Steam in nastavi“ (Steam se sam znova zažene). Datoteke igre se nikoli ne spremenijo.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>V zaganjalniku pritisni „Prijava s Steamom“ in se v brskalniku, ki se odpre, prijavi z računom Steam, s katerim igraš. Izberi lovišče in začetno točko ter pritisni Zaženi igro. Prvič požarni zid Windows vpraša o igri: izberi Dovoli. Med igranjem pusti zaganjalnik odprt.</value></data>
@@ -1688,7 +1692,6 @@
   <data name="Data.Stored.Title" xml:space="preserve"><value>Kaj je shranjeno</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Tvoj Steam id, tvoje lovsko ime, podatki igre (lovi, točke, sporočila, prijatelji), tvoje slike, zip-i varnostnih kopij in poročila o težavah, ki jih pošlješ, ter tvoj Discord id, če ga povežeš. Tudi podatki o povezavi: tvoj IP-naslov, tvoja država in brskalnik ali računalnik, s katerim se prijaviš.</value></data>
   <data name="Data.Stored.Others" xml:space="preserve"><value>Drugi prijavljeni lovci vidijo tvoje ime, love, točke in slike. Tvoj avatar in slike, ki jih deliš s povezavo, lahko odpre kdor koli. Posebne trofeje se objavijo na našem strežniku Discord; to lahko izklopiš v nastavitvah svoje kartice ulova. V večigralskem lovu lahko igre igralcev vidijo naslove IP druga druge.</value></data>
-  <data name="Data.Stored.Photos" xml:space="preserve"><value>Drugi vidijo čas in položaj na zemljevidu fotografije v galeriji samo, če to vklopiš v svoji galeriji. Kartica ulova in točkovna lista vsem pokažeta datum uplena, točkovna lista tudi čas in mesto.</value></data>
   <data name="Data.Stored.Report" xml:space="preserve"><value>Poročilo o težavi vsebuje dnevnike in podatke o tvojem računalniku. Po sesutju lahko vsebuje tudi del pomnilnika igre, v katerem so lahko zasebni podatki, na primer tvoja prijava. Samodejna poročila lahko izklopiš v zaganjalniku. Igra nam pošilja tudi lastna poročila o sesutju. Stikalo za samodejna poročila jih ne ustavi. Poročila se izbrišejo po 30 dneh; dokler je račun blokiran ali pod nadzorom, se hranijo dlje.</value></data>
   <data name="Data.Stored.Archive" xml:space="preserve"><value>Hranimo tudi arhiv javnih profilov iz izvirne igre, da lahko igralci prevzamejo svoj stari profil.</value></data>
   <data name="Data.Stored.Cookies" xml:space="preserve"><value>Piškotki te ohranjajo prijavljenega in si zapomnijo tvoje nastavitve. Nobenega ne uporabljamo za sledenje.</value></data>
@@ -2101,6 +2104,8 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>Kodo si že vnesel.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Čas za vnos kode je potekel.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Te kode ni mogoče uporabiti.</value></data>
+  <data name="Referral.Error.closed" xml:space="preserve"><value>Te kode ni več mogoče uporabiti.</value></data>
+  <data name="Referral.Stopped" xml:space="preserve"><value>Tvoje kode za priporočilo ni več mogoče uporabiti in za vabljenje ne dobiš nagrad.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Strežnik ni odgovoril. Poskusi znova pozneje.</value></data>
   <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Preveč poskusov. Počakaj nekaj časa in poskusi znova.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Lovska koča s trofejami</value></data>
@@ -2478,6 +2483,7 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="Card.Fields" xml:space="preserve"><value>Polja in njihov vrstni red</value></data>
   <data name="Card.Distance" xml:space="preserve"><value>Razdalja strela</value></data>
   <data name="Card.Organs" xml:space="preserve"><value>Zadeti organi</value></data>
+  <data name="Card.ReservePosition" xml:space="preserve"><value>s položajem</value></data>
   <data name="Card.Up" xml:space="preserve"><value>Premakni navzgor</value></data>
   <data name="Card.Down" xml:space="preserve"><value>Premakni navzdol</value></data>
   <data name="Card.Place" xml:space="preserve"><value>Postavitev</value></data>

@@ -566,6 +566,30 @@ public class TrophyFeedTests : SeasonTestBase
     }
 
     [Fact]
+    public async Task ThePostedCardNamesTheShotsPlaceWhenTheOwnersCardAsks()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        using (var con = state.Store.Open(20))
+            con.Exec("UPDATE kills SET harvest = json_set(harvest, '$.player_x', 1238, '$.player_z', 5678) WHERE account_id = $a AND kill_id = 1");
+        Assert.EndsWith("(1238, 5678)", (string)state.PublicSheet(20, 1)!["shotLocation"]!);
+        var card = HarvestCardSettings.Default with { Fields = ["reserve"] };
+        state.Store.SetHarvestCard(20, card with { ReservePosition = true });
+        var shot = Shot(20, 1);
+        await Drain();
+        var picture = Parts(Assert.Single(hook.Sent).Body).Picture;
+
+        async Task<byte[]> Shared()
+        {
+            var link = state.PublicGallery(20, 1, "https://web.test", 20)["rows"]!.AsArray().Single(r => (long)r!["id"]! == shot)!["cardShare"]!.ToString();
+            return (await state.CardPictureAsync(20, Path.GetFileName(link))).Body!;
+        }
+        Assert.Equal(await Shared(), picture);
+        state.Store.SetHarvestCard(20, card);
+        Assert.NotEqual(await Shared(), picture);  // without the tick the card says less
+    }
+
+    [Fact]
     public async Task AShotOfAHarvestLinkedToTheShooterPostsWithTheShootersCardAndMention()
     {
         Feed();

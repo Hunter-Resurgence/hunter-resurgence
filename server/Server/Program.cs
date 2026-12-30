@@ -36,6 +36,7 @@ const string AdminUsage = """
     admin store-items [--check <file>] lists the entries of `store_items` in settings.json (docs/server.md#store-items), each with the item's or bundle's name and its old (catalogue.json) and new em$ and gm$ prices and whether it is for sale; with --check the block of <file>, a candidate settings.json, checked whole as a reload checks it and against the catalogue, before it is installed. Exit 1 and the key and reason for a wrong one. Nothing is written.
     admin referral list [--account <id or handle>] lists the recruiters with their code, their recruits (hours and hunterscore since the entry of 'referral' in settings.json, and the state: waiting, qualified over the weekly cap, qualified (same device) (never counted), qualified (same device, not stored yet), qualified (held), qualified (not counted yet), paid, dropped; 'held: paid nothing' on a held recruiter) and the tiers and Discord milestones reached (docs/server.md#referrals); with --account, that account as recruiter and as recruit. Nothing is written.
     admin referral revoke <recruit: id or handle> drops his entry while the recruiter has not been paid for him (the entry stays on record: he cannot enter another code; paid rewards stay).
+    admin referral take-back <recruiter: id or handle> <recruit: id or handle>... [--keep-rewards] [--keep-step <n>]... [--apply] cancels those recruits of the recruiter (they stay on record and cannot enter another code; their own codes take nobody) and takes back what only they earned him, paid rewards too: the reward items he still holds, then em$ and gm$ from his wallet, never below 0, then for what is missing what he bought since, newest first (docs/server.md#referrals). With --keep-rewards nothing is taken: he keeps what he was paid, and those steps are not paid again. --keep-step spares the step at n recruits (tier or Discord milestone) for good. Without --apply it only lists what would happen; without --keep-rewards he must not be in a hunt for --apply.
     admin referral pay-qualified [--apply] pays the tier, Discord milestone and extra (past the last step) rewards that are set now to the recruiters who already reached them while the reward was unset or while they were banned, locked or held, once each; a banned, locked or held recruiter is paid nothing. Without --apply it only lists them.
     admin referral pay-welcome [--apply] pays the welcome reward that is set now (`recruit_reward`) to the recruits whose entry paid nothing (they entered a code while it was unset), once each; dropped entries and banned accounts are skipped. Without --apply it only lists them.
     admin referral mark-welcome --since <ISO time> [--apply] marks the entries made at or after that time (no zone means UTC) that have no mark and whose recruit has a "Referral reward" wallet row written at the entry (a server from before `welcome_ts` paid them), so `pay-welcome` skips them: the recovery after a rollback (docs/deploy.md#rollback). Without --apply it lists each entry it would mark and the count.
@@ -137,11 +138,12 @@ const string AdminUsage = """
 const string ImportUsage = """
     Restore a backup zip into an account of state.db in the data folder (the zip's reader is src/Restore).
 
-    Usage (repo root): dotnet run --project server/Server -- import backup <zip> [--account <id>]
+    Usage (repo root): dotnet run --project server/Server -- import backup <zip> [--account <id>] [--take-back-seen]
                        dotnet run --project server/Server -- import pictures <zip> --account <id>
     Any zip is accepted. The account's profile (items, wallet, skills, profile, statistics, achievements, trophies, lodges) is
     replaced, not merged; hunt history stays; the old database is copied beside it first. Without --account the account is the zip's
     user id (created when it does not exist), on a local server (offline_mode true) the local account. The zip is kept in the data folder.
+    An account referral rewards were taken back from is refused with what was taken and what the zip holds; --take-back-seen restores it all the same (docs/server/restore.md#review).
     import pictures restores only the zip's pictures (gallery, kill photos, score pages, avatar) onto an existing account and leaves everything else as it is.
     No picture of the account is removed, and one it already has is not added twice. With the zip of one of the account's restores it also fills the gallery entries left without a picture, or removes them; another zip only adds. Gallery links the zip holds no file for are read from what the upload kept, or fetched from picture_link_hosts.
     """;
@@ -149,7 +151,7 @@ const string ImportUsage = """
 const string ReviewUsage = """
     The backup zips and the archive claims players sent: every one is kept for an operator and never restored automatically.
 
-    Usage (repo root): dotnet run --project server/Server -- review list | review approve <id> [--keep-handle] [--account <account id>] | review reject <id> [--account <account id>] [reason]
+    Usage (repo root): dotnet run --project server/Server -- review list | review approve <id> [--keep-handle] [--take-back-seen] [--account <account id>] | review reject <id> [--account <account id>] [reason]
     An id is a number for a zip, c<number> for a claim (c12), or r<account>-<8 hex> for a refused zip (r2000000001-1a2b3c4d).
     --account <account id> (zips only): refuse, and change nothing, when the waiting zip belongs to another account: copy it from the alert or from list.
     list shows each kept zip: id, account, the zip's user id and handle, time and note; "steam id matches" is information, not proof.
@@ -161,6 +163,7 @@ const string ReviewUsage = """
     approve restores a zip by the community rules (once per game user id, never a user id another account holds; an account that has played keeps
     its own user id) and prints the report or the refusal (the refusal is also the zip's note, which the player sees);
     --keep-handle leaves the account its own name instead of the backup's.
+    For a zip of an account referral rewards were taken back from, list shows a note under its row and approve is refused with it; --take-back-seen approves it all the same.
     approve c<id> restores the archived profile onto the claiming account (its user id never changes); --keep-handle leaves the account its own name.
     reject deletes the kept zip and its row and keeps the reason (the rest of the line) for the player. A rejected claim stays as a row with its reason.
     Both leave the player a notice in the game.
@@ -307,8 +310,19 @@ async Task RunPictures(string[] words, PictureCommand command)
     try { state = command.Loading == PictureCommand.Load.Import ? Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false) : CommandState(readOnly: command.Loading == PictureCommand.Load.ReadOnly); }
     catch (RefillTakenOverException e) { Die($"{e.Message}: the command can simply be run again"); return; }
     if (state == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
+    if (command.Writes) RequireDecisionKey(state.Store);  // before a picture is named under the key, or a delete is noted with it
     var code = await command.RunAsync(new(state, () => new Uploads(state, settings.DataDir) { Pictures = PictureLinks.FromCfg(settings.Cfg) }, () => OpenClaims(state), settings.Cfg, settings.DataDir, Console.Out, Console.Error));
     if (code != 0) CliHooks.Exit(code);
+}
+
+// Decisions.CheckKey for a command that writes what is keyed, before it reads or makes the key: the check alone, unless `write`
+void RequireDecisionKey(Store store, bool calls = false, bool write = false)
+{
+    try
+    {
+        if (Decisions.CheckKey(store, calls, write) is { } line && write) Console.WriteLine(line);
+    }
+    catch (InvalidOperationException e) { Die(e.Message); }
 }
 
 // the same for a command that needs no player state; `olderCopy`: it answers without the tables a database from before an additive step lacks
@@ -685,9 +699,21 @@ void Admin(string[] a)
     if (a.Length > 0 && a[0] == "referral")
     {
         DateTimeOffset from = default;
+        List<string> takeBack = [];  // `take-back`: the recruits and flags, its --keep-step values apart
+        HashSet<long> keepSteps = [];
         if (a[1..] is ["mark-welcome", "--since", var marked, ..] && a.Length <= 5 && a.Skip(4).All(x => x == "--apply"))
         {
             if (!DateTimeOffset.TryParse(marked, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out from)) { Die($"--since needs an ISO time (no zone means UTC), not {marked}"); return; }
+        }
+        else if (a[1..] is ["take-back", _, .. var given])
+        {
+            takeBack = [.. given];
+            for (int i; (i = takeBack.IndexOf("--keep-step")) >= 0; takeBack.RemoveRange(i, 2))
+            {
+                if (i + 1 >= takeBack.Count || !long.TryParse(takeBack[i + 1], NumberStyles.None, CultureInfo.InvariantCulture, out var step)) { Die(AdminUsage); return; }
+                keepSteps.Add(step);
+            }
+            if (takeBack.All(x => x is "--apply" or "--keep-rewards") || takeBack.Any(x => x.StartsWith("--", StringComparison.Ordinal) && x is not ("--apply" or "--keep-rewards"))) { Die(AdminUsage); return; }
         }
         else if (a[1..] is not (["list"] or ["list", "--account", _] or ["revoke", _] or ["pay-qualified"] or ["pay-qualified", "--apply"] or ["pay-welcome"] or ["pay-welcome", "--apply"])) { Die(AdminUsage); return; }
         var loaded = CommandState();
@@ -708,6 +734,18 @@ void Admin(string[] a)
                 var (done, message) = loaded.RevokeReferral(revoked);
                 if (!done) Die(message);
                 Console.WriteLine(message);
+                break;
+            case ["take-back", var theirs, ..]:
+                if (Resolve(theirs) is not { } recruiter) { Die($"no account {theirs}"); return; }
+                var recruits = new List<long>();
+                foreach (var word in takeBack.Where(x => x is not ("--apply" or "--keep-rewards")))
+                {
+                    if (Resolve(word) is not { } one) { Die($"no account {word}"); return; }
+                    recruits.Add(one);
+                }
+                var (why, report) = loaded.TakeBackReferrals(recruiter, recruits, takeBack.Contains("--apply"), takeBack.Contains("--keep-rewards"), keepSteps);
+                if (why is not null) { Die(why); return; }
+                foreach (var line in report) Console.WriteLine(line);
                 break;
             case ["pay-qualified"] or ["pay-qualified", "--apply"]:
                 foreach (var line in loaded.PayReferralMilestones(a.Contains("--apply"))) Console.WriteLine(line);
@@ -739,6 +777,7 @@ void Admin(string[] a)
                 break;
             case ["pay", ..]:
                 var (issue, reporter, level, thread, apply, quiet) = payment!.Value;
+                if (apply) RequireDecisionKey(loaded.Store);  // the ledger's hashes are keyed by the same file
                 (string Key, BountyOutcome Outcome, long Account)? result = null;
                 var (done, message) = loaded.PayBountyByHand(issue, reporter, level, thread, apply, (key, outcome, account) => result = (key, outcome, account));
                 if (!done) { Die(message); return; }
@@ -1210,10 +1249,13 @@ void Admin(string[] a)
     if (a.Length > 0 && a[0] == "mp-harvests")
     {
         if (a[1..].Any(x => x != "--apply")) Die(AdminUsage);
-        var loaded = CommandState(migrate: a.Contains("--apply"));
+        var apply = a.Contains("--apply");
+        var loaded = CommandState(migrate: apply);
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
-        if (SeamSettings.Calls(settings.Cfg)) loaded.DecisionRefs = new(loaded.Store.JwtKey);  // a harvest moved here gets its brought row, as a credited one
-        foreach (var line in loaded.MoveMpHarvests(a.Contains("--apply"))) Console.WriteLine(line);
+        var rows = apply && SeamSettings.Calls(settings.Cfg);  // a dry run writes no brought row and needs no key
+        RequireDecisionKey(loaded.Store, calls: rows, write: apply);
+        if (rows) loaded.DecisionRefs = new(loaded.Store.JwtKey);  // a harvest moved here gets its brought row, as a credited one
+        foreach (var line in loaded.MoveMpHarvests(apply)) Console.WriteLine(line);
         return;
     }
     // Writes nothing and does no start upkeep, so it is safe beside players on a database of this server's schema. Before a deploy that migrates, run it on a copy after `admin migrate` there.
@@ -1657,7 +1699,14 @@ async Task Serve()
     start.Step("server lock");
     Console.WriteLine($"archives: {ArcList.ArchiveIndex((string)settings.Cfg["install_dir"]!).Count} entries");
     start.Step("archive index");
-    var state = Replay.LoadState(settings.Cfg, settings.DataDir, Console.Out, recount: false, start: start, serving: true);  // the recount is one of the start passes (StartPasses)
+    State? state = null;
+    try
+    {
+        state = Replay.LoadState(settings.Cfg, settings.DataDir, Console.Out, recount: false, start: start, serving: true);  // the recount is one of the start passes (StartPasses)
+        // before the start's purge: under another key file it would drop the anti-cheat service's stored decisions for good
+        if (state is not null && Decisions.CheckKey(state.Store, state.Online && SeamSettings.Calls(settings.Cfg)) is { } line) Console.WriteLine(line);
+    }
+    catch (InvalidOperationException e) { Die(e.Message); }
     Console.WriteLine("player state: " + (state != null ? Path.Combine(settings.DataDir, "state.db") : "off (no connect sample in the install)"));
     if (state != null) Console.WriteLine(PhotoStores.StartLine(settings.Cfg, settings.DataDir));
     if (state is { Online: true })

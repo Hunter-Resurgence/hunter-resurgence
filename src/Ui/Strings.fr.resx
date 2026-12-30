@@ -276,6 +276,8 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Équipement de départ</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Le dernier équipement utilisé</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Une erreur est survenue lors de la création de votre session de jeu. Veuillez actualiser la liste des parties et essayer d’en rejoindre une autre.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>Une de vos chasses, ou une partie que vous hébergez, est encore en cours. Fermez ce jeu et réessayez. S’il est déjà fermé, attendez jusqu’à 10 minutes.</value></data>
+  <data name="Launch.NoRange" xml:space="preserve"><value>Le serveur ne propose pas le stand de tir pour le moment.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Le jeu est déjà en cours d’exécution.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Une copie du jeu tourne encore en arrière-plan sans fenêtre, probablement après un plantage. Fermez-la et recommencez.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>Une copie du jeu que ce launcher n’a pas démarrée est en cours d’exécution (un autre launcher, Steam, un raccourci ou ce launcher avant son redémarrage), ou un autre launcher démarre le jeu en ce moment. Fermez ce jeu vous-même ou attendez un instant, puis recommencez.</value></data>
@@ -370,6 +372,9 @@
   <data name="Tut.Intro" xml:space="preserve"><value>Il est recommandé de jouer aux tutoriels de base avant de commencer votre première vraie chasse dans la première réserve. Dans ces tutoriels, vous rencontrerez le gardien de cette réserve. Il vous expliquera les bases et vous apprendra ce qu’il faut savoir pour réussir en tant que chasseur.</value></data>
   <data name="Tut.Start" xml:space="preserve"><value>Lancer le tutoriel</value></data>
   <data name="Tut.Location" xml:space="preserve"><value>Localisation : {0}</value></data>
+  <data name="Range.Title" xml:space="preserve"><value>Stand de tir</value></data>
+  <data name="Range.Text" xml:space="preserve"><value>Essayez les armes, les viseurs et les munitions de la boutique avant d’acheter. Ils vous sont prêtés pour cette visite : placez-vous sur un tapis de tir et ouvrez l’inventaire pour les prendre. Rien n’est comptabilisé et rien n’est consommé. Pour partir, fermez le jeu.</value></data>
+  <data name="Range.Start" xml:space="preserve"><value>Aller au stand de tir</value></data>
   <data name="GameSettings.Title" xml:space="preserve"><value>Paramètres de jeu</value></data>
   <data name="GameSettings.Initial" xml:space="preserve"><value>Configuration initiale</value></data>
   <data name="GameSettings.Save" xml:space="preserve"><value>Appliquer</value></data>
@@ -1251,8 +1256,6 @@
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Voulez-vous vraiment supprimer cette image ? Cette action est irréversible !</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Prélevé par {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Fiche de score</value></data>
-  <data name="Prof.GalleryPosition" xml:space="preserve"><value>Position sur la carte : {0}, {1}</value></data>
-  <data name="Prof.GalleryShareDetails" xml:space="preserve"><value>Montrer aux autres l’heure et la position de mes photos</value></data>
   <data name="Prof.DogLvl" xml:space="preserve"><value>Niveau :</value></data>
   <data name="Prof.DogSkills" xml:space="preserve"><value>Compétences</value></data>
   <data name="Prof.DogNoSkills" xml:space="preserve"><value>Ce chien n’a pas encore débloqué de compétences.</value></data>
@@ -1560,6 +1563,7 @@
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Guide du joueur : chaque étape, et les solutions aux problèmes courants</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Télécharger le launcher</value></data>
   <data name="Download.Newest" xml:space="preserve"><value>Le launcher n'arrive pas à se mettre à jour ? Fermez-le et {0}installez la dernière version par-dessus{1}.</value></data>
+  <data name="Download.Full" xml:space="preserve"><value>Le programme d'installation n'arrive pas à télécharger le launcher ? {0}Téléchargez plutôt le programme d'installation complet{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Étape {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Rien n'est à configurer : le launcher connecte lui-même le jeu au serveur communautaire. Il propose de prendre en charge le bouton Jouer de Steam, au plus une fois par jour, jusqu'à ce que vous acceptiez ou cochiez « Ne plus demander » : choisissez « Fermer Steam et l'appliquer » (Steam redémarre tout seul). Les fichiers du jeu ne sont jamais modifiés.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Appuyez sur « Se connecter avec Steam » dans le launcher et connectez-vous dans le navigateur qui s’ouvre, avec le compte Steam avec lequel vous jouez. Choisissez une réserve et un point de départ, puis appuyez sur Démarrer la partie. La première fois, le pare-feu Windows pose une question sur le jeu : choisissez Autoriser. Gardez le launcher ouvert pendant que vous jouez.</value></data>
@@ -1688,7 +1692,6 @@
   <data name="Data.Stored.Title" xml:space="preserve"><value>Ce qui est conservé</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Votre id Steam, votre nom de chasseur, vos données de jeu (chasses, scores, messages, amis), vos images, les zips de sauvegarde et les rapports de problème que vous envoyez, et votre id Discord si vous le liez. Aussi des données de connexion : votre adresse IP, votre pays et le navigateur ou le PC avec lequel vous vous connectez.</value></data>
   <data name="Data.Stored.Others" xml:space="preserve"><value>Les autres chasseurs connectés peuvent voir votre nom, vos chasses, scores et images. N’importe qui peut ouvrir votre avatar et les images que vous partagez par lien. Les trophées exceptionnels sont publiés sur notre serveur Discord ; vous pouvez le désactiver dans les réglages de la carte de votre prélèvement. Dans une chasse multijoueur, les jeux des joueurs peuvent voir les adresses IP les uns des autres.</value></data>
-  <data name="Data.Stored.Photos" xml:space="preserve"><value>Les autres ne voient l’heure et la position sur la carte d’une photo de la galerie que si vous l’activez dans votre galerie. La carte de votre prélèvement et la fiche de score montrent à tous la date du prélèvement, la fiche aussi l’heure et le lieu.</value></data>
   <data name="Data.Stored.Report" xml:space="preserve"><value>Un rapport de problème contient des journaux et des détails sur votre PC. Après un plantage, il peut aussi contenir une partie de la mémoire du jeu, qui peut renfermer des données privées, comme votre connexion. Vous pouvez désactiver les rapports automatiques dans le launcher. Le jeu nous envoie aussi ses propres rapports de plantage. L’interrupteur des rapports automatiques ne les arrête pas. Les rapports sont supprimés après 30 jours ; tant qu’un compte est banni ou surveillé, ils sont gardés plus longtemps.</value></data>
   <data name="Data.Stored.Archive" xml:space="preserve"><value>Nous conservons aussi une archive des profils publics du jeu d’origine, pour que les joueurs puissent réclamer l’ancien.</value></data>
   <data name="Data.Stored.Cookies" xml:space="preserve"><value>Les cookies vous gardent connecté et retiennent vos réglages. Aucun ne sert au pistage.</value></data>
@@ -2101,6 +2104,8 @@ Désactivé : le launcher le démarre directement.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>Vous avez déjà saisi un code.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Le délai pour saisir un code est dépassé.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Ce code ne peut pas être utilisé.</value></data>
+  <data name="Referral.Error.closed" xml:space="preserve"><value>Ce code ne peut plus être utilisé.</value></data>
+  <data name="Referral.Stopped" xml:space="preserve"><value>Votre code de parrainage ne peut plus être utilisé et vous ne recevez aucune récompense de parrainage.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Le serveur n'a pas répondu. Réessayez plus tard.</value></data>
   <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Trop de tentatives. Patientez un moment, puis réessayez.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Pavillon de trophées</value></data>
@@ -2478,6 +2483,7 @@ Désactivé : le launcher le démarre directement.</value></data>
   <data name="Card.Fields" xml:space="preserve"><value>Champs et leur ordre</value></data>
   <data name="Card.Distance" xml:space="preserve"><value>Distance du tir</value></data>
   <data name="Card.Organs" xml:space="preserve"><value>Organes touchés</value></data>
+  <data name="Card.ReservePosition" xml:space="preserve"><value>avec la position</value></data>
   <data name="Card.Up" xml:space="preserve"><value>Monter</value></data>
   <data name="Card.Down" xml:space="preserve"><value>Descendre</value></data>
   <data name="Card.Place" xml:space="preserve"><value>Emplacement</value></data>

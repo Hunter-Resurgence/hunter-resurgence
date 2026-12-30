@@ -55,7 +55,7 @@
                     <a href="@(Mode.Live ? "/restore" : "/settings")"><span class="gear"><Icon Name="gear" /></span><span class="word">@L["Statusbar.Settings"]</span> <Icon Name="chevron-down" /></a>
                     <div class="menu" @onclick="() => shut = true"><SettingsMenu Session="Session" /></div>
                 </div>
-                <a class="section score" href="/leaderboards/hunterscore" data-tip="@L["Tip.HunterScore"]"><Icon Name="paw" /> @session?.HunterScore</a>
+                <a class="section score" href="/leaderboards/hunterscore" data-tip="@L["Tip.HunterScore"]"><Icon Name="paw" /> @Score</a>
                 <div class="user">
                     <a href="/profile/@session?.Handle" data-tip="@L["Tip.Profile"]"><AssetSlot Name="@avatar" Width="34" Height="34" Eager /></a>
                     <a href="/profile/@session?.Handle" class="name">@session?.Handle</a>
@@ -91,6 +91,9 @@
     string avatar = Avatars.Default;
     Session? avatarOf;
 
+    // the session's score is the one of the sign-in: the balances' read brings the current one, which counts only for the same account
+    int? Score => balances?.Score is { } own && own.UserId == session?.UserId ? own.HunterScore : session?.HunterScore;
+
     string FriendsTip => requests > 0 ? L["Tip.FriendsNew", requests] : L["Tip.Friends"];
     string MessagesTip => unread > 0 ? L["Tip.MessagesNew", unread] : L["Tip.Messages"];
 
@@ -100,7 +103,7 @@
         Nav.NavigateTo("/signup/start");
     }
 
-    /// <summary>Balances, unread messages and friend requests, read now and every 30 seconds like the old status bar did.</summary>
+    /// <summary>Balances (with the HunterScore), unread messages and friend requests, read now and every 30 seconds like the old status bar did.</summary>
     async Task Refresh()
     {
         balances = await Wallet.BalancesAsync() ?? balances;  // a failed read keeps the last known balances

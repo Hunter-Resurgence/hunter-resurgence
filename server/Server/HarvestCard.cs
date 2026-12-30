@@ -13,10 +13,11 @@ public sealed record HarvestCardColors(string Bg, string Fg, string Accent);
 /// or a full-width band (<see cref="Places"/>); <see cref="X"/> and <see cref="Y"/> are 0 to 1 across the room the card has inside the picture (0: against the left or top margin, 1: against the right or bottom one; a band has no margin and only <see cref="Y"/>), so
 /// a position fits any picture size and the card is always inside it; <see cref="Layout"/> one of <see cref="Layouts"/>; <see cref="Size"/> the text size as a fraction of the picture's width, <see cref="SizeMin"/> to <see cref="SizeMax"/>;
 /// <see cref="Gap"/> extra space between items, <see cref="Pad"/> the background's inner padding and <see cref="Radius"/> its corner rounding (a free card only), all in text sizes; <see cref="Shadow"/> a shadow under the text;
-/// <see cref="Bare"/> the fields shown as their value alone; <see cref="Accented"/> the fields in the accent colour; <see cref="Opacity"/> the background's, 0 to 1; <see cref="Mark"/> whether the server's mark shows.
-/// The JSON is <c>{fields, place, x, y, layout, colors: {bg, fg, accent}, opacity, size, gap, pad, radius, shadow, bare, accented, mark}</c>.</summary>
+/// <see cref="Bare"/> the fields shown as their value alone; <see cref="Accented"/> the fields in the accent colour; <see cref="Opacity"/> the background's, 0 to 1; <see cref="Mark"/> whether the server's mark shows;
+/// <see cref="ReservePosition"/> whether the reserve's line also names the shot's place, as the score sheet does.
+/// The JSON is <c>{fields, place, x, y, layout, colors: {bg, fg, accent}, opacity, size, gap, pad, radius, shadow, bare, accented, mark, reservePosition}</c>, the last only when it is true.</summary>
 public sealed record HarvestCardSettings(IReadOnlyList<string> Fields, string Place, double X, double Y, string Layout, HarvestCardColors Colors, double Opacity, double Size, double Gap, double Pad, double Radius, bool Shadow,
-    IReadOnlyList<string> Bare, IReadOnlyList<string> Accented, bool Mark)
+    IReadOnlyList<string> Bare, IReadOnlyList<string> Accented, bool Mark, bool ReservePosition = false)
 {
     /// <summary>The card's fields: the species (with its gender and non-typical), the trophy score, the weapon with its ammunition, the shot distance, the organs hit, the shooter's handle, the reserve, the date, the weight.</summary>
     public static readonly string[] FieldKeys = ["species", "score", "weapon", "distance", "organs", "shooter", "reserve", "date", "weight"];
@@ -38,11 +39,12 @@ public sealed record HarvestCardSettings(IReadOnlyList<string> Fields, string Pl
 
     static readonly Regex Colour = new(@"\A#[0-9a-fA-F]{6}\z", RegexOptions.Compiled);
     static readonly string[] Required = ["fields", "place", "colors", "opacity", "size", "mark"];
-    static readonly string[] Optional = ["x", "y", "layout", "gap", "pad", "radius", "shadow", "bare", "accented"];
+    static readonly string[] Optional = ["x", "y", "layout", "gap", "pad", "radius", "shadow", "bare", "accented", "reservePosition"];
 
     /// <summary>The settings a request or the store holds, or null when they are not the shape above: an unknown, missing (a required one) or repeated key, an unknown field, place, layout or size name, a field twice, a colour that is not <c>#rrggbb</c>,
-    /// a number outside its range. The shape before #1994 (a corner for <c>place</c>, a name for <c>size</c>, none of the optional keys) is read as the card it was only when `stored` (a card already kept): a save in that shape is refused, so an old app or a stale page fails visibly instead of overwriting a card with its old idea of it.</summary>
-    public static HarvestCardSettings? Parse(string? json, bool stored = false)
+    /// a number outside its range. The shape before #1994 (a corner for <c>place</c>, a name for <c>size</c>, none of the optional keys) is read as the card it was only when `stored` (a card already kept): a save in that shape is refused, so an old app or a stale page fails visibly instead of overwriting a card with its old idea of it.
+    /// `reservePosition` is what a JSON without that key means: a save passes the kept card's, so an app that does not know the key neither clears nor sets it.</summary>
+    public static HarvestCardSettings? Parse(string? json, bool stored = false, bool reservePosition = false)
     {
         if (json is null || json.Length > 3000) return null;
         try
@@ -72,7 +74,8 @@ public sealed record HarvestCardSettings(IReadOnlyList<string> Fields, string Pl
             var bare = o.ContainsKey("bare") ? Keys(o["bare"]) : [];
             var accented = o.ContainsKey("accented") ? Keys(o["accented"]) : ["species"];
             if (bare is null || accented is null) return null;
-            return new([.. fields], place, x, y, layout, new(colours[0]!.ToLowerInvariant(), colours[1]!.ToLowerInvariant(), colours[2]!.ToLowerInvariant()), opacity, size, gap, pad, radius, shadow, bare, accented, mark);
+            if (o.ContainsKey("reservePosition") && (o["reservePosition"] is not JsonValue rv || !rv.TryGetValue(out reservePosition))) return null;
+            return new([.. fields], place, x, y, layout, new(colours[0]!.ToLowerInvariant(), colours[1]!.ToLowerInvariant(), colours[2]!.ToLowerInvariant()), opacity, size, gap, pad, radius, shadow, bare, accented, mark, reservePosition);
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or ArgumentException) { return null; }  // ArgumentException: a key twice in an object
 
@@ -95,11 +98,17 @@ public sealed record HarvestCardSettings(IReadOnlyList<string> Fields, string Pl
         }
     }
 
-    public JsonObject ToJson() => new()
+    public JsonObject ToJson()
     {
-        ["fields"] = new JsonArray([.. Fields.Select(f => (JsonNode?)f)]), ["place"] = Place, ["x"] = X, ["y"] = Y, ["layout"] = Layout,
-        ["colors"] = new JsonObject { ["bg"] = Colors.Bg, ["fg"] = Colors.Fg, ["accent"] = Colors.Accent },
-        ["opacity"] = Opacity, ["size"] = Size, ["gap"] = Gap, ["pad"] = Pad, ["radius"] = Radius, ["shadow"] = Shadow,
-        ["bare"] = new JsonArray([.. Bare.Select(f => (JsonNode?)f)]), ["accented"] = new JsonArray([.. Accented.Select(f => (JsonNode?)f)]), ["mark"] = Mark,
-    };
+        var json = new JsonObject
+        {
+            ["fields"] = new JsonArray([.. Fields.Select(f => (JsonNode?)f)]), ["place"] = Place, ["x"] = X, ["y"] = Y, ["layout"] = Layout,
+            ["colors"] = new JsonObject { ["bg"] = Colors.Bg, ["fg"] = Colors.Fg, ["accent"] = Colors.Accent },
+            ["opacity"] = Opacity, ["size"] = Size, ["gap"] = Gap, ["pad"] = Pad, ["radius"] = Radius, ["shadow"] = Shadow,
+            ["bare"] = new JsonArray([.. Bare.Select(f => (JsonNode?)f)]), ["accented"] = new JsonArray([.. Accented.Select(f => (JsonNode?)f)]), ["mark"] = Mark,
+        };
+        // only when on: a card without it reads, and keys the drawn copies, as it did before the key was there
+        if (ReservePosition) json["reservePosition"] = true;
+        return json;
+    }
 }

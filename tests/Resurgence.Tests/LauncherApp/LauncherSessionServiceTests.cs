@@ -138,13 +138,13 @@ public sealed class LauncherSessionServiceTests : IAsyncLifetime
         Assert.StartsWith("200 ", answers[0]);
         Assert.Contains("Signed in, you can close this tab", answers[0]);
         Assert.Equal("secret", cookie.Value);
-        Assert.Equal(new Session("Tester", 12), await service.CurrentAsync());
+        Assert.Equal(new Session("Tester", 12, UserId: 7), await service.CurrentAsync());
         Assert.DoesNotContain("secret", Encoding.UTF8.GetString(File.ReadAllBytes(File_)));
         Assert.Contains("POST /auth/app/exchange launcher", seen);
 
         // the next start is signed in without the browser
         var again = new ServerCookie();
-        Assert.Equal(new Session("Tester", 12), await Make(again).CurrentAsync());
+        Assert.Equal(new Session("Tester", 12, UserId: 7), await Make(again).CurrentAsync());
         Assert.Equal("secret", again.Value);
     }
 

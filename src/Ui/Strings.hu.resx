@@ -276,6 +276,8 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Kezdő Szett</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Legutóbbi felszerelés</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Hiba történt a játékmenet létrehozásakor. Kérjük, töltsd újra a szerverlistát, és próbálj meg egy másik játékhoz csatlakozni.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>Még fut egy vadászatod vagy egy általad hosztolt játék. Zárd be azt a játékot, és próbáld újra. Ha már bezártad, várj legfeljebb 10 percet.</value></data>
+  <data name="Launch.NoRange" xml:space="preserve"><value>A szerver most nem kínál lőteret.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>A játék már fut.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>A játék egy példánya még fut a háttérben ablak nélkül, valószínűleg összeomlás után. Zárd be, és indítsd újra.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>Fut a játéknak egy példánya, amelyet ez a launcher nem indított el (másik launcher, a Steam, egy parancsikon vagy ez a launcher az újraindítása előtt), vagy egy másik launcher éppen most indítja a játékot. Zárd be magad azt a játékot, vagy várj egy kicsit, majd indítsd újra.</value></data>
@@ -370,6 +372,9 @@
   <data name="Tut.Intro" xml:space="preserve"><value>Ajánlott végigjátszani az alapvető oktatójátékokat, mielőtt elkezded az első igazi vadászatodat az első vadászterületen. Ezekben az oktatójátékokban megismered a vadászterület helyi vadőrét. Ő végigvezet az alapokon, és megtanítja, mit kell tudnod ahhoz, hogy sikeres vadász legyél.</value></data>
   <data name="Tut.Start" xml:space="preserve"><value>Oktatójáték indítása</value></data>
   <data name="Tut.Location" xml:space="preserve"><value>Helyszín: {0}</value></data>
+  <data name="Range.Title" xml:space="preserve"><value>Lőtér</value></data>
+  <data name="Range.Text" xml:space="preserve"><value>Próbáld ki az áruház fegyvereit, irányzékait és lőszereit, mielőtt megveszed őket. Erre a látogatásra kölcsönkapod őket: állj rá egy lőszőnyegre, és nyisd meg a készletet, hogy elvedd őket. Semmi sem számít bele az eredményeidbe, és semmi sem fogy el. A távozáshoz zárd be a játékot.</value></data>
+  <data name="Range.Start" xml:space="preserve"><value>Irány a lőtér</value></data>
   <data name="GameSettings.Title" xml:space="preserve"><value>Játékbeállítások</value></data>
   <data name="GameSettings.Initial" xml:space="preserve"><value>Kezdeti beállítás</value></data>
   <data name="GameSettings.Save" xml:space="preserve"><value>Mentés</value></data>
@@ -1251,8 +1256,6 @@
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Biztosan törölni szeretnéd ezt a képet? A művelet nem vonható vissza!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Elejtette: {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Pontozólap</value></data>
-  <data name="Prof.GalleryPosition" xml:space="preserve"><value>Térképi pozíció: {0}, {1}</value></data>
-  <data name="Prof.GalleryShareDetails" xml:space="preserve"><value>Fotóim idejének és térképi helyének megmutatása másoknak</value></data>
   <data name="Prof.DogLvl" xml:space="preserve"><value>Szint:</value></data>
   <data name="Prof.DogSkills" xml:space="preserve"><value>Készségek</value></data>
   <data name="Prof.DogNoSkills" xml:space="preserve"><value>Ez a kutya még nem oldott fel egyetlen készséget sem.</value></data>
@@ -1560,6 +1563,7 @@
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Játékosútmutató: minden lépés és a gyakori problémák megoldása</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Az indító letöltése</value></data>
   <data name="Download.Newest" xml:space="preserve"><value>Az indító nem tudja frissíteni magát? Zárd be, és {0}telepítsd rá a legújabb verziót{1}.</value></data>
+  <data name="Download.Full" xml:space="preserve"><value>A telepítő nem tudja letölteni az indítót? {0}Töltsd le helyette a teljes telepítőt{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>{0}. lépés</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Semmit sem kell beállítani: az indító magától csatlakoztatja a játékot a közösségi szerverhez. Felajánlja, hogy átveszi a Steam Játék gombját, naponta legfeljebb egyszer, amíg el nem fogadod, vagy be nem jelölöd a „Ne kérdezz újra” négyzetet; válaszd ezt: „Steam bezárása és beállítás” (a Steam magától újraindul). A játék fájljai sosem változnak.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Nyomd meg az indítóban ezt: „Bejelentkezés Steammel”, és jelentkezz be a megnyíló böngészőben azzal a Steam-fiókkal, amellyel játszol. Válassz egy rezervátumot és egy kezdőpontot, majd nyomd meg a Játék indítása gombot. Első alkalommal a Windows tűzfal rákérdez a játékra: válaszd az Engedélyezés lehetőséget. Játék közben hagyd nyitva az indítót.</value></data>
@@ -1688,7 +1692,6 @@
   <data name="Data.Stored.Title" xml:space="preserve"><value>Mi van tárolva</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>A Steam-azonosítód, a vadászneved, a játékadataid (vadászatok, pontok, üzenetek, barátok), a képeid, az általad küldött mentés-zipek és hibajelentések, valamint a Discord-azonosítód, ha összekapcsolod. Továbbá kapcsolati adatok: az IP-címed, az országod, és a böngésző vagy számítógép, amellyel bejelentkezel.</value></data>
   <data name="Data.Stored.Others" xml:space="preserve"><value>A többi bejelentkezett vadász látja a nevedet, a vadászataidat, a pontjaidat és a képeidet. Az avatarodat és a linkkel megosztott képeidet bárki megnyithatja. A különleges trófeák megjelennek a Discord-szerverünkön; ezt a zsákmánykártyád beállításaiban kapcsolhatod ki. Többjátékos vadászatban a játékosok játékai láthatják egymás IP-címét.</value></data>
-  <data name="Data.Stored.Photos" xml:space="preserve"><value>Mások csak akkor látják egy galériabeli fotó idejét és térképi helyét, ha ezt a galériádban bekapcsolod. A zsákmánykártya és a pontozólap mindenkinek mutatja az elejtés dátumát, a pontozólap az időt és a helyet is.</value></data>
   <data name="Data.Stored.Report" xml:space="preserve"><value>A hibajelentés naplókat és a számítógéped adatait tartalmazza. Összeomlás után a játék memóriájának egy részét is tartalmazhatja, amelyben személyes adatok lehetnek, például a bejelentkezésed. Az automatikus jelentéseket a launcherben kapcsolhatod ki. A játék a saját összeomlási jelentéseit is elküldi nekünk. Az automatikus jelentések kapcsolója ezeket nem állítja le. A jelentéseket 30 nap után töröljük; amíg egy fiók ki van tiltva vagy megfigyelés alatt áll, tovább őrizzük őket.</value></data>
   <data name="Data.Stored.Archive" xml:space="preserve"><value>Az eredeti játék nyilvános profiljainak archívumát is megőrizzük, hogy a játékosok igényelhessék a régi profiljukat.</value></data>
   <data name="Data.Stored.Cookies" xml:space="preserve"><value>A sütik tartanak bejelentkezve, és megjegyzik a beállításaidat. Nyomkövetésre egyet sem használunk.</value></data>
@@ -2101,6 +2104,8 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>Már beírtál egy kódot.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>A kód beírásának ideje lejárt.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Ez a kód nem használható.</value></data>
+  <data name="Referral.Error.closed" xml:space="preserve"><value>Ez a kód már nem használható.</value></data>
+  <data name="Referral.Stopped" xml:space="preserve"><value>A meghívókódod már nem használható, és a meghívásért nem kapsz jutalmat.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>A szerver nem válaszolt. Próbáld újra később.</value></data>
   <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Túl sok próbálkozás. Várj egy ideig, majd próbáld újra.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Trófeaház</value></data>
@@ -2478,6 +2483,7 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="Card.Fields" xml:space="preserve"><value>Mezők és sorrendjük</value></data>
   <data name="Card.Distance" xml:space="preserve"><value>Lövés távolsága</value></data>
   <data name="Card.Organs" xml:space="preserve"><value>Eltalált szervek</value></data>
+  <data name="Card.ReservePosition" xml:space="preserve"><value>pozícióval</value></data>
   <data name="Card.Up" xml:space="preserve"><value>Feljebb</value></data>
   <data name="Card.Down" xml:space="preserve"><value>Lejjebb</value></data>
   <data name="Card.Place" xml:space="preserve"><value>Elhelyezés</value></data>

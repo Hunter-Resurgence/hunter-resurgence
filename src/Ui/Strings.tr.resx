@@ -276,6 +276,8 @@
   <data name="Launch.Loadout" xml:space="preserve"><value>Starting Loadout</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Last used equipment</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Oyun oturumunuz oluşturulurken bir sorun oluştu. Lütfen sunucu listesini yeniden yükleyin ve başka bir oyuna katılmayı deneyin.</value></data>
+  <data name="Launch.HuntRunning" xml:space="preserve"><value>Bir avınız ya da ev sahibi olduğunuz bir oyun hâlâ devam ediyor. O oyunu kapatıp tekrar deneyin. Zaten kapattıysanız en fazla 10 dakika bekleyin.</value></data>
+  <data name="Launch.NoRange" xml:space="preserve"><value>Sunucu şu anda atış poligonunu sunmuyor.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Oyun zaten çalışıyor.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Oyunun bir kopyası pencere olmadan arka planda hâlâ çalışıyor, muhtemelen bir çökmeden sonra. Kapatın ve yeniden başlatın.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>Bu başlatıcının başlatmadığı bir oyun kopyası çalışıyor (başka bir başlatıcı, Steam, bir kısayol veya yeniden başlatılmadan önceki bu başlatıcı) ya da başka bir başlatıcı şu anda oyunu başlatıyor. O oyunu kendiniz kapatın veya biraz bekleyin, ardından yeniden başlatın.</value></data>
@@ -370,6 +372,9 @@
   <data name="Tut.Intro" xml:space="preserve"><value>İlk rezervde ilk gerçek avınıza başlamadan önce temel eğitimleri oynamanız önerilir. Bu eğitimlerde o rezervin yerleşik bekçisiyle tanışacaksınız. Size temel bilgileri gösterecek ve başarılı bir avcı olmak için bilmeniz gerekenleri öğretecek.</value></data>
   <data name="Tut.Start" xml:space="preserve"><value>Eğitimi başlat</value></data>
   <data name="Tut.Location" xml:space="preserve"><value>Konum: {0}</value></data>
+  <data name="Range.Title" xml:space="preserve"><value>Atış poligonu</value></data>
+  <data name="Range.Text" xml:space="preserve"><value>Satın almadan önce mağazadaki silahları, nişangahları ve cephaneyi deneyin. Bunlar size bu ziyaret için ödünç verilir: bir atış matının üzerine çıkın ve almak için envanteri açın. Hiçbir şey sayılmaz ve hiçbir şey tükenmez. Ayrılmak için oyunu kapatın.</value></data>
+  <data name="Range.Start" xml:space="preserve"><value>Atış poligonuna git</value></data>
   <data name="GameSettings.Title" xml:space="preserve"><value>Oyun ayarları</value></data>
   <data name="GameSettings.Initial" xml:space="preserve"><value>Başlangıç ayarları</value></data>
   <data name="GameSettings.Save" xml:space="preserve"><value>Kaydet</value></data>
@@ -1251,8 +1256,6 @@
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Bu görseli silmek istediğinizden emin misiniz? Bu işlem geri alınamaz!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Avlayan: {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Skor kartı</value></data>
-  <data name="Prof.GalleryPosition" xml:space="preserve"><value>Harita konumu: {0}, {1}</value></data>
-  <data name="Prof.GalleryShareDetails" xml:space="preserve"><value>Fotoğraflarımın zamanını ve harita konumunu başkalarına göster</value></data>
   <data name="Prof.DogLvl" xml:space="preserve"><value>Sev.:</value></data>
   <data name="Prof.DogSkills" xml:space="preserve"><value>Beceriler</value></data>
   <data name="Prof.DogNoSkills" xml:space="preserve"><value>Bu köpek henüz hiçbir beceri açmadı.</value></data>
@@ -1560,6 +1563,7 @@
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Oyuncu rehberi: her adım ve sık görülen sorunların çözümleri</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Başlatıcıyı indir</value></data>
   <data name="Download.Newest" xml:space="preserve"><value>Başlatıcı kendini güncelleyemiyor mu? Kapatın ve {0}en yeni sürümü üzerine kurun{1}.</value></data>
+  <data name="Download.Full" xml:space="preserve"><value>Yükleyici başlatıcıyı indiremiyor mu? {0}Bunun yerine tam yükleyiciyi indirin{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Adım {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Ayarlanacak bir şey yok: başlatıcı oyunu topluluk sunucusuna kendisi bağlar. Steam'in Oyna düğmesini devralmayı önerir, en fazla günde bir kez, siz kabul edene ya da “Bir daha sorma” kutusunu işaretleyene kadar: “Steam'i kapat ve ayarla” seçeneğini seçin (Steam kendiliğinden yeniden başlar). Oyunun dosyaları asla değiştirilmez.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Başlatıcıda “Steam ile oturum aç” düğmesine basın ve açılan tarayıcıda oynadığınız Steam hesabıyla giriş yapın. Bir av alanı ve başlangıç noktası seçin, sonra Oyunu Başlat'a basın. İlk seferde Windows Güvenlik Duvarı oyunu sorar: İzin ver'i seçin. Oynarken başlatıcıyı açık tutun.</value></data>
@@ -1688,7 +1692,6 @@
   <data name="Data.Stored.Title" xml:space="preserve"><value>Neler saklanır</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Steam id'niz, avcı adınız, oyun verileriniz (avlar, puanlar, mesajlar, arkadaşlar), görselleriniz, gönderdiğiniz yedek zip'leri ve sorun raporları ile bağlarsanız Discord kimliğiniz. Ayrıca bağlantı verileri: IP adresiniz, ülkeniz ve oturum açtığınız tarayıcı veya bilgisayar.</value></data>
   <data name="Data.Stored.Others" xml:space="preserve"><value>Oturum açmış diğer avcılar adınızı, avlarınızı, puanlarınızı ve görsellerinizi görebilir. Avatarınızı ve bağlantıyla paylaştığınız görselleri herkes açabilir. Özel trofeler Discord sunucumuzda paylaşılır; bunu av kartı ayarlarınızdan kapatabilirsiniz. Çok oyunculu bir avda oyuncuların oyunları birbirlerinin IP adreslerini görebilir.</value></data>
-  <data name="Data.Stored.Photos" xml:space="preserve"><value>Başkaları bir galeri fotoğrafının zamanını ve harita konumunu yalnızca bunu galerinizde açarsanız görür. Av kartı ve skor kartı avın tarihini herkese gösterir; skor kartı saati ve yeri de gösterir.</value></data>
   <data name="Data.Stored.Report" xml:space="preserve"><value>Sorun raporu, günlükleri ve bilgisayarınızla ilgili ayrıntıları içerir. Bir çökmeden sonra oyunun belleğinin bir bölümünü de içerebilir; bunda oturum açma bilginiz gibi özel veriler bulunabilir. Otomatik raporları başlatıcıdan kapatabilirsiniz. Oyun bize kendi çökme raporlarını da gönderir. Otomatik raporların anahtarı bunları durdurmaz. Raporlar 30 gün sonra silinir; bir hesap yasaklı ya da izlemedeyken daha uzun saklanır.</value></data>
   <data name="Data.Stored.Archive" xml:space="preserve"><value>Oyuncular eski profillerini sahiplenebilsin diye orijinal oyunun herkese açık profillerinin bir arşivini de saklıyoruz.</value></data>
   <data name="Data.Stored.Cookies" xml:space="preserve"><value>Çerezler oturumunuzu açık tutar ve ayarlarınızı hatırlar. Hiçbirini takip için kullanmıyoruz.</value></data>
@@ -2101,6 +2104,8 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>Zaten bir kod girdiniz.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Kod girme süresi doldu.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Bu kod kullanılamaz.</value></data>
+  <data name="Referral.Error.closed" xml:space="preserve"><value>Bu kod artık kullanılamaz.</value></data>
+  <data name="Referral.Stopped" xml:space="preserve"><value>Davet kodunuz artık kullanılamaz ve davet için ödül alamazsınız.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Sunucu yanıt vermedi. Daha sonra tekrar deneyin.</value></data>
   <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Çok fazla deneme yapıldı. Biraz bekleyip tekrar deneyin.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Ganimet Kulübesi</value></data>
@@ -2478,6 +2483,7 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Card.Fields" xml:space="preserve"><value>Alanlar ve sıraları</value></data>
   <data name="Card.Distance" xml:space="preserve"><value>Atış mesafesi</value></data>
   <data name="Card.Organs" xml:space="preserve"><value>Vurulan organlar</value></data>
+  <data name="Card.ReservePosition" xml:space="preserve"><value>konumla</value></data>
   <data name="Card.Up" xml:space="preserve"><value>Yukarı taşı</value></data>
   <data name="Card.Down" xml:space="preserve"><value>Aşağı taşı</value></data>
   <data name="Card.Place" xml:space="preserve"><value>Yerleşim</value></data>
