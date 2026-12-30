@@ -5,8 +5,8 @@ use crate::game::{Game, Outcome, check_all, h};
 /// Two places are changed, each in the listener's own game, so the other hunter's version does not matter:
 /// the flag clears the field as soon as it starts a wave (one wave per press message), and the stop of a caller clears it together with the "was held" field beside it.
 /// The callers' stop runs on the listener's side on a release or at the call's time limit, so the second change helps the callers that have a limit (duck, goose, red deer and others).
-/// Nine callers have none (deer grunts and bleat, hog squealer, jackrabbit, roe deer, the turkey and wood grouse boxes); their user's game cannot put them away with the button down
-/// (another slot waits for the release, the map and the inventory end the call), so no release was seen lost with them.
+/// Nine callers have none (deer grunts and bleat, hog squealer, jackrabbit, roe deer, the turkey and wood grouse boxes), so a release lost with them is not covered.
+/// Another slot, the holster, the map and the inventory lose none; getting into a vehicle with the button down does (by reading, not tried), and the self view delays the end.
 /// Every value is checked before anything is written.
 pub struct StuckItemSound {
     /// Offset from the image base of the 12 bytes that set up the flag's repeat timer of looped sounds, which no flag has.
