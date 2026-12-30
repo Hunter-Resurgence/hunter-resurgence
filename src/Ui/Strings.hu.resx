@@ -1744,6 +1744,7 @@
   <data name="Check.Steam.Fallback" xml:space="preserve"><value>A Steam nincs bejelentkezve: a játék Steam nélkül indul el.</value></data>
   <data name="Check.Steam.NotInstalled" xml:space="preserve"><value>A Steam nincs telepítve: a játék Steam nélkül indul el.</value></data>
   <data name="Check.Windows.Blocked" xml:space="preserve"><value>A Windows blokkolt egy játékfájlt ({0}): engedélyezd a Windows Biztonságban.</value></data>
+  <data name="Check.Windows.SmartApp" xml:space="preserve"><value>A Windows Intelligens alkalmazásvezérlés (Smart App Control) funkciója letiltotta a játék egyik fájlját ({0}): először indítsd újra a gépet, és próbáld újra. Biztosan csak a funkció kikapcsolása segít (Windows biztonság &gt; Alkalmazás- és böngészővezérlés &gt; Intelligens alkalmazásvezérlés (Smart App Control)), és lehet, hogy a Windows nem engedi egyszerűen visszakapcsolni.</value></data>
   <data name="Check.Disk.Low" xml:space="preserve"><value>Kevés a szabad hely itt: {0} ({1} maradt).</value></data>
   <data name="Check.Disk.System" xml:space="preserve"><value>A Windows meghajtóján ({0}) csak {1} szabad hely maradt: a játék valószínűleg összeomlik indításkor. Szabadíts fel helyet: ürítsd ki a Letöltések mappát és a temp mappát, vagy futtasd a Lemezkarbantartót.</value></data>
   <data name="Check.Display.Mode" xml:space="preserve"><value>A teljes képernyő {0} módra van állítva, amelyet a képernyőd nem kínál: a játék induláskor bezárulhat.</value></data>

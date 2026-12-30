@@ -477,6 +477,23 @@ public class InstallChecksTests
         Assert.Equal("ok", (await Check(Make(In(@"C:\Games\Hunter"), events: [@"\Device\HarddiskVolume3\Games\Hunter\readme.txt"]), "windows")).Level); // not a program file
     }
 
+    [Theory]
+    [InlineData("Check.Windows.SmartApp", "3077 crash.dll VerifiedAndReputableDesktop")]
+    [InlineData("Check.Windows.SmartApp", "3033 crash.dll", "3077 crash.dll VerifiedAndReputableDesktop")] // the 3033 names no policy
+    [InlineData("Check.Windows.Blocked", "3077 crash.dll SomeOtherPolicy")]
+    [InlineData("Check.Windows.Blocked", "3033 crash.dll")]
+    [InlineData("Check.Windows.Blocked", "3033 other.dll", "3077 crash.dll VerifiedAndReputableDesktop")] // another file's block is not the newest one's cause
+    [InlineData("Check.Windows.Blocked", "1116 Behavior:Win32/Example.A!ml crash.dll", "3077 crash.dll VerifiedAndReputableDesktop")] // the newest is Defender's
+    [InlineData("Check.Windows.Blocked", "1121 {d4f940ab-401b-4efc-aadc-ad5f3c50688a} crash.dll")]
+    public async Task OnlySmartAppControlsBlockHasItsOwnText(string text, params string[] events)
+    {
+        using var t = new TempDir("sac");
+        var g = Game(t) with { Folder = @"C:\Games\Hunter" };
+        // newest first, each the summary line of an event and the file it names
+        var rows = events.Select(e => $"event {e}\n\\Device\\HarddiskVolume3\\Games\\Hunter\\bin\\{(e.Contains("other.dll") ? "other.dll" : "crash.dll")}").ToArray();
+        Assert.Equal(text, (await Check(Make(g, events: rows), "windows")).Text);
+    }
+
     [Fact]
     public void AnUnreadableEventIsSkippedAndTheOthersAreStillReported()
     {

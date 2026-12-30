@@ -50,7 +50,7 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
             check == "exe" ? Problem("exe", "block", "Check.Exe.Other", "open-steam", ("version", "1.0.0.0")) : Ok("exe"),
             check is "path" or "many" ? path : Ok("path"),
             check == "steam" ? steam : check == "steam-none" ? noSteam : Ok("steam"),
-            check == "windows" ? Problem("windows", "warn", "Check.Windows.Blocked", null, ("file", "crashreport.dll")) : Ok("windows"),
+            check is "windows" or "smartapp" ? Problem("windows", "warn", check == "smartapp" ? "Check.Windows.SmartApp" : "Check.Windows.Blocked", null, ("file", "crashreport.dll")) : Ok("windows"),
             check is "disk" or "systemdisk" or "many" ? disk : Ok("disk"),
             check == "display" ? Problem("display", "warn", "Check.Display.Mode", "fix-display", ("mode", "1366x768 60 Hz")) : check == "virtual" ? Problem("display", "warn", "Check.Display.Virtual", null, ("adapter", "Remote Display Adapter")) : Ok("display"),
             check == "running" ? Problem("running", "block", "Check.Running") : Ok("running"),

@@ -234,16 +234,18 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
         // event texts name a file as \Device\HarddiskVolume3\dir\file or file:_C:\dir\file: the folder is looked for without its drive
         if (Path.GetPathRoot(g.Folder) is not { Length: 3 } root || root[1] != ':' || g.Folder[2..].TrimEnd('\\') is not { Length: > 1 } inside) return Ok("windows");
         var named = new Regex(Regex.Escape(inside) + @"\\([^\r\n]*?\.(?:dll|exe|sys))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-        foreach (var row in (blocks ?? ReadBlocks)())
-            if (named.Match(row) is { Success: true } m)
-            {
-                var args = new Dictionary<string, string> { ["file"] = m.Groups[1].Value };
-                // which event, when, and what it says: Defender's detection or Smart App Control's block (#1930)
-                if (row.StartsWith("event ", StringComparison.Ordinal)) args["event"] = row.Split('\n', 2)[0][6..];
-                return new("windows", "warn", "Check.Windows.Blocked", args);
-            }
-        return Ok("windows");
+        var hits = (blocks ?? ReadBlocks)().Select(row => (Event: row.StartsWith("event ", StringComparison.Ordinal) ? row.Split('\n', 2)[0][6..] : null, File: named.Match(row))).Where(h => h.File.Success).ToList();
+        if (hits.Count == 0) return Ok("windows");
+        var (first, file) = (hits[0].Event, hits[0].File.Groups[1].Value);
+        var args = new Dictionary<string, string> { ["file"] = file };
+        // which event, when, and what it says: Defender's detection or Smart App Control's block (#1930)
+        if (first is not null) args["event"] = first;
+        // Smart App Control has no list of exceptions, so it gets its own advice. Only its 3077 names the policy; a 3033 for the same file may be the newer of the two
+        var smart = IsCodeIntegrity(first) && hits.Any(h => IsCodeIntegrity(h.Event) && h.Event!.EndsWith(" VerifiedAndReputableDesktop", StringComparison.Ordinal) && h.File.Groups[1].Value.Equals(file, StringComparison.OrdinalIgnoreCase));
+        return new("windows", "warn", smart ? "Check.Windows.SmartApp" : "Check.Windows.Blocked", args);
     }
+
+    static bool IsCodeIntegrity(string? head) => head is not null && (head.StartsWith("3077 ", StringComparison.Ordinal) || head.StartsWith("3033 ", StringComparison.Ordinal));
 
     /// <summary>
     /// The first line of a row of <see cref="ReadBlocks"/> after <c>event </c>: the event's id, its time in UTC and what it names, from the event's own fields (their names do not depend on Windows' language), without a folder:

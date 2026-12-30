@@ -1744,6 +1744,7 @@
   <data name="Check.Steam.Fallback" xml:space="preserve"><value>Вход в Steam не выполнен: игра запустится без Steam.</value></data>
   <data name="Check.Steam.NotInstalled" xml:space="preserve"><value>Steam не установлен: игра запустится без Steam.</value></data>
   <data name="Check.Windows.Blocked" xml:space="preserve"><value>Windows заблокировал файл игры ({0}): разрешите его в Безопасности Windows.</value></data>
+  <data name="Check.Windows.SmartApp" xml:space="preserve"><value>Интеллектуальное управление приложениями (Smart App Control) в Windows заблокировало файл игры ({0}): сначала перезагрузите компьютер и попробуйте ещё раз. Наверняка помогает только отключение этой функции (Безопасность Windows &gt; Управление приложениями и браузером &gt; Интеллектуальное управление приложениями (Smart App Control)), а включить её снова Windows, возможно, просто так не даст.</value></data>
   <data name="Check.Disk.Low" xml:space="preserve"><value>Мало места на диске {0} (осталось {1}).</value></data>
   <data name="Check.Disk.System" xml:space="preserve"><value>На диске {0}, с которого работает Windows, осталось всего {1}: игра, скорее всего, вылетит при запуске. Освободите место: очистите папку «Загрузки» и папку временных файлов или запустите «Очистку диска».</value></data>
   <data name="Check.Display.Mode" xml:space="preserve"><value>Полноэкранный режим задан как {0}, которого ваш экран не поддерживает: игра может закрыться при запуске.</value></data>
