@@ -32,9 +32,9 @@ public class InstallChecksTests
 
     static InstallChecks Make(GameInstall? g, string? manifest = null, long? server = null, bool steam = true, bool running = false, Func<string, bool>? network = null,
         string[]? oneDrive = null, Func<string, long?>? free = null, string[]? events = null, Func<Task<long?>>? serverBuild = null, Func<bool>? steamSignedIn = null, bool? installed = null, IReadOnlyDictionary<string, (long, string)>? clean = null,
-        ScreenProbes? screen = null, Func<bool>? startWithSteam = null, Func<string, bool>? isRunning = null, string systemDrive = @"S:\", Func<bool>? contentUnreadable = null, DateTimeOffset? goodStart = null, params string[] searched) =>
+        ScreenProbes? screen = null, Func<bool>? startWithSteam = null, Func<string, bool>? isRunning = null, string systemDrive = @"S:\", Func<bool>? contentUnreadable = null, DateTimeOffset? goodRunEnd = null, params string[] searched) =>
         new(() => g, "1", serverBuild ?? (() => Task.FromResult(server)), steamSignedIn ?? (() => steam), isRunning ?? (_ => running), _ => manifest, network ?? (_ => false), () => oneDrive ?? [],
-            free ?? (_ => 10 * Gb), @"C:\fictional-temp", () => events ?? [], installed is { } i ? () => i : null, clean ?? new Dictionary<string, (long, string)>(), screen, startWithSteam, systemDrive, searched.Length > 0 ? searched : [@"S:\fictional-system"], contentUnreadable, () => goodStart);
+            free ?? (_ => 10 * Gb), @"C:\fictional-temp", () => events ?? [], installed is { } i ? () => i : null, clean ?? new Dictionary<string, (long, string)>(), screen, startWithSteam, systemDrive, searched.Length > 0 ? searched : [@"S:\fictional-system"], contentUnreadable, () => goodRunEnd);
 
     static readonly (int, int, int)[] Offered = [(1360, 768, 60), (1920, 1080, 60)];
     static readonly DisplayAdapter RealGpu = new("Fictional GPU", true, true, true);
@@ -501,15 +501,16 @@ public class InstallChecksTests
     }
 
     [Theory]
-    [InlineData(null, "warn")] // no good start known
-    [InlineData(4, "warn")] // the block is newer than the last good start
-    [InlineData(6, "ok")] // the game has started since
-    public async Task TheWindowsWarningGoesAwayAfterAStartThatShowedTheGamesWindow(int? day, string level)
+    [InlineData(null, "warn")] // no good run known
+    [InlineData("2026-12-04T12:00:00Z", "warn")] // the block is newer than the last good run's end
+    [InlineData("2026-12-05T21:40:00Z", "ok")] // logged while a good run was under way
+    [InlineData("2026-12-06T12:00:00Z", "ok")] // the game has run since
+    public async Task TheWindowsWarningGoesAwayOnceARunThatShowedTheGamesWindowEndedAfterTheBlock(string? runEnd, string level)
     {
         using var t = new TempDir("sac");
         var g = Game(t) with { Folder = @"C:\Games\Hunter" };
         var check = await Check(Make(g, events: ["event 3077 2026-12-05 21:10:00Z crash.dll VerifiedAndReputableDesktop\n\\Device\\HarddiskVolume3\\Games\\Hunter\\bin\\crash.dll"],
-            goodStart: day is { } d ? new DateTimeOffset(2026, 12, d, 12, 0, 0, TimeSpan.Zero) : null), "windows");
+            goodRunEnd: runEnd is null ? null : DateTimeOffset.Parse(runEnd, System.Globalization.CultureInfo.InvariantCulture)), "windows");
         Assert.Equal(level, check.Level);
     }
 
