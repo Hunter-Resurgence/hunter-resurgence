@@ -1762,6 +1762,7 @@ async Task Serve()
                 k.Listen(l.Address, l.Port, o => { o.Protocols = HttpProtocols.Http1; if (tls != null) o.UseHttps(tls); });
             }
         });
+        var loops = app.Services.GetRequiredService<Loops>();
         Console.WriteLine("listening on " + string.Join(", ", settings.Listeners.Select(l => $"{(l.Cert is null ? "http" : "https")}://{l.Address}:{l.Port}{(l.Admin ? " (admin)" : "")}")));
         if (DirectHost.StartLine(settings.Cfg) is { } direct) Console.WriteLine(direct);  // docs/server.md#the-game-without-the-player-kit
         if (state is { Online: true })
@@ -1771,9 +1772,9 @@ async Task Serve()
             // LiveReferrals stays off until the start passes have decided and run
             state.SettingsStart = settings.Raw!.ToJsonString();  // with the bonuses in force at a decision, the settings version a kill records
             var bonuses = new GmBonusWatch(state, settingsFile, settings, game) { Alert = text => Alerts.Review(game.Cfg, text) };  // every setting again within 5 s of a change of the file (docs/server.md#settings-reload)
-            app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(() => bonuses.Run(app.Lifetime.ApplicationStopping)));
+            loops.Start(stop => bonuses.Run(stop));
         }
-        app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(() => Replay.CheckMirror(settings.MirrorDir, app.Lifetime.ApplicationStopping)));  // the mirror's pictures are looked at beside the serving (docs/server.md#mirror-pictures)
+        loops.Start(stop => { Replay.CheckMirror(settings.MirrorDir, stop); return Task.CompletedTask; });  // the mirror's pictures are looked at beside the serving (docs/server.md#mirror-pictures)
         start.Step("server built");
         await app.StartAsync();
         start.Step("ports opened");

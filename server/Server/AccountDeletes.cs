@@ -87,14 +87,18 @@ public sealed class AccountDeletes(State state, Uploads uploads, LinkedRoles? di
                 }
         }
         catch (OperationCanceledException) { }
+        await UnderWay();
+    }
+
+    Task UnderWay()
+    {
+        lock (inFlight) return Task.WhenAll(inFlight.Values);
     }
 
     /// <summary>One step of every order that is due, and the end of the steps under way.</summary>
     public async Task RunDueAsync(CancellationToken stop = default)
     {
-        Task[] before;
-        lock (inFlight) before = [.. inFlight.Values];
-        await Task.WhenAll(before);
+        await UnderWay();
         await Task.WhenAll(Start(stop));
     }
 

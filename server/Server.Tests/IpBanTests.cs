@@ -85,6 +85,7 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
     SignIn signIn = null!;
     Loopback? server;
     readonly CancellationTokenSource stop = new();
+    readonly List<Task> loops = [];
 
     public ValueTask InitializeAsync()
     {
@@ -98,6 +99,7 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
     protected override async ValueTask StopServersAsync()
     {
         stop.Cancel();
+        await Task.WhenAll(loops);  // a pass under way still reads the database
         if (server is not null) await server.DisposeAsync();
     }
 
@@ -116,7 +118,7 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
     IpBans Instance(bool cloudflareOn, IReadOnlyList<IPNetwork>? proxies = null, int perPage = 100, bool server = true)
     {
         var ips = new IpBans(state.Store, proxies ?? [], cloudflareOn ? new CloudflareRules(new HttpClient(cloudflare), Token, Zone) { PerPage = perPage } : null, () => (long)state.Clock(), logs.Add);
-        if (cloudflareOn && server) ips.StartLoop(stop.Token, TimeSpan.FromHours(1));  // the timer never fires in a test: TickAsync and Tick are the passes it queues
+        if (cloudflareOn && server) loops.Add(ips.StartLoop(stop.Token, TimeSpan.FromHours(1)));  // the timer never fires in a test: TickAsync and Tick are the passes it queues
         return ips;
     }
 

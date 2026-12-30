@@ -71,15 +71,15 @@ public sealed class ContentCounts(State state)
     }
 
     /// <summary><see cref="Write"/> once a minute while the server runs, and after its last request.</summary>
-    public void WriteWhileRunning(IHostApplicationLifetime lifetime)
+    public void WriteWhileRunning(IHostApplicationLifetime lifetime, Loops loops)
     {
         lifetime.ApplicationStopped.Register(Write);
-        lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
+        loops.Start(async stop =>
         {
             using var minute = new PeriodicTimer(TimeSpan.FromMinutes(1));
             try
             {
-                while (await minute.WaitForNextTickAsync(lifetime.ApplicationStopping))
+                while (await minute.WaitForNextTickAsync(stop))
                     try { Write(); }
                     catch (Exception e)  // logged, and tried again at the next tick
                     {
@@ -88,7 +88,7 @@ public sealed class ContentCounts(State state)
                     }
             }
             catch (OperationCanceledException) { }
-        }));
+        });
     }
 
     /// <summary>The days of `content_days`, newest first; none in a database no server with them has started on.</summary>
