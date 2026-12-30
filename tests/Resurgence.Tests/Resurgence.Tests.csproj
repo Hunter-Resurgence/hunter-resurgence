@@ -16,7 +16,7 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="xunit.v3" Version="4.0.4" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
-    <PackageReference Include="bunit" Version="2.15.2" />
+    <PackageReference Include="bunit" Version="2.16.3" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
     <!-- the WPF SDK drops these two from the implicit usings -->
     <Using Include="System.IO" />
