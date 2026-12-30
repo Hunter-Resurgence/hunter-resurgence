@@ -11,7 +11,7 @@ namespace Resurgence.Server;
 public sealed record PriceCut(long N, long Ts, bool Bundle, long Id, string Currency, long Old, long New, bool Waits = false);
 
 /// <summary>`price_base`, the regular price last seen of everything the store charges, `price_cuts`, and the two `wallet_log` columns: `bundle` (the bundle a payment bought) and `refund` (on a refund's row, JSON
-/// [[payment `n`, from, to], ...]: the prices between which a piece of that payment was paid back). `schema_marks` 2712 keeps the last payment written before these columns.</summary>
+/// [[payment `n`, from, to], ...]: the prices between which a piece of that payment was paid back). Every payment this version writes has `bundle` set (0: none), so one without it is an older server's.</summary>
 public static class PriceRefunds
 {
     public static void Migrate(Db con)
@@ -21,15 +21,9 @@ public static class PriceRefunds
             CREATE TABLE IF NOT EXISTS price_cuts (n INTEGER PRIMARY KEY, ts INTEGER NOT NULL, bundle INTEGER NOT NULL, id INTEGER NOT NULL, currency TEXT NOT NULL, old INTEGER NOT NULL, new INTEGER NOT NULL,
                 waits INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0);
             """);
-        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('purchases') WHERE name = 'payment'")! == 0)
-            con.Script("ALTER TABLE purchases ADD COLUMN payment INTEGER");  // the wallet row that bought the copy
-        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('wallet_log') WHERE name = 'refund'")! == 0)
-            con.Script($"""
-                ALTER TABLE wallet_log ADD COLUMN bundle INTEGER;
-                ALTER TABLE wallet_log ADD COLUMN refund TEXT;
-                ALTER TABLE wallet_log ADD COLUMN shares TEXT;
-                INSERT OR REPLACE INTO schema_marks VALUES (2712, {(long)Py.Now()}, (SELECT COALESCE(MAX(n), 0) FROM wallet_log));
-                """);
+        foreach (var (table, column, type) in new[] { ("wallet_log", "bundle", "INTEGER"), ("wallet_log", "refund", "TEXT"), ("wallet_log", "shares", "TEXT"), ("purchases", "payment", "INTEGER") })
+            if ((long)con.Scalar($"SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name = '{column}'")! == 0)
+                con.Script($"ALTER TABLE {table} ADD COLUMN {column} {type}");
     }
 }
 
@@ -335,17 +329,17 @@ public sealed partial class State
     List<Payment> PaymentsOf(Db con, long after, long to)
     {
         var wallets = con.Rows("SELECT currency FROM wallet WHERE account_id = $a").Select(r => (string)r[0]).ToHashSet();
-        var unnamed = (long)(con.Scalar("SELECT last_event FROM schema_marks WHERE version = 2712") ?? 0L);  // the payments up to this row name no bundle
         var payments = con.Rows("SELECT n, ts, currency, amount, item_ids, bundle, shares FROM wallet_log WHERE account_id = $a AND ts > ? AND ts <= ? AND amount < 0 AND summary = ? ORDER BY ts, n", after, to, PAYMENT)
             .Select(r =>
             {
                 long[] ids = JsonNode.Parse((string)r[4]) is JsonArray a ? [.. a.Select(Py.L)] : [];
-                var named = r[5] as long?;
+                var signed = r[5] as long?;  // null: an older server's payment, which names no bundle
+                var named = signed is > 0 ? signed : null;
                 var isBundle = named is not null || ids.Distinct().Skip(1).Any();
                 if (ids.Length == 0) return null;
                 var (n, ts, currency, amount) = ((long)r[0], (long)r[1], (string)r[2], -(long)Math.Round(Convert.ToDouble(r[3])));
                 // an older payment with one item may be a bundle of which the rest was owned: it is the item's only when it cost what the item did
-                if (!isBundle && n <= unnamed && ids.Length == 1 && Shop.Bundles.Any(b => Arr(b["items"]).Select(Py.L).Contains(ids[0])) && !ItemPriceThen(con, ids[0], currency, amount, ts))
+                if (!isBundle && signed is null && ids.Length == 1 && Shop.Bundles.Any(b => Arr(b["items"]).Select(Py.L).Contains(ids[0])) && !ItemPriceThen(con, ids[0], currency, amount, ts))
                     return new Payment(n, ts, currency, amount, ids, null, isBundle: true);
                 return new Payment(n, ts, currency, amount, ids, named ?? (isBundle ? BundleOf(ids) : null), isBundle)
                 { Split = r[6] is string split ? [.. ((JsonArray)JsonNode.Parse(split)!).Select(Py.L)] : null };
@@ -377,7 +371,7 @@ public sealed partial class State
         }
         foreach (var p in payments)
             if (p.IsBundle)  // an older bundle payment has no shares stored: only those of the copies still held can be told
-                p.Split ??= [.. p.Copies.Select(c => c?.Paid ?? 0)];
+                p.Split ??= [.. p.Copies.Select(c => c?.Paid ?? -1)];  // -1: not known
         // a row that gives a piece back or takes it off names the item, not the payment: it takes a piece of the newest payment before it
         // a restore's refund: one at that price first
         foreach (var r in con.Rows("SELECT ts, currency, amount, item_ids FROM wallet_log WHERE account_id = $a AND ts > ? AND summary LIKE ? ORDER BY n", after, REFUNDED + "%"))
@@ -385,11 +379,13 @@ public sealed partial class State
                 payments.Where(p => p.Ts <= (long)r[0] && p.Currency == (string)r[1] && p.Ids.Count(i => i == item) > p.Gone.Count(i => i == item))
                     .OrderByDescending(p => p.Net == (long)Math.Round(Convert.ToDouble(r[2]))).ThenByDescending(p => p.Ts).FirstOrDefault()?.Gone.Add(item);
         // a sale or a take-back: only a piece that is not held any more. A take-back's row lists its items once, whatever they were paid in
-        foreach (var r in con.Rows("SELECT ts, currency, summary, item_ids FROM wallet_log WHERE account_id = $a AND ts > ? AND (summary LIKE ? OR summary = ?) ORDER BY n", after, SOLD + "%", TakenBackSummary))
+        foreach (var r in con.Rows("SELECT ts, currency, summary, item_ids, amount FROM wallet_log WHERE account_id = $a AND ts > ? AND (summary LIKE ? OR summary = ?) ORDER BY n", after, SOLD + "%", TakenBackSummary))
             foreach (var item in JsonNode.Parse((string)r[3]) is JsonArray listed ? listed.Select(Py.L) : [])
                 payments.Where(p => p.Ts <= (long)r[0] && ((string)r[2] == TakenBackSummary || p.Currency == (string)r[1])
                         && p.Ids.Count(i => i == item) > p.Gone.Count(i => i == item) + p.Copies.Count(c => c?.ItemId == item))
-                    .OrderByDescending(p => p.Ts).FirstOrDefault()?.Gone.Add(item);
+                    // a sale names no payment: the one whose price its amount fits, else the dearest
+                    .OrderByDescending(p => (string)r[2] != TakenBackSummary && p.Net * SellBackPercent / 100 == (long)Math.Round(Convert.ToDouble(r[4])))
+                    .ThenByDescending(p => (string)r[2] != TakenBackSummary ? p.Net : 0).ThenByDescending(p => p.Ts).FirstOrDefault()?.Gone.Add(item);
         return payments;
     }
 
@@ -429,7 +425,7 @@ public sealed partial class State
         con.Begin(apply);
         var shares = new List<CutShare>();
         if (NoRefund(con)) return shares;
-        var payments = PaymentsOf(con, Math.Max(cuts[0].Ts - RefundWindow, RevokedAt(con)), cuts[^1].Ts);
+        var payments = PaymentsOf(con, Math.Max(cuts[0].Ts - RefundWindow, WalletFrom(con)), cuts[^1].Ts);
         var rows = new OrderedDictionary<(bool Bundle, long Id, string Currency), RefundRow>();
         foreach (var c in cuts)
             foreach (var p in payments)
@@ -450,14 +446,15 @@ public sealed partial class State
                 {
                     // the bundle's difference, by the shares of the pieces still held, as paid at the purchase
                     var gone = p.Gone.ToList();
-                    var whole = p.Split!.All(x => x > 0) ? p.Split!.Sum() : p.Amount;  // every share known: the bundle's whole difference for all of them
+                    var known = p.Split!.All(x => x >= 0) ? p.Split!.Sum() : 0;
+                    var whole = known > 0 ? known : p.Amount;  // every share known: the bundle's whole difference for all of them
                     long held = 0;
                     for (var k = 0; k < p.Ids.Length; k++)
                         if (CountsByCopy(p.Ids[k]) ? p.Copies[k] is not null : !gone.Remove(p.Ids[k]))
                         {
-                            held += p.Split![k];
+                            held += Math.Max(0, p.Split![k]);
                             if (p.Copies[k] is { } copy)  // rounded up: what is left is what a later sale back goes by
-                                lowered.Add((copy, Math.Max(0, copy.Paid - (part * p.Split[k] + whole - 1) / whole)));
+                                lowered.Add((copy, Math.Max(0, copy.Paid - (part * Math.Max(0, p.Split[k]) + whole - 1) / whole)));
                         }
                     // rounded down over all that was ever given back, so the steps add up the same in any order
                     var done = p.Paid - p.Net;

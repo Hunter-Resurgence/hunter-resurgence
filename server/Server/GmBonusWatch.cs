@@ -201,7 +201,7 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
     long pricesRetryAt;  // after a failure: not at every look (Environment.TickCount64)
     const long PriceRetryMs = 600_000;
 
-    /// <summary>After a look at the file: records each price that went down and pays what the recorded cuts owe (PriceRefunds.cs, docs/server.md#price-refunds). A failure is logged once and tried again at the next look.</summary>
+    /// <summary>After a look at the file: records each price that went down and pays what the recorded cuts owe (PriceRefunds.cs, docs/server.md#price-refunds). A failure is logged once and tried again after 10 minutes, or after the next change of `store_items`.</summary>
     public void RefundPriceCuts()
     {
         if (!pricesToLook || Environment.TickCount64 < pricesRetryAt) return;
@@ -219,7 +219,7 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
         }
         catch (Exception e)
         {
-            var line = $"price refunds: not done, tried again at the next look: {e.GetType().Name}: {e.Message}";
+            var line = $"price refunds: not done, tried again in 10 minutes: {e.GetType().Name}: {e.Message}";
             if (line != priceError)
             {
                 Log(line);

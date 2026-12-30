@@ -24,8 +24,9 @@ public class PriceRefundTests : StateTestBase
         (big["units"], big["variationname"]) = (O("""{"count": 100}"""), "100 Pack");
         (ammo["units"], ammo["type"], ammo["cat"], ammo["client_type"]) = (O("""{"count": 20}"""), 3, 3, 3);
         app["items"] = new JsonArray(Item(9101, "Test Rifle", 100, 1700), Item(9102, "Test Scope", 50, 850), small, big, ammo, Item(9106, "Test Odd", 100, 1001));
-        app["bundles"] = JsonNode.Parse("""[{"id": 9131, "name": "Test Pack", "price": 130.0, "items": [9101, 9102]}, {"id": 9133, "name": "Test Big Pack", "price": 200.0, "items": [9101, 9102, 9106]}]""");
+        app["bundles"] = JsonNode.Parse("""[{"id": 9131, "name": "Test Pack", "price": 130.0, "items": [9101, 9102]}, {"id": 9133, "name": "Test Big Pack", "price": 200.0, "items": [9101, 9102, 9106]}, {"id": 9134, "name": "Test Gift Pack", "price": 130.0, "items": [9101, 9102, 9107]}]""");
         (app["items"] as JsonArray)!.Add((JsonNode)Item((int)State.ResumeItem, "Test Card", 100, 1700));
+        (app["items"] as JsonArray)!.Add((JsonNode)Item(9107, "Test Gift", 0, 0));
         return app;
     }
 
@@ -271,8 +272,8 @@ public class PriceRefundTests : StateTestBase
         BuyBundle(9131);
         using (var con = state.Store.Open(ME))
         {
-            con.Exec("UPDATE wallet_log SET bundle = NULL WHERE account_id = $a");
             State.AddCurrency(con, "em", -90, State.PAYMENT, [9101, 9106]);  // a part of bundle 33, bought before payments named their bundle
+            con.Exec("UPDATE wallet_log SET bundle = NULL, shares = NULL WHERE account_id = $a");
         }
         var em = Balance("em");
 
@@ -471,8 +472,7 @@ public class PriceRefundTests : StateTestBase
     public void AnOlderPaymentWithOneItemOfABundleIsTheItemsOnlyAtItsPrice(int cost, bool itemsOwn)
     {
         Buy(9101);
-        using (var con = state.Store.Open(ME)) con.Exec($"UPDATE wallet_log SET amount = -{cost} WHERE account_id = $a AND summary = '{State.PAYMENT}'");
-        Scalar("UPDATE schema_marks SET last_event = 1000000000 WHERE version = 2712");
+        using (var con = state.Store.Open(ME)) con.Exec($"UPDATE wallet_log SET amount = -{cost}, bundle = NULL WHERE account_id = $a AND summary = '{State.PAYMENT}'");
         var em = Balance("em");
 
         var said = Price((9101, 60, 1700));
@@ -643,6 +643,93 @@ public class PriceRefundTests : StateTestBase
 
     static double Total(List<string> report) =>
         System.Text.RegularExpressions.Regex.Match(report[^1], @"(\d+) em\$") is { Success: true } m ? double.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : 0;
+
+    [Fact]
+    public void AnOlderServersPaymentMadeAfterThisVersionRanIsToldFromThisVersionsOwn()
+    {
+        Buy(9101);
+        state = New();
+        Buy(9102);  // then an older server sells it, as a part of a bundle: its row names no bundle
+        using (var con = state.Store.Open(ME)) con.Exec("UPDATE wallet_log SET amount = -40, bundle = NULL WHERE account_id = $a AND n = (SELECT MAX(n) FROM wallet_log WHERE account_id = $a)");
+        state = New();
+        var em = Balance("em");
+
+        var said = Price((9101, 80, 1700), (9102, 30, 850));
+
+        Assert.Equal(em + 20, Balance("em"));
+        Assert.Contains(said, l => l.StartsWith("item 9102", StringComparison.Ordinal) && l.Contains("1 older bundle payment(s) cannot be told", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ADatabaseThatHasOnlySomeOfTheColumnsGetsTheRest()
+    {
+        Scalar("ALTER TABLE wallet_log DROP COLUMN shares");
+        Scalar("ALTER TABLE purchases DROP COLUMN payment");
+        state = New();
+        BuyBundle(9131);
+        var em = Balance("em");
+
+        state.LoadStoreItems(O("""{"bundles": {"9131": {"em": 100}}}"""));
+        Pass();
+
+        Assert.Equal(em + 30, Balance("em"));
+    }
+
+    [Fact]
+    public void AShareOfNothingIsAKnownShare()
+    {
+        BuyBundle(9134);
+        var em = Balance("em");
+
+        state.LoadStoreItems(O("""{"bundles": {"9134": {"em": 80}}}"""));
+        Pass();
+
+        Assert.Equal(em + 50, Balance("em"));
+    }
+
+    [Theory]
+    [InlineData("account: profile replaced", 0)]
+    [InlineData("account: profile replaced; not in the zip: wallet", 20)]
+    public void APurchaseMadeBeforeARestoreReplacedTheWalletIsNotRefundedIntoTheNewOne(string report, int back)
+    {
+        Buy(9101);
+        Age(1);
+        using (var con = state.Store.Open(ME))
+            con.Exec("INSERT INTO restore_audit (account_id, ts, zip_sha256, mode, report) VALUES ($a, ?, 'x', 'replace', ?)", (long)Py.Now() - 60, report);
+        var em = Balance("em");
+
+        Price((9101, 80, 1700));
+
+        Assert.Equal(em + back, Balance("em"));
+    }
+
+    [Theory]
+    [InlineData(false, 60)]
+    [InlineData(true, 10)]
+    public void OfTwoCardsBoughtAtDifferentPricesTheSoldOneIsToldByWhatItSoldFor(bool soldTheDear, int back)
+    {
+        const int card = (int)State.ResumeItem;
+        Buy(card);  // 100
+        var dear = Guid(card);
+        state.LoadStoreSales((JsonArray)JsonNode.Parse($$"""[{"name": "Sale", "from": "2020-01-01T00:00:00Z", "until": "2100-01-01T00:00:00Z", "percent": 50, "currencies": ["em"], "items": [{{card}}]}]""")!);
+        Age(1);
+        Buy(card);  // 50
+        state.LoadStoreSales(new JsonArray());
+        var cheap = Guid(card);
+        Assert.NotNull(state.WebSell(ME, soldTheDear ? dear : cheap).Offer);
+        using (var con = state.Store.Open(ME))  // the other one used
+        {
+            var used = soldTheDear ? cheap : dear;
+            con.Exec("DELETE FROM items WHERE account_id = $a AND guid = ?", used);
+            con.Exec("DELETE FROM purchases WHERE account_id = $a AND guid = ?", used);
+        }
+        var em = Balance("em");
+
+        Price((card, 40, 1700));
+        state.PriceRefundReport(apply: true, accounts: false);
+
+        Assert.Equal(em + back, Balance("em"));
+    }
 
     /// <summary>The cut made before the server recorded prices: 100 -> 80 em$ on the rifle, 10 days ago.</summary>
     State AfterAnOlderCut()

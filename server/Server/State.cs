@@ -173,9 +173,9 @@ public sealed partial class State
         if (con.Exec("UPDATE wallet SET amount = amount + ?1 WHERE account_id = $a AND currency = ?2 AND amount + ?1 >= 0", amount, currency) == 0)
             return null;
         var balance = Py.FromSql(con.Rows("SELECT amount FROM wallet WHERE account_id = $a AND currency = ?", currency)[0][0]);
-        con.Exec("INSERT INTO wallet_log (account_id, ts, currency, amount, after, summary, item_ids, base, bonus_event) VALUES ($a, ?, ?, ?, ?, ?, ?, ?, ?)",
+        con.Exec("INSERT INTO wallet_log (account_id, ts, currency, amount, after, summary, item_ids, base, bonus_event, bundle) VALUES ($a, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                  (long)Py.Now(), currency, Convert.ToDouble(amount), Py.D(balance), summary, Py.Dumps(new JsonArray([.. (itemIds ?? []).Select(i => (JsonNode?)i)])),
-                 baseAmount ?? Convert.ToDouble(amount), bonusEvent);
+                 baseAmount ?? Convert.ToDouble(amount), bonusEvent, summary == PAYMENT ? 0L : null);  // every payment says it names its bundle: 0, none (PriceRefunds.cs)
         return balance;
     }
 

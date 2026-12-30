@@ -795,6 +795,7 @@ Per item and currency it says how many accounts get how much; `--accounts` adds 
 
 - **A price cut to less than half** (100 to 49, not to 50) is taken for a typing mistake: nothing is paid, and the log and `review_webhook` say so. Correct the price and the refund is gone. If the price is meant, `admin price-refund --apply` pays it, down to the price then in force. The price is charged to buyers from the moment you save it either way.
 - **A held-back cut that nobody starts stays unpaid**; you are alerted once. A later smaller cut pays by itself only its own step, from the price just before it; `--apply` pays the rest. No piece gets more than what was paid above the lowest price.
+- **A purchase made before a restore that replaced the wallet** is not refunded into the new one.
 - **A banned or locked account** gets nothing. After an unban or unlock, `admin price-refund --apply` pays it; a second run pays nothing twice.
 - A cut made **before the server first started with this feature** is not paid by itself. `admin price-refund --cut <time> --items <id,id>` shows what the 14 days before that time get, down from the catalogue's price to the one in force; `--apply` pays it once. It refuses an item whose price in force is not below the catalogue's.
 
