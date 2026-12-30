@@ -226,7 +226,7 @@ A game started without Steam that shows no window within 60 seconds is ended. An
 
 Under the menu on the Hunt now pages one line says whether the game is ready, with a button that fixes what it can. It checks the game's version against the one the server supports, its files and exe, the folder's path, Steam, Windows, free disk space, the screen mode, a running copy, DLLs that are not the game's, the runtime the game needs and the content packages. It changes nothing in the game folder; its fixes write the graphics settings file or, when you ask, run the installers of the components the game needs.
 
-When Windows has blocked a file of the game in the last 7 days, the line warns about it. A block by Smart App Control (Windows 11) has its own text, to restart the PC and try again first: it has no list of exceptions. A block by Defender or another app control rule says to allow the file in Windows Security.
+When Windows has blocked a file of the game in the last 7 days, the line warns about it. A block by Smart App Control (Windows 11) has its own text, to install Windows updates, restart the PC and try again first: it has no list of exceptions. A block by Defender or another app control rule says to allow the file in Windows Security.
 
 A start also is refused when less than 512 MB of memory is free (the game would close at once), and warns below 1 GB of free space on the system drive or when the PC's clock is more than 5 minutes off.
 
