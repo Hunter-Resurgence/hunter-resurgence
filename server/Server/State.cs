@@ -250,7 +250,8 @@ public sealed partial class State
     /// credit (<see cref="TryCredit"/>) is asked for each harvest (event 3) with the connection and the event's stored row: true when the harvest is not this account's (the shooter's, written in this transaction, or a second one of the animal) and is dropped here;
     /// false (also when the shooter's write failed and was undone) leaves it the account's. isFeeder(item id) is true for a feeder, the items whose event 23 `bait_amount` is a refill.
     /// A photo request (event 4) past the <see cref="PhotosPerHunt"/> the account made since its latest hunt's first event (<see cref="HuntPhotoRequests"/>) gets no row and no link but the photo discard (update 12, with the request's hash), which the game
-    /// answers by dropping the pending photo; photosRefused gets the cap's text.</summary>
+    /// answers by dropping the pending photo; photosRefused gets the cap's text. A move (event 8) that `fits(item, slot)` refuses (a weapon, <see cref="SlotFits"/>) puts the item in the lodge, not back where it was,
+    /// which a later move may take.</summary>
     public static JsonArray Heartbeat(Db con, double now, JsonArray events, Func<long, string, string> uploadUrl,
                                       Func<Db, JsonObject, JsonObject, JsonNode?, JsonNode?, JsonNode?, string?, JsonObject> harvestPage,
                                       Func<JsonObject, JsonObject, JsonObject, JsonObject?, (JsonNode? Score, string? Type, double Css)> trophy,
@@ -260,7 +261,8 @@ public sealed partial class State
                                       double gmMultiplier = 1, (double X, double Z)? standingAt = null, long? gmEvent = null,
                                       Func<Db, JsonObject, long, JsonArray, bool>? credit = null, Func<long, bool>? isFeeder = null, Action<Db>? parkMisfits = null,
                                       Action<string>? photosRefused = null, Action<Db, HitJudged>? recordHit = null, KillRecorder? recordKill = null, string? settings = null,
-                                      HarvestCheck? checkHarvest = null, Action<Db, JsonObject, long>? checkPickup = null, Action<Db>? beforeCommit = null, Func<bool>? otherRunMayHold = null)
+                                      HarvestCheck? checkHarvest = null, Action<Db, JsonObject, long>? checkPickup = null, Action<Db>? beforeCommit = null, Func<bool>? otherRunMayHold = null,
+                                      Func<long, long, bool>? fits = null)
     {
         // a harvest's kill id reads all the account's restored photos and payments (NextKillId): read them once before the lock, so the disk reads are not made while the
         // heartbeats of every player wait for it (#1159); the transaction reads them again, from memory
@@ -281,6 +283,7 @@ public sealed partial class State
         var huntEvent = HuntEvent(con);  // the heartbeat's events are the latest hunt's
         long? asked = null;  // the hunt's photo requests so far: counted once, then on through the batch (each event is stored as it comes)
         var equippedMoved = false;  // an item moved in or out of an equipped slot: one line for the heartbeat (#932)
+        var parked = new Dictionary<long, (long Slot, long Item)>();  // by guid: the weapons a move named a slot they do not fit
         var bodies = new string[events.Count];  // as stored
         for (var i = 0; i < bodies.Length; i++)
             bodies[i] = Py.Dumps(events[i]);
@@ -409,13 +412,19 @@ public sealed partial class State
             }
             else if (Is(e["event"], 8) && ItemGuid(e["item"]) is { } moved && Py.IsInt(e["slot"]))
             {
-                var was = con.Scalar($"SELECT slot FROM items WHERE account_id = $a AND guid = ? AND {Shown}", moved);
+                var row = con.Rows($"SELECT slot, item_id FROM items WHERE account_id = $a AND guid = ? AND {Shown}", moved).FirstOrDefault();
+                var slot = Py.L(e["slot"]);
+                if (row is not null && fits?.Invoke(Convert.ToInt64(row[1]), slot) == false)
+                {
+                    parked.TryAdd(moved, (slot, Convert.ToInt64(row[1])));
+                    slot = 0;
+                }
                 // (without the removal a picked-up item would be placed again at the next connect)
                 // a slot other than 23 is a pick-up: the item keeps no placement
                 con.Exec("UPDATE items SET slot = ?1, metadata = CASE WHEN ?1 = 23 THEN metadata"
                          + $" ELSE json_remove(metadata, '$.__position', '$.__direction', '$.__reserve') END WHERE account_id = $a AND guid = ?2 AND {Shown}",
-                         e["slot"], moved);
-                equippedMoved |= was is long before && (Equips(before) || Equips(Py.L(e["slot"])));
+                         slot, moved);
+                equippedMoved |= row?[0] is long before && (Equips(before) || Equips(slot));
             }
             else if (Is(e["event"], 33))
                 MoveUnits(con, e);
@@ -476,6 +485,7 @@ public sealed partial class State
         }
         beforeCommit?.Invoke(con);
         con.Commit();
+        LogWeaponsParked(con, parked);
         return updates;
     }
 
@@ -1093,9 +1103,10 @@ public sealed partial class State
     /// knows stops it before it updates the game. `box(item)` is the stack size of an item that may be copied, null for any other: an entry for it creates nothing; so does an item the account does not own yet.
     /// An item the account has <see cref="MaxAmmoRows"/> rows of gets no new row: its oldest hidden lodge stack (<see cref="HIDDEN"/>) becomes the box instead (shown again, full, the placeholder's copy) and its guid is the answer;
     /// with none hidden nothing is created. A placeholder left without a number would reach the game's loadout as a text, and the inventory page never resumes the game.
-    /// mapping: [{"item_guid": guid or placeholder, "slot_id": N}] sets slots; unknown guids are ignored. parkMisfits runs last in the transaction: an ammunition the save leaves beside a weapon or barrel it does not fit goes to the lodge (#1680).
-    /// The account's copies and row counts are read once, and only when the request has a placeholder, so a request of any size costs one scan under the write lock.</summary>
-    public static JsonObject? MoveMultiple2(Db con, JsonArray mapping, JsonArray cloned, Func<long, long?> box, Action<Db>? parkMisfits = null)
+    /// mapping: [{"item_guid": guid or placeholder, "slot_id": N}] sets slots; unknown guids are ignored. An item that `fits(item, slot)` refuses (a weapon, <see cref="SlotFits"/>; a slot that is no whole number is judged as -1) goes to the lodge (slot 0)
+    /// instead, not back to its old slot, which another entry of a swap may take. parkMisfits runs last in the transaction: an ammunition the save leaves beside a weapon or barrel it does not fit goes to the lodge (#1680).
+    /// The account's copies and row counts are read once, and only when the request has a placeholder; its items once, only with `fits` and an entry that names one. So a request of any size costs a fixed number of scans under the write lock.</summary>
+    public static JsonObject? MoveMultiple2(Db con, JsonArray mapping, JsonArray cloned, Func<long, long?> box, Action<Db>? parkMisfits = null, Func<long, long, bool>? fits = null)
     {
         var fresh = new JsonObject();
         var known = new Lazy<Dictionary<string, long>>(() =>
@@ -1129,6 +1140,8 @@ public sealed partial class State
             fresh[placeholder] = known.Value[placeholder] = next++;
             counts.Value[id]++;
         }
+        var held = new Lazy<Dictionary<long, long>>(() => con.Rows("SELECT guid, item_id FROM items WHERE account_id = $a").ToDictionary(r => Convert.ToInt64(r[0]), r => Convert.ToInt64(r[1])));
+        var parked = new Dictionary<long, (long Slot, long Item)>();  // by guid
         foreach (var node in mapping)
         {
             var m = node!.AsObject();
@@ -1138,12 +1151,34 @@ public sealed partial class State
                 row = long.TryParse(name, out var number) ? number : null;
             else if (IsPlaceholder(m["item_guid"], out var placeholder) && known.Value.TryGetValue(placeholder, out var copy))
                 row = copy;
-            if (row is { } guid)
-                con.Exec($"UPDATE items SET slot = ? WHERE account_id = $a AND guid = ? AND {Shown}", m["slot_id"], guid);  // a hidden lodge stack is no guid the game or the page knows
+            if (row is not { } guid)
+                continue;
+            object? slot = m["slot_id"];
+            if (fits is not null && held.Value.TryGetValue(guid, out var item))
+            {
+                var named = long.TryParse(Py.Str(m["slot_id"]), out var n) ? n : -1;
+                if (!fits(item, named))
+                {
+                    slot = 0L;
+                    parked.TryAdd(guid, (named, item));
+                    // a lodge item is not placed: with a position it could not be sold back and the game would get one
+                    con.Exec($"UPDATE items SET metadata = json_remove(metadata, '$.{POSITION}', '$.{DIRECTION}', '$.{RESERVE}') WHERE account_id = $a AND guid = ? AND {Shown}", guid);
+                }
+            }
+            con.Exec($"UPDATE items SET slot = ? WHERE account_id = $a AND guid = ? AND {Shown}", slot, guid);  // a hidden lodge stack is no guid the game or the page knows
         }
         parkMisfits?.Invoke(con);
         con.Commit();
+        LogWeaponsParked(con, parked);
         return fresh.Count == 0 ? null : fresh;
+    }
+
+    /// <summary>One console line for a request whose moves named weapons slots they do not fit (<see cref="SlotFits"/>): how many weapons, and the first one's slot and item.</summary>
+    static void LogWeaponsParked(Db con, Dictionary<long, (long Slot, long Item)> parked)
+    {
+        if (parked.Count == 0) return;
+        var (slot, item) = parked.Values.First();
+        Console.WriteLine($"weapons parked in the lodge: account {con.Account} count {parked.Count} first slot {slot} item {item}");
     }
 
     /// <summary>The page's name for a copy it has not had a guid for yet: `new_item_` and the time in milliseconds.</summary>
@@ -2340,7 +2375,7 @@ public sealed partial class State
             return RangeConnectReply(account);
         if (connection is not null) Console.WriteLine($"connect account {account} via {connection}");
         var shop = GameShop(account, session);
-        var tutorial = session is not null && latestTutorial.TryGetValue(account, out var latest) && latest.Session == session ? Tutorial(latest.Id) : null;
+        var tutorial = session is not null && Store.TutorialOf(session) is { } started ? Tutorial(started) : null;
         var inventory = connect["inventory"]!.AsObject();
         JsonArray rows;
         JsonNode? expeditionId, locationId, reserve, startTime = null;
@@ -3316,8 +3351,12 @@ public sealed partial class State
             UpdateHunterscore(con, account);
     }
 
-    // ponytail: in memory, a restart forgets it (the next connect is a normal hunt); a table if that matters
-    readonly System.Collections.Concurrent.ConcurrentDictionary<long, (string Session, long Id)> latestTutorial = new();
+    // What tells a tutorial's game is the mark on its start's token (Store.SetTutorial), which a restart keeps. This one, in memory, is only for a request whose token names no launch, so no start's mark can be matched to it: a
+    // token made for no launch, and on a local server, which needs no sign-in, one the server never issued. For those a restart forgets it, and a running tutorial's next inventory save reaches the account's items.
+    readonly System.Collections.Concurrent.ConcurrentDictionary<long, bool> latestTutorial = new();
+
+    /// <summary>Whether the game that sent <paramref name="under"/> is a tutorial's: its items are the tutorial's own, whose numbers overlap the account's, so nothing it moves may be written.</summary>
+    bool OfTutorial(long account, Store.Credential? under) => Store.InTutorial(under) ?? latestTutorial.ContainsKey(account);
 
     /// <summary>The catalogue's tutorial with this id, else null.</summary>
     public JsonObject? Tutorial(long id) => Arr(G(application, "tutorials", null)).OfType<JsonObject>().FirstOrDefault(t => TryKey(t["id"], out var k) && k == id);
@@ -3495,25 +3534,26 @@ public sealed partial class State
         return TentAt(con, guid, reserve);
     }
 
-    /// <summary>start_tutorial: the session opens that tutorial, and the account's latest launch is a tutorial until the next hunt starts.</summary>
+    /// <summary>start_tutorial: the session opens that tutorial, marked on its token for as long as the token lasts.</summary>
     public void NoteTutorial(long account, string session, long tutorialId)
     {
         games.Leave(Clock(), account);
-        latestTutorial[account] = (session, tutorialId);
+        Store.SetTutorial(session, tutorialId);
+        latestTutorial[account] = true;
         // a tutorial opens no hunt, so its events follow the latest hunt's: that hunt's event judges none of them (HuntEvent)
         using var con = Con(account);
         con.Exec("UPDATE expeditions SET event_until = COALESCE(event_until, ?) WHERE account_id = $a AND id = (SELECT MAX(id) FROM expeditions WHERE account_id = $a)", LastEvent(con));
     }
 
-    public byte[] MoveMultiple2Reply(long account, byte[] formBody)
+    public byte[] MoveMultiple2Reply(long account, byte[] formBody, Store.Credential? under = null)
     {
-        if (latestTutorial.ContainsKey(account))
+        if (OfTutorial(account, under))
             return "null"u8.ToArray();  // the tutorial's own item numbers are not the account's
         var form = Py.ParseQs(Encoding.UTF8.GetString(formBody));
         var mapping = JsonNode.Parse(form.TryGetValue("mapping", out var m) ? m[0] : "[]")!.AsArray();
         using var con = Con(account);
         var cloned = JsonNode.Parse(form.TryGetValue("clonedItems", out var c) ? c[0] : "[]")!.AsArray();
-        var fresh = MoveMultiple2(con, mapping, cloned, CloneBox, ParkMisfits);
+        var fresh = MoveMultiple2(con, mapping, cloned, CloneBox, ParkMisfits, SlotFits);
         if (mapping.Count > 0)
             LogEquipped(con, "inventory-save");
         if (fresh is not null)
@@ -3580,6 +3620,9 @@ public sealed partial class State
         }
         beat?.Note(events);
         facts.FoldEvents(events);  // a client-side species is stored as its base species: nothing below scores, credits or counts one, nor does any copy of an event for a game's other members (a harvest event keeps the id as sent under `client_species`, for the harvest page's `content` record)
+        static bool Moves(JsonNode? e) => e is JsonObject o && Is(o["event"], 8);
+        if (events.Any(Moves) && OfTutorial(account, under))
+            events.RemoveAll(Moves);  // as at MoveMultiple2Reply
         NoteNetwork(account, events, positions);
         using var con = Con(account);
         var harvesting = events.OfType<JsonObject>().Any(e => Is(e["event"], 3));
@@ -3603,7 +3646,7 @@ public sealed partial class State
                                 (c, e, id, u) => TryCredit(c, e, id, u, shooters, x => (harvested, creditedTo) = (true, x), g => harvest = (true, g)), id => items.GetValueOrDefault(id)?["bait_item"] is not null, ParkMisfits,
                                 limit => photoCap = limit, recordHit: (c, j) => RecordHit(c, j, session.Value), recordKill: (c, e, id, o) => RecordKill(c, e, id, o, harvest.Read ? harvest.Game : session.Value), settings: gm.Settings,
                                 checkHarvest: CheckHarvest, checkPickup: CheckPickup, beforeCommit: beat is null ? null : c => beat.Read(c, account, under),
-                                otherRunMayHold: () => held ??= OtherRunMayHold(account, under));
+                                otherRunMayHold: () => held ??= OtherRunMayHold(account, under), fits: SlotFits);
             if (harvested)
                 NoteHarvestScreen(account, creditedTo);
         }
@@ -3634,15 +3677,16 @@ public sealed partial class State
     /// <summary>Launch/start: close any open expedition and open a new one at form `start` (location) in `reserve`. With a tent's define (<see cref="TentDefine"/>) as `loctype` `start` is the guid of
     /// one of the account's placed tents in that reserve: the hunt records the tent, and its location is the reserve's first location number (the game's `lodge`, of which it
     /// reads the reserve as `lodge / 100`); a `start` that is no such tent opens the hunt with no location.</summary>
-    public void NoteLaunch(long account, byte[] formBody, Req? from = null)
+    public void NoteLaunch(long account, byte[] formBody, Req? from = null, Store.Credential? under = null)
     {
         games.Leave(Clock(), account);  // a hunt of one's own ends the session one was in
-        NoteLaunch(account, Py.ParseQs(Encoding.UTF8.GetString(formBody)), from: from);
+        NoteLaunch(account, Py.ParseQs(Encoding.UTF8.GetString(formBody)), from: from, under: under);
     }
 
     /// <summary>`hostTent`: the start is a tent of the game's host (checked by <see cref="Games.Join"/>), not of this account: the hunt is recorded at the reserve's first location with no tent but `host_tent` 1 (the hunt history reads it as a tent start), and the connect finds the tent's place in the host's items.</summary>
-    void NoteLaunch(long account, OrderedDictionary<string, List<string>> form, bool hostTent = false, Req? from = null)
+    void NoteLaunch(long account, OrderedDictionary<string, List<string>> form, bool hostTent = false, Req? from = null, Store.Credential? under = null)
     {
+        Store.EndTutorial(under);  // a start made with a game's token shares its launch: the launch's latest start says whether it is a tutorial's
         latestTutorial.TryRemove(account, out _);
         var time = Form1(form, "time");
         var (reserve, start) = (Form1(form, "reserve"), Form1(form, "start") is { Length: > 0 } s ? s : Form1(form, "lodge_id"));  // the current build calls the lodge `lodge_id`
