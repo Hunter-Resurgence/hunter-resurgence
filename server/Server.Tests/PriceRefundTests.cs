@@ -74,7 +74,7 @@ public class PriceRefundTests : StateTestBase
     List<string> Refunds(long account = ME)
     {
         using var con = state.Store.Open(account);
-        return [.. con.Rows("SELECT currency, amount, summary, item_ids FROM wallet_log WHERE account_id = $a AND refund IS NOT NULL ORDER BY n").Select(r => $"{r[0]} {r[1]} {r[2]} {r[3]}")];
+        return [.. con.Rows("SELECT currency, amount, summary, item_ids FROM wallet_log WHERE account_id = $a AND refund IS NOT NULL AND summary LIKE 'Price refund: %' ORDER BY n").Select(r => $"{r[0]} {r[1]} {r[2]} {r[3]}")];
     }
 
     List<string> Messages(long account = ME)
@@ -729,6 +729,41 @@ public class PriceRefundTests : StateTestBase
         state.PriceRefundReport(apply: true, accounts: false);
 
         Assert.Equal(em + back, Balance("em"));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void AfterARefundOfTheOlderCardTheSaleOfTheNewerOneIsStillItsOwn(bool sameSecond, bool soldOnAnOlderServer)
+    {
+        const int card = (int)State.ResumeItem;
+        Buy(card);  // 100
+        var older = Guid(card);
+        Price((card, 80, 1700));  // 20 back: it cost 80 since
+        if (!sameSecond) Age(1);
+        state.LoadStoreSales((JsonArray)JsonNode.Parse($$"""[{"name": "Sale", "from": "2020-01-01T00:00:00Z", "until": "2100-01-01T00:00:00Z", "percent": 50, "currencies": ["em"], "items": [{{card}}]}]""")!);
+        Buy(card);  // 40
+        state.LoadStoreSales(new JsonArray());
+        Assert.NotNull(state.WebSell(ME, Guid(card)).Offer);
+        using (var con = state.Store.Open(ME))
+        {
+            if (sameSecond)
+            {
+                con.Exec("UPDATE wallet_log SET ts = (SELECT MIN(ts) FROM wallet_log WHERE account_id = $a) WHERE account_id = $a");
+                con.Exec("UPDATE purchases SET ts = (SELECT MIN(ts) FROM wallet_log WHERE account_id = $a) WHERE account_id = $a");
+            }
+            if (soldOnAnOlderServer)
+                con.Exec($"UPDATE wallet_log SET refund = NULL WHERE account_id = $a AND summary LIKE '{State.SOLD}%'");
+            con.Exec("DELETE FROM items WHERE account_id = $a AND guid = ?", older);  // used
+            con.Exec("DELETE FROM purchases WHERE account_id = $a AND guid = ?", older);
+        }
+        var em = Balance("em");
+
+        Price((card, 40, 1700));
+
+        Assert.Equal(em + 40, Balance("em"));
     }
 
     /// <summary>The cut made before the server recorded prices: 100 -> 80 em$ on the rifle, 10 days ago.</summary>

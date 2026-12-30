@@ -148,12 +148,15 @@ public sealed partial class State
             return (null, null, why);
         if (shown is { } said && said != offer.Refund)
             return (null, null, "price_changed");  // the page asked to confirm another amount
+        var payment = con.Scalar("SELECT payment FROM purchases WHERE account_id = $a AND guid = ? AND item_id = ? AND restored = 0", guid, (long)r[0]) as long?;
         con.Exec("DELETE FROM items WHERE account_id = $a AND guid = ?", guid);
         con.Exec("DELETE FROM purchases WHERE account_id = $a AND guid = ?", guid);
         TakeDown(con, (long)r[0]);
         var balance = AddCurrency(con, offer.Currency, offer.Refund, SOLD + Py.Str(items[offer.ItemId]["name"]), [offer.ItemId]);
         if (balance is null)
             return (null, null, "no_wallet");
+        if (payment is { } of)  // the row names the payment it gives money back of, as a price refund's does (PriceRefunds.cs)
+            con.Exec("UPDATE wallet_log SET refund = ? WHERE account_id = $a AND n = last_insert_rowid()", Py.Dumps(new JsonArray(new JsonArray(of))));
         con.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", Py.Dumps(new JsonObject { ["amount"] = C(balance), ["type"] = offer.Currency, ["update"] = 15 }));
         con.Commit();
         return (offer, balance, "");

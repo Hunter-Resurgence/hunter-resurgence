@@ -347,10 +347,15 @@ public sealed partial class State
             .OfType<Payment>().Where(p => wallets.Contains(p.Currency)).ToList();
         if (payments.Count == 0) return payments;
         var byNumber = payments.ToDictionary(p => p.N);
-        foreach (var r in con.Rows("SELECT refund FROM wallet_log WHERE account_id = $a AND refund IS NOT NULL"))
-            foreach (var part in (JsonArray)JsonNode.Parse((string)r[0])!)
+        var given = new List<(long Row, long Payment, long Each)>();  // what each refund row gave back of a piece of a payment
+        foreach (var r in con.Rows("SELECT n, refund FROM wallet_log WHERE account_id = $a AND refund IS NOT NULL AND summary LIKE ?", PRICE_REFUND + "%"))
+            foreach (var part in (JsonArray)JsonNode.Parse((string)r[1])!)
                 if (byNumber.TryGetValue(Py.L(part![0]), out var p))
-                    p.Back.Add((Py.L(part[1]), Py.L(part[2])));
+                {
+                    var (low, high) = (Py.L(part[1]), Py.L(part[2]));
+                    p.Back.Add((low, high));
+                    given.Add(((long)r[0], p.N, high - low));
+                }
         var copies = con.Rows("SELECT p.guid, p.item_id, p.currency, p.paid, p.ts, p.payment FROM purchases p JOIN items i ON i.account_id = $a AND i.guid = p.guid AND i.item_id = p.item_id "
                               + "WHERE p.account_id = $a AND p.restored = 0 AND p.ts > ? ORDER BY p.ts, p.guid", after)
             .Select(r => (Copy: new HeldCopy((long)r[0], (long)r[1], (string)r[2], (long)r[3], (long)r[4]), Payment: r[5] as long?)).ToList();
@@ -378,14 +383,28 @@ public sealed partial class State
             foreach (var item in ((JsonArray)JsonNode.Parse((string)r[3])!).Select(Py.L))
                 payments.Where(p => p.Ts <= (long)r[0] && p.Currency == (string)r[1] && p.Ids.Count(i => i == item) > p.Gone.Count(i => i == item))
                     .OrderByDescending(p => p.Net == (long)Math.Round(Convert.ToDouble(r[2]))).ThenByDescending(p => p.Ts).FirstOrDefault()?.Gone.Add(item);
-        // a sale or a take-back: only a piece that is not held any more. A take-back's row lists its items once, whatever they were paid in
-        foreach (var r in con.Rows("SELECT ts, currency, summary, item_ids, amount FROM wallet_log WHERE account_id = $a AND ts > ? AND (summary LIKE ? OR summary = ?) ORDER BY n", after, SOLD + "%", TakenBackSummary))
-            foreach (var item in JsonNode.Parse((string)r[3]) is JsonArray listed ? listed.Select(Py.L) : [])
-                payments.Where(p => p.Ts <= (long)r[0] && ((string)r[2] == TakenBackSummary || p.Currency == (string)r[1])
-                        && p.Ids.Count(i => i == item) > p.Gone.Count(i => i == item) + p.Copies.Count(c => c?.ItemId == item))
-                    // a sale names no payment: the one whose price its amount fits, else the dearest
-                    .OrderByDescending(p => (string)r[2] != TakenBackSummary && p.Net * SellBackPercent / 100 == (long)Math.Round(Convert.ToDouble(r[4])))
-                    .ThenByDescending(p => (string)r[2] != TakenBackSummary ? p.Net : 0).ThenByDescending(p => p.Ts).FirstOrDefault()?.Gone.Add(item);
+        // a sale or a take-back: only a piece that is not held any more. A take-back's row lists its items once, whatever they were paid in. A sale's row names its payment (`refund`); first those, then the rest
+        foreach (var r in con.Rows("SELECT n, ts, currency, summary, item_ids, amount, refund FROM wallet_log WHERE account_id = $a AND ts > ? AND (summary LIKE ? OR summary = ?) ORDER BY refund IS NULL, n",
+                                   after, SOLD + "%", TakenBackSummary))
+        {
+            var (row, sale) = ((long)r[0], (string)r[3] != TakenBackSummary);
+            var back = (long)Math.Round(Convert.ToDouble(r[5]));
+            // what a piece of the payment still cost when the row was written
+            long Then(Payment p) => p.Paid - given.Where(g => g.Payment == p.N && g.Row < row).Sum(g => g.Each);
+            foreach (var item in JsonNode.Parse((string)r[4]) is JsonArray listed ? listed.Select(Py.L) : [])
+            {
+                if (r[6] is string named)
+                {
+                    byNumber.GetValueOrDefault(Py.L(((JsonArray)JsonNode.Parse(named)!)[0]![0]))?.Gone.Add(item);
+                    continue;
+                }
+                var open = payments.Where(p => p.Ts <= (long)r[1] && (!sale || p.Currency == (string)r[2])
+                    && p.Ids.Count(i => i == item) > p.Gone.Count(i => i == item) + p.Copies.Count(c => c?.ItemId == item));
+                // a sale without it (an older server's): the one whose price then fits the amount, else the dearest, the older of two alike; a take-back: the newest
+                (sale ? open.OrderByDescending(p => Then(p) * SellBackPercent / 100 == back).ThenByDescending(Then).ThenBy(p => p.Ts).ThenBy(p => p.N)
+                      : open.OrderByDescending(p => p.Ts)).FirstOrDefault()?.Gone.Add(item);
+            }
+        }
         return payments;
     }
 
