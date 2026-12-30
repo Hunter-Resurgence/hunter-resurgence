@@ -1,18 +1,18 @@
-use crate::game::{Game, Outcome, check_all, h, rel};
+use crate::game::{Game, Outcome, check_all, h};
 
 /// A flag or a caller of another hunter is driven on the listener's side by a "button held" field that the other game sets and clears by message, and the clear is sometimes never sent.
-/// The listener's copy then keeps playing for as long as the field stays set, also after its user has put the item away.
-/// Three places are changed, each in the listener's own game, so the other hunter's version does not matter:
-/// the flag clears the field as soon as it starts a wave (one wave per press message); the stop of a caller clears it together with the "was held" field beside it
-/// (a release lost at a caller's time limit); and the callers' update of another hunter's caller clears it while the caller is not in that hunter's hand (nine callers have no time limit).
+/// The listener's copy then starts again about every 3 seconds for as long as the field stays set, also after its user has put the item away.
+/// Two places are changed, each in the listener's own game, so the other hunter's version does not matter:
+/// the flag clears the field as soon as it starts a wave (one wave per press message), and the stop of a caller clears it together with the "was held" field beside it.
+/// The callers' stop runs on the listener's side on a release or at the call's time limit, so the second change helps the callers that have a limit (duck, goose, red deer and others).
+/// Nine callers have none (deer grunts and bleat, hog squealer, jackrabbit, roe deer, the turkey and wood grouse boxes); their user's game cannot put them away with the button down
+/// (another slot waits for the release, the map and the inventory end the call), so no release was seen lost with them.
 /// Every value is checked before anything is written.
 pub struct StuckItemSound {
     /// Offset from the image base of the 12 bytes that set up the flag's repeat timer of looped sounds, which no flag has.
     pub flag: u32,
     /// Offset from the image base of the first byte written in the callers' stop routine: the distance of its first jump to the exit.
     pub stop: u32,
-    /// Offset from the image base of the 8 bytes of the callers' update that load "held", replaced by a jump to the routine that first clears it for a caller not in the hand.
-    pub update: u32,
     pub checks: &'static [(u32, &'static str)],
 }
 
@@ -20,7 +20,6 @@ impl StuckItemSound {
     pub const KNOWN: Self = Self {
         flag: 4256994,
         stop: 4249487,
-        update: 4249710,
         checks: &[
             // the start of the callers' stop routine, and its two jumps to the exit
             (4249440, "56 57 8B 7C 24 0C"),
@@ -32,9 +31,6 @@ impl StuckItemSound {
                 4249644,
                 "C6 86 48 01 00 00 00 5F 5E C2 08 00 CC CC CC CC CC CC CC CC",
             ),
-            // the callers' update of another hunter's caller: its start, then the object in esi, "held" loaded and zero in ebx
-            (4249664, "55 8B EC 83 E4 F8"),
-            (4249708, "8B F1 8A 86 49 01 00 00 33 DB 3A C3"),
             // the flag's update of the other hunter's flag: its start, the object in esi and zero in ebx
             (4256832, "55 8B EC 83 E4 F8"),
             (4256876, "8B F1 8A 86 49 01 00 00 33 DB 3A C3"),
@@ -50,34 +46,13 @@ impl StuckItemSound {
     pub const FLAG: &'static str = "88 9E 49 01 00 00 66 0F 1F 44 00 00";
     /// The new end of the stop routine: "was held" and "held" cleared by one store, two bytes longer, into the padding.
     pub const END: &'static str = "66 C7 86 48 01 00 00 00 00 5F 5E C2 08 00";
-    /// The routine before its jump back: if the in-hand byte is 0, "held" = 0; then the two replaced instructions.
-    pub const UPDATE: &'static str =
-        "80 BE C6 00 00 00 00 75 07 C6 86 49 01 00 00 00 8A 86 49 01 00 00 33 DB";
-    /// The routine and its jump back.
-    const SIZE: usize = 29;
     /// From the first byte written in the stop routine to the last.
     const STOP_LEN: usize = 171;
     /// Where the second jump's distance and the new end lie, from that first byte.
     const SECOND_JUMP: usize = 17;
     const END_AT: usize = 157;
 
-    pub fn code(&self, image: u32, page: u32) -> Vec<u8> {
-        let mut code = h(Self::UPDATE);
-        let back = image.wrapping_add(self.update).wrapping_add(8);
-        let from = page.wrapping_add(code.len() as u32);
-        code.push(0xE9);
-        code.extend_from_slice(&rel(from, 5, back));
-        code
-    }
-
-    fn jump(&self, image: u32, page: u32) -> Vec<u8> {
-        let mut jump = vec![0xE9];
-        jump.extend_from_slice(&rel(image.wrapping_add(self.update), 5, page));
-        jump.extend_from_slice(&h("0F 1F 00"));
-        jump
-    }
-
-    /// Checks every place, then writes the routine, the flag's code and the callers' stop routine, the latter in one write so its jumps never point beside the exit; nothing is written unless every check passed.
+    /// Checks every place, then writes the flag's code and the callers' stop routine, the latter in one write so its jumps never point beside the exit; nothing is written unless every check passed.
     pub fn apply(&self, game: &mut impl Game) -> Outcome {
         let image = game.image();
         if image == 0 {
@@ -92,15 +67,7 @@ impl StuckItemSound {
         routine[0] += 2;
         routine[Self::SECOND_JUMP] += 2;
         routine[Self::END_AT..].copy_from_slice(&h(Self::END));
-        let page = game.allocate(Self::SIZE, false);
-        if page == 0 {
-            return Err("no memory could be allocated in the game".into());
-        }
-        if game.write(page, &self.code(image, page))
-            && game.write(image.wrapping_add(self.flag), &h(Self::FLAG))
-            && game.write(stop, &routine)
-            && game.write(image.wrapping_add(self.update), &self.jump(image, page))
-        {
+        if game.write(image.wrapping_add(self.flag), &h(Self::FLAG)) && game.write(stop, &routine) {
             Ok(())
         } else {
             Err("the bytes could not be written".into())
@@ -140,11 +107,11 @@ mod tests {
         let changed: Vec<usize> = (0..SIZE).filter(|&i| before[i] != game.memory[i]).collect();
         let flag = known.flag as usize..known.flag as usize + 12;
         let end = 4249644..4249658;
-        let update = known.update as usize..known.update as usize + 8;
-        assert!(changed.iter().all(|i| flag.contains(i)
-            || end.contains(i)
-            || update.contains(i)
-            || [4249487, 4249504].contains(i)));
+        assert!(
+            changed
+                .iter()
+                .all(|i| flag.contains(i) || end.contains(i) || [4249487, 4249504].contains(i))
+        );
         assert_eq!(h(StuckItemSound::FLAG), game.memory[flag]);
         assert_eq!(h(StuckItemSound::END), game.memory[end.clone()]);
         // the exit (pop edi, pop esi, ret 8) moved past the longer store, and both jumps with it
@@ -154,41 +121,6 @@ mod tests {
             assert_eq!(exit - 2, jumps_to(&before, jump));
             assert_eq!(exit, jumps_to(&game.memory, jump));
         }
-    }
-
-    #[test]
-    fn the_callers_update_jumps_to_the_routine_and_the_routine_jumps_back_behind_it() {
-        let known = StuckItemSound::KNOWN;
-        let mut game = game();
-        assert_eq!(Ok(()), known.apply(&mut game));
-        let page = game.page_at;
-        let site = IMAGE + known.update;
-        let jumps_to = |at: u32, bytes: &[u8]| {
-            at.wrapping_add(5)
-                .wrapping_add(u32::from_le_bytes(bytes[1..5].try_into().unwrap()))
-        };
-        let jump = &game.memory[known.update as usize..known.update as usize + 8];
-        assert_eq!(0xE9, jump[0]);
-        assert_eq!(page, jumps_to(site, jump));
-        assert_eq!(h("0F 1F 00"), jump[5..]);
-        let routine = &game.page_memory[..29];
-        assert_eq!(h(StuckItemSound::UPDATE), routine[..24]);
-        assert_eq!(0xE9, routine[24]);
-        assert_eq!(site + 8, jumps_to(page + 24, &routine[24..]));
-        // the routine is written before anything jumps to it
-        assert_eq!(page, game.writes[0].0);
-        assert_eq!(site, game.writes.last().unwrap().0);
-    }
-
-    #[test]
-    fn no_memory_is_reported_and_writes_nothing() {
-        let mut game = game();
-        game.can_allocate = false;
-        assert_eq!(
-            Err("no memory could be allocated in the game".to_string()),
-            StuckItemSound::KNOWN.apply(&mut game)
-        );
-        assert!(game.writes.is_empty());
     }
 
     #[test]
