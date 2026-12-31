@@ -228,7 +228,9 @@ public static class ServerApp
             listen(k);
         });
 
+        builder.Services.AddSingleton<Loops>();
         var app = builder.Build();
+        var loops = app.Services.GetRequiredService<Loops>();
         _ = app.Services.GetService<Sentry.IHub>();  // with sentry_dsn the SDK starts here, so the purge below and an alert before the first request are reported too
         var directHost = (string?)o.Game.Cfg["game_direct_host"] is { } directName ? new DirectHost(o.Game.GameWeb, directName) : null;
         app.Use(async (ctx, next) =>
@@ -389,15 +391,15 @@ public static class ServerApp
         if (seam is { On: true })
             seam.Map(app, o.Game);
         if (o.Game.State?.Ips is { HasCloudflare: true } mirror)  // the one process that talks to Cloudflare (docs/server.md#ip-bans)
-            app.Lifetime.ApplicationStarted.Register(() => mirror.StartLoop(app.Lifetime.ApplicationStopping));
+            loops.Start(mirror);
         o.Game.State?.MarkReady();  // before the first request: the server's own downtime is no hunt's silence (#2114)
         if (o.Game.State is { } hunts)
-            app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
+            loops.Start(async stop =>
             {
                 using var tick = new PeriodicTimer(StaleSweep);
                 try
                 {
-                    while (await tick.WaitForNextTickAsync(app.Lifetime.ApplicationStopping))
+                    while (await tick.WaitForNextTickAsync(stop))
                         try { hunts.CloseStaleHunts(); }
                         catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException)  // retried at the next tick
                         {
@@ -407,14 +409,14 @@ public static class ServerApp
                         finally { try { hunts.Places?.Expire(); } catch (Exception e) { ErrorReports.Capture(e, "places"); } }  // an idle server forgets the places too; a failure here never stops the sweep
                 }
                 catch (OperationCanceledException) { }
-            }));
+            });
         if (o.Game.State is { } reporter)  // the hunt lines of held accounts (docs/server.md#operator-holds): a loop of their own, so a slow channel or a big database never holds up the stale closes
-            app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
+            loops.Start(async stop =>
             {
                 using var tick = new PeriodicTimer(StaleSweep);
                 try
                 {
-                    while (await tick.WaitForNextTickAsync(app.Lifetime.ApplicationStopping))
+                    while (await tick.WaitForNextTickAsync(stop))
                         try { await reporter.ReportHeldHunts(); }
                         catch (Exception e) when (e is not OperationCanceledException)  // logged, and tried again at the next tick
                         {
@@ -423,14 +425,14 @@ public static class ServerApp
                         }
                 }
                 catch (OperationCanceledException) { }
-            }));
+            });
         if (o.Game.State is { } feeder)  // the trophy shots posted to Discord (docs/server.md#trophy-feed): one a tick, 5 s, far under the channel's 30 a minute
-            app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
+            loops.Start(async stop =>
             {
                 using var tick = new PeriodicTimer(TimeSpan.FromSeconds(5));
                 try
                 {
-                    while (await tick.WaitForNextTickAsync(app.Lifetime.ApplicationStopping))
+                    while (await tick.WaitForNextTickAsync(stop))
                         try { if (!feeder.TrophyLoopOff) await feeder.PostTrophiesAsync(); }
                         catch (Exception e) when (e is not OperationCanceledException)  // logged, and tried again at the next tick
                         {
@@ -439,16 +441,16 @@ public static class ServerApp
                         }
                 }
                 catch (OperationCanceledException) { }
-            }));
+            });
         if (app.Services.GetService<AccountDeletes>() is { } deletes)  // the orders left by a stop are taken up too
-            app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(() => deletes.RunAsync(app.Lifetime.ApplicationStopping)));
+            loops.Start(deletes.RunAsync);
         if (app.Services.GetService<LinkedRoles>() is { } linked)
-            app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
+            loops.Start(async stop =>
             {
                 using var tick = new PeriodicTimer(LinkedRoles.SweepEvery);
                 try
                 {
-                    while (await tick.WaitForNextTickAsync(app.Lifetime.ApplicationStopping))
+                    while (await tick.WaitForNextTickAsync(stop))
                     {
                         try { await linked.SweepAsync(); }
                         catch (Exception e) when (e is not OperationCanceledException)  // a failed push is logged and tried again at the next tick
@@ -459,7 +461,7 @@ public static class ServerApp
                     }
                 }
                 catch (OperationCanceledException) { }
-            }));
+            });
         // crash reports and problem reports are kept 30 days, a hunt's address 14 days, a Steam id's deletion record 24 h: purged when the ports have opened and once a day.
         // The start's purges wait for no listener (#2102): every read of a token, a cookie or a deletion time tests its age itself, and the rest of what they delete
         // only the operator reads. A device key past its 90 days is the exception: it stays bound to its session until PurgeDevices has run, as between two hourly purges.
@@ -515,12 +517,8 @@ public static class ServerApp
             }
             o.Start?.Step("server routes");
             app.Lifetime.ApplicationStopping.Register(kept.FlushReadDays);  // a restart loses at most what the day counted since the last purge if the process is killed
-            var purging = Task.CompletedTask;
-            // the stop gives the step under way a moment and no more: each statement is a transaction of its own, and the next start does the rest
-            app.Lifetime.ApplicationStopped.Register(() => purging.Wait(TimeSpan.FromSeconds(2)));
-            app.Lifetime.ApplicationStarted.Register(() => purging = Task.Run(async () =>
+            loops.Start(async stop =>
             {
-                var stopping = app.Lifetime.ApplicationStopping;
                 if (o.Start is { } log) await log.Listened;  // the lines below follow the start's own in the log
                 using var hourly = new PeriodicTimer(o.PurgeEvery ?? TimeSpan.FromHours(1));
                 // one loop runs the start's purges and the timer's, so never two at once
@@ -528,7 +526,7 @@ public static class ServerApp
                 {
                     foreach (var (name, purge) in new (string, Action)[] { ("old addresses", ClearAddresses), ("reports and deletion records", Purge), ("sessions, device keys, decisions", PurgeSessions) })
                     {
-                        if (stopping.IsCancellationRequested) return;
+                        if (stop.IsCancellationRequested) return;  // each statement is a transaction of its own: the next start does the rest
                         var since = Stopwatch.GetTimestamp();
                         purge();
                         o.Start?.After(name, since);
@@ -537,7 +535,7 @@ public static class ServerApp
                 finally { o.StartPurged?.Invoke(); }  // also when one threw: whoever waits for them goes on
                 try
                 {
-                    for (var tick = 1; await hourly.WaitForNextTickAsync(stopping); tick++)
+                    for (var tick = 1; await hourly.WaitForNextTickAsync(stop); tick++)
                     {
                         PurgeSessions();
                         if (tick % 24 == 0 || addressesLeft) ClearAddresses();
@@ -546,7 +544,7 @@ public static class ServerApp
                     }
                 }
                 catch (OperationCanceledException) { }
-            }));
+            });
         }
         return app;
     }
@@ -601,6 +599,7 @@ public static class ServerApp
 public sealed class Loopback : IAsyncDisposable
 {
     readonly WebApplication app;
+    readonly Loops loops;  // kept: a second stop finds no services any more
     readonly ConcurrentDictionary<string, Reply> replies = new();  // by the id SendAsync sent
     long sent;
 
@@ -611,7 +610,7 @@ public sealed class Loopback : IAsyncDisposable
 
     public IServiceProvider Services => app.Services;
 
-    Loopback(WebApplication app, HttpClient http) => (this.app, Http) = (app, http);
+    Loopback(WebApplication app, HttpClient http) => (this.app, Http, loops) = (app, http, app.Services.GetRequiredService<Loops>());
 
     public static async Task<Loopback> StartAsync(Replay.Game game, string? workDir = null, IReadOnlyList<IPNetwork>? trustedProxies = null, long maxBodyBytes = Settings.DefaultMaxBodyBytes,
         IReadOnlyList<(IPAddress Address, int Port)>? adminListeners = null, HttpClient? steamHttp = null, HttpClient? discordHttp = null, HttpClient? licenceHttp = null, bool console = false, HttpClient? cloudflareHttp = null,
@@ -673,6 +672,13 @@ public sealed class Loopback : IAsyncDisposable
     {
         Http.Dispose();
         await app.StopAsync();
-        await app.DisposeAsync();
+        try
+        {
+            await loops.Ended;  // however long it takes on a busy PC: a loop still in the database keeps the test's folder from being deleted
+        }
+        finally
+        {
+            await app.DisposeAsync();
+        }
     }
 }

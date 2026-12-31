@@ -33,7 +33,7 @@ public static partial class ContentApi
         if (!game.State!.Online || app.Services.GetService<ContentFolder>() is not { } folder) return;
         var state = game.State;
         var counts = app.Services.GetRequiredService<ContentCounts>();
-        counts.WriteWhileRunning(app.Lifetime);
+        counts.WriteWhileRunning(app.Lifetime, app.Services.GetRequiredService<Loops>());
         var group = app.MapGroup("/content").RequireHost(game.Web).WithGroupName("game").WithTags("Content (web_host)");
 
         // name null: not the name of a package file; counted null: nothing to count (the signature goes with every read of the list)

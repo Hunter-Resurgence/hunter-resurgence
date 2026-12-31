@@ -2,6 +2,7 @@
 //! Little-endian, no pointers wider than 32 bits, so the layout is the same in the 32-bit game and in a 64-bit test.
 
 use core::mem::offset_of;
+use core::sync::atomic::{Ordering, fence};
 
 pub const MAGIC: u32 = u32::from_le_bytes(*b"HRLB");
 pub const ABI: u32 = 1;
@@ -20,6 +21,11 @@ pub mod status {
     pub const LOAD_FAILED: u32 = 4;
     /// The payload found the game's memory changed under it: the launcher ends the game with a neutral text.
     pub const TAMPERED: u32 = 5;
+    /// The closed part is running: written before `hr_closed.dll` is loaded. `init` waits for `go::CLOSED_SEEN`, so a game that ends or stops answering in this
+    /// status did so in the closed part, and the launcher knows it however fast that was.
+    pub const CLOSED: u32 = 6;
+    /// The closed part returned (or could not be loaded): what follows is not its doing. `init` waits for `go::CLOSED_ENDED_SEEN`.
+    pub const CLOSED_ENDED: u32 = 7;
 }
 
 /// `go`, written by the launcher once it has read the report.
@@ -27,6 +33,10 @@ pub mod go {
     pub const WAIT: u32 = 0;
     /// Restore the entry and let the game run.
     pub const RUN: u32 = 1;
+    /// The launcher has seen `status::CLOSED`.
+    pub const CLOSED_SEEN: u32 = 2;
+    /// The launcher has seen `status::CLOSED_ENDED`.
+    pub const CLOSED_ENDED_SEEN: u32 = 3;
 }
 
 /// `flags`: the start's choices, as `GameProcess.Patch` took them.
@@ -49,6 +59,8 @@ pub mod flags {
     pub const NO_ANTLER_COLOUR: u32 = 128;
     /// The hunt starts in a seasonal event's evening hours: the end of day fix (`day_end`) moves the game's end of day past midnight.
     pub const NO_DAY_END: u32 = 256;
+    /// `hr_closed.dll` is loaded: the launcher has checked the file. Without it none is.
+    pub const CLOSED: u32 = 512;
 }
 
 #[repr(C)]
@@ -124,6 +136,70 @@ pub enum Line<'a> {
     Skipped,
 }
 
+/// Appends the line to the launcher's report buffer; a line that does not fit whole is dropped.
+///
+/// # Safety
+/// `block` is this process's launch block, its `report` is 0 or `report_cap` writable bytes, and no other thread writes the report meanwhile.
+pub unsafe fn append(block: *mut LaunchBlock, id: &str, outcome: Line) {
+    let line = line(id, outcome);
+    // SAFETY: see above; the launcher reads from its own process, so each field is read and written on its own, volatile.
+    unsafe {
+        let buffer = (&raw const (*block).report).read_volatile();
+        let cap = (&raw const (*block).report_cap).read_volatile();
+        let len = (&raw const (*block).report_len).read_volatile();
+        let Some(end) = u32::try_from(line.len())
+            .ok()
+            .and_then(|n| len.checked_add(n))
+        else {
+            return;
+        };
+        if buffer == 0 || end > cap {
+            return;
+        }
+        core::ptr::copy_nonoverlapping(
+            line.as_ptr(),
+            (buffer as usize + len as usize) as *mut u8,
+            line.len(),
+        );
+        fence(Ordering::Release);
+        (&raw mut (*block).report_len).write_volatile(end);
+    }
+}
+
+/// Whether the report already has a line for `id`.
+///
+/// # Safety
+/// As for [`append`].
+pub unsafe fn reported(block: *const LaunchBlock, id: &str) -> bool {
+    // SAFETY: see above.
+    unsafe {
+        let buffer = (&raw const (*block).report).read_volatile();
+        if buffer == 0 {
+            return false;
+        }
+        let len = (&raw const (*block).report_len).read_volatile();
+        core::slice::from_raw_parts(buffer as usize as *const u8, len as usize)
+            .split(|&b| b == b'\n')
+            .any(|l| l.split(|&b| b == b'\t').next() == Some(id.as_bytes()))
+    }
+}
+
+impl LaunchBlock {
+    /// The ids of the fixes the player's setting leaves out, comma-separated.
+    ///
+    /// # Safety
+    /// `skip` is 0 or the address of a zero-terminated text in this process.
+    pub unsafe fn skip_list(&self) -> String {
+        match self.skip {
+            0 => String::new(),
+            // SAFETY: see above; the launcher wrote it in the page of the block, before the game ran.
+            at => unsafe { core::ffi::CStr::from_ptr(at as usize as *const core::ffi::c_char) }
+                .to_string_lossy()
+                .into_owned(),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -139,6 +215,7 @@ mod tests {
             NO_CONTENT,
             NO_ANTLER_COLOUR,
             NO_DAY_END,
+            CLOSED,
         ];
         assert!(all.iter().all(|f| f.is_power_of_two()));
         assert_eq!(all.iter().fold(0, |a, f| a | f), all.iter().sum::<u32>());

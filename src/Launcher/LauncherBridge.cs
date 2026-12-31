@@ -55,7 +55,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     DirectMode? direct = null, Func<ProcessStartInfo, string, GameLaunch, long, GameStart>? startDirect = null, TimeSpan? connectEvery = null, Func<string>? winHttp = null, TimeSpan? leftOverWithin = null, TimeSpan? noWindowWithin = null, TimeSpan? routerWithin = null, Func<long?>? availableMemory = null,
     string? movedFiles = null, TimeSpan? modsWithin = null, Func<string, bool>? blocks = null, Func<string, bool>? blocksReadOnly = null, TimeSpan? scanWithin = null, Prefs? prefs = null, Action? savePrefs = null, Func<string?, TimeSpan, bool>? legacyDue = null, Dxvk? dxvk = null, Func<string, bool>? dpiAware = null,
     GameOwner? owner = null, Func<IDisposable?>? startLock = null, Func<string, IReadOnlyList<ClientCopy>>? copies = null, Func<IReadOnlyList<ClientCopy>, TimeSpan, Task<bool>>? stopCopies = null, ContentPackages? content = null,
-    Func<int, int, Func<bool>, TimeSpan, bool, Task>? gamma = null, Func<int>? gammaRun = null, Action? missionsChanged = null, TimeSpan? contentNoticeAfter = null, Func<string?>? session = null) : ILauncherBridge
+    Func<int, int, Func<bool>, TimeSpan, bool, Task>? gamma = null, Func<int>? gammaRun = null, Action? missionsChanged = null, TimeSpan? contentNoticeAfter = null, Func<string?>? session = null, ClosedPart? closed = null) : ILauncherBridge
 {
     readonly GameOwner owner = owner ?? new();
 
@@ -72,7 +72,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         dpiAware: exe => DpiCompat.Aware(Microsoft.Win32.Registry.CurrentUser, Microsoft.Win32.Registry.LocalMachine, exe), owner: GameOwner.Launcher, startLock: () => GameStartLock.TryTake(),
         copies: exe => ClientCopies.Read(exe), stopCopies: (left, grace) => GameFiles.StopCopiesAsync(left, grace, bridgeLog), content: env.Content,
         gamma: (run, pid, running, step, windowed) => Gamma.KeepAsync(Borderless.Win32, env.Gamma, () => Gamma.Read(env.Settings.OptionsFile is { } f ? Path.Combine(GameFiles.AppData, f) : null), pid, running, step, run: run, windowed: windowed), gammaRun: env.Gamma.Begin,
-        missionsChanged: running is null ? null : running.NoteMissions, session: () => cookie?.Value) =>
+        missionsChanged: running is null ? null : running.NoteMissions, session: () => cookie?.Value, closed: env.Closed) =>
         // a launcher update goes first
         StartBackgroundContent(updater is null ? null : () => updater.Pending || updater.Checking, metered: MeteredNetwork.Now);
 
@@ -86,7 +86,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         return new(new Diagnostics(() => env.Install, settings, env.Version, history.Load, installChecks: () => env.Checks.RunAsync(false).GetAwaiter().GetResult(), launcherLog: LauncherLog.Default.FilePath,
             connection: () => env.Install is { } g ? env.Direct.Describe(g.ClientExe) : null, clockOffset: () => env.Clock.Offset,
             movedFiles: () => GameFolderMods.Newest(GameFolderMods.RootNextTo(env.PrefsPath), env.Install is { } g ? Path.GetDirectoryName(g.ClientExe) : null),
-            webView2: () => Microsoft.Web.WebView2.Core.CoreWebView2Environment.GetAvailableBrowserVersionString(), clientCopies: exe => ClientCopies.Read(exe, true), renderer: env.Dxvk.Describe, dxvkLogs: env.Dxvk.Logs, launcherSettings: () => Prefs.Read(env.PrefsPath) is { } saved ? env.Prefs.WithSkipPatchesOf(saved) : null, contentFolder: ContentPackages.DefaultFolder), env.Prefs, env.Save, http, cookie);
+            webView2: () => Microsoft.Web.WebView2.Core.CoreWebView2Environment.GetAvailableBrowserVersionString(), clientCopies: exe => ClientCopies.Read(exe, true), renderer: env.Dxvk.Describe, dxvkLogs: env.Dxvk.Logs, launcherSettings: () => Prefs.Read(env.PrefsPath) is { } saved ? env.Prefs.WithSkipPatchesOf(saved) : null, contentFolder: ContentPackages.DefaultFolder, closedPart: () => env.Closed.Summary), env.Prefs, env.Save, http, cookie);
     }
 
     /// <summary>The last game start this watcher saw; null before any.</summary>
@@ -115,6 +115,9 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     public bool JoinsLodges => lodges;
     public bool HasContentFolder => HrCore.HasContent(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), LauncherProfile.Current);
     public bool AcceptsPayload => HrCore.AcceptsPayload();
+
+    public ClosedDayReport? TakeClosedReport() => closed?.TakeReport(DateTimeOffset.UtcNow);
+    public void ClosedReportAnswered(ClosedDayReport report, bool counted) => closed?.ReportAnswered(report, counted);
     volatile bool lodges;
 
     public GameInstallInfo GameInstall => gameInstall?.Invoke() ?? rest.GameInstall;
@@ -466,7 +469,15 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         // one start of the game (the first, or the retry without Steam): a refused host patch fails the start with Launch.Unsupported, a tampered one with the text of a copy the launcher does not know
         Started? Go(bool steam)
         {
-            var game = Launch(g, launch, param, steam, plan?.Host, plan?.Why ?? "this launcher has no direct connection", out var refused, out var tampered, out var ended);
+            var why = plan?.Why ?? "this launcher has no direct connection";
+            var game = Launch(g, launch, param, steam, plan?.Host, why, true, out var refused, out var tampered, out var ended);
+            // the closed part crashed or hung the game, which was ended before its own code ran: once more without it, with the same launch answer
+            if (GameProcess.Closed is { State: HrCore.ClosedState.Crashed or HrCore.ClosedState.Hung })
+            {
+                history?.Add(new(DateTimeOffset.Now - ended.Ran, ended.Ran, ended.Code, false, steam ? "steam" : "nosteam", null, plan?.Host is null ? null : "direct", plan?.Host is null ? null : "applied", Preflight: preflight));
+                log?.LogInformation("The game starts again without the closed fixes part");
+                game = Launch(g, launch, param, steam, plan?.Host, why, false, out refused, out tampered, out ended);
+            }
             if (tampered)
             {
                 // that game was ended while it started; nothing is reported
@@ -1127,7 +1138,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     /// and the server's time): <paramref name="refused"/> is then why the host patch refused, <paramref name="tampered"/> whether the payload ended the start (that game was ended either way). One line in the log per start: the mode,
     /// the connection and why, the host patch's result.
     /// </summary>
-    Started? Launch(GameInstall g, GameLaunch launch, int param, bool withSteam, string? host, string why, out string? refused, out bool tampered, out (int? Code, TimeSpan Ran) ended)
+    Started? Launch(GameInstall g, GameLaunch launch, int param, bool withSteam, string? host, string why, bool withClosed, out string? refused, out bool tampered, out (int? Code, TimeSpan Ran) ended)
     {
         var (url, asked) = (launch.Url, DateTimeOffset.Now);
         var info = new ProcessStartInfo(g.ClientExe, Arguments(url, param, withSteam, prefs?.PageSize ?? 100)) { WorkingDirectory = Path.GetDirectoryName(g.ClientExe) };
@@ -1150,6 +1161,10 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         var frameless = borderless && (dpiAware?.Invoke(g.ClientExe) ?? true);
         if (borderless && !frameless) log?.LogInformation("The frameless start patch is not used: Windows does not treat the game as DPI-aware (a scaling choice of the player's on the exe, or the launcher's flag could not be written)");
         GameProcess.Frameless = frameless;
+        // the closed part's file is checked here and held open until the game has loaded it
+        using var part = withClosed ? closed?.Open() : null;
+        GameProcess.LoadClosed = part is not null;
+        GameProcess.Closed = null;
         try
         {
             if (host is null) game = start(info);
@@ -1161,10 +1176,13 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
                 (game, refused, tampered, ended) = (s.Game, s.Refused, s.Tampered, (s.ExitCode, s.Ran));
                 redirected = s.CrashRedirected == true && game is not null;
                 // a game that did not start or could not be resumed was ended: whatever was written, nothing of it runs
-                patch = tampered ? "tampered" : refused is not null ? "refused: " + refused : game is null ? "none: the game did not start" : "applied";
+                // a game the closed part ended is no refusal of the host patch, which held
+                var byClosed = GameProcess.Closed is { State: HrCore.ClosedState.Crashed or HrCore.ClosedState.Hung };
+                patch = tampered ? "tampered" : byClosed ? "applied" : refused is not null ? "refused: " + refused : game is null ? "none: the game did not start" : "applied";
             }
         }
-        finally { GameProcess.Frameless = false; }
+        finally { GameProcess.Frameless = GameProcess.LoadClosed = false; }
+        part?.Ended(GameProcess.Closed);
         // off: -nosentry in the arguments; redirected: the call that starts the reporter was retargeted at the launcher's routine as well
         var reporter = redirected ? "redirected" : "off";
         if (game is null) log?.LogWarning("The game did not start, mode {Mode}, connection {Connection} ({Why}), host patch {Patch}, crash reporter {Reporter}{Skipped}", mode, connection ?? "none", why, patch ?? "none", reporter, GameProcess.SkipNote ?? "");

@@ -50,7 +50,7 @@ pub fn context(block: u32, image: u32) -> PayloadContext {
 }
 
 /// The tag of heartbeat `number` (see `Tagger`), or 0 when no payload registered a tagger.
-#[unsafe(no_mangle)]
+#[cfg_attr(feature = "exports", unsafe(no_mangle))]
 pub extern "C" fn hr_tag(number: u32, body_sha256: *const u8, out: *mut u8, cap: u32) -> u32 {
     match TAGGER.load(Ordering::Acquire) {
         0 => 0,

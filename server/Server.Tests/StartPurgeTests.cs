@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Resurgence.Server;
 using static Resurgence.Server.Tests.Fixtures;
 
@@ -136,17 +138,12 @@ public class StartPurgeTests : StateTestBase
         var held = WriteLock();
         var server = await Start(awaitStartPurges: false);
         var clock = Stopwatch.StartNew();
-        await server.DisposeAsync();
+        await server.Services.GetRequiredService<IHost>().StopAsync(TestContext.Current.CancellationToken);  // the live server's stop; the test server's own waits for the step it leaves behind
         Assert.True(clock.Elapsed < TimeSpan.FromSeconds(20), $"the stop waited {clock.Elapsed}");
         Assert.Equal((1L, 2L, 1L), Stored());
         held.Dispose();
+        await server.DisposeAsync();
         await using (var next = await Start())
             Assert.Equal((0L, 1L, 0L), Stored());
-        await Until(() =>  // the step the first server's stop left behind has let the database go, so the test's folder can
-        {
-            SqliteConnection.ClearAllPools();
-            try { File.Open(Db, FileMode.Open, FileAccess.Read, FileShare.None).Dispose(); return true; }
-            catch (IOException) { return false; }
-        });
     }
 }

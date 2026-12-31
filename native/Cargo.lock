@@ -118,6 +118,7 @@ dependencies = [
 name = "hr_core_probe"
 version = "0.0.0"
 dependencies = [
+ "hr_core",
  "windows-sys",
 ]
 
