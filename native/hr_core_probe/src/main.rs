@@ -2,8 +2,8 @@
 //! It imports `GetModuleHandleW` and `GetProcAddress`, as the game does, for the launcher's stub to find. An optional first argument is a file it
 //! creates as soon as it runs.
 //!
-//! `hr_core_probe.exe closed <full path of hr_closed.dll>` is the release's check of the closed part it packs: it loads the file as `hr_core.dll` does, with
-//! no fix awake, prints `ran` and exits 0; any other result prints its state and exits non-zero.
+//! `hr_core_probe.exe closed <full path of hr_closed.dll>` is the release's check of the closed part it packs: it loads the file as `hr_core.dll` does and asks
+//! for every awake fix without running one, prints `ran` and exits 0 when the file holds them all; any other result prints its state and exits non-zero.
 
 use std::process::ExitCode;
 

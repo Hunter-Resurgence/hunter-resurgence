@@ -377,6 +377,9 @@ public static class HrCore
     {
         if (Report(game, block) is not { } lines) return Refuse("hr_core's report could not be read");
         foreach (var (id, kind, why) in lines) Tell(log, id, kind, why, request.Host);
+        // the closed part reports each of its fixes when it runs: no line of any means it did not
+        if (!lines.Any(l => ClosedFixes.Contains(l.Id)))
+            log?.LogWarning("The game's {Patches} are not applied: the closed fixes part they are in did not run", string.Join(" and ", ClosedFixes.Select(id => PatchNames[id])));
         log?.LogInformation("hr_core answered after {Ms} ms", waited.ElapsedMilliseconds);
         var closed = lines.Where(l => l.Id == "closed").Select(l => ClosedFrom(l.Kind, l.Why)).FirstOrDefault();
         bool Applied(string id) => lines.Any(l => l.Id == id && l.Kind == 'a');
@@ -526,6 +529,9 @@ public static class HrCore
         ["log_lock"] = ("The game's log lock is applied", "The game's log lock is not applied, the game starts without it: {Why}"),
         ["payload"] = ("The game's payload is started", "The game's payload is not started, the game starts without it: {Why}"),
     };
+
+    /// <summary>The fixes that are the closed part's (hr_core's <c>AWAKE</c>, docs/hr-core.md#the-closed-part).</summary>
+    static readonly string[] ClosedFixes = ["track_pick", "collectable_pick"];
 
     /// <summary>The fixes a player may leave out (<c>skip_patches</c>), each by hr_core's id with what <c>launcher.log</c> calls it: every one of <see cref="Templates"/> but the payload, and the crash reporter's redirect. Never the host patch.</summary>
     internal static readonly Dictionary<string, string> PatchNames = Templates.Where(t => t.Key != "payload")

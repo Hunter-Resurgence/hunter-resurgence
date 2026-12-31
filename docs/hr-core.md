@@ -38,7 +38,7 @@ The server may hand a launch a small piece of code. It is not part of this repos
 
 ## The closed part
 
-A released launcher may carry a second DLL, `hr_closed.dll`, for fixes whose source is not published. Nothing here needs it: a build of this repository without the file starts the game without it and says so in `launcher.log`.
+A released launcher may carry a second DLL, `hr_closed.dll`, for fixes whose source is not published: the track pick and collectable pick patches are in it. Nothing else here needs it: a build of this repository without the file starts the game without those two and says so in `launcher.log`.
 
 - A release that carries one names its version and hash in `native/hr_closed.lock.json`, and `hr_core.dll` accepts no other version.
 - A signed launcher loads it only when it carries the launcher's own signature.

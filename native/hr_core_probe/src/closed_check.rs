@@ -3,7 +3,7 @@
 
 use hr_core::block::{self, LaunchBlock};
 use hr_core::closed;
-use std::ffi::OsString;
+use std::ffi::{CString, OsString};
 use std::io::Read;
 use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
@@ -85,15 +85,27 @@ fn load(path: &Path, build: &str) -> ExitCode {
     block.abi = block::ABI;
     block.report = report.as_mut_ptr() as u32;
     block.report_cap = report.len() as u32;
+    // every awake fix is also one to leave out: the file answers for each that it holds, and runs none
+    let awake = closed::awake();
+    let Ok(skip) = CString::new(awake.as_str()) else {
+        return failed("a bad list of fixes");
+    };
+    block.skip = skip.as_ptr() as u32;
     let path: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
-    // SAFETY: the block and its report are this function's alone.
-    match unsafe { closed::load(&path, &mut block, "", build) } {
-        Ok(()) => {
-            println!("ran");
-            ExitCode::SUCCESS
-        }
-        Err(why) => failed(&format!("could not be loaded ({why})")),
+    // SAFETY: the block, its report and its list are this function's alone.
+    if let Err(why) = unsafe { closed::load(&path, &mut block, &awake, build) } {
+        return failed(&format!("could not be loaded ({why})"));
     }
+    let lacking: Vec<&str> = awake
+        .split(',')
+        // SAFETY: as above; the file has returned.
+        .filter(|id| !id.is_empty() && !unsafe { block::reported(&block, id) })
+        .collect();
+    if !lacking.is_empty() {
+        return failed(&format!("it lacks {}", lacking.join(", ")));
+    }
+    println!("ran");
+    ExitCode::SUCCESS
 }
 
 fn failed(state: &str) -> ExitCode {
