@@ -5,7 +5,7 @@
 For contributors and server operators. Tests: `server/Server.Tests` ([Tests](#tests)). The current game build: [current-build.md](server/current-build.md#the-current-build). The VPS: [deploy.md](deploy.md).
 
 - **Running it:** [Run it](#run-it), [changing a setting](#settings-reload), [admin commands](#admin-commands-lock), [staging](#staging), [planned downtime](#planned-downtime), [behind a reverse proxy](#behind-a-reverse-proxy), [admin API](#admin-api), [error tracking](#error-tracking), [Discord alerts](#discord-alerts), [tests](#tests).
-- **How it is built:** [requests](#how-a-request-is-answered), [direct host](#the-game-without-the-player-kit), [data files](#data-files), [starting data](#starting-data), [facts file](#the-facts-file), [add-on animals](#add-on-animals), [content packages](#content-packages).
+- **How it is built:** [requests](#how-a-request-is-answered), [direct host](#the-game-without-the-player-kit), [data files](#data-files), [starting data](#starting-data), [facts file](#the-facts-file), [add-on animals](#add-on-animals), [content packages](#content-packages), [closed part](#closed-part).
 - **Accounts and privacy:** [accounts](#accounts), [sign-in](#sign-in-and-tokens), [public reads](#public-reads), [who sees whom](#who-sees-whom), [renames](#a-players-own-rename), [network logs](#network-logs), [backup zips](#upload-a-backup-zip), [archive claims](#archive-claims).
 - **Hunting:** [scoring](#scoring-and-paying-a-harvest), [harvest checks](#harvest-checks), [multiplayer](#multiplayer), [hunterscore](#the-hunterscore), [leaderboards](#leaderboards-and-seasons), [statistics](#the-statistics), [achievements](#achievements).
 - **Things to do:** [seasonal events](#seasonal-events), [competitions](#competitions), [missions](#missions), [daily missions](#daily-missions), [challenges](#challenges), [mission and item texts](#mission-texts).
@@ -1005,6 +1005,16 @@ cd ~/web && docker compose exec -T server dotnet server.dll admin news add --tit
 Archive pairs in `<data_dir>/content/` go to the launcher and the game ([launcher.md](launcher.md#content-packages)). The server only serves them: the list is signed offline, so a stolen server cannot make a launcher accept a file. Steps: [deploy.md](deploy.md#the-content-packages).
 
 With `content_sign_in` (default off) only a signed-in player who is not banned or locked gets them ([before you switch it on](#settings-a-community-server-should-decide)). `admin content-counts` shows downloads per day. A harvest of a seasonal or add-on animal records which published list was live (see [Client-side species](server/lodges.md#lodges-and-trophy-visibility)), so keep old `list.json` files.
+
+## Closed part
+
+The launcher's game core can load a closed file of fixes beside it. A launcher may add `closed` (`ran`, `missing` or `failed`) to `POST /auth/species_content`. The server keeps numbers only, per UTC day and launcher version (from the `User-Agent`), for 90 days: no account, player or address. Another value, or a request without a launcher version, is not counted. The launcher normally sends it once a day, so the numbers are about PCs per day; the server cannot check that. `admin closed-counts` prints them, newest day first:
+
+```
+{"day":"2027-01-15","launcher":"0.90.0","ran":12,"missing":1,"failed":0}
+```
+
+The counts are in the table `closed_days`, made at a start; the database schema number is unchanged, so an older server runs on the same database, and ignores the table and `closed`.
 
 ## Operator holds
 

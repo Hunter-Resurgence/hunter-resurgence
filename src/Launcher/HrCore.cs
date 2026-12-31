@@ -41,6 +41,8 @@ public static class HrCore
         public const uint NoContent = 64;
         /// <summary>The hunt starts in a seasonal event's evening hours (the server's <c>day_end: false</c>, <see cref="GameLaunch.NoDayEnd"/>): the end of day fix moves the game's end of day past midnight.</summary>
         public const uint NoDayEnd = 256;
+        /// <summary>hr_core loads the closed part beside it: the launcher has checked the file (<see cref="ClosedPart"/>).</summary>
+        public const uint Closed = 512;
     }
 
     /// <summary>What hr_core finds in the profile's content folder (<c>hunter-resurgence[-staging]\content</c> below the Windows user's local application data folder): <see cref="Found"/> an archive it will mount, <see cref="Nothing"/>, <see cref="Refused"/> (a link anywhere, a name or path the game's calls cannot take) or <see cref="PathUnreadable"/>: refused because the folder's own path cannot be spelled to the game.</summary>
@@ -166,6 +168,51 @@ public static class HrCore
         public const uint LoadFailed = 4;
         /// <summary>The payload found the game's memory changed under it.</summary>
         public const uint Tampered = 5;
+        /// <summary>The closed part is running: set before its file is loaded; hr_core waits for <see cref="Go.ClosedSeen"/>.</summary>
+        public const uint Closed = 6;
+        /// <summary>The closed part has returned, or could not be loaded; hr_core waits for <see cref="Go.ClosedEndedSeen"/>.</summary>
+        public const uint ClosedEnded = 7;
+    }
+
+    /// <summary>What the launcher writes into the block's <c>go</c>: hr_core waits for each before it goes on, so that a game which ends or hangs between the two marks of the closed part is known to have done so inside it.</summary>
+    public static class Go
+    {
+        public const uint Run = 1, ClosedSeen = 2, ClosedEndedSeen = 3;
+    }
+
+    /// <summary>How the closed part (<c>hr_closed.dll</c>, docs/hr-core.md#the-closed-part) did in a start. <see cref="Ran"/>, <see cref="Missing"/> and <see cref="LoadFailed"/> are hr_core's report, <see cref="Crashed"/> and <see cref="Hung"/> what the launcher saw of the
+    /// game; the rest is the launcher's own decision not to load the file (<see cref="ClosedPart"/>).</summary>
+    public enum ClosedState { NotExpected, Missing, BadSignature, LeftOut, Ran, LoadFailed, Crashed, Hung }
+
+    public sealed record ClosedOutcome(ClosedState State, string? Why = null);
+
+    /// <summary>The state in words, for the problem report and the remembered failure.</summary>
+    public static string Describe(ClosedOutcome closed) => closed.State switch
+    {
+        ClosedState.Ran => "ran",
+        ClosedState.NotExpected => "not expected",
+        ClosedState.Missing => "not there",
+        ClosedState.BadSignature => $"not accepted (signature: {closed.Why})",
+        ClosedState.LoadFailed => $"could not be loaded ({closed.Why})",
+        ClosedState.Crashed => "crashed",
+        ClosedState.Hung => "hung",
+        _ => $"left out for this file, it failed before: {closed.Why}",
+    };
+
+    /// <summary>The closed part's line in <c>launcher.log</c>.</summary>
+    public static void TellClosed(ILogger? log, ClosedOutcome closed)
+    {
+        switch (closed.State)
+        {
+            case ClosedState.Ran: log?.LogInformation("The game's closed fixes part has run"); break;
+            case ClosedState.NotExpected: log?.LogInformation("The game's closed fixes part is not loaded: this launcher expects none"); break;
+            case ClosedState.Missing: log?.LogWarning("The game's closed fixes part is not there, the game starts without it"); break;
+            case ClosedState.BadSignature: log?.LogWarning("The game's closed fixes part is not accepted (signature: {Why}), the game starts without it", closed.Why); break;
+            case ClosedState.LoadFailed: log?.LogWarning("The game's closed fixes part could not be loaded ({Why}), the game starts without it", closed.Why); break;
+            case ClosedState.Crashed: log?.LogWarning("The game's closed fixes part crashed the game, which was ended"); break;
+            case ClosedState.Hung: log?.LogWarning("The game's closed fixes part did not return, the game was ended"); break;
+            default: log?.LogWarning("The game's closed fixes part is left out for this file, it failed before: {Why}", closed.Why); break;
+        }
     }
 
     /// <summary>The block's size and the offsets the launcher reads and writes (the same as <c>native/hr_core/src/block.rs</c>).</summary>
@@ -180,8 +227,8 @@ public static class HrCore
     /// <summary>The report's room; hr_core drops a line that does not fit whole.</summary>
     public const int ReportCap = 8192;
 
-    /// <summary>How long the launcher waits for hr_core's answer, and how often it looks.</summary>
-    public static readonly TimeSpan AnswerWithin = TimeSpan.FromSeconds(30), Every = TimeSpan.FromMilliseconds(5);
+    /// <summary>How long the launcher waits for hr_core's answer, and how often it looks. The closed part has its own limit, <see cref="ClosedWithin"/>, which does not count against that answer.</summary>
+    public static readonly TimeSpan AnswerWithin = TimeSpan.FromSeconds(30), ClosedWithin = TimeSpan.FromSeconds(10), Every = TimeSpan.FromMilliseconds(5);
 
     /// <summary>What one start hands hr_core: the <see cref="Flag"/>s, the names of a direct start (the one the game has built in and the one to use), the server's launch (seed, launch id, payload), the server's time in seconds since 1970 (0: not known) and the ids of the fixes to leave out (<see cref="PatchSkips"/>).</summary>
     public sealed record Request(uint Flags, string? Canonical = null, string? Host = null, GameLaunch? Launch = null, long Now = 0, IReadOnlyList<string>? Skip = null);
@@ -190,26 +237,27 @@ public static class HrCore
     /// How a start went. <paramref name="Resumed"/>: the game runs (every other game was ended). <paramref name="Refused"/>: why the game was ended on purpose (the host patch's reason, or why hr_core could not run).
     /// <paramref name="CrashRedirected"/>: whether the crash reporter's call was retargeted, null when not tried. <paramref name="LodgePatches"/>: the three lodge patches all applied. <paramref name="Tampered"/>: the payload ended the start.
     /// <paramref name="ExitCode"/>: only when the game ended by itself while hr_core ran (#1930), with <paramref name="Ran"/> the time from its resume.
+    /// <paramref name="Closed"/>: how the closed part did; null when hr_core was not asked to load it, or the start failed before or after it in a way that says nothing about it.
     /// </summary>
-    public sealed record Outcome(bool Resumed, string? Refused = null, bool? CrashRedirected = null, bool LodgePatches = false, bool Tampered = false, int? ExitCode = null, TimeSpan Ran = default);
+    public sealed record Outcome(bool Resumed, string? Refused = null, bool? CrashRedirected = null, bool LodgePatches = false, bool Tampered = false, int? ExitCode = null, TimeSpan Ran = default, ClosedOutcome? Closed = null);
 
     /// <summary>
     /// Starts <paramref name="game"/> (created suspended) through hr_core (<paramref name="dll"/>, default <see cref="DllPath"/>), logs the report as each fix logged it before, and lets the game run. Every game that does not run
-    /// (a refusal, a load failure, a tampered start, no answer within <paramref name="within"/>, a failed write or resume, an exception) is ended.
+    /// (a refusal, a load failure, a tampered start, no answer within <paramref name="within"/>, a closed part that did not return within <paramref name="closedWithin"/>, a failed write or resume, an exception) is ended.
     /// </summary>
-    public static Outcome Start(ISuspendedGame game, Request request, ILogger? log, string? dll = null, TimeSpan? within = null)
+    public static Outcome Start(ISuspendedGame game, Request request, ILogger? log, string? dll = null, TimeSpan? within = null, TimeSpan? closedWithin = null)
     {
         var resumed = false;
         try
         {
-            var outcome = Run(game, request, log, dll ?? DllPath, within ?? AnswerWithin);
+            var outcome = Run(game, request, log, dll ?? DllPath, within ?? AnswerWithin, closedWithin ?? ClosedWithin);
             resumed = outcome.Resumed;
             return outcome;
         }
         finally { if (!resumed) game.Kill(); }
     }
 
-    static Outcome Run(ISuspendedGame game, Request request, ILogger? log, string dll, TimeSpan within)
+    static Outcome Run(ISuspendedGame game, Request request, ILogger? log, string dll, TimeSpan within, TimeSpan closedWithin)
     {
         if (ExportRva(dll, "init") is not { } init) return Refuse($"{Path.GetFileName(dll)} is missing or has no init");
         var image = game.Image;
@@ -251,19 +299,38 @@ public static class HrCore
         if (!WriteBack(game, entry, [.. H("E9"), .. D(unchecked(code + StubAt - (entry + 5)))])) return Refuse("the jump to hr_core could not be written");
         var waited = Stopwatch.StartNew();
         if (!game.Resume()) return new(false);
-        return Answer(game, data, request, log, within, waited);
+        return Answer(game, data, request, log, within, closedWithin, waited);
     }
 
-    /// <summary>Waits for hr_core's status (<paramref name="waited"/> since the resume); on <see cref="Status.Done"/> logs the report and writes <c>go</c>.</summary>
-    static Outcome Answer(ISuspendedGame game, uint block, Request request, ILogger? log, TimeSpan within, Stopwatch waited)
+    /// <summary>Waits for hr_core's status (<paramref name="waited"/> since the resume), answering its two marks around the closed part; on <see cref="Status.Done"/> logs the report and writes <c>go</c>.</summary>
+    static Outcome Answer(ISuspendedGame game, uint block, Request request, ILogger? log, TimeSpan within, TimeSpan closedWithin, Stopwatch waited)
     {
         uint status;
+        var inClosed = TimeSpan.Zero; // what the closed part took, which does not count against within
+        TimeSpan? entered = null; // when the closed part started, while it runs
         for (; ; Thread.Sleep(Every))
         {
             // a game that ended meanwhile has no memory left to read
-            if (game.Read(block + StatusAt, 4) is not { } s) return Ended(game, log, waited);
-            if ((status = U32(s)) is not (Status.Pending or Status.Running)) break;
-            if (waited.Elapsed >= within) return Refuse("hr_core did not answer");
+            if (game.Read(block + StatusAt, 4) is not { } s)
+            {
+                var ended = Ended(game, log, waited);
+                return entered is null || ended.ExitCode is null ? ended : ClosedEndedTheGame(log, ended, ClosedState.Crashed, ClosedCrashed);
+            }
+            status = U32(s);
+            if (status == Status.Closed)
+            {
+                // a write that fails is a game that ended: the next read sees it
+                if (entered is null) (entered, _) = (waited.Elapsed, game.Write(block + GoAt, D(Go.ClosedSeen)));
+                else if (waited.Elapsed - entered >= closedWithin) return ClosedEndedTheGame(log, Refuse(ClosedHung), ClosedState.Hung, ClosedHung);
+                continue;
+            }
+            if (status == Status.ClosedEnded && entered is { } at)
+            {
+                (inClosed, entered) = (inClosed + (waited.Elapsed - at), null);
+                game.Write(block + GoAt, D(Go.ClosedEndedSeen));
+            }
+            if (status is not (Status.Pending or Status.Running or Status.ClosedEnded)) break;
+            if (waited.Elapsed - inClosed >= within) return Refuse("hr_core did not answer");
         }
         return status switch
         {
@@ -292,12 +359,26 @@ public static class HrCore
 
     static readonly TimeSpan ExitWithin = TimeSpan.FromMilliseconds(200);
 
+    /// <summary>The <see cref="Outcome.Refused"/> of a game the closed part crashed or did not return in; <see cref="Outcome.Closed"/> says which.</summary>
+    public const string ClosedCrashed = "the game ended while the closed fixes part ran", ClosedHung = "the closed fixes part did not return";
+
+    static Outcome ClosedEndedTheGame(ILogger? log, Outcome ended, ClosedState state, string why)
+    {
+        var closed = new ClosedOutcome(state);
+        TellClosed(log, closed);
+        return ended with { Refused = why, Closed = closed };
+    }
+
+    static ClosedOutcome ClosedFrom(char kind, string why) =>
+        new(kind switch { 'a' => ClosedState.Ran, 'o' => ClosedState.Missing, _ => ClosedState.LoadFailed }, why.Length == 0 ? null : why);
+
     /// <summary>Logs the report, then lets hr_core return into the game (<c>go</c>).</summary>
     static Outcome Done(ISuspendedGame game, uint block, Request request, ILogger? log, Stopwatch waited)
     {
         if (Report(game, block) is not { } lines) return Refuse("hr_core's report could not be read");
         foreach (var (id, kind, why) in lines) Tell(log, id, kind, why, request.Host);
         log?.LogInformation("hr_core answered after {Ms} ms", waited.ElapsedMilliseconds);
+        var closed = lines.Where(l => l.Id == "closed").Select(l => ClosedFrom(l.Kind, l.Why)).FirstOrDefault();
         bool Applied(string id) => lines.Any(l => l.Id == id && l.Kind == 'a');
         bool? redirected = lines.Any(l => l.Id == "crash_redirect") ? Applied("crash_redirect") : null;
         // a game whose report does not say the content folder patch is off for want of a folder (applied; refused or skipped count as not applied) tells the server whether the content is mounted with the species fixes now: the game does not run its own code before `go`
@@ -305,11 +386,11 @@ public static class HrCore
         {
             switch (report(Applied("species_slots") && Applied("species_kin") && Applied("antler_location") && Applied("content_folder")))
             {
-                case SpeciesVerdict.FixesFailed: return Refuse(SpeciesRefused);
-                case SpeciesVerdict.NotConfirmed: return Refuse(SpeciesUnconfirmed);
+                case SpeciesVerdict.FixesFailed: return Refuse(SpeciesRefused) with { Closed = closed };
+                case SpeciesVerdict.NotConfirmed: return Refuse(SpeciesUnconfirmed) with { Closed = closed };
             }
         }
-        return game.Write(block + GoAt, D(1)) ? new(true, null, redirected, Applied("lodge_join") && Applied("lodge_flag") && Applied("lodge_far")) : new(false);
+        return game.Write(block + GoAt, D(Go.Run)) ? new(true, null, redirected, Applied("lodge_join") && Applied("lodge_flag") && Applied("lodge_far"), Closed: closed) : new(false, Closed: closed);
     }
 
     /// <summary>The <see cref="Outcome.Refused"/> of a game ended because the species report said it must not run (<see cref="GameLaunch.SpeciesReport"/>): the launcher fails that start with its own text, not as an unsupported copy.</summary>
@@ -343,6 +424,7 @@ public static class HrCore
         switch (id, kind)
         {
             case ("host_patch", _): return;
+            case ("closed", _): TellClosed(log, ClosedFrom(kind, why)); return;
             case ("crash_redirect", 'a'): log?.LogInformation("The game's crash reporter is redirected to {Host}", host); return;
             case ("crash_redirect", 'n'): log?.LogWarning("The game's crash reporter stays off, the game starts as it is: {Why}", why); return;
             case ("decompression", 'o'): log?.LogInformation("The game's decompression patch is off (server)"); return;
@@ -512,6 +594,9 @@ public static class HrCore
 
     /// <summary>Whether <paramref name="dll"/> (default <see cref="DllPath"/>) accepts a payload: it was built with a payload key and so exports <c>payload_keyed</c>. Without it the launcher never fetches a payload.</summary>
     public static bool AcceptsPayload(string? dll = null) => ExportRva(dll ?? DllPath, "payload_keyed") is not null;
+
+    /// <summary>Whether <paramref name="dll"/> loads a closed part: it was built with the release's lock naming one and so exports <c>closed_expected</c>.</summary>
+    public static bool ExpectsClosed(string dll) => ExportRva(dll, "closed_expected") is not null;
 
     /// <summary>The offset from the DLL's base of its export <paramref name="name"/>; null when the file is missing, unreadable, no 32-bit DLL or has no such export.</summary>
     public static uint? ExportRva(string path, string name)

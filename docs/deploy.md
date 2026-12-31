@@ -1493,6 +1493,38 @@ Once: the environment `signing` accepts only `v*` and `installer-*` tags and has
 
 `hr_core.dll` accepts a signed payload ([hr-core.md](hr-core.md#the-payload)) by two repository **variables** (Settings → Secrets and variables → Actions); the private key is never on GitHub. `HR_CORE_PAYLOAD_KEY`: the Ed25519 public key, 64 hex digits. `HR_CORE_MIN_PAYLOAD`: the lowest version accepted (0 to 4294967295; unset: 0); raising it makes the next release refuse older ones, so serve the newer payload first. Then make a launcher release. Without the key the game starts with the fixes alone and the launcher logs `The server named a payload, but hr_core.dll accepts none: the game starts without it`. A value that does not parse fails the release's build.
 
+## The closed file
+
+A release can carry `hr_closed.dll` next to `hr_core.dll`, built from source in a private repository. A build without it (a fork, a pull request, `ci`) is complete and needs no key.
+
+`native/hr_closed.lock.json` says which file the next release packs:
+
+| Key | Value |
+|---|---|
+| `version` | the build id: new with every build of the closed file, compiled into it and into `hr_core.dll` (1 to 32 letters, digits, `.`, `_`, `-`; the first a letter or digit) |
+| `sha256` | SHA-256 of the file, unsigned |
+| `public_commit` | full SHA of the commit of this repository that the file was built from |
+
+**All three `null`:** the release packs no closed file, its log says so, `hr_core.dll` loads none, and with signing the release fails if the package or the installed launcher holds one. **All three set:** the release
+
+1. fails unless `public_commit` is the tagged commit or one of its ancestors,
+2. fetches `<version>/hr_closed.dll` from the private repository's default branch and fails unless its SHA-256 is the lock's,
+3. packs it, signed like every other DLL,
+4. starts the packed file once (`hr_core_probe.exe closed`) and fails unless it answers `ran`: another interface version or build id stops here,
+5. with signing, verifies its signature in the package and in the installed folder.
+
+Once, two secrets of the environment `signing`. Both are secrets, not variables: the log of a public repository shows variables.
+
+| Name | Value |
+|---|---|
+| `HR_CLOSED_REPO` | the SSH address (`git@github.com:...`) of the private repository that holds the finished files, as plain files (no Git LFS), beside their source |
+| `HR_CLOSED_KEY` | the private half of a read-only deploy key of that repository |
+
+- **Update:** build the closed file from a commit on `main` under a new version, commit it as `<version>/hr_closed.dll` to the private repository (keep the older ones: an old lock must stay releasable), change the three values by pull request, then release as usual. A new interface version in `hr_core` needs a new build first.
+- **Go back:** put the earlier lock, or the empty one, back and release.
+- **A leaked key:** replace the deploy key. It could not change anything, but it could read the whole repository, the source included.
+- **On your PC:** `publish.cmd` packs the file named by the environment variable `HR_CLOSED_DLL` (full path). Without it there is none. `hr_core.dll` loads it only when the lock of your checkout names its build id.
+
 ## The content packages
 
 The launcher keeps a folder of archives equal to a list you sign on your own PC ([launcher.md](launcher.md#content-packages), [server.md](server.md#content-packages)). The private key never leaves that PC.

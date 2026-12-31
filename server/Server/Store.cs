@@ -1263,6 +1263,7 @@ public sealed class Store
         Locks.Migrate(con);  // the same, guarded by its own IF NOT EXISTS: the operator's account locks
         AccountDeletes.Migrate(con);  // #2502, the same, guarded by its own IF NOT EXISTS (an older server ignores the table, so `Version` stays): the delete orders
         ContentCounts.Migrate(con);  // #2442, the same, guarded by its own IF NOT EXISTS: the reads of the content packages per day
+        ClosedCounts.Migrate(con);  // the same: the launchers' reports of the closed part per day, numbers only
         // #1402, once (the mark in `schema_marks` is keyed by the issue number, not a schema number; every start, guarded by it and not by the version): the loadout rows of the accounts that own more units of the loadout item
         // than they have loadouts (a profile restored from public data brought the item and no loadout), State.AddMissingLoadouts. No other table is written; an older server ignores the mark.
         con.Script("CREATE TABLE IF NOT EXISTS schema_marks (version INTEGER PRIMARY KEY, ts INTEGER NOT NULL, last_event INTEGER NOT NULL)");

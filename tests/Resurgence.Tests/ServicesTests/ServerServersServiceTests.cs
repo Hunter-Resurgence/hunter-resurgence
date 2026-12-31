@@ -60,6 +60,10 @@ public class ServerServersServiceTests
         public Result StartGame(GameLaunch launch) { Order.Add("start"); Started.Add(launch.Url); Launches.Add(launch); return Next; }
         public TaskCompletionSource<GameExit?> Exits { get; } = new();  // the game runs on until a test ends it
         public Task<GameExit?> WhenGameExitsAsync() => Exits.Task;
+        public string? ClosedOutcome;
+        public ClosedDayReport? TakeClosedReport() => ClosedOutcome is null ? null : new(ClosedOutcome, "a day");
+        public List<bool> ClosedAnswers { get; } = [];
+        public void ClosedReportAnswered(ClosedDayReport report, bool counted) => ClosedAnswers.Add(counted);
         public Result RunGameRuntimes() => Result.Success;
         public void ToggleDevTools() { }
         public void RestartLauncher() { }
@@ -285,6 +289,41 @@ public class ServerServersServiceTests
         var refusedStart = new Fake(Answer);
         Assert.False((await Make(refusedStart, new Bridge { Next = Result.Fail("x") }).JoinAsync(4000000002, 101, null, 4)).Ok);
         Assert.DoesNotContain(refusedStart.Seen, s => s.Path == ServerAccountApi.HuntEnd);
+    }
+
+    [Fact]
+    public async Task AStartThatSucceededTellsTheServerHowTheClosedPartDidAndOnlyAGoodAnswerCounts()
+    {
+        var fake = new Fake(Answer);
+        var told = new Bridge { ClosedOutcome = "failed" };
+        var service = Make(fake, told);
+        Assert.True((await service.JoinAsync(4000000002, 101, null, 4)).Ok);
+        await service.ClosedReport;
+        Assert.Equal([(HttpMethod.Post, "hr_session=secret", "closed=failed")], fake.Seen.Where(s => s.Path == ServerLaunchApi.SpeciesContent).Select(s => (s.Method, s.Cookie, s.Body)));
+        Assert.Equal([true], told.ClosedAnswers);
+
+        // no answer, or a bad one: the start stands, the report is not done
+        Func<HttpRequestMessage, HttpResponseMessage>[] bad = [_ => throw new HttpRequestException("down"), _ => Json(HttpStatusCode.ServiceUnavailable, "{}")];
+        foreach (var answer in bad)
+        {
+            var server = new Fake(r => r.RequestUri!.AbsolutePath == ServerLaunchApi.SpeciesContent ? answer(r) : Answer(r));
+            var bridge = new Bridge { ClosedOutcome = "ran" };
+            var unanswered = Make(server, bridge);
+            Assert.True((await unanswered.JoinAsync(4000000002, 101, null, 4)).Ok);
+            await unanswered.ClosedReport;
+            Assert.Single(server.Seen, s => s.Path == ServerLaunchApi.SpeciesContent);
+            Assert.Equal([false], bridge.ClosedAnswers);
+        }
+
+        // nothing to tell, or no game: no call
+        foreach (var bridge in new[] { new Bridge(), new Bridge { ClosedOutcome = "ran", Next = Result.Fail("x") } })
+        {
+            var quiet = new Fake(Answer);
+            var other = Make(quiet, bridge);
+            await other.JoinAsync(4000000002, 101, null, 4);
+            await other.ClosedReport;
+            Assert.DoesNotContain(quiet.Seen, s => s.Path == ServerLaunchApi.SpeciesContent);
+        }
     }
 
     static string[] Posted(Fake fake) => [.. fake.Seen.Where(s => s.Path == ServerLaunchApi.LodgeJoin).Select(s => s.Body!)];

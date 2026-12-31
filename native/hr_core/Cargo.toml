@@ -8,6 +8,16 @@ publish.workspace = true
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[features]
+default = ["exports"]
+# the DLL's exports (`init` and the rest). Off for the closed part's DLL, which builds on this crate and exports only its own.
+exports = []
+# tests and tools only, never a release build (which passes no `--features`): build.rs then takes the closed part's build id and awake fixes from HR_CLOSED_TEST_* variables.
+closed-test = []
+
+[build-dependencies]
+serde_json = "1"
+
 [dependencies]
 ed25519-dalek = { version = "3", default-features = false, features = ["fast"] }
 sha2 = { version = "0.11", default-features = false }
