@@ -1745,6 +1745,7 @@
   <data name="Check.Steam.Fallback" xml:space="preserve"><value>Steam n'est pas connecté : le jeu se lancera sans Steam.</value></data>
   <data name="Check.Steam.NotInstalled" xml:space="preserve"><value>Steam n'est pas installé : le jeu se lancera sans Steam.</value></data>
   <data name="Check.Windows.Blocked" xml:space="preserve"><value>Windows a bloqué un fichier du jeu ({0}) : autorisez-le dans Sécurité Windows.</value></data>
+  <data name="Check.Windows.SmartApp" xml:space="preserve"><value>Smart App Control de Windows a bloqué un fichier du jeu ({0}) : installez d'abord les mises à jour de Windows, redémarrez le PC et réessayez. Seule la désactivation de Smart App Control aide à coup sûr (Sécurité Windows &gt; Contrôle des applications et du navigateur &gt; Smart App Control), et Windows ne vous laissera peut-être pas le réactiver facilement. Cette désactivation réduit la protection du PC.</value></data>
   <data name="Check.Disk.Low" xml:space="preserve"><value>Peu d'espace disque sur {0} ({1} restants).</value></data>
   <data name="Check.Disk.System" xml:space="preserve"><value>Il ne reste que {1} sur {0}, le lecteur de Windows : le jeu va probablement planter au démarrage. Libérez de la place : videz le dossier Téléchargements et le dossier temporaire, ou lancez le Nettoyage de disque.</value></data>
   <data name="Check.Display.Mode" xml:space="preserve"><value>Le plein écran est réglé sur {0}, que votre écran ne propose pas : le jeu peut se fermer au démarrage.</value></data>

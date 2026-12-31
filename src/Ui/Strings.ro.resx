@@ -1745,6 +1745,7 @@
   <data name="Check.Steam.Fallback" xml:space="preserve"><value>Steam nu este autentificat: jocul va porni fără Steam.</value></data>
   <data name="Check.Steam.NotInstalled" xml:space="preserve"><value>Steam nu este instalat: jocul va porni fără Steam.</value></data>
   <data name="Check.Windows.Blocked" xml:space="preserve"><value>Windows a blocat un fișier al jocului ({0}): permiteți-l în Securitate Windows.</value></data>
+  <data name="Check.Windows.SmartApp" xml:space="preserve"><value>Control inteligent al aplicațiilor (Smart App Control) din Windows a blocat un fișier al jocului ({0}): mai întâi instalați actualizările Windows, reporniți PC-ul și încercați din nou. Sigur ajută doar dezactivarea acestei funcții (Securitate Windows &gt; Control aplicații și browser &gt; Control inteligent al aplicațiilor (Smart App Control)), iar Windows s-ar putea să nu vă lase să o reactivați ușor. Oprirea ei scade protecția PC-ului.</value></data>
   <data name="Check.Disk.Low" xml:space="preserve"><value>Spațiu redus pe disc pe {0} ({1} rămași).</value></data>
   <data name="Check.Disk.System" xml:space="preserve"><value>Pe {0}, unitatea de pe care rulează Windows, au rămas doar {1}: jocul se va prăbuși probabil la pornire. Eliberați spațiu: goliți folderul Descărcări și folderul temporar sau rulați Curățare disc.</value></data>
   <data name="Check.Display.Mode" xml:space="preserve"><value>Ecranul complet este setat la {0}, pe care ecranul dvs. nu îl oferă: jocul se poate închide la pornire.</value></data>

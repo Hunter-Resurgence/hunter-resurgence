@@ -1745,6 +1745,7 @@
   <data name="Check.Steam.Fallback" xml:space="preserve"><value>Steam ni prijavljen: igra se bo zagnala brez Steama.</value></data>
   <data name="Check.Steam.NotInstalled" xml:space="preserve"><value>Steam ni nameščen: igra se bo zagnala brez Steama.</value></data>
   <data name="Check.Windows.Blocked" xml:space="preserve"><value>Windows je blokiral datoteko igre ({0}): dovoli jo v Varnosti sistema Windows.</value></data>
+  <data name="Check.Windows.SmartApp" xml:space="preserve"><value>Pametni nadzor aplikacij (Smart App Control) v sistemu Windows je blokiral datoteko igre ({0}): najprej namestite posodobitve za Windows, znova zaženite računalnik in poskusite znova. Zagotovo pomaga samo izklop te funkcije (Varnost sistema Windows &gt; Nadzor aplikacij in brskalnika &gt; Pametni nadzor aplikacij (Smart App Control)), Windows pa je morda ne bo pustil preprosto znova vklopiti. Izklop zmanjša zaščito računalnika.</value></data>
   <data name="Check.Disk.Low" xml:space="preserve"><value>Malo prostora na disku {0} (ostaja {1}).</value></data>
   <data name="Check.Disk.System" xml:space="preserve"><value>Na disku {0}, s katerega teče Windows, je ostalo le še {1}: igra se bo ob zagonu verjetno zrušila. Sprosti prostor: izprazni mapo Prenosi in začasno mapo ali zaženi Čiščenje diska.</value></data>
   <data name="Check.Display.Mode" xml:space="preserve"><value>Celozaslonski način je nastavljen na {0}, ki ga tvoj zaslon ne ponuja: igra se lahko ob zagonu zapre.</value></data>

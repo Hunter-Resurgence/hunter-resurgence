@@ -1745,6 +1745,7 @@
   <data name="Check.Steam.Fallback" xml:space="preserve"><value>Steam er ikke logget inn: spillet starter uten Steam.</value></data>
   <data name="Check.Steam.NotInstalled" xml:space="preserve"><value>Steam er ikke installert: spillet starter uten Steam.</value></data>
   <data name="Check.Windows.Blocked" xml:space="preserve"><value>Windows blokkerte en spillfil ({0}): tillat den i Windows-sikkerhet.</value></data>
+  <data name="Check.Windows.SmartApp" xml:space="preserve"><value>Smart appkontroll (Smart App Control) i Windows blokkerte en spillfil ({0}): installer først Windows-oppdateringer, start PC-en på nytt og prøv igjen. Bare det å slå den av hjelper helt sikkert (Windows-sikkerhet &gt; App- og nettleserkontroll &gt; Smart appkontroll (Smart App Control)), og Windows lar deg kanskje ikke så lett slå den på igjen. Å slå den av svekker beskyttelsen.</value></data>
   <data name="Check.Disk.Low" xml:space="preserve"><value>Lite diskplass på {0} ({1} igjen).</value></data>
   <data name="Check.Disk.System" xml:space="preserve"><value>Det er bare {1} igjen på {0}, stasjonen Windows kjører fra: spillet krasjer sannsynligvis ved start. Frigjør plass: tøm Nedlastinger-mappen og temp-mappen, eller kjør Diskopprydding.</value></data>
   <data name="Check.Display.Mode" xml:space="preserve"><value>Fullskjerm er satt til {0}, som skjermen din ikke støtter: spillet kan lukkes ved start.</value></data>

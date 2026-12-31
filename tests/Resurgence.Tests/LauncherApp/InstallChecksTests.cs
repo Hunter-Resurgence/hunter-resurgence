@@ -32,9 +32,9 @@ public class InstallChecksTests
 
     static InstallChecks Make(GameInstall? g, string? manifest = null, long? server = null, bool steam = true, bool running = false, Func<string, bool>? network = null,
         string[]? oneDrive = null, Func<string, long?>? free = null, string[]? events = null, Func<Task<long?>>? serverBuild = null, Func<bool>? steamSignedIn = null, bool? installed = null, IReadOnlyDictionary<string, (long, string)>? clean = null,
-        ScreenProbes? screen = null, Func<bool>? startWithSteam = null, Func<string, bool>? isRunning = null, string systemDrive = @"S:\", Func<bool>? contentUnreadable = null, params string[] searched) =>
+        ScreenProbes? screen = null, Func<bool>? startWithSteam = null, Func<string, bool>? isRunning = null, string systemDrive = @"S:\", Func<bool>? contentUnreadable = null, DateTimeOffset? goodRunEnd = null, params string[] searched) =>
         new(() => g, "1", serverBuild ?? (() => Task.FromResult(server)), steamSignedIn ?? (() => steam), isRunning ?? (_ => running), _ => manifest, network ?? (_ => false), () => oneDrive ?? [],
-            free ?? (_ => 10 * Gb), @"C:\fictional-temp", () => events ?? [], installed is { } i ? () => i : null, clean ?? new Dictionary<string, (long, string)>(), screen, startWithSteam, systemDrive, searched.Length > 0 ? searched : [@"S:\fictional-system"], contentUnreadable);
+            free ?? (_ => 10 * Gb), @"C:\fictional-temp", () => events ?? [], installed is { } i ? () => i : null, clean ?? new Dictionary<string, (long, string)>(), screen, startWithSteam, systemDrive, searched.Length > 0 ? searched : [@"S:\fictional-system"], contentUnreadable, () => goodRunEnd);
 
     static readonly (int, int, int)[] Offered = [(1360, 768, 60), (1920, 1080, 60)];
     static readonly DisplayAdapter RealGpu = new("Fictional GPU", true, true, true);
@@ -475,6 +475,43 @@ public class InstallChecksTests
         Assert.Equal("ok", (await Check(Make(In(@"C:\Games\Other"), events: [BlockedRow]), "windows")).Level); // another folder
         Assert.Equal("ok", (await Check(Make(In(@"C:\Games\Hunter"), events: []), "windows")).Level);
         Assert.Equal("ok", (await Check(Make(In(@"C:\Games\Hunter"), events: [@"\Device\HarddiskVolume3\Games\Hunter\readme.txt"]), "windows")).Level); // not a program file
+    }
+
+    // rows in the order ReadBlocks returns them: the whole Code Integrity log, then the whole Defender log, each newest first
+    [Theory]
+    [InlineData("Check.Windows.SmartApp", "3077 05 crash.dll VerifiedAndReputableDesktop")]
+    [InlineData("Check.Windows.SmartApp", "3033 05 crash.dll", "3077 05 crash.dll VerifiedAndReputableDesktop")] // the 3033 names no policy
+    [InlineData("Check.Windows.SmartApp", "3077 05 crash.dll VerifiedAndReputableDesktop", "1116 01 Behavior:Win32/Example.A!ml")] // Defender's is older
+    [InlineData("Check.Windows.Blocked", "3077 05 crash.dll VerifiedAndReputableDesktop", "1116 09 Behavior:Win32/Example.A!ml")] // Defender's is newer
+    [InlineData("Check.Windows.Blocked", "3077 05 crash.dll SomeOtherPolicy")]
+    [InlineData("Check.Windows.Blocked", "3077 05 crash.dll SomeOtherPolicy", "3077 01 crash.dll VerifiedAndReputableDesktop")] // the newest 3077 names its own policy
+    [InlineData("Check.Windows.Blocked", "3033 05 crash.dll", "3077 04 crash.dll SomeOtherPolicy", "3077 01 crash.dll VerifiedAndReputableDesktop")]
+    [InlineData("Check.Windows.Blocked", "3033 05 crash.dll")]
+    [InlineData("Check.Windows.Blocked", "3033 05 other.dll", "3077 01 crash.dll VerifiedAndReputableDesktop")] // another file's block
+    [InlineData("Check.Windows.Blocked", "1121 05 {d4f940ab-401b-4efc-aadc-ad5f3c50688a}")]
+    public async Task TheNewestBlockDecidesWhetherSmartAppControlsTextShows(string text, params string[] events)
+    {
+        using var t = new TempDir("sac");
+        var g = Game(t) with { Folder = @"C:\Games\Hunter" };
+        // each is the event's id, its day of the month and what it names; the event names crash.dll unless it says other.dll
+        var rows = events.Select(e => e.Split(' ', 3) is [var id, var day, var what]
+            ? $"event {id} 2026-12-{day} 21:10:00Z {what}\n\\Device\\HarddiskVolume3\\Games\\Hunter\\bin\\{(what.Contains("other.dll") ? "other.dll" : "crash.dll")}"
+            : e).ToArray();
+        Assert.Equal(text, (await Check(Make(g, events: rows), "windows")).Text);
+    }
+
+    [Theory]
+    [InlineData(null, "warn")] // no good run known
+    [InlineData("2026-12-04T12:00:00Z", "warn")] // the block is newer than the last good run's end
+    [InlineData("2026-12-05T21:40:00Z", "ok")] // logged while a good run was under way
+    [InlineData("2026-12-06T12:00:00Z", "ok")] // the game has run since
+    public async Task TheWindowsWarningGoesAwayOnceARunThatShowedTheGamesWindowEndedAfterTheBlock(string? runEnd, string level)
+    {
+        using var t = new TempDir("sac");
+        var g = Game(t) with { Folder = @"C:\Games\Hunter" };
+        var check = await Check(Make(g, events: ["event 3077 2026-12-05 21:10:00Z crash.dll VerifiedAndReputableDesktop\n\\Device\\HarddiskVolume3\\Games\\Hunter\\bin\\crash.dll"],
+            goodRunEnd: runEnd is null ? null : DateTimeOffset.Parse(runEnd, System.Globalization.CultureInfo.InvariantCulture)), "windows");
+        Assert.Equal(level, check.Level);
     }
 
     [Fact]

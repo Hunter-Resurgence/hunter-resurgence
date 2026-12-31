@@ -1745,6 +1745,7 @@
   <data name="Check.Steam.Fallback" xml:space="preserve"><value>Steamiin ei ole kirjauduttu: peli käynnistyy ilman Steamia.</value></data>
   <data name="Check.Steam.NotInstalled" xml:space="preserve"><value>Steam ei ole asennettuna: peli käynnistyy ilman Steamia.</value></data>
   <data name="Check.Windows.Blocked" xml:space="preserve"><value>Windows esti pelin tiedoston ({0}): salli se Windowsin suojauksessa.</value></data>
+  <data name="Check.Windows.SmartApp" xml:space="preserve"><value>Windowsin Smart App Control esti pelin tiedoston ({0}): asenna ensin Windows-päivitykset, käynnistä tietokone uudelleen ja yritä uudelleen. Varmasti auttaa vain Smart App Control -toiminnon poistaminen käytöstä (Windows-suojaus &gt; Sovellusten ja selaimen hallinta &gt; Smart App Control), eikä Windows ehkä anna ottaa sitä helposti takaisin käyttöön. Sen poistaminen käytöstä heikentää tietokoneen suojausta.</value></data>
   <data name="Check.Disk.Low" xml:space="preserve"><value>Levytila on vähissä asemalla {0} ({1} jäljellä).</value></data>
   <data name="Check.Disk.System" xml:space="preserve"><value>Asemalla {0}, jolta Windows toimii, on vain {1} tilaa: peli todennäköisesti kaatuu käynnistyessään. Vapauta tilaa: tyhjennä Lataukset-kansio ja temp-kansio tai suorita levyn puhdistus (cleanmgr).</value></data>
   <data name="Check.Display.Mode" xml:space="preserve"><value>Koko näyttö on asetettu tilaan {0}, jota näyttösi ei tue: peli saattaa sulkeutua käynnistyessä.</value></data>

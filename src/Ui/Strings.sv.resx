@@ -1745,6 +1745,7 @@
   <data name="Check.Steam.Fallback" xml:space="preserve"><value>Steam är inte inloggat: spelet startar utan Steam.</value></data>
   <data name="Check.Steam.NotInstalled" xml:space="preserve"><value>Steam är inte installerat: spelet startar utan Steam.</value></data>
   <data name="Check.Windows.Blocked" xml:space="preserve"><value>Windows blockerade en spelfil ({0}): tillåt den i Windows-säkerhet.</value></data>
+  <data name="Check.Windows.SmartApp" xml:space="preserve"><value>Smart appkontroll (Smart App Control) i Windows blockerade en spelfil ({0}): installera först Windows-uppdateringar, starta om datorn och försök igen. Det enda som säkert hjälper är att stänga av den (Windows-säkerhet &gt; App- och webbläsarkontroll &gt; Smart appkontroll (Smart App Control)), och Windows låter dig kanske inte slå på den igen så lätt. Att stänga av den försämrar datorns skydd.</value></data>
   <data name="Check.Disk.Low" xml:space="preserve"><value>Lite diskutrymme på {0} ({1} kvar).</value></data>
   <data name="Check.Disk.System" xml:space="preserve"><value>Bara {1} är kvar på {0}, enheten Windows körs från: spelet kraschar troligen vid start. Frigör utrymme: töm mappen Hämtade filer och temp-mappen, eller kör Diskrensning.</value></data>
   <data name="Check.Display.Mode" xml:space="preserve"><value>Helskärm är inställt på {0}, vilket din skärm inte erbjuder: spelet kan stängas vid start.</value></data>

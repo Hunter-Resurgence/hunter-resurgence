@@ -1745,6 +1745,7 @@
   <data name="Check.Steam.Fallback" xml:space="preserve"><value>Steam is not signed in: the game will start without Steam.</value></data>
   <data name="Check.Steam.NotInstalled" xml:space="preserve"><value>Steam is not installed: the game will start without Steam.</value></data>
   <data name="Check.Windows.Blocked" xml:space="preserve"><value>Windows blocked a game file ({0}): allow it in Windows Security.</value></data>
+  <data name="Check.Windows.SmartApp" xml:space="preserve"><value>Smart App Control in Windows blocked a game file ({0}): install Windows updates, restart the PC and try again first. Only switching Smart App Control off helps for certain (Windows Security &gt; App &amp; browser control &gt; Smart App Control), and Windows may not let you switch it back on easily. Switching it off lowers the PC's protection.</value></data>
   <data name="Check.Disk.Low" xml:space="preserve"><value>Low disk space on {0} ({1} left).</value></data>
   <data name="Check.Disk.System" xml:space="preserve"><value>Only {1} is left on {0}, the drive Windows runs from: the game is likely to crash at start. Free some space: empty your Downloads folder and the temp folder, or run Disk Cleanup.</value></data>
   <data name="Check.Display.Mode" xml:space="preserve"><value>Full screen is set to {0}, which your screen does not offer: the game may close at start.</value></data>
