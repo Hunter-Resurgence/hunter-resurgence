@@ -1495,7 +1495,7 @@ Once: the environment `signing` accepts only `v*` and `installer-*` tags and has
 
 ## The closed file
 
-A release can carry `hr_closed.dll` next to `hr_core.dll`, built from source in a private repository. A build without it (a fork, a pull request, `ci`) is complete and needs no key.
+A release can carry `hr_closed.dll` next to `hr_core.dll`, built from source in a private repository. A build without it (a pull request, `ci`, your PC) is complete and needs no key. A fork that publishes its own releases sets the three values below to `null`.
 
 `native/hr_closed.lock.json` says which file the next release packs:
 
