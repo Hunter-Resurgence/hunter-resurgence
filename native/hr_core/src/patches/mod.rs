@@ -4,6 +4,7 @@
 //! `fn apply(&self, game: &mut impl Game, ..) -> Outcome`: `Ok(())` when applied, else the reason, and nothing written unless every check passed.
 
 use crate::block::Line;
+use crate::closed;
 use crate::game::Game;
 
 pub mod animation_list;
@@ -140,13 +141,15 @@ pub fn apply_all(
             Err(why) => report(id, Line::NotApplied(&why)),
         }
     }
-    // a fix the player leaves out is not even looked at
+    // a fix the player leaves out is not even looked at; one that is the closed part's (`closed::AWAKE`) is left to it
     macro_rules! fix {
         ($id:literal, $outcome:expr $(,)?) => {
-            if start.skips($id) {
-                report($id, Line::Skipped)
-            } else {
-                tell(report, $id, $outcome)
+            if !closed::is_awake($id) {
+                if start.skips($id) {
+                    report($id, Line::Skipped)
+                } else {
+                    tell(report, $id, $outcome)
+                }
             }
         };
     }

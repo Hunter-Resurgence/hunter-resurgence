@@ -3,6 +3,9 @@ namespace Resurgence.Services;
 /// <summary>What a start's content step left for the game to mount: <paramref name="Version"/> of the permanent content package, from its files on disk, and the ids of the add-ons that are on and have everything they need in the folder.</summary>
 public sealed record MountedContent(int Version, IReadOnlyList<string> Addons);
 
+/// <summary>A report of the closed part for the server to count: <paramref name="Value"/> is <c>ran</c>, <c>missing</c> or <c>failed</c>, and <paramref name="Day"/> names the launcher version and UTC day it was taken for, so that the answer is about that day only.</summary>
+public sealed record ClosedDayReport(string Value, string Day);
+
 /// <summary>What only the launcher window can do; the website gets a stub that logs.</summary>
 public interface ILauncherBridge
 {
@@ -12,6 +15,10 @@ public interface ILauncherBridge
     bool HasContentFolder => false;
     /// <summary>The launcher's <c>hr_core.dll</c> accepts a signed payload (it was built with a payload key: it exports <c>payload_keyed</c>). When false a launch's payload is never fetched or handed over: the game starts with the seed and launch id only. The website's stub says false.</summary>
     bool AcceptsPayload => false;
+    /// <summary>Asked after a start that succeeded: how the closed part (docs/hr-core.md) did in it, for the server to count; null once the server has counted this launcher version's UTC day or while a report of it is on its way, and always when the launcher expects no closed part. The website never has one.</summary>
+    ClosedDayReport? TakeClosedReport() => null;
+    /// <summary>Told once for every report <see cref="TakeClosedReport"/> gave: the server counted it (<paramref name="counted"/>), or did not, and then a later start of that day gives it again.</summary>
+    void ClosedReportAnswered(ClosedDayReport report, bool counted) { }
     /// <summary>Opens a folder in Explorer; a failure is a <see cref="Result"/> whose Error is a text key (<c>Settings.NoFolder</c>).</summary>
     /// <param name="kind">game, screenshots or logs</param>
     Result OpenFolder(string kind);

@@ -89,6 +89,20 @@
     <None Include="$(HrCoreDir)target\i686-pc-windows-msvc\release\hr_dump.exe" Link="hr_dump.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
+  <!-- The closed file hr_closed.dll (docs/deploy.md, "The closed file") is not built here: a build takes it from the full path in the environment variable HR_CLOSED_DLL and puts it next to hr_core.dll.
+       Without the variable there is none; a publish then also removes one an earlier publish left in the publish folder, which Velopack packs whole. -->
+  <ItemGroup Condition="'$(HR_CLOSED_DLL)' != ''">
+    <None Include="$(HR_CLOSED_DLL)" Link="hr_closed.dll" CopyToOutputDirectory="Always" CopyToPublishDirectory="Always" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
+  <Target Name="CheckHrClosed" BeforeTargets="BeforeBuild" Condition="'$(HR_CLOSED_DLL)' != ''">
+    <Error Condition="!Exists('$(HR_CLOSED_DLL)')" Text="HR_CLOSED_DLL names no file: $(HR_CLOSED_DLL)" />
+  </Target>
+
+  <Target Name="RemoveOldHrClosed" BeforeTargets="PrepareForPublish" Condition="'$(HR_CLOSED_DLL)' == ''">
+    <Delete Files="$(PublishDir)hr_closed.dll" />
+  </Target>
+
   <Target Name="BuildHrCore" BeforeTargets="BeforeBuild" Condition="$([MSBuild]::IsOSPlatform('Windows'))">
     <Exec Command="where cargo" IgnoreExitCode="true" EchoOff="true" StandardOutputImportance="low" StandardErrorImportance="low">
       <Output TaskParameter="ExitCode" PropertyName="WhereCargoExitCode" />

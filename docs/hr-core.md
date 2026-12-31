@@ -11,6 +11,7 @@ For contributors: what the launcher's native code is for, what it may do, and ho
 | `hr_core.dll` | loaded by the game before the game's own code runs; applies the fixes and writes the community server's name into the game's memory |
 | `hr_dump.exe` | writes the small memory dump of a game whose window stopped responding ([the hang record](launcher.md#the-hang-record)) |
 | `hr_core_probe.exe` | a stand-in for the game, used only by tests |
+| `hr_closed.dll` | [not built from this repository](#the-closed-part); a release may carry it |
 
 The launcher starts the supported game exe paused, sets it up to load `hr_core.dll` first, reads the report of what was applied, and only then lets the game run. Each fix is a small Rust module with its own checks and tests; a fork can build the whole launcher from source.
 
@@ -34,6 +35,17 @@ Each module in `native/hr_core/src/patches/` is one fix, named by its id. A play
 ## The payload
 
 The server may hand a launch a small piece of code. It is not part of this repository. `hr_core.dll` runs it only when all of these hold: the DLL was built with a public key; the code is signed with its private key; its version is at least the DLL's minimum; it has not expired; and it was built for exactly this game exe. A DLL built without a key (a fork, CI, a local build) accepts none, and the launcher then does not even fetch one. The release takes the key and the minimum version from repository variables ([deploy.md](deploy.md#the-payload-key)). The payload may add a short tag to the game's heartbeat, by which the server sees that it runs; hr_core makes none itself. The server sends a payload only when an [anti-cheat service](server.md#anti-cheat-service) is configured.
+
+## The closed part
+
+A released launcher may carry a second DLL, `hr_closed.dll`, for fixes whose source is not published. Nothing here needs it: a build of this repository names none and loads none, whatever file lies beside it.
+
+- A release that carries one names its version and hash in `native/hr_closed.lock.json`, and `hr_core.dll` accepts no other version.
+- A signed launcher loads it only when it carries the launcher's own signature.
+- `hr_core.dll` loads it after its own fixes, before the game's own code runs. It is then code in the game's process like any other: the promises above are about `hr_core.dll`.
+- A file that is missing, not accepted or does not load leaves the game starting without it. One that crashes, or has not returned after ten seconds, ends that game, and the launcher starts it once more without the part.
+- A file that is not signed, was changed after it was signed, is signed by someone else, does not load, crashes or hangs is left out by that launcher version from then on. A signature Windows cannot check yet (a certificate it does not have, a file it cannot read) leaves the file out for that start only.
+- `launcher.log` and the problem report say how it went, and the server counts, normally once a day, whether it ran, was missing or failed.
 
 ## Limits
 

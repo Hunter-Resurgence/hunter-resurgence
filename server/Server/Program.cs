@@ -17,6 +17,8 @@ const string AdminUsage = """
     admin migrate, with the server stopped, brings the database to this server's schema and starts nothing else: the other commands refuse one that is behind (docs/deploy.md#backups). It does not check that the server is stopped; beside a running one it can clear the mark of the competition counts and leave them behind until a restart fills them again.
     admin content-counts (#2442) prints how the content packages were read, one JSON line per UTC day, newest first, the last 90 days: {"day", "lists": {"signedIn", "stale", "none"}, "files": {...}}:
     reads of the list and file downloads with a valid session, with a session cookie that is none and without one (docs/server.md#content-packages). The running server writes them once a minute. Reads only.
+    admin closed-counts prints the launchers' reports of the closed part, one JSON line per UTC day and launcher version, newest day first, the last 90 days: {"day", "launcher", "ran", "missing", "failed"}
+    (docs/server.md#closed-part). Reads only.
     admin player-ref --hash <ref> | --account <id> | --handle <name> | --hunt <id> tells which account a value of the anti-cheat service's calls is, and back: one JSON line {"ref", "account", "handle"}, with "hunt" (the hunt's value) for --hunt (docs/server.md#anti-cheat-service). Reads only.
     admin brought-harvests <ref> | admin restore-brought <ref> lists the harvests one player's game brought to others (<ref>: his value in the anti-cheat service's calls), one JSON line each, newest first; restore-brought puts all of them back on the boards, and a decision made before the command does not leave them out again (docs/server.md#anti-cheat-service). brought-harvests reads only; restore-brought writes nothing when there is nothing to restore.
     admin maintenance --at <UTC time> [--minutes <expected length>] [--note "<text>"] | admin maintenance --cancel announces a planned downtime (docs/server.md#planned-downtime): hunting players get an in-game notice 30, 10, 5 and 1 minute before it and the website and the launcher show a banner. Without options it says what is announced.
@@ -380,6 +382,16 @@ void Admin(string[] a)
         var reading = CommandStore(olderCopy: true);  // a read: nothing is created, migrated or written
         reading.ReadOnly();
         foreach (var day in ContentCounts.Days(reading))
+            Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(day, System.Text.Json.JsonSerializerOptions.Web));
+        return;
+    }
+    if (a.Length > 0 && a[0] == "closed-counts")
+    {
+        if (a.Length != 1) { Die(AdminUsage); return; }
+        if (!File.Exists(Path.Combine(settings.DataDir, "state.db"))) Die($"no database at {Path.Combine(settings.DataDir, "state.db")}: the server has not run here yet");
+        var reading = CommandStore(olderCopy: true);  // a read: nothing is created, migrated or written
+        reading.ReadOnly();
+        foreach (var day in ClosedCounts.Days(reading))
             Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(day, System.Text.Json.JsonSerializerOptions.Web));
         return;
     }

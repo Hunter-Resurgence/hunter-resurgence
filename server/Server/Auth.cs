@@ -925,6 +925,8 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         string F(string key) => form.TryGetValue(key, out var v) ? v[0] : "";
         if (!state.TryLaunchContent(F("content_version"), F("addons"), out var game)) return Json(400, new JsonObject { ["error"] = BadLaunchContent });
         var report = F("session") == "" ? State.SpeciesReport.Unknown : state.SetSpeciesContent(account, F("session"), F("ok") == "1", game);
+        // numbers only, without the account (ClosedCounts.cs); a launcher without a version is not counted
+        if (StatsApi.LauncherOf(r.Header("User-Agent")) is { } launcher) ClosedCounts.Add(state, launcher, F("closed"));
         return report == State.SpeciesReport.Exists ? Json(409, new JsonObject { ["error"] = "report_exists" }) : Json(200, new JsonObject { ["species_content"] = report == State.SpeciesReport.Taken });
     }
 

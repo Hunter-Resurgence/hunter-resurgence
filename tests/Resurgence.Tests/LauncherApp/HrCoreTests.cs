@@ -33,6 +33,8 @@ public class HrCoreTests
         public int? ExitCode { get; set; }
         /// <summary>What hr_core does once the game runs, given the block's address.</summary>
         public Action<Game, uint>? Init;
+        /// <summary>What hr_core does when the launcher writes <c>go</c>.</summary>
+        public Action<Game, uint>? OnGo;
         public uint Image => image;
         /// <summary>The page of the launch block: the last one allocated (a payload's and the routine's come first).</summary>
         public uint Block => Pages[^1].At;
@@ -55,6 +57,7 @@ public class HrCoreTests
         {
             Writes.Add((address, bytes));
             Poke(address, bytes);
+            if (Resumed && address == Block + HrCore.GoAt) OnGo?.Invoke(this, BinaryPrimitives.ReadUInt32LittleEndian(bytes));
             return true;
         }
 
@@ -130,7 +133,7 @@ public class HrCoreTests
     }
 
     /// <summary>A minimal 32-bit DLL whose one export is named <paramref name="export"/>, at <see cref="InitAt"/>.</summary>
-    static string Dll(TempDir dir, string export = "init")
+    internal static string Dll(TempDir dir, string export = "init")
     {
         var f = new byte[1024];
         "MZ"u8.CopyTo(f);
@@ -722,6 +725,58 @@ public class HrCoreTests
         starts.Clear();
         Assert.Equal("Launch.Unsupported", Bridge(null, new(null, "place 3 holds other values")).StartGame(launch).Error);
         Assert.Equal(0, Assert.Single(starts).Now);
+    }
+
+    static void Say(Game game, uint status) => game.Poke(game.Block + HrCore.StatusAt, BitConverter.GetBytes(status));
+
+    // the closed part's two marks are answered in turn, then the report's `go`: a game that ends or stops answering between them did so in the closed part, one that ends after them did not, and the closed part's time is not hr_core's
+    [Theory]
+    [InlineData("runs", "Ran", null, "2 3 1")]
+    [InlineData("takes longer than hr_core may", "Ran", null, "2 3 1")]
+    [InlineData("could not be loaded", "LoadFailed", "Windows error 1114", "2 3 1")]
+    [InlineData("is not there", "Missing", null, "2 3 1")]
+    [InlineData("crashes", "Crashed", null, "2")]
+    [InlineData("hangs", "Hung", null, "2")]
+    [InlineData("the game dies after it", null, null, "2 3")]
+    public void AStartKnowsHowTheClosedPartDidAlsoWhenItTookTheGameWithIt(string part, string? state, string? why, string gos)
+    {
+        using var dir = new TempDir("hr-core-closed-");
+        var game = Exe();
+        var said = new List<uint>();
+        var line = part switch { "could not be loaded" => "closed\tn\tWindows error 1114\n", "is not there" => "closed\to\t\n", _ => "closed\ta\t\n" };
+        game.Init = (g, _) => Say(g, HrCore.Status.Closed);
+        void Dies(Game g) => (g.Gone, g.ExitCode) = (true, unchecked((int)3221225477u));
+        game.OnGo = (g, go) =>
+        {
+            said.Add(go);
+            if (go == HrCore.Go.ClosedSeen)
+            {
+                if (part == "crashes") Dies(g);
+                else if (part == "takes longer than hr_core may") _ = Task.Delay(400, TestContext.Current.CancellationToken).ContinueWith(_ => Say(g, HrCore.Status.ClosedEnded), TaskScheduler.Default);
+                else if (part != "hangs") Say(g, HrCore.Status.ClosedEnded);
+            }
+            else if (go == HrCore.Go.ClosedEndedSeen)
+            {
+                if (part == "the game dies after it") Dies(g);
+                else Answer(HrCore.Status.Done, line)(g, g.Block);
+            }
+        };
+        var log = new LogLines();
+        var outcome = HrCore.Start(game, new(HrCore.Flag.Direct | HrCore.Flag.Closed, Canonical, Host), log, Dll(dir), TimeSpan.FromMilliseconds(250), TimeSpan.FromSeconds(part == "hangs" ? 0.2 : 5));
+
+        var ran = state is "Ran" or "LoadFailed" or "Missing";
+        Assert.Equal(ran, outcome.Resumed);
+        Assert.Equal(!ran, game.Killed);
+        Assert.Equal((state, why), (outcome.Closed?.State.ToString(), outcome.Closed?.Why));
+        Assert.Equal(gos, string.Join(' ', said));
+        // the log says it in one line, and never as a refusal of the host patch
+        if (outcome.Closed is { } closed)
+        {
+            var lines = new LogLines();
+            HrCore.TellClosed(lines, closed);
+            Assert.Single(log.Seen, l => l == lines.Seen.Single());
+        }
+        Assert.DoesNotContain(log.Seen, l => l.Contains("host patch"));
     }
 
     // #1836: every name of skip_patches is one the real DLL leaves out, and the log says so
