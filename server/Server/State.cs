@@ -428,6 +428,8 @@ public sealed partial class State
             }
             else if (Is(e["event"], 33))
                 MoveUnits(con, e);
+            else if (Is(e["event"], 32) && Py.IsInt(e["hash"]))
+                NoteUploadDone(con, e);
             else if (Is(e["event"], 3))
                 killed = Py.L(StoreHarvest(con, e, trophy, ammoCheck, harvestPage, gmMultiplier, gmEvent, gold => updates.Add(gold), record: recordKill, settings: settings, check: carcass ? null : checkHarvest)["kill_id"]);
             // the hunt's photos are all asked for (this request is already counted)
@@ -1086,7 +1088,7 @@ public sealed partial class State
                 if (now[0] is DBNull)
                 {
                     con.Begin();
-                    con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ? AND file IS NULL", name, photoId);
+                    con.Exec("UPDATE photos SET file = ?, upload_failed = NULL WHERE account_id = $a AND id = ? AND file IS NULL", name, photoId);
                     con.Commit();
                 }
                 PhotoRelease(photoId);  // a thumbnail admitted before, with the picture not linked yet, holds nothing for it now
@@ -4483,7 +4485,12 @@ public sealed partial class State
             {
                 Monitor.Exit(pictures);
             }
-            if (part == "" && !string.IsNullOrEmpty(name) && TrophyFeed is { } feed) QueueTrophySafely(owner, id, feed);  // #2053
+            if (part == "" && !string.IsNullOrEmpty(name))
+            {
+                if (!arrivals.Writer.TryWrite((owner, id, data)))  // recorded beside the serving (CheckPicturesAsync)
+                    Interlocked.Increment(ref dropped);
+                if (TrophyFeed is { } feed) QueueTrophySafely(owner, id, feed);  // #2053
+            }
         }
         if (capped)
             Refused(account, $"{PhotoDayCaps.Uploads} photo uploads or {PhotoDayCaps.Bytes >> 20} MiB a day");
