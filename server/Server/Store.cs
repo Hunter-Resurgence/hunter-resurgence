@@ -1136,9 +1136,9 @@ public sealed class Store
         con.Script(ReadDaysTable);  // #1761, every start and guarded by its own IF NOT EXISTS (not by the version)
         con.Script(DevicesTable);  // #1761, the same
         // schema 44 (#1041), every start and guarded by the table and the columns (not by the version): a trophy shot of another member's kill is that kill's photo (`photos.kill_id`, in the shooter's
-        // account), and `taker` is the account whose game took and uploads it (its gallery links it)
+        // account), and `taker` is the account whose game took and uploads it (its gallery links it). The columns after them are what is recorded of an upload (PictureRecords.cs); an older server ignores them and no picture is filled in
         con.Script(HarvestLinks);
-        foreach (var column in (string[])["taker INTEGER REFERENCES accounts (id) ON DELETE SET NULL", "kill_id INTEGER"])
+        foreach (var column in (string[])["taker INTEGER REFERENCES accounts (id) ON DELETE SET NULL", "kill_id INTEGER", "size INTEGER", "sha256 TEXT", "black INTEGER", "repeat_of INTEGER", "upload_failed INTEGER"])
             if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('photos') WHERE name = ?", column.Split(' ')[0])! == 0)
                 con.Script($"ALTER TABLE photos ADD COLUMN {column}");
         con.Script("CREATE INDEX IF NOT EXISTS photos_taker ON photos (taker) WHERE taker IS NOT NULL");
