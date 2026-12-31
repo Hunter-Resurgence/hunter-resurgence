@@ -643,7 +643,8 @@ public class HrCoreTests
 
         // the decompression switch off; no payload; no crash reporter's redirect tried; one lodge patch missing
         var (off, _, offOutcome) = Logged("file_buffering\to\t\ndecompression\to\t\nspecies_slots\to\t\nspecies_kin\to\t\nantler_location\to\t\ncontent_folder\to\t\nown_texts\to\t\nlodge_join\ta\t\nlodge_flag\ta\t\nlodge_far\tn\tcheck 6 holds other values\n");
-        Assert.Equal(["The game's file buffering patch is off (the drives do not need it)", "The game's decompression patch is off (server)", "The game's content folder patch is off (no content folder)", "The game's lodge join patch is applied", "The game's lodge mark patch is applied", "The game's far lodge patch is not applied: check 6 holds other values"], off);
+        Assert.Equal(["The game's file buffering patch is off (the drives do not need it)", "The game's decompression patch is off (server)", "The game's content folder patch is off (no content folder)", "The game's lodge join patch is applied", "The game's lodge mark patch is applied", "The game's far lodge patch is not applied: check 6 holds other values",
+            "The game's track pick patch and collectable pick patch are not applied: the closed fixes part they are in did not run"], off);
         Assert.Equal(new HrCore.Outcome(true), offOutcome);
     }
 
@@ -798,7 +799,10 @@ public class HrCoreTests
         Assert.Contains("The game's goose call patch is not applied (skipped by the player's setting)", log.Seen);
         // every patch this start would look at is skipped: none failed, none unknown (the content folder's five say off without a folder)
         Assert.DoesNotContain(log.Seen, l => l.Contains("is not applied,", StringComparison.Ordinal) || l.Contains("does not know", StringComparison.Ordinal));
-        string[] notThisStart = ["host_patch", "key_bindings", "decompression", "crash_redirect", "species_slots", "species_kin", "antler_location", "content_folder", "own_texts"];
+        string[] notThisStart = ["host_patch", "key_bindings", "decompression", "crash_redirect", "species_slots", "species_kin", "antler_location", "content_folder", "own_texts",
+            // the closed part's, which this start has none of: the log says so in one line
+            "track_pick", "collectable_pick"];
+        Assert.Single(log.Seen, l => l == "The game's track pick patch and collectable pick patch are not applied: the closed fixes part they are in did not run");
         Assert.All(HrCore.PatchNames.Where(p => !notThisStart.Contains(p.Key)), p => Assert.Contains($"The game's {p.Value} is not applied (skipped by the player's setting)", log.Seen));
     }
 

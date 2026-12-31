@@ -1495,22 +1495,22 @@ Once: the environment `signing` accepts only `v*` and `installer-*` tags and has
 
 ## The closed file
 
-A release can carry `hr_closed.dll` next to `hr_core.dll`, built from source in a private repository. A build without it (a pull request, `ci`, your PC) is complete and needs no key. A fork that publishes its own releases sets the three values below to `null`.
+A release can carry `hr_closed.dll` next to `hr_core.dll`, built from source in a private repository. A build without it (a pull request, `ci`, your PC) is complete and needs no key; its game starts without the [fixes that are in that file](hr-core.md#the-closed-part). A fork that publishes its own releases sets the three values below to `null` and also empties `AWAKE` in `native/hr_core/src/closed.rs`; its launcher then has those fixes nowhere.
 
 `native/hr_closed.lock.json` says which file the next release packs:
 
 | Key | Value |
 |---|---|
-| `version` | the build id: new with every build of the closed file, compiled into it and into `hr_core.dll` (1 to 32 letters, digits, `.`, `_`, `-`; the first a letter or digit) |
+| `version` | the build id: new with every build of the closed file, compiled into it and into `hr_core.dll` (1 to 32 letters, digits, `.`, `_`, `-`; the first a letter or digit). While `AWAKE` in `native/hr_core/src/closed.rs` names fixes it is a number, at least `FIRST_WITH_AWAKE` there: the first file that holds them all |
 | `sha256` | SHA-256 of the file, unsigned |
 | `public_commit` | full SHA of the commit of this repository that the file was built from |
 
-**All three `null`:** the release packs no closed file, its log says so, `hr_core.dll` loads none, and with signing the release fails if the package or the installed launcher holds one. **All three set:** the release
+**All three `null`** (only while `AWAKE` is empty)**:** the release packs no closed file, its log says so, `hr_core.dll` loads none, and with signing the release fails if the package or the installed launcher holds one. **All three set:** the release
 
 1. fails unless `public_commit` is the tagged commit or one of its ancestors,
 2. fetches `<version>/hr_closed.dll` from the private repository's default branch and fails unless its SHA-256 is the lock's,
 3. packs it, signed like every other DLL,
-4. starts the packed file once (`hr_core_probe.exe closed`) and fails unless it answers `ran`: another interface version or build id stops here,
+4. starts the packed file once (`hr_core_probe.exe closed`) and fails unless it answers `ran`: another interface version or build id, or a file that lacks a fix of `AWAKE`, stops here,
 5. with signing, verifies its signature in the package and in the installed folder.
 
 Once, two secrets of the environment `signing`. Both are secrets, not variables: the log of a public repository shows variables.
@@ -1521,7 +1521,7 @@ Once, two secrets of the environment `signing`. Both are secrets, not variables:
 | `HR_CLOSED_KEY` | the private half of a read-only deploy key of that repository |
 
 - **Update:** build the closed file from a commit on `main` under a new version, commit it as `<version>/hr_closed.dll` to the private repository (keep the older ones: an old lock must stay releasable), change the three values by pull request, then release as usual. A new interface version in `hr_core` needs a new build first.
-- **Go back:** put the earlier lock, or the empty one, back and release.
+- **Go back:** put the earlier lock back and release. A lock that is empty or older than `FIRST_WITH_AWAKE` only together with putting those fixes back into `hr_core` and out of `AWAKE`, or `ci` and the release fail (`cargo check -p hr_core --features lock-check`): reverting the pull request that moved them does both.
 - **A leaked key:** replace the deploy key. It could not change anything, but it could read the whole repository, the source included.
 - **On your PC:** `publish.cmd` packs the file named by the environment variable `HR_CLOSED_DLL` (full path). Without it there is none. `hr_core.dll` loads it only when the lock of your checkout names its build id.
 

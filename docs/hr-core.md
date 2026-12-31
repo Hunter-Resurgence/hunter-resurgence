@@ -30,7 +30,7 @@ The launcher starts the supported game exe paused, sets it up to load `hr_core.d
 
 ## The fixes
 
-Each module in `native/hr_core/src/patches/` is one fix, named by its id. A player can leave fixes out with [`skip_patches`](launcher.md#skip_patches), except the one that points the game at the community server. Two fixes must never write where the other checks or writes; a test holds that.
+Each module in `native/hr_core/src/patches/` is one fix, named by its id. A player can leave fixes out with [`skip_patches`](launcher.md#skip_patches), except the one that points the game at the community server. Two fixes must never write where the other checks or writes; a test holds that for the fixes in this folder.
 
 ## The payload
 
@@ -38,7 +38,7 @@ The server may hand a launch a small piece of code. It is not part of this repos
 
 ## The closed part
 
-A released launcher may carry a second DLL, `hr_closed.dll`, for fixes whose source is not published. Nothing here needs it: a build of this repository without the file starts the game without it and says so in `launcher.log`.
+A released launcher may carry a second DLL, `hr_closed.dll`, for fixes whose source is not published: the track pick and collectable pick patches are in it. Nothing else here needs it: a build of this repository without the file starts the game without those two and says so in `launcher.log`.
 
 - A release that carries one names its version and hash in `native/hr_closed.lock.json`, and `hr_core.dll` accepts no other version.
 - A signed launcher loads it only when it carries the launcher's own signature.

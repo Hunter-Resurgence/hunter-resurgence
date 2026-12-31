@@ -47,6 +47,9 @@ jobs:
           HR_CLOSED_REPO: ${{ secrets.HR_CLOSED_REPO }}
           HR_CLOSED_KEY: ${{ secrets.HR_CLOSED_KEY }}
         run: .github\scripts\closed-file.ps1
+      - name: Check that the lock names a file that holds the fixes left to it
+        working-directory: native
+        run: cargo check -p hr_core --features lock-check --locked
       - run: dotnet build src/Launcher -c Release -p:Version=${{ env.VERSION }}
       # the same tests already passed when the tagged commit's ci on main did (a push run of ci is on main only); otherwise, or while it still runs, they run here
       - name: The commit's ci on main
