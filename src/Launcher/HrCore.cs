@@ -549,6 +549,8 @@ public static class HrCore
         ["reindeer_herds"] = ("The game's reindeer herds patch is applied", "The game's reindeer herds patch is not applied, the game starts without it: {Why}"),
         ["empty_ammo"] = ("The game's empty ammo patch is applied", "The game's empty ammo patch is not applied, the game starts without it: {Why}"),
         ["screen_ratio"] = ("The game's screen ratio patch is applied", "The game's screen ratio patch is not applied, the game starts without it: {Why}"),
+        ["scope_shape"] = ("The game's scope shape patch is applied", "The game's scope shape patch is not applied, the game starts without it: {Why}"),
+        ["scope_frame"] = ("The game's scope frame patch is applied", "The game's scope frame patch is not applied, the game starts without it: {Why}"),
         ["blind_seat"] = ("The game's blind seat patch is applied", "The game's blind seat patch is not applied, the game starts without it: {Why}"),
         ["log_lock"] = ("The game's log lock is applied", "The game's log lock is not applied, the game starts without it: {Why}"),
         ["payload"] = ("The game's payload is started", "The game's payload is not started, the game starts without it: {Why}"),
@@ -560,7 +562,7 @@ public static class HrCore
         "lodge_join", "lodge_flag", "lodge_visibility", "spawn_fuel", "tent_lodge_access", "lost_track", "track_jam", "track_pictures", "hint_places", "shot_scale", "small_turns", "decoy_message",
         "stand_outline", "left_player", "overheating", "dog_stay", "frameless_start", "guest_clock", "sound_device", "screen_ratio", "track_pick", "collectable_pick",
         "predator_self", "lodge_recount", "keep_tracks", "dead_bodies", "guest_calls", "flock_air", "goose_flocks", "reindeer_herds",
-        "species_slots", "species_kin", "antler_location", "content_folder", "own_texts", "carcass_feeding",
+        "species_slots", "species_kin", "antler_location", "content_folder", "own_texts", "carcass_feeding", "scope_shape", "scope_frame",
     ];
 
     /// <summary>The fixes a player may leave out (<c>skip_patches</c>), each by hr_core's id with what <c>launcher.log</c> calls it: every one of <see cref="Templates"/> but the payload, and the crash reporter's redirect. Never the host patch.</summary>

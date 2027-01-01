@@ -62,6 +62,8 @@ pub const AWAKE: &[&str] = &[
     "content_folder",
     "own_texts",
     "carcass_feeding",
+    "scope_shape",
+    "scope_frame",
 ];
 
 /// Whether the fix `id` is the closed part's.
@@ -71,7 +73,7 @@ pub fn is_awake(id: &str) -> bool {
 
 /// The first version of the closed file that holds every fix of [`AWAKE`]: raised with each fix that moves into it.
 #[cfg(feature = "lock-check")]
-const FIRST_WITH_AWAKE: u32 = 4;
+const FIRST_WITH_AWAKE: u32 = 5;
 
 // ci's and the release's check (`cargo check -p hr_core --features lock-check`), no part of any build: a release must not leave a fix to a file it does not pack
 #[cfg(feature = "lock-check")]
