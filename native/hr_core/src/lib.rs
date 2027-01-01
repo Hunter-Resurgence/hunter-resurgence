@@ -7,8 +7,6 @@ pub mod game;
 pub mod inproc;
 pub mod patches;
 pub mod payload;
-#[cfg(windows)]
-pub mod sound;
 pub mod tag;
 
 #[cfg(test)]
@@ -85,7 +83,6 @@ mod exports {
                 canonical: &canonical,
                 host: &host,
             }),
-            frameless: snap.flags & flags::FRAMELESS != 0,
             compression: snap.flags & flags::COMPRESSION != 0,
             reporter_off: snap.flags & flags::REPORTER_OFF != 0,
             dlls_clean: snap.flags & flags::DLLS_CLEAN != 0,

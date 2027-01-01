@@ -30,7 +30,7 @@ The launcher starts the supported game exe paused, sets it up to load `hr_core.d
 
 ## The fixes
 
-Each module in `native/hr_core/src/patches/` is one fix, named by its id. A player can leave fixes out with [`skip_patches`](launcher.md#skip_patches), except the one that points the game at the community server. Two fixes must never write where the other checks or writes; a test holds that for the fixes in this folder.
+Each module in `native/hr_core/src/patches/` is one fix, named by its id. A player can leave fixes out with [`skip_patches`](launcher.md#skip_patches), except the one that points the game at the community server. Two fixes must never write where the other checks or writes; a test holds that for the fixes in this folder and for those of [the closed part](#the-closed-part), whose places `native/hr_core/tests_data/closed_places.json` lists.
 
 ## The payload
 
@@ -38,14 +38,15 @@ The server may hand a launch a small piece of code. It is not part of this repos
 
 ## The closed part
 
-A released launcher may carry a second DLL, `hr_closed.dll`, for fixes whose source is not published: the track pick and collectable pick patches are in it. Nothing else here needs it: a build of this repository without the file starts the game without those two and says so in `launcher.log`.
+A released launcher may carry a second DLL, `hr_closed.dll`, for fixes whose source is not published: their ids are the list `AWAKE` in `native/hr_core/src/closed.rs`. No fix in this folder needs it: a build of this repository without the file starts the game without them and says so in `launcher.log`. Visits to other players' lodges from a joined hunt are among what such a build lacks: they need `lodge_join` and `lodge_flag` of the closed part besides `lodge_far` of this folder. The host of a hunt is offered them either way.
 
 - A release that carries one names its version and hash in `native/hr_closed.lock.json`, and `hr_core.dll` accepts no other version.
 - A signed launcher loads it only when it carries the launcher's own signature.
 - `hr_core.dll` loads it after its own fixes, before the game's own code runs. It is then code in the game's process like any other: the promises above are about `hr_core.dll`.
 - A file that is missing, not accepted or does not load leaves the game starting without it. One that crashes, or has not returned after ten seconds, ends that game, and the launcher starts it once more without the part.
-- A file that is not signed, was changed after it was signed, is signed by someone else, does not load, crashes or hangs is left out by that launcher version from then on. A signature Windows cannot check yet (a certificate it does not have, a file it cannot read) leaves the file out for that start only.
-- `launcher.log` and the problem report say how it went, and the server counts, normally once a day, whether it ran, was missing or failed.
+- A release's launcher loads only the file it was built with. Finding it missing or changed, it takes it again from the installed version's package; after writing it, or being refused the writing, not again that day.
+- A file that crashes or hangs a game is left out by that launcher version from then on. One that is not signed, is signed by someone else or does not load is left out until the next day, or until the file changes. A signature Windows cannot check yet (a certificate it does not have, a file it cannot read) leaves the file out for that start only.
+- `launcher.log` and the problem report say how it went (after a crash or hang also the last fix it had reported, if the launcher could still read that), and the server counts, normally once a day, whether it ran, was missing or failed.
 
 ## Limits
 

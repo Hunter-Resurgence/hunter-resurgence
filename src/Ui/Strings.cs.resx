@@ -1757,6 +1757,7 @@
   <data name="Check.Running" xml:space="preserve"><value>Hra už běží: zavřete ji a spusťte ji odsud.</value></data>
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>Hra potřebuje součást, kterou tento počítač nemá: {0} (chybí {1}).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Obsah události se nepodařilo načíst: vaše uživatelské jméno ve Windows obsahuje znaky, které hra nedokáže přečíst.</value></data>
+  <data name="Check.Launcher.Part" xml:space="preserve"><value>Část launcheru chybí nebo je zablokovaná (hrát můžete dál, ale některé opravy chybí): povolte složku launcheru v antiviru, nebo launcher nainstalujte znovu.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Otevřít Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Zobrazit vše</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Kontrola hry</value></data>
@@ -1773,6 +1774,7 @@
   <data name="Check.Name.exe" xml:space="preserve"><value>Programový soubor hry</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Obrazovka</value></data>
   <data name="Check.Name.content" xml:space="preserve"><value>Obsah události</value></data>
+  <data name="Check.Name.launcher" xml:space="preserve"><value>Soubory launcheru</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Varování</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Blokuje spuštění</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Nalezeno starší nastavení</value></data>

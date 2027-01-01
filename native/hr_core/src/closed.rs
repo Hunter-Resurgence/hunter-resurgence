@@ -14,7 +14,41 @@ pub const DLL: &str = "hr_closed.dll";
 pub const ABI: u32 = 1;
 
 /// The ids of the fixes that are the closed part's: `apply_all` leaves them out and `closed_run` applies them.
-pub const AWAKE: &[&str] = &["track_pick", "collectable_pick"];
+pub const AWAKE: &[&str] = &[
+    "rabbit_sound",
+    "coat_table",
+    "dog_answer",
+    "cupid_arrow",
+    "built_in_sight",
+    "dog_in_blind",
+    "help_hint",
+    "confirm_score",
+    "rack_draw",
+    "pellet_organs",
+    "hit_part",
+    "lodge_join",
+    "lodge_flag",
+    "lodge_visibility",
+    "spawn_fuel",
+    "tent_lodge_access",
+    "lost_track",
+    "track_jam",
+    "track_pictures",
+    "hint_places",
+    "shot_scale",
+    "small_turns",
+    "decoy_message",
+    "stand_outline",
+    "left_player",
+    "overheating",
+    "dog_stay",
+    "frameless_start",
+    "guest_clock",
+    "sound_device",
+    "screen_ratio",
+    "track_pick",
+    "collectable_pick",
+];
 
 /// Whether the fix `id` is the closed part's.
 pub fn is_awake(id: &str) -> bool {
@@ -23,7 +57,7 @@ pub fn is_awake(id: &str) -> bool {
 
 /// The first version of the closed file that holds every fix of [`AWAKE`]: raised with each fix that moves into it.
 #[cfg(feature = "lock-check")]
-const FIRST_WITH_AWAKE: u32 = 2;
+const FIRST_WITH_AWAKE: u32 = 3;
 
 // ci's and the release's check (`cargo check -p hr_core --features lock-check`), no part of any build: a release must not leave a fix to a file it does not pack
 #[cfg(feature = "lock-check")]

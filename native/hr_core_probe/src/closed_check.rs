@@ -85,6 +85,8 @@ fn load(path: &Path, build: &str) -> ExitCode {
     block.abi = block::ABI;
     block.report = report.as_mut_ptr() as u32;
     block.report_cap = report.len() as u32;
+    // a fix of a Borderless start only is answered for when the start is one
+    block.flags = block::flags::FRAMELESS;
     // every awake fix is also one to leave out: the file answers for each that it holds, and runs none
     let awake = closed::awake();
     let Ok(skip) = CString::new(awake.as_str()) else {

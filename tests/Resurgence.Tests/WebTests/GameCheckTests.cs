@@ -62,6 +62,7 @@ public sealed class GameCheckTests : UiContext
     [InlineData("check:steam", "warn", "Steam is not signed in: the game will start without Steam.", "Open Steam")]
     [InlineData("steam:none", "warn", "Steam is not installed: the game will start without Steam.", null)]
     [InlineData("check:running", "block", "The game is already running: close it, then start it from here.", null)]
+    [InlineData("check:launcher", "warn", "A part of the launcher is missing or blocked (you can still play, but some fixes are missing): allow the launcher's folder in your antivirus, or install the launcher again.", null)]
     [InlineData("check:path", "warn", @"The game folder's path has special characters (C:\Users\Zoë\Games\Hunter); a plain folder like C:\Games works best.", "Choose folder…")]
     [InlineData("check:disk", "warn", "Low disk space on C: (600 MB left).", null)]
     [InlineData("check:display", "warn", "Full screen is set to 1366x768 60 Hz, which your screen does not offer: the game may close at start.", "Use my screen's mode")]
@@ -153,8 +154,8 @@ public sealed class GameCheckTests : UiContext
         Assert.Equal(typeof(GameCheckModal), modal.Type);
 
         var all = Render<GameCheckModal>(p => p.Add(a => a.Results, (IReadOnlyList<InstallCheck>)modal.Parameters![nameof(GameCheckModal.Results)]!));
-        Assert.Equal(["game", "version", "files", "exe", "path", "steam", "windows", "disk", "display", "running", "dlls", "runtime", "content"], all.FindAll("li").Select(li => li.GetAttribute("data-check")));
-        Assert.Equal(["OK", "Blocks the start", "OK", "OK", "Warning", "OK", "OK", "Warning", "OK", "OK", "OK", "OK", "OK"], all.FindAll("li .level").Select(l => l.TextContent));
+        Assert.Equal(["game", "version", "files", "exe", "path", "steam", "windows", "disk", "display", "running", "dlls", "runtime", "content", "launcher"], all.FindAll("li").Select(li => li.GetAttribute("data-check")));
+        Assert.Equal(["OK", "Blocks the start", "OK", "OK", "Warning", "OK", "OK", "Warning", "OK", "OK", "OK", "OK", "OK", "OK"], all.FindAll("li .level").Select(l => l.TextContent));
         Assert.Contains("Low disk space on C:", all.Find("li[data-check=disk] .text").TextContent);
         Assert.Empty(all.FindAll("li.ok .text"));
         Assert.Equal(["Open Steam", "Choose folder…"], all.FindAll("li .fix").Select(b => b.TextContent)); // the old game and the odd path

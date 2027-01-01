@@ -15,9 +15,18 @@ set PACKVER=0.0.1-dev
 if not "%~2"=="" set VER=-p:Version=%~2
 if not "%~2"=="" set PACKVER=%~2
 set SIGN=
+rem The closed file is signed first, as a copy: the launcher is built knowing the SHA-256 of the file it packs, which a signature changes (sign-file.ps1 leaves the signed one as it is when vpk comes to it).
+set CLOSED=
+if not defined SIGN_PARAMS goto closed_done
+if not defined HR_CLOSED_DLL goto closed_done
+if not exist "%OUT%\closed" mkdir "%OUT%\closed"
+copy /y "%HR_CLOSED_DLL%" "%OUT%\closed\hr_closed.dll" >nul || exit /b
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0..\..\.github\scripts\sign-file.ps1" "%OUT%\closed\hr_closed.dll" || exit /b
+set CLOSED=-p:HR_CLOSED_DLL="%OUT%\closed\hr_closed.dll"
+:closed_done
 rem vpk signs every file through the script (it leaves out DXVK's d3d9.dll, which is checked by its SHA-256: the launcher compares the file with the official release, a signature would change it)
 if defined SIGN_PARAMS set SIGN=--signTemplate "powershell -NoProfile -ExecutionPolicy Bypass -File \"%~dp0..\..\.github\scripts\sign-file.ps1\" {{file}}"
-dotnet publish "%~dp0Resurgence.Launcher.csproj" -p:PublishProfile=win-x64 %VER% || exit /b
+dotnet publish "%~dp0Resurgence.Launcher.csproj" -p:PublishProfile=win-x64 %VER% %CLOSED% || exit /b
 copy /y "%~1" "%OUT%\publish\settings.json" >nul || exit /b
 rem a staging build (profile=staging) is run unpacked: packing it under the real package id could install it over the real launcher
 if %PROFILE_CHECK%==1 echo staging profile: not packed, exe in %OUT%\publish & exit /b 0
