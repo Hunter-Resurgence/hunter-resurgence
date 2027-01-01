@@ -579,6 +579,7 @@ Edit `~/server/settings.json`; all take effect within 5 s unless marked.
 | A trophy feed post or webhook | [Trophy feed](#trophy-feed) |
 | A bad event or content package | [Withdraw](#withdraw-content) |
 | One account | `admin hold-account`, `admin lock-account`, `admin ban` ([below](#admin-commands-on-the-vps)) |
+| One PC, with every account on it | `admin ban-device` ([PC bans](#pc-bans)) |
 
 ### Admin commands on the VPS
 
@@ -589,12 +590,25 @@ A command says the database is behind: with the server **stopped**, `docker comp
 #### Safe on the running server
 
 - Every dry run (the command without `--apply`) and the lists and reports.
-- Changes of one account or row: `item`, `em`, `gm`, `ban`, `unban`, `message`, `maintenance`, `news`, `rescore --account <id> --apply`, `mark-restored ... --apply`, `carcasses --apply`, `shot-names --apply`, `avatars --from-game --apply`, `card-copies`. Take a [backup](#backups) before one that changes player data.
+- Changes of one account or row: `item`, `em`, `gm`, `ban`, `unban`, `ban-device`, `unban-device`, `message`, `maintenance`, `news`, `rescore --account <id> --apply`, `mark-restored ... --apply`, `carcasses --apply`, `shot-names --apply`, `avatars --from-game --apply`, `card-copies`. Take a [backup](#backups) before one that changes player data.
 - `coverage` (without `admin`), `mission-weapons` and `weapon-families` use a scratch folder.
 
 `claim`, `import`, `review ... approve`, `review reject`, `review shots ... reject`, `admin avatars`, `admin avatar reset` and `admin revoke --apply` write or delete pictures: they need the [admin listener](#admin-listener) and `exec`, not `run`.
 
 **Never on the live database:** `admin boards-check` migrates and writes the file it is given; give it a copy of `state.db` outside `/data`.
+
+#### PC bans
+
+Beside the running server. Preview first, and apply with the check code it prints:
+
+```
+docker compose exec -T server dotnet server.dll admin ban-device <account> "<reason>"
+docker compose exec -T server dotnet server.dll admin ban-device <account> "<reason>" --apply --expect <check code>
+docker compose exec -T server dotnet server.dll admin ban-device --list
+docker compose exec -T server dotnet server.dll admin unban-device <key>
+```
+
+A shared PC (a family's, an internet cafe's) bans everyone on it: read the whole list, and narrow it with `--only-key` when it holds more than you mean. The PCs reached only through others stay free unless you add `--with-linked`. What the ban does: [server.md](server.md#pc-bans).
 
 #### With the server stopped
 

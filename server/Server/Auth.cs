@@ -745,14 +745,29 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         if (state.Ips.Banned(r.Ip)) return Json(403, new JsonObject { ["status"] = "banned" });  // the app's own address (the browser's was checked at Steam's return)
         if (Store.AccountLocked(entry.Account)) return Json(403, new JsonObject { ["status"] = "locked" });  // locked since the browser confirmed
         if (Store.DeletePending(entry.Account)) return Json(400, new JsonObject { ["status"] = "invalid" });  // deleted since
-        state.Ips.Seen(entry.Account, r.Ip);
         var launcher = StatsApi.LauncherOf(r.Header("User-Agent"));  // the launcher's own session: rule D of the session guard holds it to the launcher's User-Agent (the backup tool's and any other app's is not)
-        var key = DeviceKeys.AtExchange(state, code, F("key"), F("sig"));
+        var key = DeviceKeys.AtExchange(code, F("key"), F("sig"));
         var kind = DeviceKeys.Kind(F("kind"));
-        var cookie = Store.CreateWebSession(entry.Account, Lifetimes.Cookie, "app", launcher, launcher is not null, key?.Jkt, key is null ? null : kind);
+        var shown = key?.Jkt;
+        if (shown is not null && Store.DeviceBannedAt(shown) is { } since)  // a banned PC gets no session, whatever `session_bind` says
+        {
+            DeviceKeys.Refused(state, entry.Account, shown, kind, since, new SessionGuard.Evidence(r.Method + " " + r.Path, r.Ip, r.Country, r.Asn, Launcher: launcher));
+            return NoSession(entry.Account);
+        }
+        if (!state.Guard.Modes.Bind) key = null;  // binding off: the session is unbound
+        state.Ips.Seen(entry.Account, r.Ip);
+        var cookie = Store.CreateWebSession(entry.Account, Lifetimes.Cookie, "app", launcher, launcher is not null, key?.Jkt, key is null ? null : kind, shown);
+        if (Store.ResolveWebSession(cookie) is null)  // banned, locked or its PC banned since the checks above: no session
+        {
+            Store.DeleteWebSession(cookie);
+            return Store.DeletePending(entry.Account) ? Json(400, new JsonObject { ["status"] = "invalid" }) : NoSession(entry.Account);
+        }
         if (key is not null) DeviceKeys.Shared(state, entry.Account, key.Jkt, kind, (long)state.Clock());  // the binding and its `devices` row were written together
         return Json(200, new JsonObject { ["status"] = "ok" }, Set(SessionCookie, cookie, "/", Lifetimes.CookieAge));
     }
+
+    // an exchange that makes no session for an account: `banned` for a banned account, else `locked`
+    Reply NoSession(long account) => Json(403, new JsonObject { ["status"] = Store.OwnBan(account) ? "banned" : "locked" });
 
     // ---- the session
 

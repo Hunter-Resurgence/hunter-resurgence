@@ -348,7 +348,7 @@ public static class AdminApi
                 return done is { } lifted ? TypedResults.Ok(lifted) : TypedResults.Problem(error, statusCode: status, title: status == 400 ? "Not a Steam id" : "Not banned");
             })
              .WithName("UnbanSteamId").WithSummary("Lift the ban of a Steam id and of its current account")
-             .WithDescription("`{steam, account}`; 400 for a value that is not 17 digits, 404 for a Steam id that is not banned. The ban stays on record with its lift time: the review list says the id was banned before.")
+             .WithDescription("`{steam, account}`, with `pcStillBanned` when a PC ban of it stands; 400 for a value that is not 17 digits, 404 for a Steam id that is not banned. The ban stays on record with its lift time: the review list says the id was banned before.")
              .ProducesProblem(400).ProducesProblem(404).ProducesProblem(503);
 
         admin.MapPost("/lock", Results<Ok<Locks.LockResult>, ProblemHttpResult> ([Description("User id or handle of the account, or a Steam id (17 digits)")] string? who, [Description("Why; kept with the lock, at most 200 characters")] string? reason) =>
@@ -456,10 +456,12 @@ public static class AdminApi
             steam = own;
         }
         else return (null, 404, $"no account {who}");
-        var why = (reason ?? "").Trim();
-        var account = state.Store.Ban(steam, why.Length > 200 ? why[..200] : why, (long)state.Clock());
+        var account = state.Store.Ban(steam, Reason(reason), (long)state.Clock());
         return (new BanResult(steam, account), 200, null);
     }
+
+    /// <summary>A ban's reason as it is stored: trimmed, at most 200 characters.</summary>
+    internal static string Reason(string? reason) => (reason ?? "").Trim() is var why && why.Length > 200 ? why[..200] : why;
 
     /// <summary><see cref="Ban"/> and, with <paramref name="withIps"/>, the ban of every address of the account it banned (<see cref="IpBans.BanAccountAsync"/>); a Steam id with no account (deleted) is reached through the Steam id its kept rows carry.</summary>
     public static async Task<(BanResult? Done, int Status, string? Error)> BanAsync(State state, string who, string? reason, bool withIps)
@@ -476,7 +478,9 @@ public static class AdminApi
         steam = steam.Trim();
         if (!IsSteamId(steam)) return (null, 400, "a Steam id is 17 digits");
         if (!state.Store.Unban(steam, (long)state.Clock())) return (null, 404, $"{steam} is not banned");
-        return (new BanResult(steam, state.Store.AccountBySteam(steam)), 200, null);
+        var account = state.Store.AccountBySteam(steam);
+        var keys = state.Store.BannedKeysOf(account, steam);
+        return (new BanResult(steam, account, PcStillBanned: keys.Count > 0 ? keys : null), 200, null);
     }
 
     /// <summary>`admin rename`: the account (user id or handle) gets a new handle, checked as a sign-up checks it (<see cref="Handles.Problem"/>; unique in any case, and not reserved for another player). The operator's rename ignores
@@ -582,7 +586,8 @@ public static class AdminApi
 
     public sealed record Balance(string Currency, double Amount);
     public sealed record BanResult([property: Description("The Steam id (17 digits)")] string Steam, [property: Description("The account of that Steam id that was banned or unbanned; null: it has none")] long? Account,
-        [property: Description("With `withIps`: the ranges banned and the addresses skipped"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AccountIpBans? Addresses = null);
+        [property: Description("With `withIps`: the ranges banned and the addresses skipped"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AccountIpBans? Addresses = null,
+        [property: Description("Unban: the device keys of its PCs that stay banned (`admin unban-device` lifts one)"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<string>? PcStillBanned = null);
 
     public sealed record IpUnbanResult([property: Description("The range lifted")] string Range, [property: Description("True: its Cloudflare rule is still there")] bool Pending);
 

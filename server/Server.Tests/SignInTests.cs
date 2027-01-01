@@ -164,7 +164,7 @@ public class HandleTests
 }
 
 /// <summary>The sign-in, the start page and the tokens through the real HTTP pipeline, with Steam faked.</summary>
-public class SignInFlowTests : StateTestBase, IAsyncLifetime
+public partial class SignInFlowTests : StateTestBase, IAsyncLifetime
 {
     static readonly JsonObject Cfg = new(HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
     static readonly (string, string)[] Form = [("Content-Type", "application/x-www-form-urlencoded")];
