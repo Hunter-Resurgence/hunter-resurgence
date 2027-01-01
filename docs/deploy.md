@@ -349,6 +349,7 @@ This comparison counts, also where the script says `none recorded, only with the
 
 | Going back to before | Do |
 |---|---|
+| the release with `admin ban-device` | Only when a PC was banned. The bans of its accounts stay, but the older server does not refuse the PC: a new account can sign in on it. The PC bans are kept in the database and count again after the roll-forward: then run the preview again for accounts made in between. |
 | the release with `admin referral take-back` (#2678) | Only when `--apply` was run. The older server does not pay back what was taken, and pays a taken step again only when enough other recruits reach it; but it accepts the codes of cancelled accounts and pays those accounts as recruiters. After the roll-forward, `admin referral list` shows such recruits under them: take those back the same way. It also leaves `referral_takebacks` rows behind when it adopts or deletes an account: check them for such accounts |
 | the release with the key file check (#2667) | Only when the anti-cheat service is or was on. The older server does not check `state.db.jwtkey`: with a missing or different file it deletes the stored anti-cheat decisions when it starts. If this release's server refused to start over that file, put the right one back **before** an older server starts. The automatic way back starts the older server too, so check **before** you deploy this release that the file is in place |
 | the release with the small installer (#2630) | When `SETUP_RELEASE` names an `installer-` tag: **first** put a launcher release's tag into the repository variable and into `~/web/.env`, or the older page's Download button leads to no file. After an automatic way back, do it then and run `docker compose up -d web` in `~/web` |
@@ -579,6 +580,7 @@ Edit `~/server/settings.json`; all take effect within 5 s unless marked.
 | A trophy feed post or webhook | [Trophy feed](#trophy-feed) |
 | A bad event or content package | [Withdraw](#withdraw-content) |
 | One account | `admin hold-account`, `admin lock-account`, `admin ban` ([below](#admin-commands-on-the-vps)) |
+| One PC, with every account that used its launcher | `admin ban-device` ([PC bans](#pc-bans)) |
 
 ### Admin commands on the VPS
 
@@ -589,12 +591,25 @@ A command says the database is behind: with the server **stopped**, `docker comp
 #### Safe on the running server
 
 - Every dry run (the command without `--apply`) and the lists and reports.
-- Changes of one account or row: `item`, `em`, `gm`, `ban`, `unban`, `message`, `maintenance`, `news`, `rescore --account <id> --apply`, `mark-restored ... --apply`, `carcasses --apply`, `shot-names --apply`, `avatars --from-game --apply`, `card-copies`. Take a [backup](#backups) before one that changes player data.
+- Changes of one account or row: `item`, `em`, `gm`, `ban`, `unban`, `ban-device`, `unban-device`, `message`, `maintenance`, `news`, `rescore --account <id> --apply`, `mark-restored ... --apply`, `carcasses --apply`, `shot-names --apply`, `avatars --from-game --apply`, `card-copies`. Take a [backup](#backups) before one that changes player data.
 - `coverage` (without `admin`), `mission-weapons` and `weapon-families` use a scratch folder.
 
 `claim`, `import`, `review ... approve`, `review reject`, `review shots ... reject`, `admin avatars`, `admin avatar reset` and `admin revoke --apply` write or delete pictures: they need the [admin listener](#admin-listener) and `exec`, not `run`.
 
 **Never on the live database:** `admin boards-check` migrates and writes the file it is given; give it a copy of `state.db` outside `/data`.
+
+#### PC bans
+
+Beside the running server. Preview first, and apply with the check code it prints:
+
+```
+docker compose exec -T server dotnet server.dll admin ban-device <account> "<reason>"
+docker compose exec -T server dotnet server.dll admin ban-device <account> "<reason>" --apply --expect <check code>
+docker compose exec -T server dotnet server.dll admin ban-device --list
+docker compose exec -T server dotnet server.dll admin unban-device <key>
+```
+
+On a shared PC (a family's, an internet cafe's) the ban takes every account that used the same Windows user's launcher: read the whole list, and narrow it with `--only-key` when it holds more than you mean. The PCs reached only through others stay free unless you add `--with-linked`. What the ban does: [server.md](server.md#pc-bans).
 
 #### With the server stopped
 
