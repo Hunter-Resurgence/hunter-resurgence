@@ -1757,6 +1757,7 @@
   <data name="Check.Running" xml:space="preserve"><value>O jogo já está em execução: feche-o e depois inicie-o daqui.</value></data>
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>O jogo precisa de um componente que este PC não tem: {0} (falta {1}).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Não foi possível carregar o conteúdo do evento: seu nome de usuário do Windows tem letras que o jogo não consegue ler.</value></data>
+  <data name="Check.Launcher.Part" xml:space="preserve"><value>Uma parte do iniciador está faltando ou bloqueada (você ainda pode jogar, mas algumas correções estão faltando): permita a pasta do iniciador no seu antivírus ou instale o iniciador novamente.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Abrir o Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Ver tudo</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Verificação do jogo</value></data>
@@ -1773,6 +1774,7 @@
   <data name="Check.Name.exe" xml:space="preserve"><value>Arquivo de programa do jogo</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Tela</value></data>
   <data name="Check.Name.content" xml:space="preserve"><value>Conteúdo do evento</value></data>
+  <data name="Check.Name.launcher" xml:space="preserve"><value>Arquivos do iniciador</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Aviso</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Impede a inicialização</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Configuração antiga encontrada</value></data>

@@ -13,36 +13,23 @@ pub mod arrow_bone;
 pub mod blind_seat;
 pub mod body_remove;
 pub mod box_announce;
-pub mod built_in_sight;
 pub mod caller_sender;
 pub mod carcass_feeding;
-pub mod coat_table;
-pub mod confirm_score;
 pub mod content_folder;
 pub mod crash_redirect;
-pub mod cupid_arrow;
 pub mod day_end;
 pub mod dead_bodies;
 pub mod decompression;
-pub mod decoy_message;
 pub mod device_lost;
-pub mod dog_answer;
 pub mod dog_bird;
-pub mod dog_in_blind;
-pub mod dog_stay;
 pub mod empty_ammo;
 pub mod empty_fetch;
 pub mod file_buffering;
 pub mod flock_air;
 pub mod flock_landing;
-pub mod frameless_start;
 pub mod goose_call;
 pub mod goose_flocks;
 pub mod guest_calls;
-pub mod guest_clock;
-pub mod help_hint;
-pub mod hint_places;
-pub mod hit_part;
 pub mod host_answer;
 pub mod host_patch;
 pub mod item_position;
@@ -50,42 +37,24 @@ pub mod joint_guard;
 pub mod keep_tracks;
 pub mod key_bindings;
 pub mod late_pong;
-pub mod left_player;
 pub mod lodge_far;
-pub mod lodge_flag;
 pub mod lodge_floor;
-pub mod lodge_join;
 pub mod lodge_recount;
-pub mod lodge_visibility;
 pub mod log_lock;
 pub mod lost_page;
-pub mod lost_track;
 pub mod migration_spot;
 pub mod mission_call;
-pub mod overheating;
 pub mod own_texts;
-pub mod pellet_organs;
 pub mod predator_self;
-pub mod rabbit_sound;
-pub mod rack_draw;
 pub mod reindeer_herds;
 pub mod remote_kill;
-pub mod screen_ratio;
-pub mod shot_scale;
 pub mod shot_weapon_name;
-pub mod small_turns;
-pub mod sound_device;
-pub mod spawn_fuel;
 pub mod species_kin;
 pub mod species_slots;
-pub mod stand_outline;
 pub mod stand_pickup;
 pub mod stuck_death;
 pub mod sunken_animals;
-pub mod tent_lodge_access;
 pub mod track_fade;
-pub mod track_jam;
-pub mod track_pictures;
 pub mod trophy_drag;
 #[cfg(test)]
 mod vectors;
@@ -95,7 +64,6 @@ pub mod wide_view;
 pub struct Start<'a> {
     /// A direct start: the name the game has built in and the one the server announced.
     pub direct: Option<Direct<'a>>,
-    pub frameless: bool,
     pub compression: bool,
     pub reporter_off: bool,
     pub dlls_clean: bool,
@@ -160,19 +128,10 @@ pub fn apply_all(
         }
     }
     fix!("goose_call", goose_call::GooseCall::KNOWN.apply(game),);
-    fix!("rabbit_sound", rabbit_sound::RabbitSound::KNOWN.apply(game),);
-    fix!("coat_table", coat_table::CoatTable::KNOWN.apply(game),);
-    fix!("dog_answer", dog_answer::DogAnswer::KNOWN.apply(game),);
-    fix!("cupid_arrow", cupid_arrow::CupidArrow::KNOWN.apply(game),);
-    fix!(
-        "built_in_sight",
-        built_in_sight::BuiltInSight::KNOWN.apply(game),
-    );
     fix!("joint_guard", joint_guard::JointGuard::KNOWN.apply(game),);
     fix!("empty_fetch", empty_fetch::EmptyFetch::KNOWN.apply(game),);
     fix!("body_remove", body_remove::BodyRemove::KNOWN.apply(game),);
     fix!("dog_bird", dog_bird::DogBird::KNOWN.apply(game),);
-    fix!("dog_in_blind", dog_in_blind::DogInBlind::KNOWN.apply(game),);
     fix!(
         "shot_weapon_name",
         shot_weapon_name::ShotWeaponName::KNOWN.apply(game),
@@ -182,11 +141,6 @@ pub fn apply_all(
         "item_position",
         item_position::ItemPosition::KNOWN.apply(game),
     );
-    fix!("help_hint", help_hint::HelpHint::KNOWN.apply(game),);
-    fix!(
-        "confirm_score",
-        confirm_score::ConfirmScore::KNOWN.apply(game),
-    );
     fix!(
         "predator_self",
         predator_self::PredatorSelf::KNOWN.apply(game),
@@ -195,44 +149,18 @@ pub fn apply_all(
         "carcass_feeding",
         carcass_feeding::CarcassFeeding::KNOWN.apply(game),
     );
-    fix!("rack_draw", rack_draw::RackDraw::KNOWN.apply(game));
-    fix!(
-        "pellet_organs",
-        pellet_organs::PelletOrgans::KNOWN.apply(game),
-    );
-    fix!("hit_part", hit_part::HitPart::KNOWN.apply(game),);
-    fix!("lodge_join", lodge_join::LodgeJoin::KNOWN.apply(game),);
-    fix!("lodge_flag", lodge_flag::LodgeFlag::KNOWN.apply(game),);
     fix!("lodge_far", lodge_far::LodgeFar::KNOWN.apply(game),);
     fix!("lodge_floor", lodge_floor::LodgeFloor::KNOWN.apply(game),);
-    fix!(
-        "lodge_visibility",
-        lodge_visibility::LodgeVisibility::KNOWN.apply(game),
-    );
     fix!(
         "lodge_recount",
         lodge_recount::LodgeRecount::KNOWN.apply(game),
     );
     fix!("remote_kill", remote_kill::RemoteKill::KNOWN.apply(game),);
     fix!("stuck_death", stuck_death::StuckDeath::KNOWN.apply(game),);
-    fix!("spawn_fuel", spawn_fuel::SpawnFuel::KNOWN.apply(game),);
-    fix!(
-        "tent_lodge_access",
-        tent_lodge_access::TentLodgeAccess::KNOWN.apply(game),
-    );
-    fix!("lost_track", lost_track::LostTrack::KNOWN.apply(game),);
-    fix!("track_jam", track_jam::TrackJam::KNOWN.apply(game),);
-    fix!(
-        "track_pictures",
-        track_pictures::TrackPictures::KNOWN.apply(game),
-    );
-    fix!("hint_places", hint_places::HintPlaces::KNOWN.apply(game),);
     fix!(
         "migration_spot",
         migration_spot::MigrationSpot::KNOWN.apply(game),
     );
-    fix!("shot_scale", shot_scale::ShotScale::KNOWN.apply(game),);
-    fix!("small_turns", small_turns::SmallTurns::KNOWN.apply(game),);
     if start.buffered || start.skips("file_buffering") {
         fix!(
             "file_buffering",
@@ -250,29 +178,12 @@ pub fn apply_all(
     fix!("trophy_drag", trophy_drag::TrophyDrag::KNOWN.apply(game),);
     fix!("arrow_bone", arrow_bone::ArrowBone::KNOWN.apply(game),);
     fix!("mission_call", mission_call::MissionCall::KNOWN.apply(game),);
-    fix!(
-        "decoy_message",
-        decoy_message::DecoyMessage::KNOWN.apply(game),
-    );
     fix!("stand_pickup", stand_pickup::StandPickup::KNOWN.apply(game),);
-    fix!(
-        "stand_outline",
-        stand_outline::StandOutline::KNOWN.apply(game),
-    );
-    fix!("left_player", left_player::LeftPlayer::KNOWN.apply(game),);
     fix!("dead_bodies", dead_bodies::DeadBodies::KNOWN.apply(game),);
     fix!(
         "sunken_animals",
         sunken_animals::SunkenAnimals::KNOWN.apply(game),
     );
-    fix!("overheating", overheating::Overheating::KNOWN.apply(game));
-    fix!("dog_stay", dog_stay::DogStay::KNOWN.apply(game),);
-    if start.frameless {
-        fix!(
-            "frameless_start",
-            frameless_start::FramelessStart::KNOWN.apply(game),
-        );
-    }
     if start.no_day_end {
         fix!("day_end", day_end::DayEnd::KNOWN.apply(game));
     }
@@ -353,7 +264,6 @@ pub fn apply_all(
             report("own_texts", Line::Off);
         }
     }
-    fix!("guest_clock", guest_clock::GuestClock::KNOWN.apply(game),);
     fix!("guest_calls", guest_calls::GuestCalls::KNOWN.apply(game),);
     fix!(
         "caller_sender",
@@ -362,7 +272,6 @@ pub fn apply_all(
     fix!("late_pong", late_pong::LatePong::KNOWN.apply(game),);
     fix!("lost_page", lost_page::LostPage::KNOWN.apply(game),);
     fix!("device_lost", device_lost::DeviceLost::KNOWN.apply(game),);
-    fix!("sound_device", sound_device::SoundDevice::KNOWN.apply(game),);
     fix!("wide_view", wide_view::WideView::KNOWN.apply(game),);
     fix!("host_answer", host_answer::HostAnswer::KNOWN.apply(game),);
     fix!(
@@ -376,7 +285,6 @@ pub fn apply_all(
         reindeer_herds::ReindeerHerds::KNOWN.apply(game),
     );
     fix!("empty_ammo", empty_ammo::EmptyAmmo::KNOWN.apply(game),);
-    fix!("screen_ratio", screen_ratio::ScreenRatio::KNOWN.apply(game),);
     fix!("blind_seat", blind_seat::BlindSeat::KNOWN.apply(game),);
     fix!("log_lock", log_lock::LogLock::KNOWN.apply(game),);
     true
@@ -387,6 +295,7 @@ mod tests {
     use super::*;
     use crate::fake::{FakeGame, IMAGE};
     use crate::game::{Outcome, d, expect};
+    use std::collections::BTreeMap;
 
     type Range = (u32, u32);
 
@@ -429,69 +338,39 @@ mod tests {
             blind_seat::BlindSeat,
             body_remove::BodyRemove,
             box_announce::BoxAnnounce,
-            built_in_sight::BuiltInSight,
             caller_sender::CallerSender,
             carcass_feeding::CarcassFeeding,
-            coat_table::CoatTable,
-            confirm_score::ConfirmScore,
-            cupid_arrow::CupidArrow,
             day_end::DayEnd,
             dead_bodies::DeadBodies,
-            decoy_message::DecoyMessage,
             device_lost::DeviceLost,
-            dog_answer::DogAnswer,
             dog_bird::DogBird,
-            dog_in_blind::DogInBlind,
-            dog_stay::DogStay,
             empty_ammo::EmptyAmmo,
             empty_fetch::EmptyFetch,
             flock_air::FlockAir,
             flock_landing::FlockLanding,
-            frameless_start::FramelessStart,
             goose_flocks::GooseFlocks,
             guest_calls::GuestCalls,
-            guest_clock::GuestClock,
-            help_hint::HelpHint,
-            hint_places::HintPlaces,
-            hit_part::HitPart,
             host_answer::HostAnswer,
             item_position::ItemPosition,
             joint_guard::JointGuard,
             keep_tracks::KeepTracks,
             late_pong::LatePong,
-            left_player::LeftPlayer,
             lodge_far::LodgeFar,
-            lodge_flag::LodgeFlag,
             lodge_floor::LodgeFloor,
-            lodge_join::LodgeJoin,
             lodge_recount::LodgeRecount,
-            lodge_visibility::LodgeVisibility,
             lost_page::LostPage,
-            lost_track::LostTrack,
             migration_spot::MigrationSpot,
             mission_call::MissionCall,
-            overheating::Overheating,
             own_texts::OwnTexts,
-            pellet_organs::PelletOrgans,
             predator_self::PredatorSelf,
-            rabbit_sound::RabbitSound,
-            rack_draw::RackDraw,
             reindeer_herds::ReindeerHerds,
             remote_kill::RemoteKill,
-            shot_scale::ShotScale,
             file_buffering::FileBuffering,
             shot_weapon_name::ShotWeaponName,
-            small_turns::SmallTurns,
-            sound_device::SoundDevice,
-            spawn_fuel::SpawnFuel,
-            stand_outline::StandOutline,
             stand_pickup::StandPickup,
             stuck_death::StuckDeath,
             sunken_animals::SunkenAnimals,
-            tent_lodge_access::TentLodgeAccess,
             track_fade::TrackFade,
-            track_jam::TrackJam,
-            track_pictures::TrackPictures,
             trophy_drag::TrophyDrag,
             wide_view::WideView,
         );
@@ -499,16 +378,6 @@ mod tests {
             "content_folder",
             content_folder::ContentFolder::KNOWN.checks,
             |g| content_folder::ContentFolder::KNOWN.apply(g, b"C:\\content"),
-        ));
-        // the screen ratio applies only where the wide view fix already points the game's call away
-        fixes.push(fix(
-            "screen_ratio",
-            screen_ratio::ScreenRatio::KNOWN.checks,
-            |g| {
-                let wide = wide_view::WideView::KNOWN.site as usize;
-                g.memory[wide..wide + 5].copy_from_slice(&[0xE8, 0, 0, 0, 0]);
-                screen_ratio::ScreenRatio::KNOWN.apply(g)
-            },
         ));
         // the species fixes read more than their table of checks (the name tables and the names), which `places` gives
         fixes.push(Fix {
@@ -526,7 +395,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 75);
+        assert_eq!(fixes.len(), 44);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
@@ -586,11 +455,42 @@ mod tests {
             .collect()
     }
 
+    /// The places the closed part's fixes ([`closed::AWAKE`]) read and write, as offsets from the image base (`tests_data/closed_places.json`). Their source is not here, so the list is what keeps a later fix off them.
+    /// Left out is what one of them reads of another fix's writes on purpose: `screen_ratio` of `wide_view`'s call, `collectable_pick` of `track_pick`'s.
+    fn closed_footprints() -> Vec<Footprint> {
+        type Places<'a> = BTreeMap<&'a str, Vec<(u32, u32)>>;
+        let list: BTreeMap<&str, Places> = serde_json::from_str(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests_data/closed_places.json"
+        )))
+        .expect("the list is not valid");
+        let mut ids = closed::AWAKE.to_vec();
+        ids.sort_unstable();
+        assert_eq!(
+            ids,
+            list.keys().copied().collect::<Vec<_>>(),
+            "every awake fix, and no other, has its places listed"
+        );
+        closed::AWAKE
+            .iter()
+            .map(|&id| {
+                let of = |key| {
+                    list[id][key]
+                        .iter()
+                        .map(|&(at, len)| range(at, len as usize))
+                        .collect()
+                };
+                (id, of("reads"), of("writes"))
+            })
+            .collect()
+    }
+
     /// No fix writes in a place another fix checks or writes; every ordered pair is compared, so both directions are covered.
-    /// Each fix's writes come from applying it to an image made of its own checks (the fixes with a table), or to its recorded image (the others).
+    /// Each fix's writes come from applying it to an image made of its own checks (the fixes with a table), or to its recorded image (the others); the closed part's are listed.
     #[test]
     fn no_fix_writes_where_another_checks_or_writes() {
         let mut footprints = footprints_without_table();
+        footprints.extend(closed_footprints());
         for f in fixes() {
             let mut memory = vec![0u8; species_slots::IMAGE_SIZE];
             for (at, bytes) in &f.checks {
@@ -655,7 +555,6 @@ mod tests {
     ) -> Vec<(String, char, String)> {
         let start = Start {
             direct: None,
-            frameless: false,
             compression: true,
             reporter_off: false,
             dlls_clean: false,
@@ -826,66 +725,6 @@ mod tests {
     }
 
     #[test]
-    fn the_screen_ratio_is_applied_after_the_wide_view_and_only_with_it() {
-        let (wide, ratio) = (wide_view::WideView::KNOWN, screen_ratio::ScreenRatio::KNOWN);
-        for (broken, skip) in [(false, ""), (true, ""), (false, "wide_view")] {
-            let mut memory = vec![0u8; species_slots::IMAGE_SIZE];
-            for (at, spec) in wide.checks.iter().chain(ratio.checks) {
-                let bytes = expect(spec, IMAGE);
-                memory[*at as usize..][..bytes.len()].copy_from_slice(&bytes);
-            }
-            if broken {
-                memory[wide.checks[0].0 as usize] ^= 1;
-            }
-            let start = Start {
-                direct: None,
-                frameless: false,
-                compression: true,
-                reporter_off: false,
-                dlls_clean: false,
-                content: Ok(None),
-                antler_colour: true,
-                no_day_end: false,
-                buffered: true,
-                skip,
-            };
-            let mut lines = Vec::new();
-            assert!(apply_all(
-                &mut FakeGame::new(IMAGE, memory),
-                &start,
-                &mut |id, line| {
-                    if id == "wide_view" || id == "screen_ratio" {
-                        let why = match line {
-                            Line::Applied => String::new(),
-                            Line::NotApplied(why) => why.to_string(),
-                            Line::Skipped => "skipped".to_string(),
-                            _ => "off".to_string(),
-                        };
-                        lines.push((id, why));
-                    }
-                }
-            ));
-            let expected = if skip == "wide_view" {
-                [
-                    ("wide_view", "skipped"),
-                    ("screen_ratio", "the wide view patch is not applied"),
-                ]
-            } else if broken {
-                [
-                    ("wide_view", "check 1 holds other values"),
-                    ("screen_ratio", "the wide view patch is not applied"),
-                ]
-            } else {
-                [("wide_view", ""), ("screen_ratio", "")]
-            };
-            assert_eq!(
-                expected.map(|(id, why)| (id, why.to_string())).to_vec(),
-                lines
-            );
-        }
-    }
-
-    #[test]
     fn the_end_of_day_moves_only_when_the_start_asks_for_it() {
         for asked in [false, true] {
             let mut memory = vec![0u8; species_slots::IMAGE_SIZE];
@@ -896,7 +735,6 @@ mod tests {
             let mut game = FakeGame::new(IMAGE, memory);
             let start = Start {
                 direct: None,
-                frameless: false,
                 compression: true,
                 reporter_off: false,
                 dlls_clean: false,
@@ -929,7 +767,6 @@ mod tests {
         for buffered in [true, false] {
             let start = Start {
                 direct: None,
-                frameless: false,
                 compression: true,
                 reporter_off: false,
                 dlls_clean: false,

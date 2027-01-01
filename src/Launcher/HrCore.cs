@@ -194,10 +194,12 @@ public static class HrCore
         ClosedState.Missing => "not there",
         ClosedState.BadSignature => $"not accepted (signature: {closed.Why})",
         ClosedState.LoadFailed => $"could not be loaded ({closed.Why})",
-        ClosedState.Crashed => "crashed",
-        ClosedState.Hung => "hung",
+        ClosedState.Crashed => "crashed" + Where(closed),
+        ClosedState.Hung => "hung" + Where(closed),
         _ => $"left out for this file, it failed before: {closed.Why}",
     };
+
+    static string Where(ClosedOutcome closed) => closed.Why is null ? "" : $" ({closed.Why})";
 
     /// <summary>The closed part's line in <c>launcher.log</c>.</summary>
     public static void TellClosed(ILogger? log, ClosedOutcome closed)
@@ -209,8 +211,8 @@ public static class HrCore
             case ClosedState.Missing: log?.LogWarning("The game's closed fixes part is not there, the game starts without it"); break;
             case ClosedState.BadSignature: log?.LogWarning("The game's closed fixes part is not accepted (signature: {Why}), the game starts without it", closed.Why); break;
             case ClosedState.LoadFailed: log?.LogWarning("The game's closed fixes part could not be loaded ({Why}), the game starts without it", closed.Why); break;
-            case ClosedState.Crashed: log?.LogWarning("The game's closed fixes part crashed the game, which was ended"); break;
-            case ClosedState.Hung: log?.LogWarning("The game's closed fixes part did not return, the game was ended"); break;
+            case ClosedState.Crashed: log?.LogWarning("The game's closed fixes part crashed the game, which was ended{Where}", Where(closed)); break;
+            case ClosedState.Hung: log?.LogWarning("The game's closed fixes part did not return, the game was ended{Where}", Where(closed)); break;
             default: log?.LogWarning("The game's closed fixes part is left out for this file, it failed before: {Why}", closed.Why); break;
         }
     }
@@ -308,20 +310,24 @@ public static class HrCore
         uint status;
         var inClosed = TimeSpan.Zero; // what the closed part took, which does not count against within
         TimeSpan? entered = null; // when the closed part started, while it runs
+        List<(string Id, char Kind, string Why)>? reported = null; // the report as last read while it ran
+        uint length = 0; // its length then
         for (; ; Thread.Sleep(Every))
         {
             // a game that ended meanwhile has no memory left to read
             if (game.Read(block + StatusAt, 4) is not { } s)
             {
                 var ended = Ended(game, log, waited);
-                return entered is null || ended.ExitCode is null ? ended : ClosedEndedTheGame(log, ended, ClosedState.Crashed, ClosedCrashed);
+                return entered is null || ended.ExitCode is null ? ended : ClosedEndedTheGame(log, ended, ClosedState.Crashed, ClosedCrashed, Reached(reported, request.Flags, ClosedState.Crashed));
             }
             status = U32(s);
             if (status == Status.Closed)
             {
+                // read while the game lives: after a crash there is nothing left to read
+                if (game.Read(block + ReportLenAt, 4) is { } n && U32(n) != length && Report(game, block) is { } now) (length, reported) = (U32(n), now);
                 // a write that fails is a game that ended: the next read sees it
                 if (entered is null) (entered, _) = (waited.Elapsed, game.Write(block + GoAt, D(Go.ClosedSeen)));
-                else if (waited.Elapsed - entered >= closedWithin) return ClosedEndedTheGame(log, Refuse(ClosedHung), ClosedState.Hung, ClosedHung);
+                else if (waited.Elapsed - entered >= closedWithin) return ClosedEndedTheGame(log, Refuse(ClosedHung), ClosedState.Hung, ClosedHung, Reached(reported, request.Flags, ClosedState.Hung));
                 continue;
             }
             if (status == Status.ClosedEnded && entered is { } at)
@@ -362,9 +368,26 @@ public static class HrCore
     /// <summary>The <see cref="Outcome.Refused"/> of a game the closed part crashed or did not return in; <see cref="Outcome.Closed"/> says which.</summary>
     public const string ClosedCrashed = "the game ended while the closed fixes part ran", ClosedHung = "the closed fixes part did not return";
 
-    static Outcome ClosedEndedTheGame(ILogger? log, Outcome ended, ClosedState state, string why)
+    /// <summary>
+    /// How far the closed part came, from the lines it had reported: one as each fix ends, in <see cref="ClosedFixes"/>' order, so the one after the last was running or about to. After a crash only what was read before it
+    /// is known, and the run may have gone on: no next one is named then.
+    /// </summary>
+    static string? Reached(List<(string Id, char Kind, string Why)>? lines, uint flags, ClosedState state)
     {
-        var closed = new ClosedOutcome(state);
+        if (lines is null) return null;
+        var last = lines.LastOrDefault(l => ClosedFixes.Contains(l.Id)).Id;
+        if (state == ClosedState.Crashed) return last is null ? null : $"last fix seen reported: {last}";
+        var next = ClosedFixes.Skip(Array.IndexOf(ClosedFixes, last) + 1).FirstOrDefault(id => Asked(id, flags));
+        var said = last is null ? "no fix had reported" : $"last fix reported: {last}";
+        return next is null ? said : $"{said}, running or next: {next}";
+    }
+
+    /// <summary>Whether a start with these <see cref="Flag"/>s asks for the closed part's fix <paramref name="id"/>.</summary>
+    static bool Asked(string id, uint flags) => id != "frameless_start" || (flags & Flag.Frameless) != 0;
+
+    static Outcome ClosedEndedTheGame(ILogger? log, Outcome ended, ClosedState state, string why, string? reached)
+    {
+        var closed = new ClosedOutcome(state, reached);
         TellClosed(log, closed);
         return ended with { Refused = why, Closed = closed };
     }
@@ -377,9 +400,10 @@ public static class HrCore
     {
         if (Report(game, block) is not { } lines) return Refuse("hr_core's report could not be read");
         foreach (var (id, kind, why) in lines) Tell(log, id, kind, why, request.Host);
-        // the closed part reports each of its fixes when it runs: no line of any means it did not
-        if (!lines.Any(l => ClosedFixes.Contains(l.Id)))
-            log?.LogWarning("The game's {Patches} are not applied: the closed fixes part they are in did not run", string.Join(" and ", ClosedFixes.Select(id => PatchNames[id])));
+        // the closed part reports each of its fixes it was asked for: one without a line did not run (no part, or one that does not hold it)
+        var lacking = ClosedFixes.Where(id => Asked(id, request.Flags) && !lines.Any(l => l.Id == id)).ToList();
+        if (lacking.Count > 0)
+            log?.LogWarning("These fixes of the game's closed part did not run, so they are not applied: {Patches}", string.Join(", ", lacking.Select(id => PatchNames[id])));
         log?.LogInformation("hr_core answered after {Ms} ms", waited.ElapsedMilliseconds);
         var closed = lines.Where(l => l.Id == "closed").Select(l => ClosedFrom(l.Kind, l.Why)).FirstOrDefault();
         bool Applied(string id) => lines.Any(l => l.Id == id && l.Kind == 'a');
@@ -531,7 +555,11 @@ public static class HrCore
     };
 
     /// <summary>The fixes that are the closed part's (hr_core's <c>AWAKE</c>, docs/hr-core.md#the-closed-part).</summary>
-    static readonly string[] ClosedFixes = ["track_pick", "collectable_pick"];
+    static readonly string[] ClosedFixes = [
+        "rabbit_sound", "coat_table", "dog_answer", "cupid_arrow", "built_in_sight", "dog_in_blind", "help_hint", "confirm_score", "rack_draw", "pellet_organs", "hit_part",
+        "lodge_join", "lodge_flag", "lodge_visibility", "spawn_fuel", "tent_lodge_access", "lost_track", "track_jam", "track_pictures", "hint_places", "shot_scale", "small_turns", "decoy_message",
+        "stand_outline", "left_player", "overheating", "dog_stay", "frameless_start", "guest_clock", "sound_device", "screen_ratio", "track_pick", "collectable_pick",
+    ];
 
     /// <summary>The fixes a player may leave out (<c>skip_patches</c>), each by hr_core's id with what <c>launcher.log</c> calls it: every one of <see cref="Templates"/> but the payload, and the crash reporter's redirect. Never the host patch.</summary>
     internal static readonly Dictionary<string, string> PatchNames = Templates.Where(t => t.Key != "payload")

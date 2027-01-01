@@ -14,7 +14,7 @@ public class InstallChecksTests
 {
     const long Gb = 1L << 30;
 
-    static readonly string[] Ids = ["game", "version", "files", "exe", "path", "steam", "windows", "disk", "display", "running", "dlls", "runtime", "content"];
+    static readonly string[] Ids = ["game", "version", "files", "exe", "path", "steam", "windows", "disk", "display", "running", "dlls", "runtime", "content", "launcher"];
 
     /// <summary>A fictional install: the exe in a subfolder and the archive set under game\archives.</summary>
     static GameInstall Game(TempDir t, bool archives = true)
@@ -32,9 +32,9 @@ public class InstallChecksTests
 
     static InstallChecks Make(GameInstall? g, string? manifest = null, long? server = null, bool steam = true, bool running = false, Func<string, bool>? network = null,
         string[]? oneDrive = null, Func<string, long?>? free = null, string[]? events = null, Func<Task<long?>>? serverBuild = null, Func<bool>? steamSignedIn = null, bool? installed = null, IReadOnlyDictionary<string, (long, string)>? clean = null,
-        ScreenProbes? screen = null, Func<bool>? startWithSteam = null, Func<string, bool>? isRunning = null, string systemDrive = @"S:\", Func<bool>? contentUnreadable = null, DateTimeOffset? goodRunEnd = null, params string[] searched) =>
+        ScreenProbes? screen = null, Func<bool>? startWithSteam = null, Func<string, bool>? isRunning = null, string systemDrive = @"S:\", Func<bool>? contentUnreadable = null, DateTimeOffset? goodRunEnd = null, Func<bool>? partBroken = null, params string[] searched) =>
         new(() => g, "1", serverBuild ?? (() => Task.FromResult(server)), steamSignedIn ?? (() => steam), isRunning ?? (_ => running), _ => manifest, network ?? (_ => false), () => oneDrive ?? [],
-            free ?? (_ => 10 * Gb), @"C:\fictional-temp", () => events ?? [], installed is { } i ? () => i : null, clean ?? new Dictionary<string, (long, string)>(), screen, startWithSteam, systemDrive, searched.Length > 0 ? searched : [@"S:\fictional-system"], contentUnreadable, () => goodRunEnd);
+            free ?? (_ => 10 * Gb), @"C:\fictional-temp", () => events ?? [], installed is { } i ? () => i : null, clean ?? new Dictionary<string, (long, string)>(), screen, startWithSteam, systemDrive, searched.Length > 0 ? searched : [@"S:\fictional-system"], contentUnreadable, () => goodRunEnd, partBroken);
 
     static readonly (int, int, int)[] Offered = [(1360, 768, 60), (1920, 1080, 60)];
     static readonly DisplayAdapter RealGpu = new("Fictional GPU", true, true, true);
@@ -88,6 +88,17 @@ public class InstallChecksTests
         Assert.Equal(("warn", "Check.Content.UserName", null), (row.Level, row.Text, row.Fix));
         Assert.Equal("ok", (await Check(Make(g, contentUnreadable: () => false), "content")).Level);
         Assert.Equal("ok", (await unreadable.RunAsync(false, blocksOnly: true)).Single(r => r.Id == "content").Level);
+        Assert.Equal(1, asked);
+    }
+
+    [Fact]
+    public async Task AMissingOrBlockedPartOfTheLauncherIsAWarningAlsoWithoutAGameAndAStartDoesNotAsk()
+    {
+        var asked = 0;
+        var checks = Make(null, partBroken: () => { asked++; return true; });
+        var row = await Check(checks, "launcher");
+        Assert.Equal(("warn", "Check.Launcher.Part", null), (row.Level, row.Text, row.Fix));
+        Assert.Equal("ok", (await checks.RunAsync(false, blocksOnly: true)).Single(r => r.Id == "launcher").Level);
         Assert.Equal(1, asked);
     }
 

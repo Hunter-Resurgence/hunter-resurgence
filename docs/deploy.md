@@ -1509,7 +1509,7 @@ A release can carry `hr_closed.dll` next to `hr_core.dll`, built from source in 
 
 1. fails unless `public_commit` is the tagged commit or one of its ancestors,
 2. fetches `<version>/hr_closed.dll` from the private repository's default branch and fails unless its SHA-256 is the lock's,
-3. packs it, signed like every other DLL,
+3. packs it, signed like every other DLL; the signing comes before the build, so that the launcher holds the signed file's SHA-256 and can take the file again from its package when it goes missing on a player's PC, and the release fails unless the built launcher holds the SHA-256 of the file in the package,
 4. starts the packed file once (`hr_core_probe.exe closed`) and fails unless it answers `ran`: another interface version or build id, or a file that lacks a fix of `AWAKE`, stops here,
 5. with signing, verifies its signature in the package and in the installed folder.
 
@@ -1523,7 +1523,7 @@ Once, two secrets of the environment `signing`. Both are secrets, not variables:
 - **Update:** build the closed file from a commit on `main` under a new version, commit it as `<version>/hr_closed.dll` to the private repository (keep the older ones: an old lock must stay releasable), change the three values by pull request, then release as usual. A new interface version in `hr_core` needs a new build first.
 - **Go back:** put the earlier lock back and release. A lock that is empty or older than `FIRST_WITH_AWAKE` only together with putting those fixes back into `hr_core` and out of `AWAKE`, or `ci` and the release fail (`cargo check -p hr_core --features lock-check`): reverting the pull request that moved them does both.
 - **A leaked key:** replace the deploy key. It could not change anything, but it could read the whole repository, the source included.
-- **On your PC:** `publish.cmd` packs the file named by the environment variable `HR_CLOSED_DLL` (full path). Without it there is none. `hr_core.dll` loads it only when the lock of your checkout names its build id.
+- **On your PC:** `publish.cmd` packs the file named by the environment variable `HR_CLOSED_DLL` (full path), signed as a copy when `SIGN_PARAMS` is set. Without it there is none. `hr_core.dll` loads it only when the lock of your checkout names its build id.
 
 ## The content packages
 

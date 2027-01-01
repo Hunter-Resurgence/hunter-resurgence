@@ -99,6 +99,19 @@
     <Error Condition="!Exists('$(HR_CLOSED_DLL)')" Text="HR_CLOSED_DLL names no file: $(HR_CLOSED_DLL)" />
   </Target>
 
+  <!-- The launcher knows the SHA-256 of the file it was built with, so that it can tell a changed file and take the right one again from its package (ClosedPart.cs). The file must be the packed one: publish.cmd signs it before the build. -->
+  <Target Name="ExpectHrClosed" BeforeTargets="GetAssemblyAttributes" Condition="'$(HR_CLOSED_DLL)' != ''">
+    <GetFileHash Files="$(HR_CLOSED_DLL)" Algorithm="SHA256" HashEncoding="hex">
+      <Output TaskParameter="Hash" PropertyName="HrClosedSha256" />
+    </GetFileHash>
+    <ItemGroup>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+        <_Parameter1>HrClosedSha256</_Parameter1>
+        <_Parameter2>$(HrClosedSha256)</_Parameter2>
+      </AssemblyAttribute>
+    </ItemGroup>
+  </Target>
+
   <Target Name="RemoveOldHrClosed" BeforeTargets="PrepareForPublish" Condition="'$(HR_CLOSED_DLL)' == ''">
     <Delete Files="$(PublishDir)hr_closed.dll" />
   </Target>

@@ -1,8 +1,10 @@
 using System.Diagnostics;
+using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using Resurgence.Launcher;
 using Resurgence.Services;
 using Resurgence.Services.Mocks;
+using Velopack.Locators;
 using ClosedOutcome = Resurgence.Launcher.HrCore.ClosedOutcome;
 using ClosedState = Resurgence.Launcher.HrCore.ClosedState;
 
@@ -232,5 +234,340 @@ public class ClosedPartTests
         Assert.Null(bridge.StartGame(answer).Error);
         Assert.False(Assert.Single(starts).Loads);
         Assert.Equal(ClosedState.LeftOut, part.Last?.State);
+    }
+
+    // ── the file is fetched again from the installed version's package, and a failed one is tried again ──
+
+    static readonly byte[] Release = [1, 2, 3, 4];
+    static readonly DateTimeOffset Noon = new(2026, 3, 1, 12, 0, 0, TimeSpan.Zero);
+
+    static string Sha(byte[] bytes) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+
+    /// <summary>A full package as Velopack keeps it, with <paramref name="closed"/> as its closed file (null: it holds none).</summary>
+    static string Package(TempDir dir, byte[]? closed)
+    {
+        var path = Path.Combine(dir.Path, $"full-{Guid.NewGuid():N}.nupkg");
+        using var zip = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create);
+        zip.CreateEntry("lib/app/hr_core.dll");
+        if (closed is not null)
+        {
+            using var entry = zip.CreateEntry("lib/app/" + ClosedPart.Dll).Open();
+            entry.Write(closed);
+        }
+        return path;
+    }
+
+    /// <summary>A launcher built with <paramref name="release"/> as its closed file, installed with <paramref name="package"/>, whose folder holds <paramref name="file"/>.</summary>
+    static (ClosedPart Part, string File) Installed(TempDir dir, Prefs prefs, byte[]? file = null, string? package = null, byte[]? release = null, LogLines? log = null, Func<DateTimeOffset>? now = null, string version = "1.2.3", string? own = null, Func<string, int>? verify = null)
+    {
+        var core = HrCoreTests.Dll(dir, "closed_expected");
+        var path = Path.Combine(dir.Path, ClosedPart.Dll);
+        if (file is not null) System.IO.File.WriteAllBytes(path, file);
+        return (new(prefs, () => { }, version, log, core, own ?? typeof(ClosedPartTests).Assembly.Location) { Expected = Sha(release ?? Release), Package = () => package, Now = now ?? (() => Noon), Verify = verify }, path);
+    }
+
+    static string[] Left(TempDir dir) => [.. Directory.GetFiles(dir.Path, "*.part").Select(f => Path.GetFileName(f))];
+
+    static readonly string Fetched = "The game's closed fixes part was fetched again from this version's package";
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("changed")]
+    public void AMissingOrChangedFileIsFetchedFromThePackageAndLoaded(string how)
+    {
+        using var dir = new TempDir("closed-");
+        var (log, prefs) = (new LogLines(), new Prefs());
+        var (part, file) = Installed(dir, prefs, how == "changed" ? [9] : null, Package(dir, Release), log: log);
+        using (var held = part.Open()) Assert.NotNull(held);
+        Assert.Equal(Release, File.ReadAllBytes(file));
+        Assert.Contains(Fetched, log.Seen);
+        Assert.Empty(Left(dir));
+        Assert.False(part.Broken());
+    }
+
+    // nothing was written, so the day is not used up: the next start tries again, and a reason that stays is logged once
+    [Theory]
+    [InlineData("no package")]
+    [InlineData("not in the package")]
+    [InlineData("another file in the package")]
+    [InlineData("package held")]
+    public void APackageThatDoesNotGiveTheReleasesFileLeavesThingsAsTheyWere(string how)
+    {
+        using var dir = new TempDir("closed-");
+        var (log, prefs) = (new LogLines(), new Prefs());
+        var package = how switch { "not in the package" => Package(dir, null), "another file in the package" => Package(dir, [7, 7]), "package held" => Package(dir, Release), _ => Path.Combine(dir.Path, "gone.nupkg") };
+        var (part, file) = Installed(dir, prefs, package: package, log: log);
+        using (how == "package held" ? new FileStream(package, FileMode.Open, FileAccess.Read, FileShare.None) : null)
+        {
+            Assert.Null(part.Open());
+            Assert.Null(part.Open());
+            Assert.Equal(ClosedState.Missing, part.Last?.State);
+            Assert.False(File.Exists(file));
+            Assert.Single(log.Seen, l => l.StartsWith("The game's closed fixes part was not fetched again: "));
+            Assert.Empty(Left(dir));
+            Assert.True(part.Broken());
+        }
+        File.Copy(Package(dir, Release), package, overwrite: true);
+        Assert.False(part.Broken());
+        Assert.Equal(Release, File.ReadAllBytes(file));
+    }
+
+    // the right bytes by their SHA-256, signed by another than the launcher
+    [Fact]
+    public void APackagesFileThatSomeoneElseSignedIsNotPutInPlace()
+    {
+        using var dir = new TempDir("closed-");
+        var log = new LogLines();
+        var theirs = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Microsoft.Web.WebView2.Core.dll"));
+        var (part, file) = Installed(dir, new Prefs(), [9], Package(dir, theirs), theirs, log, own: Signed);
+        Assert.Null(part.Open());
+        Assert.Equal([9], File.ReadAllBytes(file));
+        Assert.Contains("The game's closed fixes part was not fetched again: it is signed by someone else", log.Seen);
+        Assert.Empty(Left(dir));
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("changed")]
+    public void AFolderThatCannotBeWrittenIsLeftAsItIs(string how)
+    {
+        using var dir = new TempDir("closed-");
+        using var packages = new TempDir("closed-");
+        var log = new LogLines();
+        var (part, file) = Installed(dir, new Prefs(), how == "changed" ? [9] : null, Package(packages, Release), log: log);
+        var folder = new DirectoryInfo(dir.Path);
+        var deny = new System.Security.AccessControl.FileSystemAccessRule(System.Security.Principal.WindowsIdentity.GetCurrent().User!,
+            System.Security.AccessControl.FileSystemRights.CreateFiles, System.Security.AccessControl.AccessControlType.Deny);
+        var rights = folder.GetAccessControl();
+        rights.AddAccessRule(deny);
+        folder.SetAccessControl(rights);
+        try { Assert.Null(part.Open()); }
+        finally
+        {
+            rights.RemoveAccessRule(deny);
+            folder.SetAccessControl(rights);
+        }
+        // the refused writing used up the day: an antivirus that refuses it is not asked again at every start
+        Assert.Null(part.Open());
+        Assert.Equal(how == "changed", File.Exists(file));
+        if (how == "changed") Assert.Equal([9], File.ReadAllBytes(file));
+        Assert.Single(log.Seen, l => l.StartsWith("The game's closed fixes part was not fetched again: "));
+        Assert.Empty(Left(dir));
+    }
+
+    // the launcher knows its own file's SHA-256: another one is not loaded, signed by the launcher's signer or not
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AFileThatIsNotTheReleasesIsNeverLoaded(bool signed)
+    {
+        using var dir = new TempDir("closed-");
+        var (part, _) = Installed(dir, new Prefs(), signed ? File.ReadAllBytes(Signed) : [9], own: signed ? Signed : null);
+        Assert.Null(part.Open());
+        Assert.Equal(new(ClosedState.LoadFailed, "it is not this launcher's file"), part.Last);
+        Assert.True(part.Broken());
+    }
+
+    // a certificate Windows cannot check yet: told after a reopening too, not kept as the file's failure, and over once Windows accepts the file
+    [Fact]
+    public void ARefusalIsToldByALauncherOpenedAgainOnlyAsLongAsItHolds()
+    {
+        using var dir = new TempDir("closed-");
+        var (prefs, release, answer) = (new Prefs(), File.ReadAllBytes(Signed), unchecked((int)0x800B0109));
+        var (first, _) = Installed(dir, prefs, release, release: release, own: Signed, verify: _ => answer);
+        Assert.Null(first.Open());
+        Assert.Equal(ClosedState.BadSignature, first.Last?.State);
+        var (again, _) = Installed(dir, prefs, release: release, own: Signed, verify: _ => answer);
+        Assert.True(again.Broken());
+        Assert.Null(prefs.ClosedFailed);
+        answer = 0;
+        Assert.False(first.Broken());
+        using var held = again.Open();
+        Assert.NotNull(held);
+    }
+
+    [Fact]
+    public void ABlockedReleaseFileThatChangedIsFetchedAndTriedAtOnce()
+    {
+        using var dir = new TempDir("closed-");
+        var (part, file) = Installed(dir, new Prefs(), Release, Package(dir, Release));
+        using (var held = part.Open()) held!.Ended(new(ClosedState.LoadFailed, "Windows error 1114"));
+        File.WriteAllBytes(file, [5]);
+        using var again = part.Open();
+        Assert.NotNull(again);
+        Assert.Equal(Release, File.ReadAllBytes(file));
+    }
+
+    [Fact]
+    public void TheDefaultPackageIsTheInstalledVersionsFullOne()
+    {
+        var installed = new TestVelopackLocator("AnApp", "1.2.3-rc.1+build", @"C:\app\packages");
+        Assert.Equal(@"C:\app\packages\AnApp-1.2.3-rc.1-full.nupkg", ClosedPart.PackageOf(installed));
+        Assert.Null(ClosedPart.PackageOf(null));
+    }
+
+    // the release's build puts the file's SHA-256 where the launcher reads it (check-closed.ps1 looks at the built one)
+    [Fact]
+    public async Task TheBuildPutsTheClosedFilesSha256InTheLauncher()
+    {
+        using var dir = new TempDir("closed-");
+        var file = Path.Combine(dir.Path, ClosedPart.Dll);
+        File.WriteAllBytes(file, Release);
+        var start = new ProcessStartInfo("dotnet")
+        {
+            ArgumentList = { "msbuild", Repo.Path("src", "Launcher", "Resurgence.Launcher.csproj"), "-nologo", "-t:ExpectHrClosed", "-getItem:AssemblyAttribute", "-p:HR_CLOSED_DLL=" + file },
+            RedirectStandardOutput = true,
+        };
+        using var msbuild = Process.Start(start)!;
+        var said = await msbuild.StandardOutput.ReadToEndAsync();
+        await msbuild.WaitForExitAsync();
+        using var items = JsonDocument.Parse(said);
+        var held = items.RootElement.GetProperty("Items").GetProperty("AssemblyAttribute").EnumerateArray().Single(a => a.GetProperty("_Parameter1").GetString() == "HrClosedSha256");
+        Assert.Equal(Sha(Release), held.GetProperty("_Parameter2").GetString(), ignoreCase: true);
+    }
+
+    // an antivirus that removes the file again would tell the player at every start otherwise
+    [Fact]
+    public void TheFileIsFetchedOnceADay()
+    {
+        using var dir = new TempDir("closed-");
+        var (prefs, now) = (new Prefs(), Noon);
+        var (part, file) = Installed(dir, prefs, package: Package(dir, Release), now: () => now);
+        using (var held = part.Open()) Assert.NotNull(held);
+        File.Delete(file);
+        Assert.Null(part.Open());
+        Assert.Equal(ClosedState.Missing, part.Last?.State);
+        Assert.False(File.Exists(file));
+        now = Noon.AddDays(1);
+        using (var held = part.Open()) Assert.NotNull(held);
+    }
+
+    [Theory]
+    [InlineData("LoadFailed")]
+    [InlineData("BadSignature")]
+    public void ABlockedFileIsLeftOutForTheDayAndTriedTheNextOne(string how)
+    {
+        using var dir = new TempDir("closed-");
+        var (prefs, now) = (new Prefs(), Noon);
+        var (part, _) = Installed(dir, prefs, Release, now: () => now);
+        using (var held = part.Open()) held!.Ended(new(Enum.Parse<ClosedState>(how), "why"));
+        now = Noon.AddHours(11);
+        Assert.Null(part.Open());
+        Assert.Equal(ClosedState.LeftOut, part.Last?.State);
+        Assert.True(part.Broken());
+        now = Noon.AddHours(12);  // the next UTC day
+        using (var held = part.Open())
+        {
+            Assert.NotNull(held);
+            held.Ended(new(ClosedState.Ran));
+        }
+        Assert.Null(prefs.ClosedFailed);
+        Assert.False(part.Broken());
+    }
+
+    [Theory]
+    [InlineData("changed")]
+    [InlineData("gone and back")]
+    public void ABlockedFileThatChangedOnDiskIsTriedAtOnce(string how)
+    {
+        using var dir = new TempDir("closed-");
+        var (part, file) = Folder(dir, new Prefs(), file: Release);
+        using (var held = part.Open()) held!.Ended(new(ClosedState.LoadFailed, "Windows error 1114"));
+        if (how == "changed") File.WriteAllBytes(file, [5]);
+        else
+        {
+            File.Delete(file);
+            Assert.Null(part.Open());
+            File.WriteAllBytes(file, Release);
+        }
+        using var again = part.Open();
+        Assert.NotNull(again);
+    }
+
+    [Theory]
+    [InlineData("Crashed")]
+    [InlineData("Hung")]
+    public void AFileThatCrashedOrHungIsNeverTriedAgainByThisVersion(string how)
+    {
+        using var dir = new TempDir("closed-");
+        var (prefs, now) = (new Prefs(), Noon);
+        var (part, file) = Installed(dir, prefs, Release, Package(dir, Release), now: () => now);
+        using (var held = part.Open()) held!.Ended(new(Enum.Parse<ClosedState>(how)));
+        Assert.False(part.Broken());  // nothing the player could do about it
+
+        now = Noon.AddDays(30);
+        Assert.Null(part.Open());
+        Assert.Equal(ClosedState.LeftOut, part.Last?.State);
+        File.Delete(file);  // gone and fetched again: still the file that crashed
+        Assert.Null(part.Open());
+        Assert.Equal((ClosedState.LeftOut, true), (part.Last!.State, File.Exists(file)));
+        // another file that fails does not make the crash forgotten
+        using (var other = Folder(dir, prefs, file: [5]).Part.Open()) other!.Ended(new(ClosedState.LoadFailed, "Windows error 5"));
+        File.WriteAllBytes(file, Release);
+        Assert.Null(Folder(dir, prefs).Part.Open());
+        using var newer = Folder(dir, prefs, version: "1.2.4").Part.Open();
+        Assert.NotNull(newer);
+    }
+
+    // each with its own settings, as two processes read them: both end up with the release's file and neither leaves a half file
+    [Fact]
+    public async Task TwoLaunchersAtTheSameTimeBothEndUpWithTheReleasesFile()
+    {
+        using var dir = new TempDir("closed-");
+        var package = Package(dir, Release);
+        for (var round = 0; round < 20; round++)
+        {
+            var logs = new LogLines();
+            var (one, file) = Installed(dir, new Prefs(), package: package, log: logs);
+            var two = Installed(dir, new Prefs(), package: package, log: logs).Part;
+            File.Delete(file);
+            var held = await Task.WhenAll(Task.Run(one.Open), Task.Run(two.Open));
+            Assert.True(held.All(h => h is not null), string.Join(" | ", logs.Seen));
+            Assert.Equal(Release, File.ReadAllBytes(file));
+            foreach (var h in held) h!.Dispose();
+        }
+        Assert.Empty(Left(dir));
+    }
+
+    [Fact]
+    public void AFileAStartHoldsIsNotReplaced()
+    {
+        using var dir = new TempDir("closed-");
+        var (old, file) = Folder(dir, new Prefs(), file: [9]);
+        using var held = old.Open();
+        var log = new LogLines();
+        var (part, _) = Installed(dir, new Prefs(), package: Package(dir, Release), log: log);
+        Assert.Null(part.Open());
+        Assert.Equal(ClosedState.LoadFailed, part.Last?.State);
+        Assert.Equal([9], File.ReadAllBytes(file));
+        Assert.Single(log.Seen, l => l.StartsWith("The game's closed fixes part was not fetched again: "));
+        Assert.Empty(Left(dir));
+        // the start that lost the race has not used up the day
+        held!.Dispose();
+        using var later = part.Open();
+        Assert.NotNull(later);
+    }
+
+    [Theory]
+    [InlineData("could not be loaded (Windows error 1114)", true)]
+    [InlineData("crashed", false)]
+    [InlineData("hung", false)]
+    [InlineData("hung (last fix reported: a, running or next: b)", false)]
+    public void TheSettingsFileAnOlderLauncherWroteIsRead(string why, bool tried)
+    {
+        using var dir = new TempDir("closed-");
+        var settings = Path.Combine(dir.Path, "launcher.json");
+        File.WriteAllText(settings, $$"""{ "closed_failed": { "version": "1.2.3", "sha256": "{{Sha(Release).ToLowerInvariant()}}", "why": "{{why}}" }, "closed_reported": "1.2.3 2026-02-28" }""");
+        var prefs = Prefs.Read(settings)!;
+        Assert.Equal("1.2.3 2026-02-28", prefs.ClosedReported);
+        using var held = Installed(dir, prefs, Release).Part.Open();
+        Assert.Equal(tried, held is not null);
+    }
+
+    [Fact]
+    public void ALauncherBuiltWithoutTheFileSaysNothingOfIt()
+    {
+        using var dir = new TempDir("closed-");
+        Assert.False(Folder(dir, new Prefs()).Part.Broken());
     }
 }

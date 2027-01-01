@@ -9,8 +9,8 @@ using Resurgence.Services;
 namespace Resurgence.Launcher;
 
 /// <summary>
-/// The install check (#631, docs/launcher.md#the-install-check): thirteen read-only checks of the game's install, one <see cref="InstallCheck"/> each, in the order game, version, files, exe, path, steam,
-/// windows, disk, display, running, dlls, runtime, content. Nothing is ever written into the game folder (the one fix, <see cref="FixDisplay"/>, writes the graphics file in %APPDATA%). A check whose probe fails (no rights, a vanished file, no network) reports ok: a probe never blocks a start.
+/// The install check (#631, docs/launcher.md#the-install-check): fourteen checks of the game's install and of the launcher's own files, one <see cref="InstallCheck"/> each, in the order game, version, files, exe, path, steam,
+/// windows, disk, display, running, dlls, runtime, content, launcher. Nothing is ever written into the game folder (the one fix, <see cref="FixDisplay"/>, writes the graphics file in %APPDATA%). A check whose probe fails (no rights, a vanished file, no network) reports ok: a probe never blocks a start.
 /// The probes after <paramref name="isRunning"/> are what this PC says; a test passes fakes.
 /// </summary>
 /// <param name="install">The game in use (the game check); null or without its exe: none.</param>
@@ -31,9 +31,10 @@ namespace Resurgence.Launcher;
 /// <param name="systemDrive">The system drive's root (Windows' temp folder and the game's caches live there; the disk check); null: the drive Windows runs from.</param>
 /// <param name="startWithSteam">The Game settings' box "Start the game using Steam"; false: the start never uses Steam, so the steam check reports ok. Null: checked.</param>
 /// <param name="searched">Where Windows looks for a DLL of the game after the exe's folder, the 32-bit system folder first (the runtime check); null: <see cref="StartFiles.Searched"/>.</param>
+/// <param name="partBroken">Whether a part of the launcher is missing or blocked, after the launcher has tried to put it back (<see cref="ClosedPart.Broken"/>; the launcher check); null: not asked.</param>
 public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Func<Task<long?>> serverBuild, Func<bool> steamSignedIn, Func<string, bool> isRunning,
     Func<GameInstall, string?>? manifest = null, Func<string, bool>? isNetwork = null, Func<IEnumerable<string>>? oneDrive = null, Func<string, long?>? freeBytes = null, string? temp = null,
-    Func<IEnumerable<string>>? blocks = null, Func<bool>? steamInstalled = null, IReadOnlyDictionary<string, (long Size, string Sha256)>? cleanDlls = null, ScreenProbes? screen = null, Func<bool>? startWithSteam = null, string? systemDrive = null, IReadOnlyList<string>? searched = null, Func<bool>? contentUnreadable = null, Func<DateTimeOffset?>? goodRunEnd = null)
+    Func<IEnumerable<string>>? blocks = null, Func<bool>? steamInstalled = null, IReadOnlyDictionary<string, (long Size, string Sha256)>? cleanDlls = null, ScreenProbes? screen = null, Func<bool>? startWithSteam = null, string? systemDrive = null, IReadOnlyList<string>? searched = null, Func<bool>? contentUnreadable = null, Func<DateTimeOffset?>? goodRunEnd = null, Func<bool>? partBroken = null)
 {
     // two players' games crashed at their start with under 250 MB free on the system drive
     const long LowBytes = 1L << 30;
@@ -52,7 +53,8 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
             steamInstalled: Steam.Installed, startWithSteam: () => env.Prefs.StartWithSteam,
             goodRunEnd: () => new RunHistory(RunHistory.PathNextTo(env.PrefsPath), env.Log).Load().LastOrDefault(r => r.WindowSeen && r.ExitCode != LauncherBridge.Blocked) is { } run ? run.Start + run.Ran : null,
             contentUnreadable: () => HrCore.ContentIn(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), LauncherProfile.Current) == HrCore.Content.PathUnreadable,
-            screen: ScreenProbes.Real(s, () => env.Prefs.StartWithSteam ? SteamProbes.Real.PlannedMode() : "nosteam", () => env.Prefs.DisplayMode == DisplayMode.Fullscreen));
+            screen: ScreenProbes.Real(s, () => env.Prefs.StartWithSteam ? SteamProbes.Real.PlannedMode() : "nosteam", () => env.Prefs.DisplayMode == DisplayMode.Fullscreen),
+            partBroken: env.Closed.Broken);
     }
 
     /// <summary>Runs the checks off the calling thread.</summary>
@@ -95,6 +97,8 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
             Info("runtime", Runtime),
             // content: downloaded content the game cannot be told the folder of (hr_core's content folder patch stays off)
             Info("content", _ => contentUnreadable?.Invoke() == true ? new("content", "warn", "Check.Content.UserName") : Ok("content")),
+            // the launcher's own file, not the game's: asked without a game too
+            blocksOnly ? Ok("launcher") : Safe("launcher", () => partBroken?.Invoke() == true ? new("launcher", "warn", "Check.Launcher.Part") : Ok("launcher")),
         ];
     });
 
