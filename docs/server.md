@@ -973,11 +973,11 @@ admin ban-device --list
 admin unban-device <key>                                              # 8 characters or more
 ```
 
-- **Preview first, and read every account.** A PC can be shared: a family's or an internet cafe's PC bans everyone on it. The list is each device key the named account used and every account that used one of them. An account whose ban was lifted before shows the date: `--apply` bans it again. `--only-key` narrows the list to one PC.
+- **Preview first, and read every account.** A PC can be shared (a family's, an internet cafe's): the ban takes every account that used its key. The launcher keeps one key per Windows user, so another Windows user of the same PC is not in the list and stays free. The list is each device key the named account used and every account that used one of them. An account whose ban was lifted before shows the date: `--apply` bans it again. `--only-key` narrows the list to one PC.
 - **Reached through others, not included.** The preview shows separately the other keys of those accounts (a friend's own PC) and who used them (`found through account ...`), one step and no further. They are not banned. `--with-linked` takes them in.
 - **The check code** is made of the keys and accounts the command would ban with its switches. `--apply` bans the listed accounts as `admin ban` does, with the same reason, and the listed keys, in one step, only while the code still fits: otherwise it changes nothing, and you preview again. A key or an account banned before keeps its time and reason.
 - A key is shown by 12 characters and named by 8 or more that fit one key alone.
-- A banned key is refused at the launcher's sign-in and at its device proof. An account that is refused only for the PC (a friend signing in) is not banned: it goes on elsewhere, and the operator gets one alert per account, key and ban.
+- A banned key is refused at the launcher's sign-in and at its device proof. With `session_bind: off` only the sign-in refuses it, and sessions that are open go on. An account that is refused only for the PC (a friend signing in) is not banned: it goes on elsewhere, and the operator gets one alert per account, key and ban. Its player reads that the account is locked, but `admin lock --list` doesn't show it: look in `admin ban-device --list`.
 - `unban-device` lifts the PC's ban only: its accounts stay banned until `admin unban <Steam id>`, and it lists them. `admin unban` and `POST /admin/unban` lift the account only, and say when a PC of it is still banned (of a deleted account: a PC banned in the same step).
 - A banned key stays for as long as its ban, also after its accounts are deleted.
 
