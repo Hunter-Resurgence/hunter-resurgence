@@ -64,7 +64,7 @@ public sealed class LauncherEnv
     public Dxvk Dxvk => dxvk ??= new(Prefs, Save, Path.Combine(AppContext.BaseDirectory, "dxvk"), Path.GetDirectoryName(PrefsPath)!, log: launcherLog.CreateLogger(typeof(Dxvk).FullName!));
     ClosedPart? closed;
     /// <summary>The closed part beside the launcher's hr_core.dll (docs/hr-core.md#the-closed-part).</summary>
-    public ClosedPart Closed => closed ??= new(Prefs, Save, AppVersion, launcherLog.CreateLogger(typeof(ClosedPart).FullName!));
+    public ClosedPart Closed => closed ??= new(Prefs, TrySave, AppVersion, launcherLog.CreateLogger(typeof(ClosedPart).FullName!));
 
     Gamma? gamma;
     /// <summary>The game's gamma ramp on the display (#1710), restored when the launcher closes.</summary>

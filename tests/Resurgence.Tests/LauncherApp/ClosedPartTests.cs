@@ -17,13 +17,13 @@ public class ClosedPartTests
     static readonly string Signed = typeof(object).Assembly.Location;
 
     /// <summary>A launcher folder whose hr_core expects a closed part (or not), with <paramref name="file"/> as that part.</summary>
-    static (ClosedPart Part, string File) Folder(TempDir dir, Prefs prefs, LogLines? log = null, byte[]? file = null, bool expects = true, string version = "1.2.3", string? own = null, Func<string, int>? verify = null)
+    static (ClosedPart Part, string File) Folder(TempDir dir, Prefs prefs, LogLines? log = null, byte[]? file = null, bool expects = true, string version = "1.2.3", string? own = null, Func<string, int>? verify = null, Func<DateTimeOffset>? now = null)
     {
         var core = HrCoreTests.Dll(dir, expects ? "closed_expected" : "init");
         var path = Path.Combine(dir.Path, ClosedPart.Dll);
         if (file is not null) System.IO.File.WriteAllBytes(path, file);
         // an unsigned launcher (this test's own assembly) checks no signature
-        return (new(prefs, () => { }, version, log, core, own ?? typeof(ClosedPartTests).Assembly.Location) { Verify = verify }, path);
+        return (new(prefs, () => true, version, log, core, own ?? typeof(ClosedPartTests).Assembly.Location) { Verify = verify, Now = now ?? (() => Noon) }, path);
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public class ClosedPartTests
         var log = new LogLines();
         var again = Folder(dir, prefs, log).Part;
         Assert.Null(again.Open());
-        Assert.Equal(["The game's closed fixes part is left out for this file, it failed before: could not be loaded (Windows error 1114)"], log.Seen);
+        Assert.Equal(["The game's closed fixes part is left out for this file, it failed before: could not be loaded (Windows error 1114); off until 2026-03-02 00:00 UTC"], log.Seen);
 
         using (var newVersion = Folder(dir, prefs, version: "1.2.4").Part.Open()) Assert.NotNull(newVersion);
         File.WriteAllBytes(file, [1, 2, 3, 4]);  // repaired
@@ -195,6 +195,27 @@ public class ClosedPartTests
         Assert.Null(part.TakeReport(after));
     }
 
+    // a game ended for its content's species says what helps: the closed part, which loads them, when that is missing or is left out after a crash or a hang
+    [Theory]
+    [InlineData(true, null, "Launch.SpeciesFixes")]
+    [InlineData(false, null, "Launch.SpeciesPart")]
+    [InlineData(true, ClosedState.Crashed, "Launch.SpeciesPart")]
+    [InlineData(true, ClosedState.Hung, "Launch.SpeciesPart")]
+    public void AGameEndedForItsSpeciesNamesTheClosedPartWhenThatDoesNotWork(bool there, ClosedState? failed, string text)
+    {
+        using var dir = new TempDir("closed-");
+        var exe = Path.Combine(dir.Path, "client.exe");
+        File.WriteAllText(exe, "");
+        var prefs = new Prefs { ClosedFailed = failed is { } how ? new("1.2.3", Sha(Release).ToLowerInvariant(), HrCore.Describe(new(how)), Noon.UtcDateTime.ToString("yyyy-MM-dd"), Noon) : null };
+        var (part, _) = Installed(dir, prefs, there ? Release : null);
+        var bridge = new LauncherBridge(() => new(dir.Path, exe), new MockLauncherBridge(NullLogger<MockLauncherBridge>.Instance), _ => false, _ => throw new InvalidOperationException("every start is direct"),
+            LauncherFakes.Signed, null, poll: TimeSpan.FromMilliseconds(1), startWithSteam: () => false, closed: part,
+            direct: new(new Prefs { DirectHost = "play.example.test" }, () => { }, "game.example.test", _ => KnownExe.Sha256),
+            startDirect: (_, _, _, _) => new(null, HrCore.SpeciesRefused));
+
+        Assert.Equal(text, bridge.StartGame("srv://x").Error);
+    }
+
     // exactly one more start without it, with the same launch answer, after a crash or a hang; a load failure needs none: the game of that start runs
     [Theory]
     [InlineData("Crashed", 2)]
@@ -207,7 +228,8 @@ public class ClosedPartTests
         File.WriteAllText(exe, "");
         var state = Enum.Parse<ClosedState>(how);
         var (log, prefs, history) = (new LogLines(), new Prefs(), new RunHistory(Path.Combine(dir.Path, "runs.json")));
-        var (part, _) = Folder(dir, prefs, log, [1]);
+        var now = Noon;
+        var (part, _) = Folder(dir, prefs, log, [1], now: () => now);
         var starts = new List<(GameLaunch Launch, bool Loads)>();
         var bridge = new LauncherBridge(() => new(dir.Path, exe), new MockLauncherBridge(NullLogger<MockLauncherBridge>.Instance), _ => false, _ => throw new InvalidOperationException("every start is direct"),
             LauncherFakes.Signed, null, poll: TimeSpan.FromMilliseconds(1), history: history, startWithSteam: () => false, log: log, closed: part,
@@ -234,6 +256,13 @@ public class ClosedPartTests
         Assert.Null(bridge.StartGame(answer).Error);
         Assert.False(Assert.Single(starts).Loads);
         Assert.Equal(ClosedState.LeftOut, part.Last?.State);
+
+        // a day later the start tries it once more, and again does without it when that fails
+        now = Noon.AddHours(24);
+        starts.Clear();
+        Assert.Null(bridge.StartGame(answer).Error);
+        Assert.Equal(tries == 2 ? [true, false] : [true], starts.Select(s => s.Loads));
+        Assert.Equal(tries == 2, prefs.ClosedFailed?.Again);
     }
 
     // ── the file is fetched again from the installed version's package, and a failed one is tried again ──
@@ -258,12 +287,12 @@ public class ClosedPartTests
     }
 
     /// <summary>A launcher built with <paramref name="release"/> as its closed file, installed with <paramref name="package"/>, whose folder holds <paramref name="file"/>.</summary>
-    static (ClosedPart Part, string File) Installed(TempDir dir, Prefs prefs, byte[]? file = null, string? package = null, byte[]? release = null, LogLines? log = null, Func<DateTimeOffset>? now = null, string version = "1.2.3", string? own = null, Func<string, int>? verify = null)
+    static (ClosedPart Part, string File) Installed(TempDir dir, Prefs prefs, byte[]? file = null, string? package = null, byte[]? release = null, LogLines? log = null, Func<DateTimeOffset>? now = null, string version = "1.2.3", string? own = null, Func<string, int>? verify = null, Func<bool>? save = null)
     {
         var core = HrCoreTests.Dll(dir, "closed_expected");
         var path = Path.Combine(dir.Path, ClosedPart.Dll);
         if (file is not null) System.IO.File.WriteAllBytes(path, file);
-        return (new(prefs, () => { }, version, log, core, own ?? typeof(ClosedPartTests).Assembly.Location) { Expected = Sha(release ?? Release), Package = () => package, Now = now ?? (() => Noon), Verify = verify }, path);
+        return (new(prefs, save ?? (() => true), version, log, core, own ?? typeof(ClosedPartTests).Assembly.Location) { Expected = Sha(release ?? Release), Package = () => package, Now = now ?? (() => Noon), Verify = verify }, path);
     }
 
     static string[] Left(TempDir dir) => [.. Directory.GetFiles(dir.Path, "*.part").Select(f => Path.GetFileName(f))];
@@ -487,14 +516,25 @@ public class ClosedPartTests
     [Theory]
     [InlineData("Crashed")]
     [InlineData("Hung")]
-    public void AFileThatCrashedOrHungIsNeverTriedAgainByThisVersion(string how)
+    public void AFileThatCrashedOrHungIsTriedOnceMoreOnALaterDayAndFailingThenNeverByThisVersion(string how)
     {
         using var dir = new TempDir("closed-");
         var (prefs, now) = (new Prefs(), Noon);
         var (part, file) = Installed(dir, prefs, Release, Package(dir, Release), now: () => now);
-        using (var held = part.Open()) held!.Ended(new(Enum.Parse<ClosedState>(how)));
+        var failed = new ClosedOutcome(Enum.Parse<ClosedState>(how), "last fix reported: a");
+        using (var held = part.Open()) held!.Ended(failed);
         Assert.False(part.Broken());  // nothing the player could do about it
 
+        // not within 24 hours, whatever the day, and a clock set back brings no try either
+        foreach (var at in new[] { Noon.AddHours(12.5), Noon.AddHours(23.9), Noon.AddDays(-30) })
+        {
+            now = at;
+            Assert.Null(part.Open());
+            Assert.Equal(ClosedState.LeftOut, part.Last?.State);
+        }
+
+        now = Noon.AddDays(1);
+        using (var held = part.Open()) held!.Ended(failed);
         now = Noon.AddDays(30);
         Assert.Null(part.Open());
         Assert.Equal(ClosedState.LeftOut, part.Last?.State);
@@ -507,6 +547,110 @@ public class ClosedPartTests
         Assert.Null(Folder(dir, prefs).Part.Open());
         using var newer = Folder(dir, prefs, version: "1.2.4").Part.Open();
         Assert.NotNull(newer);
+    }
+
+    // what the one more try ends in: null is a start that never says (the game or the launcher ended first)
+    [Theory]
+    [InlineData("Ran", true, true)]
+    [InlineData(null, false, true)]
+    [InlineData("LoadFailed", false, true)]  // blocked: off for that day only
+    public void TheOneMoreTryAfterACrashIsNotRepeatedThatDay(string? how, bool sameDay, bool nextDay)
+    {
+        using var dir = new TempDir("closed-");
+        var (prefs, now) = (new Prefs(), Noon);
+        var (part, _) = Installed(dir, prefs, Release, now: () => now);
+        using (var held = part.Open()) held!.Ended(new(ClosedState.Crashed));
+
+        now = Noon.AddDays(1);
+        using (var held = part.Open()) held!.Ended(how is null ? null : new(Enum.Parse<ClosedState>(how)));
+        using (var held = part.Open()) Assert.Equal(sameDay, held is not null);
+        now = Noon.AddDays(2);
+        using (var held = part.Open()) Assert.Equal(nextDay, held is not null);
+        Assert.Equal(how == "Ran", prefs.ClosedFailed is null);
+    }
+
+    // blocked in the one more try: said like any blocked file and tried again, and the crash before it still counts
+    [Fact]
+    public void AFileBlockedInTheOneMoreTryShowsAsBlockedAndIsNotOffForGood()
+    {
+        using var dir = new TempDir("closed-");
+        var (log, prefs, now) = (new LogLines(), new Prefs(), Noon);
+        var (part, file) = Installed(dir, prefs, Release, Package(dir, Release), log: log, now: () => now);
+        using (var held = part.Open()) held!.Ended(new(ClosedState.Hung));
+        Assert.Null(part.Open());
+        Assert.EndsWith("off until 2026-03-02 12:00 UTC", part.Last?.Why);
+
+        now = Noon.AddDays(1);
+        using (var held = part.Open()) held!.Ended(new(ClosedState.LoadFailed, "Windows error 5"));
+        Assert.True(part.Broken());
+        Assert.Null(part.Open());
+        Assert.EndsWith("off until 2026-03-03 00:00 UTC", part.Last?.Why);
+
+        File.Delete(file);  // fetched again: tried at once, as a blocked file is
+        using (var held = part.Open()) held!.Ended(new(ClosedState.Crashed));
+        now = Noon.AddDays(30);
+        Assert.Null(part.Open());
+        Assert.EndsWith("off until the next launcher version", part.Last?.Why);
+    }
+
+    [Fact]
+    public void TheOneMoreTryIsNotedBeforeTheGameRunsAndNotMadeWhenItCannotBe()
+    {
+        using var dir = new TempDir("closed-");
+        var (prefs, now, writable) = (new Prefs(), Noon, true);
+        DateTimeOffset? saved = null;
+        var (part, _) = Installed(dir, prefs, Release, now: () => now, save: () =>
+        {
+            if (writable) saved = prefs.ClosedFailed?.Crashed;
+            return writable;
+        });
+        using (var held = part.Open()) held!.Ended(new(ClosedState.Crashed));
+
+        (now, writable) = (Noon.AddDays(1), false);
+        Assert.Null(part.Open());
+        Assert.Null(part.Open());
+        Assert.Equal((ClosedState.LeftOut, (DateTimeOffset?)Noon), (part.Last!.State, prefs.ClosedFailed!.Crashed));
+
+        writable = true;
+        using var retry = part.Open();
+        Assert.NotNull(retry);
+        Assert.Equal(now, saved);
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{ "version": "1.2.3" }""")]
+    [InlineData("""{ "version": "1.2.3", "sha256": "SHA" }""")]
+    [InlineData("""{ "version": "1.2.3", "sha256": "SHA", "why": null, "crashed": "9999-12-31T23:59:59Z" }""")]
+    public void ADamagedEntryCountsAsNone(string entry)
+    {
+        using var dir = new TempDir("closed-");
+        var settings = Path.Combine(dir.Path, "launcher.json");
+        File.WriteAllText(settings, $$"""{ "closed_failed": {{entry.Replace("SHA", Sha(Release).ToLowerInvariant())}} }""");
+        var (part, file) = Installed(dir, Prefs.Read(settings)!);
+        Assert.Null(part.Open());  // not there
+        File.WriteAllBytes(file, Release);
+        using var held = part.Open();
+        Assert.NotNull(held);
+    }
+
+    // two starts that both loaded it before either knew: that is one failure, not the one more try failing too
+    [Fact]
+    public void TwoStartsThatCrashBeforeEitherKnewLeaveTheOneMoreTry()
+    {
+        using var dir = new TempDir("closed-");
+        var (prefs, now) = (new Prefs(), Noon);
+        var (part, _) = Installed(dir, prefs, Release, now: () => now);
+        using (var first = part.Open())
+        using (var second = part.Open())
+        {
+            first!.Ended(new(ClosedState.Crashed));
+            second!.Ended(new(ClosedState.Crashed));
+        }
+
+        now = Noon.AddDays(1);
+        using var held = part.Open();
+        Assert.NotNull(held);
     }
 
     // each with its own settings, as two processes read them: both end up with the release's file and neither leaves a half file
@@ -550,9 +694,8 @@ public class ClosedPartTests
 
     [Theory]
     [InlineData("could not be loaded (Windows error 1114)", true)]
-    [InlineData("crashed", false)]
-    [InlineData("hung", false)]
-    [InlineData("hung (last fix reported: a, running or next: b)", false)]
+    [InlineData("crashed", true)]  // without a day: the one more try is open
+    [InlineData("hung (last fix reported: a, running or next: b)", true)]
     public void TheSettingsFileAnOlderLauncherWroteIsRead(string why, bool tried)
     {
         using var dir = new TempDir("closed-");

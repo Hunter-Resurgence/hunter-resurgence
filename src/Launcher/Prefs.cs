@@ -152,8 +152,8 @@ public sealed class Prefs
     }
 }
 
-/// <summary>A closed part's file (by its SHA-256) that failed for a launcher version, how and on which UTC day; no day in a file an older launcher wrote.</summary>
-public sealed record ClosedFailure(string Version, string Sha256, string Why, string? Day = null);
+/// <summary>A closed part's file (by its SHA-256) that failed for a launcher version, how and on which UTC day; no day in a file an older launcher wrote. <paramref name="Crashed"/> is when it last crashed or hung the game, or was last tried after that; <paramref name="Again"/> that it did so a second time.</summary>
+public sealed record ClosedFailure(string Version, string Sha256, string Why, string? Day = null, DateTimeOffset? Crashed = null, bool Again = false);
 
 /// <summary>The launcher window's normal bounds in WPF units, and whether it was maximized.</summary>
 public sealed record WindowPlace(double Left, double Top, double Width, double Height, bool Maximized)

@@ -77,11 +77,9 @@ fn apply(case: &Case, game: &mut FakeGame) -> Outcome {
         "remote_kill" => super::remote_kill::RemoteKill::KNOWN.apply(game),
         "key_bindings" => super::key_bindings::KeyBindings::KNOWN.apply(game),
         "joint_guard" => super::joint_guard::JointGuard::KNOWN.apply(game),
-        "predator_self" => super::predator_self::PredatorSelf::KNOWN.apply(game),
         "empty_fetch" => super::empty_fetch::EmptyFetch::KNOWN.apply(game),
         "shot_weapon_name" => super::shot_weapon_name::ShotWeaponName::KNOWN.apply(game),
         "lodge_far" => super::lodge_far::LodgeFar::KNOWN.apply(game),
-        "lodge_recount" => super::lodge_recount::LodgeRecount::KNOWN.apply(game),
         "crash_redirect" => super::crash_redirect::CrashRedirect::KNOWN.apply(
             game,
             text(case, "host"),
@@ -166,11 +164,9 @@ fixes!(
     remote_kill,
     key_bindings,
     joint_guard,
-    predator_self,
     empty_fetch,
     shot_weapon_name,
     lodge_far,
-    lodge_recount,
     crash_redirect,
     decompression,
 );
@@ -187,6 +183,7 @@ pub(super) fn applied(id: &str) -> FakeGame {
 }
 
 /// A start that asks for everything reports every fix module of `mod.rs` by its name, so none drops out of `apply_all` unnoticed.
+/// The closed part's fixes have no module here, but `content_folder`, whose module is the lookup: without a folder `apply_all` says so for all of them.
 #[test]
 fn every_fix_is_part_of_a_start() {
     let case = cases(include_str!(concat!(
@@ -206,7 +203,6 @@ fn every_fix_is_part_of_a_start() {
         reporter_off: true,
         dlls_clean: true,
         content: Ok(None),
-        antler_colour: true,
         no_day_end: true,
         buffered: true,
         skip: "",
@@ -215,10 +211,12 @@ fn every_fix_is_part_of_a_start() {
     assert!(apply_all(&mut game(&case), &start, &mut |id, _| {
         reported.push(id)
     }));
+    reported.retain(|id| !crate::closed::is_awake(id));
     reported.sort_unstable();
     let mut modules: Vec<&str> = include_str!("mod.rs")
         .lines()
         .filter_map(|l| l.strip_prefix("pub mod ")?.strip_suffix(';'))
+        .filter(|m| !crate::closed::is_awake(m))
         .collect();
     modules.sort_unstable();
     assert_eq!(modules, reported);
@@ -248,7 +246,6 @@ fn a_start_writes_nothing_for_a_skipped_fix() {
         reporter_off: true,
         dlls_clean: true,
         content: Ok(Some(b"C:\\content".to_vec())),
-        antler_colour: true,
         no_day_end: true,
         buffered: true,
         skip: &every_fix,
@@ -287,7 +284,6 @@ fn full() {
             reporter_off: flag(case, "reporter_off"),
             dlls_clean: flag(case, "dlls_clean"),
             content: Ok(None),
-            antler_colour: true,
             no_day_end: false,
             buffered: true,
             skip: "",

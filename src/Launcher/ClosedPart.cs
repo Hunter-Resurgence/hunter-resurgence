@@ -17,7 +17,7 @@ namespace Resurgence.Launcher;
 /// <param name="version">The launcher's version: a remembered failure holds for this one.</param>
 /// <param name="core">hr_core.dll: the file lies beside it, and only a build of it that expects one loads it (<see cref="HrCore.ExpectsClosed"/>).</param>
 /// <param name="own">The launcher's exe: the file's signer must be its signer.</param>
-public sealed class ClosedPart(Prefs prefs, Action save, string version, ILogger? log, string? core = null, string? own = null)
+public sealed class ClosedPart(Prefs prefs, Func<bool> save, string version, ILogger? log, string? core = null, string? own = null)
 {
     public const string Dll = "hr_closed.dll";
 
@@ -48,21 +48,44 @@ public sealed class ClosedPart(Prefs prefs, Action save, string version, ILogger
     public ClosedOutcome? Last { get; private set; }
 
     /// <summary>The closed part's line of the problem report; null when there is nothing to say (this launcher expects none and none lies there, or no start has run and none failed).</summary>
-    public string? Summary => Last is { } last ? HrCore.Describe(last) : prefs.ClosedFailed is { } f && f.Version == version ? "failed in an earlier run: " + f.Why : null;
+    public string? Summary => Last is { } last ? HrCore.Describe(last) : Failure is { } f && f.Version == version ? "failed in an earlier run: " + f.Why : null;
 
     string Today => Now().UtcDateTime.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
     string Beside => Path.Combine(Path.GetDirectoryName(core)!, Dll);
 
-    /// <summary>A crash or a hang holds for as long as this launcher version does; any other failure is tried again the next day.</summary>
-    static bool Final(ClosedFailure f) =>
+    static readonly TimeSpan AfterACrash = TimeSpan.FromHours(24);
+
+    /// <summary>A crash or a hang: the file gets one more try, <see cref="AfterACrash"/> later; any other failure is tried again every day.</summary>
+    static bool Fatal(ClosedFailure f) =>
         f.Why.StartsWith(HrCore.Describe(new(ClosedState.Crashed)), StringComparison.Ordinal) || f.Why.StartsWith(HrCore.Describe(new(ClosedState.Hung)), StringComparison.Ordinal);
 
-    ClosedFailure? Remembered(string sha) => prefs.ClosedFailed is { } f && f.Version == version && f.Sha256 == sha ? f : null;
+    /// <summary>What the settings remember; null also for a damaged entry.</summary>
+    ClosedFailure? Failure => prefs.ClosedFailed is { Version: not null, Sha256: not null, Why: not null } f ? f : null;
+
+    ClosedFailure? Remembered(string sha) => Failure is { } f && f.Version == version && f.Sha256 == sha ? f : null;
+
+    /// <summary>The file crashed or hung the game before and has not run since; it may by now be remembered for another failure.</summary>
+    static bool AfterCrash(ClosedFailure f) => Fatal(f) || f.Crashed is not null;
+
+    /// <summary>Until when a start leaves the remembered file out, in words; null: this start tries it. A clock set back brings no try.</summary>
+    string? OffUntil(ClosedFailure f)
+    {
+        if (f.Again) return "the next launcher version";
+        DateTimeOffset until;
+        if (!Fatal(f))
+        {
+            if (f.Day != Today) return null;
+            until = new(Now().UtcDateTime.Date.AddDays(1), TimeSpan.Zero);
+        }
+        else if (f.Crashed is { } at && Now() - at < AfterACrash) until = at <= DateTimeOffset.MaxValue - AfterACrash ? at + AfterACrash : at;
+        else return null;
+        return until.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture);
+    }
 
     /// <summary>
     /// The file the start about to run has hr_core load, held open so that what was checked is what the game loads; null when it is not to be loaded: this launcher expects none, it is not there, it is not the file the launcher was built
-    /// with, it crashed or hung a game of this launcher version before, it failed earlier today, or its signature is not the launcher's or could not be checked. Every such answer is logged and kept; only one that is about the file itself
+    /// with, it crashed or hung a game of this launcher version less than a day ago or for a second time, it failed earlier today, or its signature is not the launcher's or could not be checked. Every such answer is logged and kept; only one that is about the file itself
     /// and that the next start cannot see again for itself is remembered for later starts.
     /// </summary>
     public Held? Open()
@@ -84,14 +107,31 @@ public sealed class ClosedPart(Prefs prefs, Action save, string version, ILogger
                 if (stream is null) Tell(new(ClosedState.Missing));
                 // the build says which file is its own: no other one is loaded, whoever signed it
                 else if (Expected is not null && !IsExpected(sha)) Tell(new(ClosedState.LoadFailed, "it is not this launcher's file"));
-                else if (Remembered(sha) is { } f && (Final(f) || f.Day == Today)) Tell(new(ClosedState.LeftOut, f.Why));
+                else if (Remembered(sha) is { } f && OffUntil(f) is { } until) Tell(new(ClosedState.LeftOut, $"{f.Why}; off until {until}"));
                 else if (Authenticode.Refusal(file, own, log, Verify) is { } refusal)
                 {
                     var refused = new ClosedOutcome(ClosedState.BadSignature, refusal.Why);
                     Tell(refused);
                     if (refusal.Final) Keep(refused, sha);
                 }
-                else held = new(this, stream, sha);
+                else
+                {
+                    var retry = false;
+                    // the one more try after a crash or a hang is noted before the game runs, so that a start that never says how it went is not followed by another one; not noted, it is not made
+                    if (Remembered(sha) is { } tried && AfterCrash(tried))
+                    {
+                        prefs.ClosedFailed = tried with { Day = Today, Crashed = Now() };
+                        retry = save();
+                        if (retry) log?.LogInformation("The game's closed fixes part is tried again after a crash or hang");
+                        else
+                        {
+                            prefs.ClosedFailed = tried;
+                            Tell(new(ClosedState.LeftOut, $"{tried.Why}; off while the settings cannot be saved"));
+                            return null;
+                        }
+                    }
+                    held = new(this, stream, sha, retry);
+                }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Tell(new(ClosedState.LoadFailed, e.Message)); }
             finally { if (held is null) stream?.Dispose(); }
@@ -111,7 +151,7 @@ public sealed class ClosedPart(Prefs prefs, Action save, string version, ILogger
                 var (stream, sha) = Find(Beside);
                 using (stream)
                     // the signature is asked anew, not remembered: what a start would refuse shows after a reopening too, and no longer once the file or Windows' answer is good
-                    return stream is null || !IsExpected(sha) || Remembered(sha) is { } f && !Final(f) || Authenticode.Refusal(Beside, own, null, Verify) is not null;
+                    return stream is null || !IsExpected(sha) || Remembered(sha) is { } f && !Fatal(f) || Authenticode.Refusal(Beside, own, null, Verify) is not null;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return true; }
         }
@@ -131,9 +171,9 @@ public sealed class ClosedPart(Prefs prefs, Action save, string version, ILogger
             found = Read(file);
         }
         // a file that is gone, or has just been put back, is a change: what failed before for another reason than a crash is tried at once
-        if ((fetched || found.Stream is null) && prefs.ClosedFailed is { } f && !Final(f))
+        if ((fetched || found.Stream is null) && Failure is { } f && !Fatal(f) && (f.Crashed is null || f.Day is not null))
         {
-            prefs.ClosedFailed = null;
+            prefs.ClosedFailed = f.Crashed is null ? null : f with { Day = null };  // a crash before it is not forgotten
             save();
         }
         return found;
@@ -226,16 +266,21 @@ public sealed class ClosedPart(Prefs prefs, Action save, string version, ILogger
         HrCore.TellClosed(log, outcome);
     }
 
-    /// <summary>Keeps how the start went (hr_core's lines are logged already) and, when the file itself failed, remembers it: a crash or a hang for this launcher version and that file, another failure until the next day. A file that ran is no longer remembered.</summary>
-    void Keep(ClosedOutcome outcome, string sha)
+    /// <summary>Keeps how the start went (hr_core's lines are logged already) and, when the file itself failed, remembers it. A file that crashed or hung and does so again in its one more try is left out for as long as this launcher version and that file last; one that is only blocked then is tried again like any blocked file. A file that ran is no longer remembered.</summary>
+    void Keep(ClosedOutcome outcome, string sha, bool retry = false)
     {
         Last = outcome;
-        var kept = prefs.ClosedFailed is { } f && f.Version == version && Final(f) ? f : null;
-        if (outcome.State is ClosedState.Ran && kept is null && prefs.ClosedFailed is not null) prefs.ClosedFailed = null;
+        var before = Failure is { } f && f.Version == version && AfterCrash(f) ? f : null;
+        if (outcome.State is ClosedState.Ran && (before is null || before.Sha256 == sha) && prefs.ClosedFailed is not null) prefs.ClosedFailed = null;
         else if (outcome.State is ClosedState.BadSignature or ClosedState.LoadFailed or ClosedState.Crashed or ClosedState.Hung)
         {
             var failed = new ClosedFailure(version, sha, HrCore.Describe(outcome), Today);
-            if (kept is not null && !Final(failed)) return;  // the crash stays remembered
+            if (Fatal(failed)) failed = failed with { Crashed = Now(), Again = retry || before is { Again: true } && before.Sha256 == sha };
+            else if (before is not null)
+            {
+                if (before.Sha256 != sha || before.Again) return;  // the crash stays remembered
+                failed = failed with { Crashed = before.Crashed ?? Now() };
+            }
             prefs.ClosedFailed = failed;
         }
         else return;
@@ -269,13 +314,13 @@ public sealed class ClosedPart(Prefs prefs, Action save, string version, ILogger
     }
 
     /// <summary>The checked file of one start, open for reading only until the start is over.</summary>
-    public sealed class Held(ClosedPart part, FileStream file, string sha256) : IDisposable
+    public sealed class Held(ClosedPart part, FileStream file, string sha256, bool retry) : IDisposable
     {
         /// <summary>How hr_core's load went; null: the start says nothing about it.</summary>
         public void Ended(ClosedOutcome? outcome)
         {
             if (outcome is null) return;
-            lock (part.gate) part.Keep(outcome, sha256);
+            lock (part.gate) part.Keep(outcome, sha256, retry);
         }
 
         public void Dispose() => file.Dispose();

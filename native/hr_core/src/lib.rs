@@ -88,7 +88,6 @@ mod exports {
             dlls_clean: snap.flags & flags::DLLS_CLEAN != 0,
             buffered: patches::file_buffering::needed(&content),
             content,
-            antler_colour: snap.flags & flags::NO_ANTLER_COLOUR == 0,
             no_day_end: snap.flags & flags::NO_DAY_END != 0,
             skip: &skip,
         };

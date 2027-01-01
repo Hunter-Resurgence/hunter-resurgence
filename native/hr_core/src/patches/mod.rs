@@ -8,49 +8,36 @@ use crate::closed;
 use crate::game::Game;
 
 pub mod animation_list;
-pub mod antler_location;
 pub mod arrow_bone;
 pub mod blind_seat;
 pub mod body_remove;
 pub mod box_announce;
 pub mod caller_sender;
-pub mod carcass_feeding;
 pub mod content_folder;
 pub mod crash_redirect;
 pub mod day_end;
-pub mod dead_bodies;
 pub mod decompression;
 pub mod device_lost;
 pub mod dog_bird;
 pub mod empty_ammo;
 pub mod empty_fetch;
 pub mod file_buffering;
-pub mod flock_air;
 pub mod flock_landing;
 pub mod goose_call;
-pub mod goose_flocks;
-pub mod guest_calls;
 pub mod host_answer;
 pub mod host_patch;
 pub mod item_position;
 pub mod joint_guard;
-pub mod keep_tracks;
 pub mod key_bindings;
 pub mod late_pong;
 pub mod lodge_far;
 pub mod lodge_floor;
-pub mod lodge_recount;
 pub mod log_lock;
 pub mod lost_page;
 pub mod migration_spot;
 pub mod mission_call;
-pub mod own_texts;
-pub mod predator_self;
-pub mod reindeer_herds;
 pub mod remote_kill;
 pub mod shot_weapon_name;
-pub mod species_kin;
-pub mod species_slots;
 pub mod stand_pickup;
 pub mod stuck_death;
 pub mod sunken_animals;
@@ -69,8 +56,6 @@ pub struct Start<'a> {
     pub dlls_clean: bool,
     /// The content folder, from the player's local application data (`content_folder::resolve`).
     pub content: content_folder::Folder,
-    /// The kin species get the antler colours of the species they are built on (`species_kin`); false only when the launch block turns it off.
-    pub antler_colour: bool,
     /// The hunt starts in the evening hours of a seasonal event: the game's end of day is moved past midnight (`day_end`).
     pub no_day_end: bool,
     /// The game or the content folder is on a drive whose sectors the game's reads do not fit (`file_buffering::needed`).
@@ -141,20 +126,8 @@ pub fn apply_all(
         "item_position",
         item_position::ItemPosition::KNOWN.apply(game),
     );
-    fix!(
-        "predator_self",
-        predator_self::PredatorSelf::KNOWN.apply(game),
-    );
-    fix!(
-        "carcass_feeding",
-        carcass_feeding::CarcassFeeding::KNOWN.apply(game),
-    );
     fix!("lodge_far", lodge_far::LodgeFar::KNOWN.apply(game),);
     fix!("lodge_floor", lodge_floor::LodgeFloor::KNOWN.apply(game),);
-    fix!(
-        "lodge_recount",
-        lodge_recount::LodgeRecount::KNOWN.apply(game),
-    );
     fix!("remote_kill", remote_kill::RemoteKill::KNOWN.apply(game),);
     fix!("stuck_death", stuck_death::StuckDeath::KNOWN.apply(game),);
     fix!(
@@ -174,12 +147,10 @@ pub fn apply_all(
         animation_list::AnimationList::KNOWN.apply(game),
     );
     fix!("track_fade", track_fade::TrackFade::KNOWN.apply(game),);
-    fix!("keep_tracks", keep_tracks::KeepTracks::KNOWN.apply(game),);
     fix!("trophy_drag", trophy_drag::TrophyDrag::KNOWN.apply(game),);
     fix!("arrow_bone", arrow_bone::ArrowBone::KNOWN.apply(game),);
     fix!("mission_call", mission_call::MissionCall::KNOWN.apply(game),);
     fix!("stand_pickup", stand_pickup::StandPickup::KNOWN.apply(game),);
-    fix!("dead_bodies", dead_bodies::DeadBodies::KNOWN.apply(game),);
     fix!(
         "sunken_animals",
         sunken_animals::SunkenAnimals::KNOWN.apply(game),
@@ -204,55 +175,9 @@ pub fn apply_all(
             );
         }
     }
-    // The content folder holds species the game cannot handle on its own (more than it was built for, built on another): it is mounted only when all three fixes for them applied, else the game starts without it.
-    // Without a content folder, none of the three is applied.
+    // The fixes for the content folder's species and the folder itself are the closed part's. Where there is no folder to mount they have nothing to do, and that is said here, with or without that part.
     match &start.content {
-        Ok(Some(folder)) => {
-            // a species fix left out holds back the ones after it and the folder, as one that does not apply does
-            let skipped = |id| {
-                start
-                    .skips(id)
-                    .then(|| Err("skipped by the player's setting".into()))
-            };
-            let slots = skipped("species_slots")
-                .unwrap_or_else(|| species_slots::SpeciesSlots::KNOWN.apply(game));
-            let kin = if let Some(o) = skipped("species_kin") {
-                o
-            } else if slots.is_ok() {
-                species_kin::SpeciesKin::KNOWN.apply(game, start.antler_colour)
-            } else {
-                Err("the species slots are not applied".into())
-            };
-            // the location is loaded only when the folder will be mounted: no species write without the rest
-            let location = if let Some(o) = skipped("antler_location") {
-                o
-            } else if slots.is_ok() && kin.is_ok() {
-                antler_location::AntlerLocation::KNOWN.apply(game)
-            } else {
-                Err("the species slots and kin are not both applied".into())
-            };
-            let missing = [&slots, &kin, &location]
-                .into_iter()
-                .find_map(|o| o.as_ref().err().cloned());
-            fix!("species_slots", slots);
-            fix!("species_kin", kin);
-            fix!("antler_location", location);
-            // the species fixes that did apply stay even when the content folder ends up not mounted: each is safe for the game's own species
-            let mounted = skipped("content_folder").unwrap_or_else(|| match missing {
-                None => content_folder::ContentFolder::KNOWN.apply(game, folder),
-                Some(why) => Err(format!("the species fixes are not all applied: {why}")),
-            });
-            // our text file is in an archive of the folder: without the folder the game could not find it
-            let texts = skipped("own_texts").unwrap_or_else(|| {
-                if mounted.is_ok() {
-                    own_texts::OwnTexts::KNOWN.apply(game)
-                } else {
-                    Err("the content folder is not mounted".into())
-                }
-            });
-            fix!("content_folder", mounted);
-            fix!("own_texts", texts);
-        }
+        Ok(Some(_)) => {}
         other => {
             for id in ["species_slots", "species_kin", "antler_location"] {
                 report(id, Line::Off);
@@ -264,7 +189,6 @@ pub fn apply_all(
             report("own_texts", Line::Off);
         }
     }
-    fix!("guest_calls", guest_calls::GuestCalls::KNOWN.apply(game),);
     fix!(
         "caller_sender",
         caller_sender::CallerSender::KNOWN.apply(game),
@@ -278,12 +202,6 @@ pub fn apply_all(
         "flock_landing",
         flock_landing::FlockLanding::KNOWN.apply(game),
     );
-    fix!("flock_air", flock_air::FlockAir::KNOWN.apply(game));
-    fix!("goose_flocks", goose_flocks::GooseFlocks::KNOWN.apply(game),);
-    fix!(
-        "reindeer_herds",
-        reindeer_herds::ReindeerHerds::KNOWN.apply(game),
-    );
     fix!("empty_ammo", empty_ammo::EmptyAmmo::KNOWN.apply(game),);
     fix!("blind_seat", blind_seat::BlindSeat::KNOWN.apply(game),);
     fix!("log_lock", log_lock::LogLock::KNOWN.apply(game),);
@@ -294,10 +212,13 @@ pub fn apply_all(
 mod tests {
     use super::*;
     use crate::fake::{FakeGame, IMAGE};
-    use crate::game::{Outcome, d, expect};
+    use crate::game::{Outcome, expect};
     use std::collections::BTreeMap;
 
     type Range = (u32, u32);
+
+    /// Past every checked place and the whole code section, which `remote_kill` reads.
+    const IMAGE_SIZE: usize = 13_100_000;
 
     /// One fix's footprint in the image: the places it checks (their bytes) and the places it writes, as offsets from the image base.
     struct Fix {
@@ -332,38 +253,28 @@ mod tests {
                 vec![$(fix(stringify!($m), $m::$t::KNOWN.checks, |g| $m::$t::KNOWN.apply(g))),*]
             };
         }
-        let mut fixes = with_checks!(
+        let fixes = with_checks!(
             animation_list::AnimationList,
             arrow_bone::ArrowBone,
             blind_seat::BlindSeat,
             body_remove::BodyRemove,
             box_announce::BoxAnnounce,
             caller_sender::CallerSender,
-            carcass_feeding::CarcassFeeding,
             day_end::DayEnd,
-            dead_bodies::DeadBodies,
             device_lost::DeviceLost,
             dog_bird::DogBird,
             empty_ammo::EmptyAmmo,
             empty_fetch::EmptyFetch,
-            flock_air::FlockAir,
             flock_landing::FlockLanding,
-            goose_flocks::GooseFlocks,
-            guest_calls::GuestCalls,
             host_answer::HostAnswer,
             item_position::ItemPosition,
             joint_guard::JointGuard,
-            keep_tracks::KeepTracks,
             late_pong::LatePong,
             lodge_far::LodgeFar,
             lodge_floor::LodgeFloor,
-            lodge_recount::LodgeRecount,
             lost_page::LostPage,
             migration_spot::MigrationSpot,
             mission_call::MissionCall,
-            own_texts::OwnTexts,
-            predator_self::PredatorSelf,
-            reindeer_herds::ReindeerHerds,
             remote_kill::RemoteKill,
             file_buffering::FileBuffering,
             shot_weapon_name::ShotWeaponName,
@@ -374,41 +285,7 @@ mod tests {
             trophy_drag::TrophyDrag,
             wide_view::WideView,
         );
-        fixes.push(fix(
-            "content_folder",
-            content_folder::ContentFolder::KNOWN.checks,
-            |g| content_folder::ContentFolder::KNOWN.apply(g, b"C:\\content"),
-        ));
-        // the species fixes read more than their table of checks (the name tables and the names), which `places` gives
-        fixes.push(Fix {
-            name: "species_slots",
-            checks: species_slots::places(&species_slots::SpeciesSlots::KNOWN, IMAGE),
-            apply: |g| species_slots::SpeciesSlots::KNOWN.apply(g),
-        });
-        fixes.push(Fix {
-            name: "species_kin",
-            checks: species_kin::SpeciesKin::KNOWN.places(IMAGE),
-            apply: |g| species_kin::SpeciesKin::KNOWN.apply(g, true),
-        });
-        fixes.push(fix(
-            "antler_location",
-            antler_location::AntlerLocation::KNOWN.checks,
-            |g| antler_location::AntlerLocation::KNOWN.apply(g),
-        ));
-        assert_eq!(fixes.len(), 44);
-        // the lodge recount also checks the import of `GetTickCount` and its name
-        let recount = lodge_recount::LodgeRecount::KNOWN;
-        let at = fixes
-            .iter()
-            .position(|f| f.name == "lodge_recount")
-            .unwrap();
-        fixes[at]
-            .checks
-            .push((recount.tick, d(recount.tick_name).to_vec()));
-        fixes[at]
-            .checks
-            .push((recount.tick_name + 2, b"GetTickCount\0".to_vec()));
-
+        assert_eq!(fixes.len(), 30);
         fixes
     }
 
@@ -492,7 +369,7 @@ mod tests {
         let mut footprints = footprints_without_table();
         footprints.extend(closed_footprints());
         for f in fixes() {
-            let mut memory = vec![0u8; species_slots::IMAGE_SIZE];
+            let mut memory = vec![0u8; IMAGE_SIZE];
             for (at, bytes) in &f.checks {
                 memory[*at as usize..][..bytes.len()].copy_from_slice(bytes);
             }
@@ -528,206 +405,64 @@ mod tests {
             }
         }
     }
-    /// An image that holds the places of the content folder fix and the three species fixes, and nothing else.
-    fn content_game() -> FakeGame {
-        let mut memory = vec![0u8; species_slots::IMAGE_SIZE];
-        let mut places = species_slots::places(&species_slots::SpeciesSlots::KNOWN, IMAGE);
-        places.extend(species_kin::SpeciesKin::KNOWN.places(IMAGE));
-        for (at, spec) in antler_location::AntlerLocation::KNOWN
-            .checks
-            .iter()
-            .chain(content_folder::ContentFolder::KNOWN.checks)
-            .chain(own_texts::OwnTexts::KNOWN.checks)
-        {
-            places.push((*at, expect(spec, IMAGE)));
-        }
-        for (at, bytes) in places {
-            memory[at as usize..][..bytes.len()].copy_from_slice(&bytes);
-        }
-        FakeGame::new(IMAGE, memory)
-    }
-
-    /// What `apply_all` reports for the content folder and the species fixes: id, kind and reason.
-    fn species_report(
-        game: &mut FakeGame,
-        content: content_folder::Folder,
-        antler_colour: bool,
-    ) -> Vec<(String, char, String)> {
-        let start = Start {
-            direct: None,
-            compression: true,
-            reporter_off: false,
-            dlls_clean: false,
-            content,
-            antler_colour,
-            no_day_end: false,
-            buffered: true,
-            skip: "",
-        };
-        let mut lines = Vec::new();
-        assert!(apply_all(game, &start, &mut |id, line| {
-            let (kind, why) = match line {
-                Line::Applied => ('a', String::new()),
-                Line::NotApplied(why) => ('n', why.to_string()),
-                Line::Off => ('o', String::new()),
-                Line::Skipped => ('s', String::new()),
+    #[test]
+    fn the_content_folders_fixes_are_reported_here_only_where_there_is_no_folder_to_mount() {
+        let cases = [
+            (Ok(Some(b"C:\\content".to_vec())), None),
+            (Ok(None), Some(('o', ""))),
+            (
+                Err("no short name".to_string()),
+                Some(('n', "no short name")),
+            ),
+        ];
+        for (content, folder) in cases {
+            let mut game = FakeGame::new(IMAGE, vec![0; 8192]);
+            let start = Start {
+                direct: None,
+                compression: true,
+                reporter_off: false,
+                dlls_clean: false,
+                content,
+                no_day_end: false,
+                buffered: false,
+                skip: "",
             };
-            if id.starts_with("species_")
-                || ["antler_location", "content_folder", "own_texts"].contains(&id)
-            {
-                lines.push((id.to_string(), kind, why));
-            }
-        }));
-        lines
-    }
-
-    fn folder() -> content_folder::Folder {
-        Ok(Some(b"C:\\content".to_vec()))
-    }
-
-    #[test]
-    fn the_content_folder_is_mounted_after_all_three_species_fixes_applied() {
-        let mut g = content_game();
-        let report = species_report(&mut g, folder(), true);
-        let ids: Vec<(&str, char)> = report.iter().map(|(i, k, _)| (i.as_str(), *k)).collect();
-        assert_eq!(
-            vec![
-                ("species_slots", 'a'),
-                ("species_kin", 'a'),
-                ("antler_location", 'a'),
-                ("content_folder", 'a'),
-                ("own_texts", 'a')
-            ],
-            ids
-        );
-        // our file is put on the game's list only once the folder that holds it is mounted
-        let list = IMAGE + own_texts::OwnTexts::KNOWN.site;
-        let mount = IMAGE + content_folder::ContentFolder::KNOWN.site;
-        assert!(
-            g.writes.iter().position(|(a, _)| *a == mount).unwrap()
-                < g.writes.iter().position(|(a, _)| *a == list).unwrap()
-        );
-        // the folder's site is the last of the four fixes' writes
-        let site = IMAGE + content_folder::ContentFolder::KNOWN.site;
-        let last = g.writes.iter().rposition(|(a, _)| *a == site).unwrap();
-        let kin = IMAGE + species_kin::SpeciesKin::KNOWN.records[0].sites[0].at;
-        let bound = IMAGE + antler_location::AntlerLocation::KNOWN.bound;
-        assert!(g.writes.iter().position(|(a, _)| *a == kin).unwrap() < last);
-        assert!(g.writes.iter().position(|(a, _)| *a == bound).unwrap() < last);
-    }
-
-    #[test]
-    fn a_species_fix_that_does_not_apply_keeps_the_folder_unmounted_and_says_why() {
-        let slots = species_slots::SpeciesSlots::KNOWN.checks[0].0 as usize;
-        let kin = species_kin::SpeciesKin::KNOWN.records[0].sites[0].at as usize;
-        let bound = antler_location::AntlerLocation::KNOWN.checks[1].0 as usize;
-        for (broken, expected) in [
-            (slots, ['n', 'n', 'n']),
-            (kin, ['a', 'n', 'n']),
-            (bound, ['a', 'a', 'n']),
-        ] {
-            let mut g = content_game();
-            g.memory[broken] ^= 1;
-            let report = species_report(&mut g, folder(), true);
-            assert_eq!(
-                expected.to_vec(),
-                report[..3].iter().map(|r| r.1).collect::<Vec<_>>()
-            );
-            let (id, kind, why) = &report[3];
-            assert_eq!(("content_folder", 'n'), (id.as_str(), *kind));
-            assert!(
-                why.starts_with("the species fixes are not all applied: "),
-                "{why}"
-            );
-            assert_eq!(
-                (
-                    "own_texts".to_string(),
-                    'n',
-                    "the content folder is not mounted".to_string()
-                ),
-                report[4]
-            );
-            let list = IMAGE + own_texts::OwnTexts::KNOWN.site;
-            assert!(g.writes.iter().all(|(a, _)| *a != list));
-            // the game's folder site is untouched: the game starts without the content
-            let site = IMAGE + content_folder::ContentFolder::KNOWN.site;
-            assert!(g.writes.iter().all(|(a, _)| *a != site));
-            // nor is the antler location loaded when the fixes before it are not applied
-            if broken != bound {
-                let at = IMAGE + antler_location::AntlerLocation::KNOWN.bound;
-                assert!(g.writes.iter().all(|(a, _)| *a != at));
-            }
+            let mut lines = Vec::new();
+            assert!(apply_all(&mut game, &start, &mut |id, line| {
+                let (kind, why) = match line {
+                    Line::NotApplied(why) => ('n', why.to_string()),
+                    Line::Off => ('o', String::new()),
+                    _ => ('a', String::new()),
+                };
+                if [
+                    "species_slots",
+                    "species_kin",
+                    "antler_location",
+                    "content_folder",
+                    "own_texts",
+                ]
+                .contains(&id)
+                {
+                    lines.push((id, kind, why));
+                }
+            }));
+            let expected = folder.map_or_else(Vec::new, |(kind, why)| {
+                vec![
+                    ("species_slots", 'o', String::new()),
+                    ("species_kin", 'o', String::new()),
+                    ("antler_location", 'o', String::new()),
+                    ("content_folder", kind, why.to_string()),
+                    ("own_texts", 'o', String::new()),
+                ]
+            });
+            assert_eq!(expected, lines);
         }
-        // the kin fix does not even try without the slots
-        let mut g = content_game();
-        g.memory[slots] ^= 1;
-        let report = species_report(&mut g, folder(), true);
-        assert_eq!("the species slots are not applied", report[1].2);
-        let kin_site = IMAGE + species_kin::SpeciesKin::KNOWN.records[0].sites[0].at;
-        assert!(g.writes.iter().all(|(a, _)| *a != kin_site));
-    }
-
-    #[test]
-    fn the_kin_species_are_in_the_room_the_slots_make() {
-        let count = species_slots::SpeciesSlots::KNOWN.count();
-        // the placeholder child is the first of the new ids; a kin species is one after it
-        let placeholder = count - species_slots::SpeciesSlots::KNOWN.names.len();
-        for kin in species_kin::SpeciesKin::KNOWN
-            .records
-            .iter()
-            .flat_map(|r| r.kin)
-        {
-            let kin = usize::from(*kin);
-            assert!(kin > placeholder && kin < count, "{kin}");
-        }
-    }
-
-    #[test]
-    fn without_a_usable_content_folder_no_species_fix_is_applied() {
-        for (content, folder) in [
-            (Ok(None), ('o', "")),
-            (Err("no short name".to_string()), ('n', "no short name")),
-        ] {
-            let mut g = content_game();
-            let report = species_report(&mut g, content, true);
-            let kinds: Vec<char> = report.iter().map(|r| r.1).collect();
-            assert_eq!(vec!['o', 'o', 'o', folder.0, 'o'], kinds);
-            assert_eq!(folder.1, report[3].2);
-            let sites = [
-                species_slots::SpeciesSlots::KNOWN.fight,
-                species_kin::SpeciesKin::KNOWN.records[0].sites[0].at,
-                antler_location::AntlerLocation::KNOWN.bound,
-                content_folder::ContentFolder::KNOWN.site,
-                own_texts::OwnTexts::KNOWN.site,
-            ];
-            assert!(g.writes.iter().all(|(a, _)| !sites.contains(&(*a - IMAGE))));
-            assert_eq!(0, g.allocated);
-        }
-    }
-
-    #[test]
-    fn the_launch_blocks_colour_flag_leaves_one_place_out_of_the_kin_fix() {
-        let (mut with, mut without) = (content_game(), content_game());
-        species_report(&mut with, folder(), true);
-        let report = species_report(&mut without, folder(), false);
-        assert_eq!('a', report[3].1);
-        assert_eq!(with.writes.len() - 1, without.writes.len());
-        let colour = IMAGE
-            + species_kin::SpeciesKin::KNOWN
-                .records
-                .iter()
-                .flat_map(|r| r.sites)
-                .find(|s| s.colour)
-                .unwrap()
-                .at;
-        assert!(with.writes.iter().any(|(a, _)| *a == colour));
-        assert!(without.writes.iter().all(|(a, _)| *a != colour));
     }
 
     #[test]
     fn the_end_of_day_moves_only_when_the_start_asks_for_it() {
         for asked in [false, true] {
-            let mut memory = vec![0u8; species_slots::IMAGE_SIZE];
+            let mut memory = vec![0u8; IMAGE_SIZE];
             for (at, spec) in day_end::DayEnd::KNOWN.checks {
                 let bytes = expect(spec, IMAGE);
                 memory[*at as usize..][..bytes.len()].copy_from_slice(&bytes);
@@ -739,7 +474,6 @@ mod tests {
                 reporter_off: false,
                 dlls_clean: false,
                 content: Ok(None),
-                antler_colour: true,
                 no_day_end: asked,
                 buffered: false,
                 skip: "",
@@ -771,7 +505,6 @@ mod tests {
                 reporter_off: false,
                 dlls_clean: false,
                 content: Ok(None),
-                antler_colour: true,
                 no_day_end: false,
                 buffered,
                 skip: "",

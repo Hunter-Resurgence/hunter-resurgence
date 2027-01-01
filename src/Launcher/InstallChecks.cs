@@ -54,7 +54,8 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
             goodRunEnd: () => new RunHistory(RunHistory.PathNextTo(env.PrefsPath), env.Log).Load().LastOrDefault(r => r.WindowSeen && r.ExitCode != LauncherBridge.Blocked) is { } run ? run.Start + run.Ran : null,
             contentUnreadable: () => HrCore.ContentIn(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), LauncherProfile.Current) == HrCore.Content.PathUnreadable,
             screen: ScreenProbes.Real(s, () => env.Prefs.StartWithSteam ? SteamProbes.Real.PlannedMode() : "nosteam", () => env.Prefs.DisplayMode == DisplayMode.Fullscreen),
-            partBroken: env.Closed.Broken);
+            // also a file that crashed or hung a game and is left out for it: <see cref="ClosedPart.Broken"/> does not count that, and the player would hear of it nowhere
+            partBroken: () => env.Closed.Broken() || env.Prefs.ClosedFailed?.Version == env.Version);
     }
 
     /// <summary>Runs the checks off the calling thread.</summary>
