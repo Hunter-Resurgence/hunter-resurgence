@@ -344,14 +344,15 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
                 if (launch.DayEnd == false) game = game with { NoDayEnd = true };  // an evening start of a seasonal event: the day must not end at 19:00
                 urlKnown?.Invoke(launch.Url);
                 // off the UI thread: the launcher may wait for Steam to sign in
-                // a game whose report does not say the content folder patch is off for want of a folder (applied; refused or skipped count as not applied) tells the server whether it has the species fixes, between the patches and the game's first code (GameLaunch.SpeciesReport), so before its first connect
+                // a game whose report does not say the content folder patch is off for want of a folder (applied; refused, skipped or not run with the closed part count as not applied) tells the server whether it has the species fixes, between the patches and the game's first code (GameLaunch.SpeciesReport), so before its first connect
                 // a join of a host whose game got the content is refused by the server at the connect unless this game has the species: it does not run without them (Launch.SpeciesFixes). A server that does not say whether the host has content gets the same
                 var stops = form.Contains(("mp", "join")) && launch.HostContent != false;
                 // a game that runs without the content (not ok) has mounted no version and no add-on
                 if (SessionOf(launch.Url) is { } launchSession) game = game with { SpeciesReport = ok => SpeciesVerdictOf(ReportStartAsync(ServerLaunchApi.SpeciesContent, "species_content", launchSession, ok, ok ? content : []).GetAwaiter().GetResult(), ok, stops) };
                 var started = await Task.Run(() => bridge.StartGame(game));
                 if (started.Ok && SessionOf(launch.Url) is { } launched) HuntEnd = EndHuntWhenGameExitsAsync(session, launched);
-                if (started.Ok && bridge.TakeClosedReport() is { } closed) ClosedReport = ReportClosedAsync(session, closed);
+                // also after a refused start: a hunt with special animals ends the start when the closed file is missing or failed
+                if (bridge.TakeClosedReport() is { } closed) ClosedReport = ReportClosedAsync(session, closed);
                 return started;
             }
             log.LogWarning("The server refused {Path} ({Status})", ServerLaunchApi.Launch, (int)response.StatusCode);

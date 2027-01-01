@@ -292,7 +292,7 @@ public class ServerServersServiceTests
     }
 
     [Fact]
-    public async Task AStartThatSucceededTellsTheServerHowTheClosedPartDidAndOnlyAGoodAnswerCounts()
+    public async Task AStartTellsTheServerHowTheClosedPartDidAndOnlyAGoodAnswerCounts()
     {
         var fake = new Fake(Answer);
         var told = new Bridge { ClosedOutcome = "failed" };
@@ -315,15 +315,19 @@ public class ServerServersServiceTests
             Assert.Equal([false], bridge.ClosedAnswers);
         }
 
-        // nothing to tell, or no game: no call
-        foreach (var bridge in new[] { new Bridge(), new Bridge { ClosedOutcome = "ran", Next = Result.Fail("x") } })
-        {
-            var quiet = new Fake(Answer);
-            var other = Make(quiet, bridge);
-            await other.JoinAsync(4000000002, 101, null, 4);
-            await other.ClosedReport;
-            Assert.DoesNotContain(quiet.Seen, s => s.Path == ServerLaunchApi.SpeciesContent);
-        }
+        // a refused start is counted too
+        var refused = new Fake(Answer);
+        var refusing = Make(refused, new Bridge { ClosedOutcome = "missing", Next = Result.Fail("Launch.SpeciesFixes") });
+        Assert.False((await refusing.JoinAsync(4000000002, 101, null, 4)).Ok);
+        await refusing.ClosedReport;
+        Assert.Equal("closed=missing", Assert.Single(refused.Seen, s => s.Path == ServerLaunchApi.SpeciesContent).Body);
+
+        // nothing to tell: no call
+        var quiet = new Fake(Answer);
+        var other = Make(quiet, new Bridge());
+        await other.JoinAsync(4000000002, 101, null, 4);
+        await other.ClosedReport;
+        Assert.DoesNotContain(quiet.Seen, s => s.Path == ServerLaunchApi.SpeciesContent);
     }
 
     static string[] Posted(Fake fake) => [.. fake.Seen.Where(s => s.Path == ServerLaunchApi.LodgeJoin).Select(s => s.Body!)];

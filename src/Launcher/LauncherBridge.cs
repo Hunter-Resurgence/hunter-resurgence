@@ -492,7 +492,9 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
                 // the game was ended before it ran: the content's species cannot be had here, or the server did not take the report and would refuse the join at its connect; not a patch problem, nothing is reported
                 log?.LogWarning("The game was ended before it ran, the start fails: {Why}", refused);
                 history?.Add(new(DateTimeOffset.Now, TimeSpan.Zero, null, false, steam ? "steam" : "nosteam", null, "direct", "refused: " + refused, Preflight: preflight));
-                failed = refused == HrCore.SpeciesRefused ? "Launch.SpeciesFixes" : "Launch.SpeciesUnconfirmed";
+                // the species come with the closed part: when that does not work here, trying again does not help and the text says what does
+                var part = closed is { } c && (c.Last?.State is HrCore.ClosedState.Crashed or HrCore.ClosedState.Hung or HrCore.ClosedState.LeftOut || c.Broken());
+                failed = refused == HrCore.SpeciesUnconfirmed ? "Launch.SpeciesUnconfirmed" : part ? "Launch.SpeciesPart" : "Launch.SpeciesFixes";
                 return null;
             }
             // the host patch refused: that game was ended, never resumed

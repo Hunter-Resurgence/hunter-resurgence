@@ -318,7 +318,7 @@ public static class HrCore
             if (game.Read(block + StatusAt, 4) is not { } s)
             {
                 var ended = Ended(game, log, waited);
-                return entered is null || ended.ExitCode is null ? ended : ClosedEndedTheGame(log, ended, ClosedState.Crashed, ClosedCrashed, Reached(reported, request.Flags, ClosedState.Crashed));
+                return entered is null ? ended : ClosedEndedTheGame(log, ended, ClosedState.Crashed, ClosedCrashed, Reached(reported, request.Flags, ClosedState.Crashed));
             }
             status = U32(s);
             if (status == Status.Closed)
@@ -408,8 +408,8 @@ public static class HrCore
         var closed = lines.Where(l => l.Id == "closed").Select(l => ClosedFrom(l.Kind, l.Why)).FirstOrDefault();
         bool Applied(string id) => lines.Any(l => l.Id == id && l.Kind == 'a');
         bool? redirected = lines.Any(l => l.Id == "crash_redirect") ? Applied("crash_redirect") : null;
-        // a game whose report does not say the content folder patch is off for want of a folder (applied; refused or skipped count as not applied) tells the server whether the content is mounted with the species fixes now: the game does not run its own code before `go`
-        if (request.Launch?.SpeciesReport is { } report && lines.Any(l => l.Id == "content_folder" && l.Kind != 'o'))
+        // a game whose report does not say the content folder patch is off for want of a folder (applied; refused or skipped count as not applied, and so does no line at all: the closed part, whose fix it is, did not run it) tells the server whether the content is mounted with the species fixes now: the game does not run its own code before `go`
+        if (request.Launch?.SpeciesReport is { } report && !lines.Any(l => l.Id == "content_folder" && l.Kind == 'o'))
         {
             switch (report(Applied("species_slots") && Applied("species_kin") && Applied("antler_location") && Applied("content_folder")))
             {
@@ -559,6 +559,8 @@ public static class HrCore
         "rabbit_sound", "coat_table", "dog_answer", "cupid_arrow", "built_in_sight", "dog_in_blind", "help_hint", "confirm_score", "rack_draw", "pellet_organs", "hit_part",
         "lodge_join", "lodge_flag", "lodge_visibility", "spawn_fuel", "tent_lodge_access", "lost_track", "track_jam", "track_pictures", "hint_places", "shot_scale", "small_turns", "decoy_message",
         "stand_outline", "left_player", "overheating", "dog_stay", "frameless_start", "guest_clock", "sound_device", "screen_ratio", "track_pick", "collectable_pick",
+        "predator_self", "lodge_recount", "keep_tracks", "dead_bodies", "guest_calls", "flock_air", "goose_flocks", "reindeer_herds",
+        "species_slots", "species_kin", "antler_location", "content_folder", "own_texts", "carcass_feeding",
     ];
 
     /// <summary>The fixes a player may leave out (<c>skip_patches</c>), each by hr_core's id with what <c>launcher.log</c> calls it: every one of <see cref="Templates"/> but the payload, and the crash reporter's redirect. Never the host patch.</summary>

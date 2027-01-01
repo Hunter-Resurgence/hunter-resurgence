@@ -302,6 +302,7 @@
   <data name="Launch.StartElevation" xml:space="preserve"><value>Jocul nu a putut porni: Windows cere drepturi de administrator pentru el. Deschideți Proprietățile fișierului program al jocului, fila Compatibilitate, debifați "Executați acest program ca administrator" (și la "Modificare setări pentru toți utilizatorii") și porniți din nou.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Launcherul nu a putut conecta această copie a jocului la serverul comunității, așa că nu a pornit. Încercați din nou; dacă tot nu merge, un program de securitate ar putea bloca launcherul.</value></data>
   <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Corecțiile jocului pentru conținutul acestei vânători nu au putut fi aplicate, așa că jocul nu a pornit. Încercați din nou.</value></data>
+  <data name="Launch.SpeciesPart" xml:space="preserve"><value>Această vânătoare are animale speciale, iar partea launcherului care le încarcă nu funcționează pe acest PC. Vă puteți alătura altor vânători. Permiteți folderul launcherului în antivirus sau instalați din nou launcherul.</value></data>
   <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Serverul nu a confirmat conținutul acestei vânători, așa că jocul nu a pornit. Încercați din nou.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Se pornește Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Porniți fără Steam</value></data>

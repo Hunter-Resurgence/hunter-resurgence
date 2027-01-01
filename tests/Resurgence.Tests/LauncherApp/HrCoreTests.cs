@@ -598,7 +598,11 @@ public class HrCoreTests
         "rabbit_sound", "coat_table", "dog_answer", "cupid_arrow", "built_in_sight", "dog_in_blind", "help_hint", "confirm_score", "rack_draw", "pellet_organs", "hit_part",
         "lodge_join", "lodge_flag", "lodge_visibility", "spawn_fuel", "tent_lodge_access", "lost_track", "track_jam", "track_pictures", "hint_places", "shot_scale", "small_turns", "decoy_message",
         "stand_outline", "left_player", "overheating", "dog_stay", "frameless_start", "guest_clock", "sound_device", "screen_ratio", "track_pick", "collectable_pick",
+        "predator_self", "lodge_recount", "keep_tracks", "dead_bodies", "guest_calls", "flock_air", "goose_flocks", "reindeer_herds",
+        "species_slots", "species_kin", "antler_location", "content_folder", "own_texts", "carcass_feeding",
     ];
+    // of those, the ones hr_core itself says are off where there is no content folder
+    static readonly string[] ContentFixes = ["species_slots", "species_kin", "antler_location", "content_folder", "own_texts"];
     static string NotRun(IEnumerable<string> ids) => "These fixes of the game's closed part did not run, so they are not applied: " + string.Join(", ", ids.Select(id => HrCore.PatchNames[id]));
     // the warning of a start not asked for a frameless one, in which the fixes in `ran` reported
     static string ClosedDidNotRun(params string[] ran) => NotRun(Closed.Where(id => id != "frameless_start" && !ran.Contains(id)));
@@ -653,7 +657,7 @@ public class HrCoreTests
 
         // the decompression switch off; no payload; no crash reporter's redirect tried; one lodge patch missing
         var (off, _, offOutcome) = Logged("file_buffering\to\t\ndecompression\to\t\nspecies_slots\to\t\nspecies_kin\to\t\nantler_location\to\t\ncontent_folder\to\t\nown_texts\to\t\nlodge_join\ta\t\nlodge_flag\ta\t\nlodge_far\tn\tcheck 6 holds other values\n");
-        Assert.Equal(["The game's file buffering patch is off (the drives do not need it)", "The game's decompression patch is off (server)", "The game's content folder patch is off (no content folder)", "The game's lodge join patch is applied", "The game's lodge mark patch is applied", "The game's far lodge patch is not applied: check 6 holds other values", ClosedDidNotRun("lodge_join", "lodge_flag")], off);
+        Assert.Equal(["The game's file buffering patch is off (the drives do not need it)", "The game's decompression patch is off (server)", "The game's content folder patch is off (no content folder)", "The game's lodge join patch is applied", "The game's lodge mark patch is applied", "The game's far lodge patch is not applied: check 6 holds other values", ClosedDidNotRun(["lodge_join", "lodge_flag", .. ContentFixes])], off);
         Assert.Equal(new HrCore.Outcome(true), offOutcome);
 
         // no line of any of the closed part's fixes: it did not run, and one line names them
@@ -675,7 +679,8 @@ public class HrCoreTests
         Assert.DoesNotContain(whole, l => l.Contains("did not run"));
     }
 
-    // a game with a content folder to mount says whether it has the three species fixes and the mounted folder, once, after the report and before `go`: any of the four missing and it says no; without a content folder it says nothing
+    // a game with a content folder to mount says whether it has the three species fixes and the mounted folder, once, after the report and before `go`: any of the four missing and it says no; without a content folder it says nothing.
+    // The four are the closed part's: a report with no line for them is a no as well (the file is not there, is not loaded, or this is the start again after it crashed or hung the first), and where there is no folder hr_core says off itself
     [Theory]
     [InlineData("species_slots\ta\t\nspecies_kin\ta\t\nantler_location\ta\t\ncontent_folder\ta\t\n", true)]
     [InlineData("species_slots\tn\tx\nspecies_kin\tn\ty\nantler_location\tn\ty\ncontent_folder\tn\tz\n", false)]
@@ -684,7 +689,10 @@ public class HrCoreTests
     [InlineData("species_slots\ta\t\nspecies_kin\ta\t\nantler_location\ta\t\ncontent_folder\tn\tz\n", false)]
     [InlineData("species_slots\to\t\nspecies_kin\to\t\nantler_location\to\t\ncontent_folder\tn\tno short name\n", false)]
     [InlineData("species_slots\to\t\nspecies_kin\to\t\nantler_location\to\t\ncontent_folder\to\t\n", null)]
-    [InlineData("lodge_join\ta\t\n", null)]
+    [InlineData("species_slots\to\t\nspecies_kin\to\t\nantler_location\to\t\ncontent_folder\to\t\nown_texts\to\t\nclosed\to\t\n", null)]
+    [InlineData("lodge_join\ta\t\nclosed\to\t\n", false)] // the closed file is not there
+    [InlineData("lodge_join\ta\t\nclosed\tn\tit is build 1, not 2\n", false)] // it did not load
+    [InlineData("lodge_join\ta\t\n", false)] // not asked to load it: after a crash or hang, and in a start that leaves it out
     public void AGameWithAContentFolderSaysWhetherItHasTheSpeciesFixesBeforeGo(string report, bool? said)
     {
         using var dir = new TempDir("hr-core-");
@@ -764,6 +772,7 @@ public class HrCoreTests
     [InlineData("could not be loaded", "LoadFailed", "Windows error 1114", "2 3 1")]
     [InlineData("is not there", "Missing", null, "2 3 1")]
     [InlineData("crashes", "Crashed", null, "2")]
+    [InlineData("stops answering reads, without an exit code", "Crashed", null, "2")]
     [InlineData("hangs", "Hung", null, "2")]
     [InlineData("the game dies after it", null, null, "2 3")]
     public void AStartKnowsHowTheClosedPartDidAlsoWhenItTookTheGameWithIt(string part, string? state, string? why, string gos)
@@ -780,6 +789,7 @@ public class HrCoreTests
             if (go == HrCore.Go.ClosedSeen)
             {
                 if (part == "crashes") Dies(g);
+                else if (part == "stops answering reads, without an exit code") g.Gone = true;
                 else if (part == "takes longer than hr_core may") _ = Task.Delay(400, TestContext.Current.CancellationToken).ContinueWith(_ => Say(g, HrCore.Status.ClosedEnded), TaskScheduler.Default);
                 else if (part != "hangs") Say(g, HrCore.Status.ClosedEnded);
             }
@@ -812,7 +822,7 @@ public class HrCoreTests
     [InlineData("hangs", "", "hung (no fix had reported, running or next: rabbit_sound)")]
     [InlineData("hangs", "rabbit_sound\ta\t\ncoat_table\tn\tx\n", "hung (last fix reported: coat_table, running or next: dog_answer)")]
     [InlineData("hangs", "dog_stay\ts\t\n", "hung (last fix reported: dog_stay, running or next: guest_clock)")] // no frameless start asked, so none runs
-    [InlineData("hangs", "collectable_pick\ta\t\n", "hung (last fix reported: collectable_pick)")]
+    [InlineData("hangs", "carcass_feeding\ta\t\n", "hung (last fix reported: carcass_feeding)")]
     [InlineData("crashes", "rabbit_sound\ta\t\ncoat_table\ta\t\n", "crashed (last fix seen reported: coat_table)")]
     [InlineData("crashes", "", "crashed")]
     public void ACrashOrHangOfTheClosedPartSaysHowFarItCame(string part, string report, string said)
@@ -854,7 +864,7 @@ public class HrCoreTests
         Assert.DoesNotContain(log.Seen, l => l.Contains("is not applied,", StringComparison.Ordinal) || l.Contains("does not know", StringComparison.Ordinal));
         // the closed part's, which this start has none of: the log says so in one line
         string[] notThisStart = ["host_patch", "key_bindings", "decompression", "crash_redirect", "species_slots", "species_kin", "antler_location", "content_folder", "own_texts", .. Closed];
-        Assert.Single(log.Seen, l => l == NotRun(Closed));
+        Assert.Single(log.Seen, l => l == NotRun(Closed.Except(ContentFixes)));
         Assert.All(HrCore.PatchNames.Where(p => !notThisStart.Contains(p.Key)), p => Assert.Contains($"The game's {p.Value} is not applied (skipped by the player's setting)", log.Seen));
     }
 
