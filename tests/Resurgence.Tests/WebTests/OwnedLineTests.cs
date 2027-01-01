@@ -29,9 +29,9 @@ public sealed class OwnedLineTests : UiContext
     [Fact]
     public void ALicenseShowsItsEndOrThatItIsUnlimited()
     {
-        var end = Item(1, expires: 1798761600);   // 2027-01-01
-        Assert.Equal("Expires: 2027-01-01", Text(Render<OwnedLine>(p => Add(p, end))));
-        Assert.Equal("You have a valid license until: 2027-01-01", Text(Render<OwnedLine>(p => Add(p, end).Add(l => l.Full, true))));
+        var end = Item(1, expires: 4102444800);   // 2100-01-01: still to come
+        Assert.Equal("Expires: 2100-01-01", Text(Render<OwnedLine>(p => Add(p, end))));
+        Assert.Equal("You have a valid license until: 2100-01-01", Text(Render<OwnedLine>(p => Add(p, end).Add(l => l.Full, true))));
         Assert.Equal("You have an unlimited license", Text(Render<OwnedLine>(p => Add(p, Item(1, expires: 0)))));
     }
 
