@@ -572,7 +572,7 @@ public sealed partial class State
         };
     }
 
-    /// <summary>The website's daily missions page (GET /account/missions/daily): `today` (the streak day of today: the 7 `days` are its block and hold it, by `number`), `ends_in` (seconds until the UTC day ends), `resume_until` (the last date a Resume Streak card brings the broken streak back, null without one), `days`
+    /// <summary>The website's daily missions page (GET /account/missions/daily): `today` (the streak day of today: the 7 `days` are its block and hold it, by `number`), `ends_in` (seconds until the UTC day ends), `resume_until` (the last date a Resume Streak card brings the broken streak back, null without one), `streak_longer` (true once the running streak's completed days outnumber the broken one's: the page then drops its note), `days`
     /// (`number`, `stars` the difficulty id, `gms`) and `missions` in the order of the days (`title`, `desc`, `objectives` titles, `objectives_done` (a flag for each, true once finished), `reserve`, `rewards` texts, `species` the species define or null, `gender` 0 male or 1 female, `giver` the alias of the giver in lower case or null, `done`; empty
     /// for a day without a mission). Today's mission also has `objective_counts` (<see cref="CountsOnPage"/>) while a counted objective is open. Null when the server has no daily missions.</summary>
     public JsonObject? WebDaily(long account, string? lang = null)
@@ -586,6 +586,7 @@ public sealed partial class State
         JsonNode? resume = null;  // the card is offered when the catalogue has it: the page shows BUY or USE while the streak is broken
         string? ready = null;  // the date the protection is ready again, null while it is ready
         string? until = null;  // the last date the broken streak can be resumed, null without one
+        var longer = false;  // the running streak is longer than that broken one
         string? special = null;  // the next item or trophy of the streak's Hard missions, a line under today's rewards
         JsonArray? far = null;  // the counts of today's mission: the website's only, never in the game's calendar
         using (var con = Con(account))
@@ -599,7 +600,8 @@ public sealed partial class State
                 if (ProtectionFrom(row) is { } again && again > DayOf(now))
                     ready = again.ToString(DateFormat);
                 special = NextSpecialReward(row, MissionTexts.Code(lang));
-                until = row["resume"] is JsonObject kept ? Py.Str(kept["until"]) : null;
+                if (row["resume"] is JsonObject kept)
+                    (until, longer) = (Py.Str(kept["until"]), Py.L(row["day"]) + (Py.Truthy(row["done"]) ? 1 : 0) > Py.L(kept["larger"]));
                 if (MissionOf(row) is { } d && Py.Str(row["date"]) == Py.Str(today["date"]))
                     far = CountsOnPage(d.Def, Ids(row["objectives"]).ToList(), DailyCounts(row), LatestHunt(con), now);
             }
@@ -607,7 +609,7 @@ public sealed partial class State
         var reply = new JsonObject
         {
             ["resume"] = resume, ["protection_from"] = ready,
-            ["today"] = today["day_number"]!.DeepClone(), ["ends_in"] = Math.Max(0, (long)(Py.D(c["mission_end"]) + 1 - now)), ["resume_until"] = until,
+            ["today"] = today["day_number"]!.DeepClone(), ["ends_in"] = Math.Max(0, (long)(Py.D(c["mission_end"]) + 1 - now)), ["resume_until"] = until, ["streak_longer"] = longer,
             ["days"] = new JsonArray([.. days.Select(d => (JsonNode?)new JsonObject
             {
                 ["number"] = d["day_number"]!.DeepClone(), ["stars"] = d["difficulty"]!["id"]!.DeepClone(), ["gms"] = d["rewards"]![0]!["amount"]!.DeepClone(), ["protected"] = d["protected"]!.DeepClone(),

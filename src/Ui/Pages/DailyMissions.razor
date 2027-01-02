@@ -9,7 +9,7 @@
 <Tabs Items="tabs" Active="/missions/daily" HelpHref="/help/day-mission" />
 @if (d is not null)
 {
-    if (d.Resume is not null && d.ResumeUntil is { } until)
+    if (d.Resume is not null && d.ResumeUntil is { } until && !d.StreakLonger)
     {
         <p class="streak-note">@L["Mis.StreakBroken", Fmt.Date(until, DateFormat)]</p>
     }
