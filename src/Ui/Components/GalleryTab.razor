@@ -76,8 +76,8 @@
     long since;
     EndsOnErrorStream? arriving;
     string FileName => $"{Handle}-gallery.zip";
-    // how long the browser has to take the file once the server starts to send it: until then the server keeps the file, and the account's place for one
-    static readonly TimeSpan SendLimit = TimeSpan.FromMinutes(10);
+    // how long the server may send nothing before the download is given up; the whole of it has no limit, so a slow line gets its file too
+    static readonly TimeSpan IdleLimit = TimeSpan.FromSeconds(60);
     // how often the time and the amount that has arrived are shown anew
     static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(500);
 
@@ -144,17 +144,17 @@
         {
             var zip = await Service.GalleryZipAsync(Handle);
             if (!zip.Ok) { Fail(zip.Error!); return; }
-            using var file = arriving = new EndsOnErrorStream(zip.Value!);
+            using var file = arriving = new EndsOnErrorStream(zip.Value!, IdleLimit);
             using var stream = new DotNetStreamReference(file);
             await JS.ShellAsync(async shell =>
             {
-                var url = await shell.InvokeAsync<string>("receive", SendLimit, stream);
+                var url = await shell.InvokeAsync<string>("receive", Timeout.InfiniteTimeSpan, stream);
                 if (file.Failed) Fail("Prof.GalleryFailed");
                 await shell.InvokeVoidAsync("save", url, file.Failed ? null : name);
                 if (!file.Failed) saved = file.Bytes;
             });
         }
-        // the browser took longer than SendLimit, or could not take the file
+        // the browser could not take the file
         catch (Exception e) when (e is JSException or OperationCanceledException) { Fail("Prof.GalleryFailed"); }
     }
 

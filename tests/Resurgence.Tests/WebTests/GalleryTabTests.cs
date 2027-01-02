@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
 using Resurgence.Services;
 using Resurgence.Services.Mocks;
+using Resurgence.Ui;
 using Resurgence.Ui.Components;
 using Resurgence.Ui.Modals;
 
@@ -345,6 +346,32 @@ public sealed class GalleryTabTests : UiPageContext
         Assert.Equal(T("Prof.GalleryFailed"), cut.Find(".zip .what").TextContent);
         Assert.Equal(T("Prof.GalleryNotSaved"), cut.Find(".zip .more").TextContent.Trim());
         Assert.Equal(["blob:part", null], shell.VerifyInvoke("save").Arguments);
+    }
+
+    [Fact]
+    public async Task ASlowFileIsTakenWholeAndOneThatStopsComingIsGivenUp()
+    {
+        var idle = TimeSpan.FromMilliseconds(500);
+        using var slow = new EndsOnErrorStream(new Slow(chunks: 6, TimeSpan.FromMilliseconds(100)), idle);
+        var buffer = new byte[16];
+        while (await slow.ReadAsync(buffer, Xunit.TestContext.Current.CancellationToken) > 0) { }
+        Assert.Equal((false, 6L * 16), (slow.Failed, slow.Bytes));  // longer in all than the limit: only a pause counts
+
+        using var stuck = new EndsOnErrorStream(new Slow(chunks: 1, Timeout.InfiniteTimeSpan), idle);
+        Assert.Equal(0, await stuck.ReadAsync(buffer, Xunit.TestContext.Current.CancellationToken));
+        Assert.True(stuck.Failed);
+    }
+
+    /// <summary>A file that arrives in <c>chunks</c> reads, each after <c>pause</c>.</summary>
+    sealed class Slow(int chunks, TimeSpan pause) : MemoryStream
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancel = default)
+        {
+            if (chunks == 0) return 0;
+            await Task.Delay(pause, cancel);
+            chunks--;
+            return buffer.Length;
+        }
     }
 
     /// <summary>A file whose server drops the connection: every read fails.</summary>

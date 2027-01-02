@@ -1,9 +1,12 @@
 namespace Resurgence.Ui;
 
-/// <summary>A file on its way to the browser: a read that fails (the server dropped it, or the save was given up) ends the stream and sets <see cref="Failed"/>.
-/// The website's Blazor closes the page's connection on a stream that throws, so the page could not say that the save failed.</summary>
-sealed class EndsOnErrorStream(Stream source) : Stream
+/// <summary>A file on its way to the browser: a read that fails (the server dropped it, sent nothing for <c>idle</c>, or the save was given up) ends the stream and sets <see cref="Failed"/>.
+/// The website's Blazor closes the page's connection on a stream that throws, so the page could not say that the save failed. There is no limit on the whole file.</summary>
+sealed class EndsOnErrorStream(Stream source, TimeSpan idle) : Stream
 {
+    // runs only while a read is waiting for the server
+    readonly CancellationTokenSource stalled = new();
+
     public bool Failed { get; private set; }
     /// <summary>How much of the file has been read so far.</summary>
     public long Bytes { get; private set; }
@@ -12,7 +15,10 @@ sealed class EndsOnErrorStream(Stream source) : Stream
     {
         try
         {
-            var read = await source.ReadAsync(buffer, cancel);
+            stalled.CancelAfter(idle);
+            using var given = cancel.UnsafeRegister(static s => ((CancellationTokenSource)s!).Cancel(), stalled);
+            var read = await source.ReadAsync(buffer, stalled.Token);
+            stalled.CancelAfter(Timeout.InfiniteTimeSpan);
             Bytes += read;
             return read;
         }
@@ -38,7 +44,11 @@ sealed class EndsOnErrorStream(Stream source) : Stream
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) source.Dispose();
+        if (disposing)
+        {
+            source.Dispose();
+            stalled.Dispose();
+        }
         base.Dispose(disposing);
     }
 }
