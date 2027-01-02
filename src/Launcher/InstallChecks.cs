@@ -9,8 +9,8 @@ using Resurgence.Services;
 namespace Resurgence.Launcher;
 
 /// <summary>
-/// The install check (#631, docs/launcher.md#the-install-check): thirteen read-only checks of the game's install, one <see cref="InstallCheck"/> each, in the order game, version, files, exe, path, steam,
-/// windows, disk, display, running, dlls, runtime, content. Nothing is ever written into the game folder (the one fix, <see cref="FixDisplay"/>, writes the graphics file in %APPDATA%). A check whose probe fails (no rights, a vanished file, no network) reports ok: a probe never blocks a start.
+/// The install check (#631, docs/launcher.md#the-install-check): fourteen checks of the game's install and of the launcher's own files, one <see cref="InstallCheck"/> each, in the order game, version, files, exe, path, steam,
+/// windows, disk, display, running, dlls, runtime, content, launcher. Nothing is ever written into the game folder (the one fix, <see cref="FixDisplay"/>, writes the graphics file in %APPDATA%). A check whose probe fails (no rights, a vanished file, no network) reports ok: a probe never blocks a start.
 /// The probes after <paramref name="isRunning"/> are what this PC says; a test passes fakes.
 /// </summary>
 /// <param name="install">The game in use (the game check); null or without its exe: none.</param>
@@ -24,15 +24,17 @@ namespace Resurgence.Launcher;
 /// <param name="freeBytes">Free bytes on the drive of a path; null when unknown.</param>
 /// <param name="temp">The temp folder.</param>
 /// <param name="blocks">The Windows events of the last 7 days that tell of a blocked file, each formatted.</param>
+/// <param name="goodRunEnd">When the newest recorded run that showed the game's window ended; null when none is known.</param>
 /// <param name="steamInstalled">Whether Steam is installed for this user; null: not asked (a Steam that is not signed in is then the only reading).</param>
 /// <param name="cleanDlls">The DLLs of a clean install by name, with size and SHA-256 (the dlls check); default <see cref="CleanDlls.Files"/>.</param>
 /// <param name="screen">What this PC says of the screen (the display check); null: the check reports ok.</param>
 /// <param name="systemDrive">The system drive's root (Windows' temp folder and the game's caches live there; the disk check); null: the drive Windows runs from.</param>
 /// <param name="startWithSteam">The Game settings' box "Start the game using Steam"; false: the start never uses Steam, so the steam check reports ok. Null: checked.</param>
 /// <param name="searched">Where Windows looks for a DLL of the game after the exe's folder, the 32-bit system folder first (the runtime check); null: <see cref="StartFiles.Searched"/>.</param>
+/// <param name="partBroken">Whether a part of the launcher is missing or blocked, after the launcher has tried to put it back (<see cref="ClosedPart.Broken"/>; the launcher check); null: not asked.</param>
 public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Func<Task<long?>> serverBuild, Func<bool> steamSignedIn, Func<string, bool> isRunning,
     Func<GameInstall, string?>? manifest = null, Func<string, bool>? isNetwork = null, Func<IEnumerable<string>>? oneDrive = null, Func<string, long?>? freeBytes = null, string? temp = null,
-    Func<IEnumerable<string>>? blocks = null, Func<bool>? steamInstalled = null, IReadOnlyDictionary<string, (long Size, string Sha256)>? cleanDlls = null, ScreenProbes? screen = null, Func<bool>? startWithSteam = null, string? systemDrive = null, IReadOnlyList<string>? searched = null, Func<bool>? contentUnreadable = null)
+    Func<IEnumerable<string>>? blocks = null, Func<bool>? steamInstalled = null, IReadOnlyDictionary<string, (long Size, string Sha256)>? cleanDlls = null, ScreenProbes? screen = null, Func<bool>? startWithSteam = null, string? systemDrive = null, IReadOnlyList<string>? searched = null, Func<bool>? contentUnreadable = null, Func<DateTimeOffset?>? goodRunEnd = null, Func<bool>? partBroken = null)
 {
     // two players' games crashed at their start with under 250 MB free on the system drive
     const long LowBytes = 1L << 30;
@@ -49,8 +51,11 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
         var http = s.ServerUrl is { } server ? LauncherServices.ServerClient(server, TimeSpan.FromSeconds(5)) : null;
         return new(() => env.Install, s.SteamAppId, () => http is null ? Task.FromResult<long?>(null) : FetchBuild(http, env.Clock, env.Direct), () => Steam.ActiveAccount() != 0, exe => GameFiles.ClientBlocks(exe, env.Log, own: GameOwner.Launcher.Ids),
             steamInstalled: Steam.Installed, startWithSteam: () => env.Prefs.StartWithSteam,
+            goodRunEnd: () => new RunHistory(RunHistory.PathNextTo(env.PrefsPath), env.Log).Load().LastOrDefault(r => r.WindowSeen && r.ExitCode != LauncherBridge.Blocked) is { } run ? run.Start + run.Ran : null,
             contentUnreadable: () => HrCore.ContentIn(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), LauncherProfile.Current) == HrCore.Content.PathUnreadable,
-            screen: ScreenProbes.Real(s, () => env.Prefs.StartWithSteam ? SteamProbes.Real.PlannedMode() : "nosteam", () => env.Prefs.DisplayMode == DisplayMode.Fullscreen));
+            screen: ScreenProbes.Real(s, () => env.Prefs.StartWithSteam ? SteamProbes.Real.PlannedMode() : "nosteam", () => env.Prefs.DisplayMode == DisplayMode.Fullscreen),
+            // also a file that crashed or hung a game and is left out for it: <see cref="ClosedPart.Broken"/> does not count that, and the player would hear of it nowhere
+            partBroken: () => env.Closed.Broken() || env.Prefs.ClosedFailed?.Version == env.Version);
     }
 
     /// <summary>Runs the checks off the calling thread.</summary>
@@ -93,6 +98,8 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
             Info("runtime", Runtime),
             // content: downloaded content the game cannot be told the folder of (hr_core's content folder patch stays off)
             Info("content", _ => contentUnreadable?.Invoke() == true ? new("content", "warn", "Check.Content.UserName") : Ok("content")),
+            // the launcher's own file, not the game's: asked without a game too
+            blocksOnly ? Ok("launcher") : Safe("launcher", () => partBroken?.Invoke() == true ? new("launcher", "warn", "Check.Launcher.Part") : Ok("launcher")),
         ];
     });
 
@@ -234,16 +241,26 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
         // event texts name a file as \Device\HarddiskVolume3\dir\file or file:_C:\dir\file: the folder is looked for without its drive
         if (Path.GetPathRoot(g.Folder) is not { Length: 3 } root || root[1] != ':' || g.Folder[2..].TrimEnd('\\') is not { Length: > 1 } inside) return Ok("windows");
         var named = new Regex(Regex.Escape(inside) + @"\\([^\r\n]*?\.(?:dll|exe|sys))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-        foreach (var row in (blocks ?? ReadBlocks)())
-            if (named.Match(row) is { Success: true } m)
-            {
-                var args = new Dictionary<string, string> { ["file"] = m.Groups[1].Value };
-                // which event, when, and what it says: Defender's detection or Smart App Control's block (#1930)
-                if (row.StartsWith("event ", StringComparison.Ordinal)) args["event"] = row.Split('\n', 2)[0][6..];
-                return new("windows", "warn", "Check.Windows.Blocked", args);
-            }
-        return Ok("windows");
+        var hits = (blocks ?? ReadBlocks)().Select(row => (Event: row.StartsWith("event ", StringComparison.Ordinal) ? row.Split('\n', 2)[0][6..] : null, File: named.Match(row))).Where(h => h.File.Success)
+            .OrderByDescending(h => EventTime(h.Event) ?? DateTimeOffset.MinValue).ToList(); // each log comes newest first, the two together do not
+        if (hits.Count == 0) return Ok("windows");
+        var (first, file) = (hits[0].Event, hits[0].File.Groups[1].Value);
+        var args = new Dictionary<string, string> { ["file"] = file };
+        // which event, when, and what it says: Defender's detection or Smart App Control's block (#1930)
+        if (first is not null) args["event"] = first;
+        // a run that showed the game's window ended after the newest block (one logged while it ran did no harm): nothing is left to advise
+        if (EventTime(first) is { } blocked && goodRunEnd?.Invoke() > blocked) return Ok("windows", args);
+        // Smart App Control has no list of exceptions, so it gets its own advice. Only a 3077 names the policy: for a 3033, the newest 3077 of the same file tells it
+        var decider = IsEvent(first, 3033) ? hits.FirstOrDefault(h => IsEvent(h.Event, 3077) && h.File.Groups[1].Value.Equals(file, StringComparison.OrdinalIgnoreCase)).Event : first;
+        var smart = IsEvent(decider, 3077) && decider!.EndsWith(" VerifiedAndReputableDesktop", StringComparison.Ordinal);
+        return new("windows", "warn", smart ? "Check.Windows.SmartApp" : "Check.Windows.Blocked", args);
     }
+
+    /// <summary>The time in the first line of an event's <see cref="Summary"/>, in UTC; null when it has none.</summary>
+    static DateTimeOffset? EventTime(string? head) =>
+        head?.Split(' ', 4) is [_, var day, var time, ..] && DateTimeOffset.TryParse($"{day} {time}", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) ? at : null;
+
+    static bool IsEvent(string? head, int id) => head is not null && head.StartsWith(string.Create(CultureInfo.InvariantCulture, $"{id} "), StringComparison.Ordinal);
 
     /// <summary>
     /// The first line of a row of <see cref="ReadBlocks"/> after <c>event </c>: the event's id, its time in UTC and what it names, from the event's own fields (their names do not depend on Windows' language), without a folder:

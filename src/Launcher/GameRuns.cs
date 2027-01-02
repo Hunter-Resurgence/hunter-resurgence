@@ -132,13 +132,19 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     /// <summary>Input of <see cref="Patch"/>, set by <see cref="LauncherBridge"/> around a start (false otherwise, and after it): the start's display mode is Borderless, so the window is created without a frame (the frameless start patch hr_core applies, docs/hr-core.md). The start is synchronous, so the thread is the start's.</summary>
     [ThreadStatic] internal static bool Frameless;
 
+    /// <summary>Input of <see cref="Patch"/>, set by <see cref="LauncherBridge"/> around a start (false otherwise, and after it): hr_core is to load the closed part, whose file the launcher has checked (<see cref="ClosedPart"/>).</summary>
+    [ThreadStatic] internal static bool LoadClosed;
+
+    /// <summary>How the closed part did in the last <see cref="Patch"/> on this thread; null when it was not to be loaded. Cleared by each <see cref="Patch"/>.</summary>
+    [ThreadStatic] internal static HrCore.ClosedOutcome? Closed;
+
     /// <summary>Whether the last <see cref="Patch"/> on this thread was ended by the payload because it found the game's memory changed (<see cref="HrCore.Status.Tampered"/>); cleared by each <see cref="Patch"/>.</summary>
     [ThreadStatic] internal static bool Tampered;
 
     /// <summary>The launch block's flags for a start: the choices, <see cref="HrCore.Flag.Staging"/> for the staging profile only and <see cref="HrCore.Flag.NoContent"/> for a profile with a <see cref="LauncherProfile.Root"/> (the tests' sandbox, which never reads the Windows user's folders).</summary>
-    internal static uint Flags(bool direct, bool frameless, bool compression, bool reporterOff, bool dllsClean, bool noDayEnd, LauncherProfile profile) =>
+    internal static uint Flags(bool direct, bool frameless, bool compression, bool reporterOff, bool dllsClean, bool noDayEnd, LauncherProfile profile, bool closed = false) =>
         (direct ? HrCore.Flag.Direct : 0) | (frameless ? HrCore.Flag.Frameless : 0) | (compression ? HrCore.Flag.Compression : 0) | (reporterOff ? HrCore.Flag.ReporterOff : 0) | (dllsClean ? HrCore.Flag.DllsClean : 0)
-        | (noDayEnd ? HrCore.Flag.NoDayEnd : 0) | (profile.Staging ? HrCore.Flag.Staging : 0) | (profile.Root is not null ? HrCore.Flag.NoContent : 0);
+        | (noDayEnd ? HrCore.Flag.NoDayEnd : 0) | (profile.Staging ? HrCore.Flag.Staging : 0) | (profile.Root is not null ? HrCore.Flag.NoContent : 0) | (closed ? HrCore.Flag.Closed : 0);
 
     /// <summary>
     /// Patches the known exe started suspended and resumes it: hr_core applies the patches in the game's own process (<see cref="HrCore"/>, <paramref name="dll"/>: its DLL, default <see cref="HrCore.DllPath"/>), with the server's
@@ -152,10 +158,10 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     internal static HrCore.Outcome Patch(ISuspendedGame game, (string Canonical, string Host)? direct, ILogger? log, bool reporterOff = false, bool dllsClean = false, bool compression = true,
         GameLaunch? launch = null, long now = 0, string? dll = null, IReadOnlyList<string>? skip = null)
     {
-        LodgePatches = Tampered = false;
-        var flags = Flags(direct is not null, Frameless, compression, reporterOff, dllsClean, launch?.NoDayEnd == true, LauncherProfile.Current);
+        (LodgePatches, Tampered, Closed) = (false, false, null);
+        var flags = Flags(direct is not null, Frameless, compression, reporterOff, dllsClean, launch?.NoDayEnd == true, LauncherProfile.Current, LoadClosed);
         var outcome = HrCore.Start(game, new(flags, direct?.Canonical, direct?.Host, launch, now, skip), log, dll);
-        (LodgePatches, Tampered) = (outcome.LodgePatches, outcome.Tampered);
+        (LodgePatches, Tampered, Closed) = (outcome.LodgePatches, outcome.Tampered, outcome.Closed);
         return outcome;
     }
 

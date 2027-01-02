@@ -79,6 +79,12 @@ public sealed class Prefs
     public List<GammaSaved?>? GammaOriginals { get; set; }
     /// <summary>The removal of the old connection setup (<see cref="LegacyCleanup"/>): whether it has run, what was removed and what stayed; null: never run.</summary>
     public OldSetupCleanup? OldSetupCleanup { get; set; }
+    /// <summary>The closed part's file that failed last (<see cref="ClosedPart"/>): after a crash or a hang that launcher version does not load it again, after another failure not before the next day.</summary>
+    public ClosedFailure? ClosedFailed { get; set; }
+    /// <summary>The launcher version and UTC day <see cref="ClosedPart"/> last tried to fetch its file again: once a day.</summary>
+    public string? ClosedFetched { get; set; }
+    /// <summary>The launcher version and UTC day of the last report of how the closed part did that the server counted: one a day.</summary>
+    public string? ClosedReported { get; set; }
     /// <summary>A support tool (docs/launcher.md#skip_patches): start-up patches of the game that the next starts leave out, by name (<see cref="PatchSkips"/>). Only the player edits it: the launcher reads it at each game start and a save keeps what the file holds (<see cref="Save"/>).</summary>
     [JsonConverter(typeof(NameList))]
     public string[] SkipPatches { get; set; } = [];
@@ -145,6 +151,9 @@ public sealed class Prefs
         }
     }
 }
+
+/// <summary>A closed part's file (by its SHA-256) that failed for a launcher version, how and on which UTC day; no day in a file an older launcher wrote. <paramref name="Crashed"/> is when it last crashed or hung the game, or was last tried after that; <paramref name="Again"/> that it did so a second time.</summary>
+public sealed record ClosedFailure(string Version, string Sha256, string Why, string? Day = null, DateTimeOffset? Crashed = null, bool Again = false);
 
 /// <summary>The launcher window's normal bounds in WPF units, and whether it was maximized.</summary>
 public sealed record WindowPlace(double Left, double Top, double Width, double Height, bool Maximized)

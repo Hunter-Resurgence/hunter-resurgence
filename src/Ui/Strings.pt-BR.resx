@@ -302,6 +302,7 @@
   <data name="Launch.StartElevation" xml:space="preserve"><value>Não foi possível iniciar o jogo: o Windows exige direitos de administrador para ele. Abra as Propriedades do arquivo de programa do jogo, guia Compatibilidade, desmarque "Executar este programa como administrador" (também em "Alterar configurações de todos os usuários") e inicie de novo.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>O launcher não conseguiu conectar esta cópia do jogo ao servidor da comunidade, então ela não iniciou. Tente novamente; se continuar falhando, um programa de segurança pode estar bloqueando o launcher.</value></data>
   <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Não foi possível aplicar as correções do jogo para o conteúdo desta caçada, então o jogo não iniciou. Tente novamente.</value></data>
+  <data name="Launch.SpeciesPart" xml:space="preserve"><value>Esta caçada tem animais especiais, e a parte do iniciador que os carrega não funciona neste PC. Você pode entrar em outras caçadas. Permita a pasta do iniciador no seu antivírus ou instale o iniciador novamente.</value></data>
   <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>O servidor não confirmou o conteúdo desta caçada, então o jogo não foi iniciado. Tente novamente.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Iniciando o Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Iniciar sem o Steam</value></data>
@@ -1694,7 +1695,7 @@
   <data name="Data.Stored.Others" xml:space="preserve"><value>Outros caçadores conectados podem ver seu nome, suas caçadas, pontuações e imagens. Qualquer pessoa pode abrir seu avatar e as imagens que você compartilha por link. Troféus especiais são publicados no nosso servidor do Discord; você pode desativar isso nas configurações do seu cartão de abate. Em uma caçada multijogador, os jogos dos jogadores podem ver os endereços IP uns dos outros.</value></data>
   <data name="Data.Stored.Report" xml:space="preserve"><value>Um relato de problema contém registros e detalhes do seu PC. Depois de uma falha, ele também pode conter um trecho da memória do jogo, que pode incluir dados privados, como seu login. Você pode desativar os relatos automáticos no launcher. O jogo também nos envia seus próprios relatos de falhas. O botão dos relatos automáticos não os interrompe. Os relatos são apagados após 30 dias; enquanto uma conta está banida ou vigiada, eles são mantidos por mais tempo.</value></data>
   <data name="Data.Stored.FairPlay" xml:space="preserve"><value>Jogo limpo: enquanto você joga, verificamos se há trapaça. Para isso, recebemos do seu PC dados técnicos sobre o jogo e sobre programas e janelas que interagem com ele. Nós os usamos apenas para encontrar trapaças e para corrigir a verificação. Eles são mantidos por até 90 dias, ou por mais tempo em caso de trapaça confirmada ou de restrições.</value></data>
-  <data name="Data.Stored.Archive" xml:space="preserve"><value>Também mantemos um arquivo de perfis públicos do jogo original, para que os jogadores possam reivindicar o antigo.</value></data>
+  <data name="Data.Stored.Archive" xml:space="preserve"><value>Também temos uma cópia parcial dos perfis públicos do jogo original, para que os jogadores possam reivindicar seu perfil antigo.</value></data>
   <data name="Data.Stored.Cookies" xml:space="preserve"><value>Os cookies mantêm você conectado e lembram suas configurações. Não usamos nenhum para rastreamento.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Excluindo seus dados</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Entre, abra Restaurar seu backup e use Excluir meus dados.</value></data>
@@ -1704,7 +1705,7 @@
   <data name="Terms.AsIs" xml:space="preserve"><value>O serviço é fornecido como está, sem garantia de que funcione, continue disponível ou mantenha seus dados.</value></data>
   <data name="Terms.Change" xml:space="preserve"><value>O serviço, suas contas e estes termos podem mudar ou acabar a qualquer momento. A data nesta página mostra quando eles mudaram pela última vez.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Regras de conduta</value></data>
-  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Não assedie nem insulte outros caçadores, não use a conta de outra pessoa nem deixe que outra pessoa use a sua (isso inclui compartilhar seu login, seus cookies ou seus tokens), não reivindique um perfil arquivado nem envie um backup que não seja seu, e não ataque nem sobrecarregue o serviço.</value></data>
+  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Não assedie nem insulte outros caçadores, não use a conta de outra pessoa nem deixe que outra pessoa use a sua (isso inclui compartilhar seu login, seus cookies ou seus tokens), não reivindique o perfil antigo de outra pessoa nem envie o backup de outra pessoa, e não ataque nem sobrecarregue o serviço.</value></data>
   <data name="Terms.Cheats" xml:space="preserve"><value>Não use trapaças, edição de memória nem arquivos de jogo modificados. O que o nosso próprio launcher altera é permitido.</value></data>
   <data name="Terms.Suspend" xml:space="preserve"><value>O operador pode suspender ou banir todas as contas envolvidas quando estas regras forem violadas. Se você acha que foi um engano, escreva para nós no Discord ou no endereço de contato.</value></data>
   <data name="Terms.Trade" xml:space="preserve"><value>Não venda nem compre contas ou dinheiro do jogo.</value></data>
@@ -1721,7 +1722,7 @@
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Quem nos ajuda</value></data>
   <data name="Data.Helpers.Text" xml:space="preserve"><value>Nossos provedores de hospedagem, rede, armazenamento e rastreamento de erros. A Steam faz seu login. O Discord recebe os troféus publicados lá e os alertas enviados ao operador. Se você vincular o Discord, ele também recebe seu nome de caçador, HunterScore e cargos.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Por quanto tempo são guardados</value></data>
-  <data name="Data.Keep.Text" xml:space="preserve"><value>Até você apagá-los; os dados de jogo limpo têm prazo próprio (veja acima). Endereços IP, dados de login e dados de erro são apagados automaticamente, no máximo três meses após o último uso, a menos que sejam mantidos por segurança (por exemplo, um banimento). O operador apaga os alertas manualmente.</value></data>
+  <data name="Data.Keep.Text" xml:space="preserve"><value>Até você apagá-los; os dados de jogo limpo têm prazo próprio (veja acima). Endereços IP, dados de login e dados de erro são apagados automaticamente, no máximo três meses após o último uso, a menos que sejam mantidos por segurança (por exemplo, um banimento). O operador apaga os alertas manualmente. Se você recorrer de um banimento ou de uma conta bloqueada, guardamos o que você escrever até 90 dias depois de o recurso ser encerrado. Enquanto o banimento ou o bloqueio durar, mantemos o registro de que você recorreu.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Seu navegador está aberto. Entre lá com a Steam.</value></data>
   <data name="Signin.LinkCopy" xml:space="preserve"><value>O navegador não abriu? Copie este endereço para o seu navegador.</value></data>
   <data name="Signin.LinkNotOpened" xml:space="preserve"><value>Não foi possível abrir o seu navegador: copie este endereço para o seu navegador.</value></data>
@@ -1745,6 +1746,7 @@
   <data name="Check.Steam.Fallback" xml:space="preserve"><value>O Steam não está conectado: o jogo será iniciado sem o Steam.</value></data>
   <data name="Check.Steam.NotInstalled" xml:space="preserve"><value>O Steam não está instalado: o jogo será iniciado sem o Steam.</value></data>
   <data name="Check.Windows.Blocked" xml:space="preserve"><value>O Windows bloqueou um arquivo do jogo ({0}): permita-o na Segurança do Windows.</value></data>
+  <data name="Check.Windows.SmartApp" xml:space="preserve"><value>O Controle Inteligente de Aplicativos (Smart App Control) do Windows bloqueou um arquivo do jogo ({0}): primeiro instale as atualizações do Windows, reinicie o PC e tente de novo. Só desativá-lo ajuda com certeza (Segurança do Windows &gt; Controle de aplicativos e do navegador &gt; Controle Inteligente de Aplicativos (Smart App Control)), e o Windows pode não deixar você reativá-lo facilmente. Desativá-lo reduz a proteção do PC.</value></data>
   <data name="Check.Disk.Low" xml:space="preserve"><value>Pouco espaço em disco em {0} ({1} restantes).</value></data>
   <data name="Check.Disk.System" xml:space="preserve"><value>Restam apenas {1} em {0}, a unidade em que o Windows roda: o jogo provavelmente vai travar ao iniciar. Libere espaço: esvazie a pasta Downloads e a pasta temporária, ou execute a Limpeza de Disco.</value></data>
   <data name="Check.Display.Mode" xml:space="preserve"><value>A tela cheia está definida como {0}, que sua tela não oferece: o jogo pode fechar ao iniciar.</value></data>
@@ -1756,6 +1758,7 @@
   <data name="Check.Running" xml:space="preserve"><value>O jogo já está em execução: feche-o e depois inicie-o daqui.</value></data>
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>O jogo precisa de um componente que este PC não tem: {0} (falta {1}).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Não foi possível carregar o conteúdo do evento: seu nome de usuário do Windows tem letras que o jogo não consegue ler.</value></data>
+  <data name="Check.Launcher.Part" xml:space="preserve"><value>Uma parte do iniciador está faltando ou bloqueada (você ainda pode jogar, mas algumas correções estão faltando): permita a pasta do iniciador no seu antivírus ou instale o iniciador novamente.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Abrir o Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Ver tudo</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Verificação do jogo</value></data>
@@ -1772,6 +1775,7 @@
   <data name="Check.Name.exe" xml:space="preserve"><value>Arquivo de programa do jogo</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Tela</value></data>
   <data name="Check.Name.content" xml:space="preserve"><value>Conteúdo do evento</value></data>
+  <data name="Check.Name.launcher" xml:space="preserve"><value>Arquivos do iniciador</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Aviso</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Impede a inicialização</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Configuração antiga encontrada</value></data>
@@ -2056,7 +2060,7 @@ Desligado: o launcher inicia o jogo diretamente.</value></data>
   <data name="Help.Faq.Install.Title" xml:space="preserve"><value>O Windows diz “O Windows protegeu seu computador” quando instalo o iniciador</value></data>
   <data name="Help.Faq.Old.Title" xml:space="preserve"><value>Já joguei antes: como recupero meu perfil antigo?</value></data>
   <data name="Help.Faq.Old.Text" xml:space="preserve"><value>Entre com a conta Steam com a qual você joga. No primeiro login, escolha “{0}”; depois, abra {2} e então {1}, e escolha “{3}”. Digite seu nome de caçador antigo e procure. Uma reivindicação traz de volta itens, habilidades, conquistas, troféus, cabanas e estatísticas, mas não sua carteira. Conjuntos de equipamentos salvos e missões antigos só vêm do seu próprio zip de backup; as missões que você fez aqui permanecem. Uma reivindicação por conta.</value></data>
-  <data name="Help.Faq.Old.Low" xml:space="preserve"><value>Jogadores com mais de 500 de HunterScore têm mais chance de ser encontrados. Um perfil abaixo de 500 provavelmente não está no arquivo, e então você começa como um caçador novo. Se ainda tiver um zip de backup feito com a ferramenta de backup, envie-o no mesmo lugar: um operador o confere à mão.</value></data>
+  <data name="Help.Faq.Old.Low" xml:space="preserve"><value>Jogadores com mais de 500 de HunterScore têm mais chance de ser encontrados. Um perfil abaixo de 500 provavelmente não está na nossa cópia, e então você começa como um caçador novo. Se ainda tiver um zip de backup feito com a ferramenta de backup, envie-o no mesmo lugar: um operador o confere à mão.</value></data>
   <data name="Help.Faq.Net.Title" xml:space="preserve"><value>As imagens ficam vazias ou o jogo não conecta</value></data>
   <data name="Help.Faq.Net.Text" xml:space="preserve"><value>Com alguns provedores de internet, as respostas maiores do servidor não chegam: o iniciador mostra caixas vazias com legenda no lugar das imagens, ou o jogo fica numa tela preta. Reinicie primeiro o iniciador. Se continuar, uma VPN como o Cloudflare WARP ajudou jogadores. Depois conte no Discord seu país e seu provedor, para investigarmos.</value></data>
   <data name="Help.Faq.Logs.Title" xml:space="preserve"><value>Onde ficam os logs?</value></data>

@@ -42,7 +42,7 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
     Func<IEnumerable<string>>? processes = null, Func<IEnumerable<string>>? antivirus = null, Func<IEnumerable<string>>? gpu = null, Func<IReadOnlyList<string>, IEnumerable<string>>? events = null, Func<IReadOnlyList<InstallCheck>>? installChecks = null,
     Func<string, IEnumerable<string>>? dumps = null, Func<string, IEnumerable<string>>? popups = null, IReadOnlyDictionary<string, (long Size, string Sha256)>? cleanDlls = null, string? launcherLog = null, Func<Connection?>? connection = null,
     Func<TimeSpan?>? clockOffset = null, Func<MovedFiles?>? movedFiles = null, Func<IReadOnlyList<string>, IEnumerable<Diagnostics.WinEvent>>? faults = null, Func<string?>? webView2 = null, Func<string, IReadOnlyList<ClientCopy>>? clientCopies = null,
-    Func<string?>? renderer = null, string? dxvkLogs = null, Func<Prefs?>? launcherSettings = null, string? contentFolder = null, Func<string, int?>? sectorSize = null)
+    Func<string?>? renderer = null, string? dxvkLogs = null, Func<Prefs?>? launcherSettings = null, string? contentFolder = null, Func<string, int?>? sectorSize = null, Func<string?>? closedPart = null)
 {
     public const long Limit = 5 * 1024 * 1024;
     const int LogBytes = 2 * 1024 * 1024, NetLogs = 5, EventDays = 7, EventsMax = 20, EventChars = 2000;
@@ -430,6 +430,7 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
         }
         if (link is not null) sb.AppendLine($"Connection of the next start: {link.Mode} ({link.Why}), announced host: {link.Host ?? "none"}");
         if (RendererText(missing) is { } render) sb.AppendLine("Vulkan renderer (DXVK): " + render);
+        if (closedPart?.Invoke() is { } closed) sb.AppendLine("Closed fixes part: " + closed);
         if (clockOffset is not null)
             sb.AppendLine("PC clock minus the server's: " + (Try(() => clockOffset() is { } o ? $"{Math.Round(o.TotalSeconds):+0;-0;0} s" : "not measured", missing, "clock offset") ?? "unknown"));
         foreach (var line in DllLines(missing, checks)) sb.AppendLine(line);

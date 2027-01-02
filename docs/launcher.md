@@ -78,7 +78,7 @@ Press **Start Game** on the launch map or a tutorial, host or join a multiplayer
 
 ## Game bug fixes
 
-At every start of the supported game exe the launcher fixes these faults in the game's memory ([hr-core.md](hr-core.md)). Another exe gets none of them, and a start on the community server refuses it.
+At every start of the supported game exe the launcher fixes these faults in the game's memory ([hr-core.md](hr-core.md)). Another exe gets none of them, and a start on the community server refuses it. Some of these fixes are in the launcher's [closed part](hr-core.md#the-closed-part): a build without that file starts the game without them. A part that crashed or hung the game stays off for 24 hours, then it is tried once more; if it fails again, it stays off until the next launcher version.
 
 - **Crashes** in hunts (most often with the inventory or the mission list open), with a dog carrying a bird, when another player faints or dies, with the last bird of a flock landing, with a shot from an empty ammunition slot, with tracks fading, many animals nearby, an arrow hit, a mission's animal gone, the trophy camera, a lodge entered from a far door, and when the screen or graphics driver changes in multiplayer.
 - **A freeze at every start** on the loading page, when the game or the content folder is on a drive with 4096-byte sectors.
@@ -226,7 +226,11 @@ A game started without Steam that shows no window within 60 seconds is ended. An
 
 Under the menu on the Hunt now pages one line says whether the game is ready, with a button that fixes what it can. It checks the game's version against the one the server supports, its files and exe, the folder's path, Steam, Windows, free disk space, the screen mode, a running copy, DLLs that are not the game's, the runtime the game needs and the content packages. It changes nothing in the game folder; its fixes write the graphics settings file or, when you ask, run the installers of the components the game needs.
 
+When Windows has blocked a file of the game in the last 7 days, the line warns about it. The warning goes away once a run from the launcher that showed the game's window has ended after the newest block. A block by Smart App Control (Windows 11) has its own text, to install Windows updates, restart the PC and try again first: it has no list of exceptions. A block by Defender or another app control rule says to allow the file in Windows Security.
+
 A start also is refused when less than 512 MB of memory is free (the game would close at once), and warns below 1 GB of free space on the system drive or when the PC's clock is more than 5 minutes off.
+
+The line also says when a part of the launcher is missing or blocked, or is left out because it crashed or hung a game. You can still play, but some fixes are missing; allow the launcher's folder in your antivirus, or install the launcher again. The launcher first tries to put the part back from the version it has installed; once it has written the file, or was refused the writing, it does so again the next day at the earliest.
 
 ## Install with Steam
 

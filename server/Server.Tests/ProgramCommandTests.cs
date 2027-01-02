@@ -381,6 +381,24 @@ public class ProgramCommandTests : IDisposable
 
     [Fact]
     [Trait("Category", "Integration")]
+    public void APcIsBannedOnlyByItsOwnCommandAndUnbanningAnAccountSaysThePcStaysBanned()
+    {
+        var store = Seed().Store;
+        store.CreateWebSession(Alice, TimeSpan.FromHours(1), "app", keyJkt: "AAAAaaaaRestOfTheThumbprint", keyKind: "tpm");
+        Ok("admin", "ban", "alice");
+        Assert.Equal(["no banned device key"], Ok("admin", "ban-device", "--list"));
+        Assert.Equal([$"lifted the ban of Steam id {AliceSteam} and of its account {Alice}"], Ok("admin", "unban", AliceSteam));
+
+        var suggested = $"  admin ban-device {Alice} 'cheated' --apply --expect ";
+        var check = Assert.Single(Ok("admin", "ban-device", "alice", "cheated"), l => l.StartsWith(suggested, StringComparison.Ordinal))[suggested.Length..];
+        Assert.Equal("the check code 00000000 does not fit what these switches would ban now: nothing was changed; run the preview again", Fails("admin", "ban-device", "alice", "--apply", "--expect", "00000000"));
+        Ok("admin", "ban-device", "alice", "cheated", "--apply", "--expect", check);
+        Assert.Equal([$"lifted the ban of Steam id {AliceSteam} and of its account {Alice}", "its PC is still banned: device key AAAAaaaaRest (`admin unban-device AAAAaaaaRest` lifts that)"], Ok("admin", "unban", AliceSteam));
+        Assert.Contains("lifted the ban of device key AAAAaaaaRest", Ok("admin", "unban-device", "AAAAaaaa"));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public void ANoticeSentToOneAccountOrToAllIsListedNewestFirst()
     {
         Seed();

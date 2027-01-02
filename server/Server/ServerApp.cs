@@ -426,6 +426,8 @@ public static class ServerApp
                 }
                 catch (OperationCanceledException) { }
             });
+        if (o.Game.State is { } pictures)  // what is recorded of each picture that arrives (PictureRecords.cs)
+            loops.Start(pictures.CheckPicturesAsync);
         if (o.Game.State is { } feeder)  // the trophy shots posted to Discord (docs/server.md#trophy-feed): one a tick, 5 s, far under the channel's 30 a minute
             loops.Start(async stop =>
             {

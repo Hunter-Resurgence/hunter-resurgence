@@ -127,6 +127,7 @@ If a picture cannot be deleted first (the picture store is down), the account st
 | Steam id and time of the delete | 24 hours, so a new account cannot claim at once |
 | Ban record | Steam id, time, reason and lift time, also after the lift, so a delete does not undo a ban |
 | A banned account's addresses | while the ban lasts, under a number that is no account |
+| A banned PC's device key ([PC bans](../server.md#pc-bans)) | while the ban lasts, without the accounts that used it |
 | Hold and lock records | Steam id, time, reason and notes, until you lift them |
 | Referral record | the Steam id and time of everyone who entered an invitation code, for good |
 | Competition prizes paid | old account number, kill, value and prize, so nothing is paid twice |

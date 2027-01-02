@@ -302,6 +302,7 @@
   <data name="Launch.StartElevation" xml:space="preserve"><value>Игру не удалось запустить: Windows требует для неё права администратора. Откройте Свойства файла программы игры, вкладку Совместимость, снимите флажок "Выполнять эту программу от имени администратора" (также в "Изменить параметры для всех пользователей") и запустите игру снова.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Лаунчеру не удалось подключить эту копию игры к серверу сообщества, поэтому она не запустилась. Попробуйте ещё раз; если не получается, возможно, лаунчер блокирует программа безопасности.</value></data>
   <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Не удалось применить исправления игры для содержимого этой охоты, поэтому игра не запустилась. Повторите попытку.</value></data>
+  <data name="Launch.SpeciesPart" xml:space="preserve"><value>В этой охоте есть особые животные, а часть лаунчера, которая их загружает, не работает на этом компьютере. К другим охотам вы можете присоединяться. Разрешите папку лаунчера в антивирусе или установите лаунчер заново.</value></data>
   <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Сервер не подтвердил содержимое этой охоты, поэтому игра не запустилась. Попробуйте ещё раз.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Запуск Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Запустить без Steam</value></data>
@@ -1694,7 +1695,7 @@
   <data name="Data.Stored.Others" xml:space="preserve"><value>Другие вошедшие охотники видят ваше имя, охоты, очки и изображения. Любой может открыть ваш аватар и изображения, которыми вы поделились по ссылке. Особые трофеи публикуются на нашем сервере Discord; это можно отключить в настройках вашей карточки добычи. В многопользовательской охоте игры игроков могут видеть IP-адреса друг друга.</value></data>
   <data name="Data.Stored.Report" xml:space="preserve"><value>Отчёт о проблеме содержит журналы и сведения о вашем компьютере. После сбоя в нём может быть и часть памяти игры, где могут оказаться личные данные, например данные вашего входа. Автоматические отчёты можно отключить в лаунчере. Игра также отправляет нам собственные отчёты о сбоях. Переключатель автоматических отчётов их не останавливает. Отчёты удаляются через 30 дней; пока аккаунт заблокирован или под наблюдением, они хранятся дольше.</value></data>
   <data name="Data.Stored.FairPlay" xml:space="preserve"><value>Честная игра: пока вы играете, мы проверяем, нет ли читерства. Для этого мы получаем с вашего компьютера технические данные об игре, а также о программах и окнах, которые с ней взаимодействуют. Мы используем их только для выявления читерства и исправления самой проверки. Они хранятся до 90 дней, а при подтверждённом читерстве и при ограничениях — дольше.</value></data>
-  <data name="Data.Stored.Archive" xml:space="preserve"><value>Мы также храним архив публичных профилей из оригинальной игры, чтобы игроки могли заявить права на свой старый профиль.</value></data>
+  <data name="Data.Stored.Archive" xml:space="preserve"><value>У нас также есть неполная копия публичных профилей из оригинальной игры, чтобы игроки могли заявить права на свой старый профиль.</value></data>
   <data name="Data.Stored.Cookies" xml:space="preserve"><value>Файлы cookie сохраняют ваш вход и запоминают настройки. Для слежки мы их не используем.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Удаление ваших данных</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Войдите, откройте «Восстановить резервную копию» и нажмите «Удалить мои данные».</value></data>
@@ -1704,7 +1705,7 @@
   <data name="Terms.AsIs" xml:space="preserve"><value>Сервис предоставляется «как есть», без гарантии, что он работает, остаётся доступным или сохранит ваши данные.</value></data>
   <data name="Terms.Change" xml:space="preserve"><value>Сервис, его аккаунты и эти условия могут измениться или прекратить действие в любой момент. Дата на этой странице показывает, когда они менялись в последний раз.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Правила поведения</value></data>
-  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Не преследуйте и не оскорбляйте других охотников, не используйте чужой аккаунт и не позволяйте другим использовать ваш (в том числе передавать свои данные для входа, cookie или токены), не подавайте заявку на архивный профиль и не загружайте резервную копию, которые вам не принадлежат, не атакуйте и не перегружайте сервис.</value></data>
+  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Не преследуйте и не оскорбляйте других охотников, не используйте чужой аккаунт и не позволяйте другим использовать ваш (в том числе передавать свои данные для входа, cookie или токены), не подавайте заявку на старый профиль и не загружайте резервную копию, которые вам не принадлежат, не атакуйте и не перегружайте сервис.</value></data>
   <data name="Terms.Cheats" xml:space="preserve"><value>Не используйте читы, редактирование памяти или изменённые файлы игры. Изменения, которые вносит наш собственный лаунчер, разрешены.</value></data>
   <data name="Terms.Suspend" xml:space="preserve"><value>Оператор может приостановить или заблокировать все причастные аккаунты при нарушении этих правил. Если вы считаете, что это ошибка, напишите нам в Discord или на контактный адрес.</value></data>
   <data name="Terms.Trade" xml:space="preserve"><value>Не продавайте и не покупайте аккаунты или игровые деньги.</value></data>
@@ -1721,7 +1722,7 @@
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Кто нам помогает</value></data>
   <data name="Data.Helpers.Text" xml:space="preserve"><value>Наши поставщики хостинга, сети, хранилища и отслеживания ошибок. Steam выполняет ваш вход. Discord получает публикуемые там трофеи и оповещения для оператора. Если вы привяжете Discord, он также получит ваше охотничье имя, HunterScore и роли.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Как долго это хранится</value></data>
-  <data name="Data.Keep.Text" xml:space="preserve"><value>Пока вы их не удалите; для данных о честной игре действует свой срок (см. выше). IP-адреса, данные о входе и данные об ошибках удаляются автоматически, не позднее чем через три месяца после последнего использования, если они не сохраняются в целях безопасности (например, при блокировке). Оповещения оператор удаляет вручную.</value></data>
+  <data name="Data.Keep.Text" xml:space="preserve"><value>Пока вы их не удалите; для данных о честной игре действует свой срок (см. выше). IP-адреса, данные о входе и данные об ошибках удаляются автоматически, не позднее чем через три месяца после последнего использования, если они не сохраняются в целях безопасности (например, при блокировке). Оповещения оператор удаляет вручную. Если вы подаёте апелляцию на блокировку или заморозку аккаунта, мы храним написанное вами ещё 90 дней после закрытия апелляции. О том, что вы подавали апелляцию, мы помним, пока действует блокировка или заморозка.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Браузер открыт. Войдите там через Steam.</value></data>
   <data name="Signin.LinkCopy" xml:space="preserve"><value>Браузер не открылся? Скопируйте этот адрес в свой браузер.</value></data>
   <data name="Signin.LinkNotOpened" xml:space="preserve"><value>Не удалось открыть браузер: скопируйте этот адрес в свой браузер.</value></data>
@@ -1745,6 +1746,7 @@
   <data name="Check.Steam.Fallback" xml:space="preserve"><value>Вход в Steam не выполнен: игра запустится без Steam.</value></data>
   <data name="Check.Steam.NotInstalled" xml:space="preserve"><value>Steam не установлен: игра запустится без Steam.</value></data>
   <data name="Check.Windows.Blocked" xml:space="preserve"><value>Windows заблокировал файл игры ({0}): разрешите его в Безопасности Windows.</value></data>
+  <data name="Check.Windows.SmartApp" xml:space="preserve"><value>Интеллектуальное управление приложениями (Smart App Control) в Windows заблокировало файл игры ({0}): сначала установите обновления Windows, перезагрузите компьютер и попробуйте ещё раз. Наверняка помогает только отключение этой функции (Безопасность Windows &gt; Управление приложениями и браузером &gt; Интеллектуальное управление приложениями (Smart App Control)), а включить её снова Windows, возможно, просто так не даст. Отключение этой функции снижает защиту компьютера.</value></data>
   <data name="Check.Disk.Low" xml:space="preserve"><value>Мало места на диске {0} (осталось {1}).</value></data>
   <data name="Check.Disk.System" xml:space="preserve"><value>На диске {0}, с которого работает Windows, осталось всего {1}: игра, скорее всего, вылетит при запуске. Освободите место: очистите папку «Загрузки» и папку временных файлов или запустите «Очистку диска».</value></data>
   <data name="Check.Display.Mode" xml:space="preserve"><value>Полноэкранный режим задан как {0}, которого ваш экран не поддерживает: игра может закрыться при запуске.</value></data>
@@ -1756,6 +1758,7 @@
   <data name="Check.Running" xml:space="preserve"><value>Игра уже запущена: закройте её, затем запустите отсюда.</value></data>
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>Игре нужен компонент, которого нет на этом компьютере: {0} (отсутствует {1}).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Не удалось загрузить контент события: в имени пользователя Windows есть буквы, которые игра не может прочитать.</value></data>
+  <data name="Check.Launcher.Part" xml:space="preserve"><value>Часть лаунчера отсутствует или заблокирована (играть всё ещё можно, но некоторых исправлений не будет): разрешите папку лаунчера в антивирусе или установите лаунчер заново.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Открыть Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Показать все</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Проверка игры</value></data>
@@ -1772,6 +1775,7 @@
   <data name="Check.Name.exe" xml:space="preserve"><value>Программный файл игры</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Экран</value></data>
   <data name="Check.Name.content" xml:space="preserve"><value>Контент события</value></data>
+  <data name="Check.Name.launcher" xml:space="preserve"><value>Файлы лаунчера</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Предупреждение</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Мешает запуску</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Найдена прежняя настройка</value></data>
@@ -2056,7 +2060,7 @@
   <data name="Help.Faq.Install.Title" xml:space="preserve"><value>Windows пишет «Система Windows защитила ваш компьютер» при установке лаунчера</value></data>
   <data name="Help.Faq.Old.Title" xml:space="preserve"><value>Я играл раньше: как вернуть старый профиль?</value></data>
   <data name="Help.Faq.Old.Text" xml:space="preserve"><value>Войдите через аккаунт Steam, с которого вы играете. При первом входе выберите «{0}»; позже откройте {2}, затем {1} и выберите «{3}». Введите своё старое имя охотника и найдите его. Заявка возвращает предметы, навыки, достижения, трофеи, домики и статистику, но не кошелёк. Старые сохранённые комплекты снаряжения и миссии берутся только из zip с вашей собственной резервной копией; миссии, выполненные здесь, остаются. Одна заявка на аккаунт.</value></data>
-  <data name="Help.Faq.Old.Low" xml:space="preserve"><value>Игроков с HunterScore больше 500 находят чаще всего. Профиля ниже 500, вероятно, нет в архиве, и тогда вы начинаете как новый охотник. Если у вас остался zip резервной копии, сделанный инструментом резервного копирования, загрузите его там же: оператор проверит его вручную.</value></data>
+  <data name="Help.Faq.Old.Low" xml:space="preserve"><value>Игроков с HunterScore больше 500 находят чаще всего. Профиля ниже 500, вероятно, нет в нашей копии старых профилей, и тогда вы начинаете как новый охотник. Если у вас остался zip резервной копии, сделанный инструментом резервного копирования, загрузите его там же: оператор проверит его вручную.</value></data>
   <data name="Help.Faq.Net.Title" xml:space="preserve"><value>Картинки остаются пустыми или игра не подключается</value></data>
   <data name="Help.Faq.Net.Text" xml:space="preserve"><value>У некоторых интернет-провайдеров большие ответы сервера не доходят: лаунчер показывает пустые подписанные рамки вместо картинок или игра зависает на чёрном экране. Сначала перезапустите лаунчер. Если не помогло, игрокам помогал VPN, например Cloudflare WARP. Потом напишите нам в Discord, из какой вы страны и у какого провайдера, чтобы мы разобрались.</value></data>
   <data name="Help.Faq.Logs.Title" xml:space="preserve"><value>Где журналы?</value></data>
