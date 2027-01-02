@@ -15,7 +15,7 @@ public sealed class SteamGameFilesTests : IDisposable
     string Root => temp.Path;
     public void Dispose() => temp.Dispose();
 
-    SteamGameState Read(uint account = Me) => SteamGameFiles.Read(Root, App, account);
+    SteamGameState Read(uint account = Me) => new SteamGameFiles().Read(Root, App, account);
 
     // one licence of the list: package, flags, owner (null: the account itself), minute limit
     sealed record L(uint Package, ulong Flags = 512, uint? Owner = null, ulong Minutes = 0);
@@ -185,8 +185,44 @@ public sealed class SteamGameFilesTests : IDisposable
         bytes[3] ^= 1;
         File.WriteAllBytes(cache, bytes);
         Assert.Equal(SteamGameState.Unknown, Read()); // damaged
-        Assert.Equal(SteamGameState.Unknown, SteamGameFiles.Read(null, App, Me));
-        Assert.Equal(SteamGameState.Unknown, SteamGameFiles.Read(Root, null, Me));
+        Assert.Equal(SteamGameState.Unknown, new SteamGameFiles().Read(null, App, Me));
+        Assert.Equal(SteamGameState.Unknown, new SteamGameFiles().Read(Root, null, Me));
+    }
+
+    [Fact]
+    public void AFileSteamHoldsIsCannotTellAndOneTooLargeIsNotRead()
+    {
+        Packages(packages: (Game, [4711]));
+        Licences(Me, new L(Game));
+        var list = Path.Combine(Root, "steamapps", "libraryfolders.vdf");
+        Put(@"steamapps\libraryfolders.vdf", Encoding.UTF8.GetBytes("\"libraryfolders\" { }"));
+        using (new FileStream(list, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.Equal(SteamGameState.Unknown, Read());
+            Assert.Null(GameFinder.Find(new Settings(App, "game.exe"), null, [], Root)); // and the search for the game goes on without it
+        }
+        Assert.Equal(SteamGameState.Owned, Read());
+        using (var huge = new FileStream(Path.Combine(Root, "appcache", "packageinfo.vdf"), FileMode.Open)) huge.SetLength((64 << 20) + 1);
+        Assert.Equal(SteamGameState.Unknown, Read());
+    }
+
+    [Fact]
+    public void TheLicenceFilesAreReadAgainOnlyWhenTheirTimeOrSizeChanged()
+    {
+        Packages(packages: (Game, [4711]));
+        Licences(Me, new L(Game));
+        var files = new SteamGameFiles();
+        var cache = Path.Combine(Root, "userdata", $"{Me}", "config", "licensecache");
+        var written = File.GetLastWriteTimeUtc(cache);
+        Assert.Equal(SteamGameState.Owned, files.Read(Root, App, Me));
+
+        var bytes = File.ReadAllBytes(cache);
+        bytes[3] ^= 1;
+        File.WriteAllBytes(cache, bytes);
+        File.SetLastWriteTimeUtc(cache, written);
+        Assert.Equal(SteamGameState.Owned, files.Read(Root, App, Me)); // same time and size: not read
+        File.SetLastWriteTimeUtc(cache, written.AddSeconds(1));
+        Assert.Equal(SteamGameState.Unknown, files.Read(Root, App, Me));
     }
 
     // bytes made by a second, independent implementation of the scrambling: account 12345, licences of packages 0 and 7

@@ -64,7 +64,7 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
 
     bool installed;
     public void DetectGame() { if (installed) GameInstall = new(Steam, "steam-library", []); }
-    public SteamGameState ReadSteamGame() => mock switch { "licence:downloading" => SteamGameState.Downloading, "licence:owned" => SteamGameState.Owned, "licence:not_owned" => SteamGameState.NotOwned, _ => SteamGameState.Unknown };
+    public Task<SteamGameState> ReadSteamGameAsync() => Task.FromResult(mock switch { "licence:downloading" => SteamGameState.Downloading, "licence:owned" => SteamGameState.Owned, "licence:not_owned" => SteamGameState.NotOwned, _ => SteamGameState.Unknown });
     public bool SteamInstalled => mock is not ("steam:none" or "licence:nosteam");
     public GameInstallInfo GameInstall { get; private set; } = mock switch
     {

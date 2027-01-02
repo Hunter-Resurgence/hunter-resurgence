@@ -3,7 +3,7 @@
 
 @* a refused start (docs/website.md#the-game-check): the text of the error key, with the values and the fix button of the install check that holds it *@
 <AlertDialog Text="@Heading" FixLabel="@(GameCheckText.FixLabel(fix) is { } label ? L[label].Value : null)" Fix="() => Modal.FixAsync(fix!, Bridge, Closed)">
-    @if (Error is "Launch.NoGame" or "Check.Game.NotFound") { <SteamInstall OnState="s => state = s" /> }
+    @if (Error is "Launch.NoGame" or "Check.Game.NotFound") { <SteamInstall OnState="s => state = s" OnFound="() => Modal.Close(serial)" /> }
     @* a launcher below the server's minimum (docs/launcher.md#the-minimum-launcher): the website's Download page *@
     @if (Error == "Launch.TooOld") { <LauncherUpdateNotice Report="ReportLink" /> }
     @if (Error == "Launch.TooOld" && Link is not null) { <p><a href="@Link" target="_blank" rel="noopener" id="failed-download">@L["Download.Click"]</a></p> }
@@ -21,12 +21,14 @@
     string text = "";
     string? fix;
     SteamGameState state;
+    int serial;
 
     // "check its folder" only where Steam's case is not known: a download, an account with or without the game say what to do below
     string Heading => Error == "Launch.NoGame" && state != SteamGameState.Unknown ? L["Check.Game.NotFound"] : text;
 
     protected override async Task OnInitializedAsync()
     {
+        serial = Modal.Serial;
         text = L.Text(Error, null);
         // the check that refused the start knows the values of its text and its fix (the server's join refusals, Join.*, come from no check); the keys of the older start errors have a fix of their own
         var check = Error.StartsWith("Check.") ? (await Bridge.CheckInstallAsync()).FirstOrDefault(c => c.Level == "block" && c.Text == Error) : null;

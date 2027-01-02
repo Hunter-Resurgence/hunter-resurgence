@@ -7,17 +7,23 @@ namespace Resurgence.Launcher;
 /// <summary>
 /// Read-only look at Steam's files for a game the launcher did not find (docs/launcher.md#install-with-steam): the install manifests of every library (is Steam downloading it?),
 /// and, for the account signed in to Steam, its licence list (userdata\&lt;account&gt;\config\licensecache) with Steam's package list (appcache\packageinfo.vdf).
-/// Every doubt is <see cref="SteamGameState.Unknown"/>. Nothing of what is read is kept, logged or sent.
+/// Every doubt is <see cref="SteamGameState.Unknown"/>. Nothing of what is read is logged or sent.
 /// </summary>
-public static class SteamGameFiles
+public sealed class SteamGameFiles
 {
+    // larger than any real one: not read
+    const long LargestFile = 64 << 20;
+
+    // the licence answer, read again only when one of the two files has another time or size
+    volatile Tuple<string, SteamGameState>? licence;
+
     // StateFlags of a manifest Steam is still fetching: update required, running, paused, started, reconfiguring, validating, adding files, preallocating, downloading, staging, committing
     const long Working = 2 | 256 | 512 | 1024 | 65536 | 131072 | 262144 | 524288 | 1048576 | 2097152 | 4194304;
     const long Uninstalled = 1, Uninstalling = 2048;
     // licence flags of a licence that is in force: renews, renewal failed, low violence, from Steam 2, run restriction, region restriction over
     const ulong InForce = 1 | 2 | 64 | 128 | 256 | 512;
 
-    public static SteamGameState Read(string? steamPath, string? appId, uint account)
+    public SteamGameState Read(string? steamPath, string? appId, uint account)
     {
         if (string.IsNullOrWhiteSpace(steamPath) || !uint.TryParse(appId, out var app)) return SteamGameState.Unknown;
         try
@@ -39,24 +45,34 @@ public static class SteamGameFiles
         {
             var path = Path.Combine(library, "steamapps", $"appmanifest_{app}.acf");
             if (!File.Exists(path)) continue;
-            if (!long.TryParse(GameFinder.VdfValue(File.ReadAllText(path), "StateFlags"), out var flags)) found = SteamGameState.Unknown;
+            if (!long.TryParse(GameFinder.VdfValue(Text(path), "StateFlags"), out var flags)) found = SteamGameState.Unknown;
             else if ((flags & Uninstalling) == 0 && (flags & Working) != 0) return SteamGameState.Downloading;
             else if ((flags & ~Uninstalled) != 0) found = SteamGameState.Unknown; // Steam believes the game is there
         }
         // Steam's list of libraries names the game, but no manifest can be read: a drive that is not there now
         var list = Path.Combine(steamPath, "steamapps", "libraryfolders.vdf");
-        if (found is null && File.Exists(list) && GameFinder.VdfValue(File.ReadAllText(list), app.ToString()) is not null
+        if (found is null && File.Exists(list) && GameFinder.VdfValue(Text(list), app.ToString()) is not null
             && !GameFinder.Libraries(steamPath).Any(l => File.Exists(Path.Combine(l, "steamapps", $"appmanifest_{app}.acf")))) found = SteamGameState.Unknown;
         return found;
     }
 
-    static SteamGameState Licence(string steamPath, uint app, uint account)
+    SteamGameState Licence(string steamPath, uint app, uint account)
     {
         var cache = Path.Combine(steamPath, "userdata", account.ToString(), "config", "licensecache");
         var packages = Path.Combine(steamPath, "appcache", "packageinfo.vdf");
-        if (!File.Exists(cache) || !File.Exists(packages)) return SteamGameState.Unknown;
-        if (Licences(File.ReadAllBytes(cache), account) is not { } licences) return SteamGameState.Unknown;
-        var known = Packages(File.ReadAllBytes(packages), app);
+        FileInfo list = new(cache), known = new(packages);
+        if (!list.Exists || !known.Exists || list.Length > LargestFile || known.Length > LargestFile) return SteamGameState.Unknown;
+        var key = $"{cache}|{app}|{list.Length}|{list.LastWriteTimeUtc.Ticks}|{known.Length}|{known.LastWriteTimeUtc.Ticks}";
+        if (licence is { } last && last.Item1 == key) return last.Item2;
+        var state = Judge(cache, packages, app, account);
+        licence = Tuple.Create(key, state);
+        return state;
+    }
+
+    static SteamGameState Judge(string cache, string packages, uint app, uint account)
+    {
+        if (Licences(Bytes(cache), account) is not { } licences) return SteamGameState.Unknown;
+        var known = Packages(Bytes(packages), app);
         var listed = false;
         foreach (var l in licences)
             if (known.TryGetValue(l.Package, out var has) && has)
@@ -67,6 +83,18 @@ public static class SteamGameFiles
         // "no" only when every licence's package is known; package 0 is on every account's list
         return !listed && licences.Any(l => l.Package == 0) && licences.All(l => known.ContainsKey(l.Package)) ? SteamGameState.NotOwned : SteamGameState.Unknown;
     }
+
+    // shared for read, write and delete: Steam is never held up
+    static byte[] Bytes(string path)
+    {
+        using var file = GameFinder.Shared(path);
+        if (file.Length > LargestFile) throw new InvalidDataException("too large");
+        var bytes = new byte[file.Length];
+        file.ReadExactly(bytes);
+        return bytes;
+    }
+
+    static string Text(string path) => new FileInfo(path).Length > LargestFile ? throw new InvalidDataException("too large") : GameFinder.SharedText(path);
 
     readonly record struct Granted(uint Package, ulong Flags, ulong Owner, ulong MinuteLimit);
 

@@ -68,7 +68,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         gameInstall: () => env.GameInstallInfo, chooseFolder: () => env.ChooseGameFolder(env.PickFolder), useAutomatic: env.UseAutomaticGameFolder, checks: env.Checks, settings: env.Settings, log: bridgeLog, runInstaller: RunInstaller, clock: env.Clock,
         processes: GameFiles.ClientProcesses, bringToFront: GameProcess.BringToFront, stopClient: (game, grace) => GameFiles.StopGameAsync(game, grace, bridgeLog),
         display: new GameSettingsService(env.Settings, env.Prefs, GameFiles.AppData, env.Save, clientExe: () => env.Install?.ClientExe, compat: Microsoft.Win32.Registry.CurrentUser, machineCompat: Microsoft.Win32.Registry.LocalMachine, log: bridgeLog, dxvkOn: () => env.Dxvk.Last is { RunsOnDxvk: true }).PrepareStart, startWithSteam: () => env.Prefs.StartWithSteam, detectGame: env.Detect,
-        steamGame: () => SteamGameFiles.Read(env.SteamPath, env.Settings.SteamAppId, Steam.ActiveAccount()),
+        steamGame: SteamGame(env),
         direct: env.Direct, startDirect: (info, host, launch, now) => GameProcess.StartDirect(info, env.Settings.GameWebHost!, host, env.Prefs.Compression, launch, now, bridgeLog), winHttp: WinHttpSetup.Describe, availableMemory: GameMemory.AvailablePhysical,
         movedFiles: GameFolderMods.RootNextTo(env.PrefsPath), blocks: exe => GameFiles.ClientBlocks(exe, bridgeLog, own: GameOwner.Launcher.Ids), blocksReadOnly: exe => GameFiles.ClientBlocks(exe, bridgeLog), prefs: env.Prefs, savePrefs: env.Save, legacyDue: env.Legacy.Due, dxvk: env.Dxvk,
         dpiAware: exe => DpiCompat.Aware(Microsoft.Win32.Registry.CurrentUser, Microsoft.Win32.Registry.LocalMachine, exe), owner: GameOwner.Launcher, startLock: () => GameStartLock.TryTake(),
@@ -77,6 +77,12 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         missionsChanged: running is null ? null : running.NoteMissions, session: () => cookie?.Value, closed: env.Closed) =>
         // a launcher update goes first
         StartBackgroundContent(updater is null ? null : () => updater.Pending || updater.Checking, metered: MeteredNetwork.Now);
+
+    static Func<SteamGameState> SteamGame(LauncherEnv env)
+    {
+        var files = new SteamGameFiles();
+        return () => files.Read(env.SteamPath, env.Settings.SteamAppId, Steam.ActiveAccount());
+    }
 
     static ProblemReporter Reporter(LauncherEnv env, ServerCookie? cookie)
     {
@@ -125,7 +131,8 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     public GameInstallInfo GameInstall => gameInstall?.Invoke() ?? rest.GameInstall;
     public bool SteamInstalled => steam.Installed();
     public void DetectGame() => detectGame?.Invoke();
-    public SteamGameState ReadSteamGame() => steamGame?.Invoke() ?? rest.ReadSteamGame();
+    // off the caller's (the screen's) thread: it reads files
+    public Task<SteamGameState> ReadSteamGameAsync() => steamGame is null ? rest.ReadSteamGameAsync() : Task.Run(steamGame);
     bool opened;
     /// <summary>All fourteen checks; the game-running check only on the first call (the launcher's own start is what runs the game afterwards).</summary>
     public Task<IReadOnlyList<InstallCheck>> CheckInstallAsync()

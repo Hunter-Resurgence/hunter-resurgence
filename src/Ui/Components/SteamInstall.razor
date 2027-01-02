@@ -15,8 +15,11 @@
 </div>
 
 @code {
-    /// <summary>"Check again" is offered, and called once the game is there; without it (the failed start's dialog) the dialog closes then.</summary>
+    /// <summary>"Check again" is offered, and called once the game is there.</summary>
     [Parameter] public EventCallback OnCheckAgain { get; set; }
+
+    /// <summary>Called once the game is there where no "Check again" is offered.</summary>
+    [Parameter] public EventCallback OnFound { get; set; }
 
     /// <summary>The caller's own buttons, first in the row.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
@@ -24,17 +27,18 @@
     /// <summary>Told which case it is, each time that changes; Unknown until then.</summary>
     [Parameter] public EventCallback<SteamGameState> OnState { get; set; }
 
-    /// <summary>How often it looks again.</summary>
-    [Parameter] public TimeSpan Every { get; set; } = TimeSpan.FromSeconds(5);
+    /// <summary>How often it looks again (the tests look sooner).</summary>
+    [CascadingParameter(Name = "SteamLookEvery")] public TimeSpan? LookEvery { get; set; }
 
     readonly CancellationTokenSource gone = new();
     SteamGameState local, told;
     string? server;
 
-    // "doesn't have it" needs both: this PC's Steam files and the server's answer; "has it" needs one of them, and the files win
+    // "doesn't have it" needs both: this PC's Steam files (the account signed in to Steam) and the server's answer (the launcher's account), and a server "owned" against it leaves it open;
+    // where the files cannot tell, the server's "owned" stands
     SteamGameState State => local switch
     {
-        SteamGameState.NotOwned => server switch { "not_owned" => SteamGameState.NotOwned, "owned" => SteamGameState.Owned, _ => SteamGameState.Unknown },
+        SteamGameState.NotOwned => server == "not_owned" ? SteamGameState.NotOwned : SteamGameState.Unknown,
         SteamGameState.Unknown when server == "owned" => SteamGameState.Owned,
         _ => local,
     };
@@ -43,10 +47,12 @@
 
     protected override async Task OnInitializedAsync()
     {
-        local = Bridge.ReadSteamGame();
+        local = await Bridge.ReadSteamGameAsync();
         _ = Watch();
-        server = (await Sessions.CurrentAsync())?.SteamLicence;
+        await AskServer();
     }
+
+    async Task AskServer() => server = (await Sessions.CurrentAsync())?.SteamLicence;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -57,10 +63,14 @@
 
     async Task Watch()
     {
-        using var timer = new PeriodicTimer(Every);
+        using var timer = new PeriodicTimer(LookEvery ?? TimeSpan.FromSeconds(5));
         try
         {
-            while (await timer.WaitForNextTickAsync(gone.Token)) await Look();
+            while (await timer.WaitForNextTickAsync(gone.Token))
+            {
+                try { await Look(); }
+                catch (Exception e) when (e is not OperationCanceledException) { } // a file in use or a failed request: the next round looks again
+            }
         }
         catch (OperationCanceledException) { }
     }
@@ -69,16 +79,17 @@
     async Task Look()
     {
         Bridge.DetectGame();
-        var now = Bridge.ReadSteamGame();
+        var now = await Bridge.ReadSteamGameAsync();
+        if (gone.IsCancellationRequested) return;
         if (Bridge.GameInstall.Folder is not null && now != SteamGameState.Downloading)
         {
+            await (OnCheckAgain.HasDelegate ? OnCheckAgain : OnFound).InvokeAsync();
             gone.Cancel();
-            if (OnCheckAgain.HasDelegate) await OnCheckAgain.InvokeAsync();
-            else Modal.Close();
         }
         else if (now != local)
         {
             local = now;
+            await AskServer(); // another account may be signed in now
             StateHasChanged();
         }
     }
@@ -88,7 +99,7 @@
     async Task Again()
     {
         Bridge.DetectGame();
-        local = Bridge.ReadSteamGame();
+        local = await Bridge.ReadSteamGameAsync();
         await OnCheckAgain.InvokeAsync();
     }
 

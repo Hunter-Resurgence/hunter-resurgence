@@ -36,7 +36,7 @@ public interface ILauncherBridge
     void DetectGame() { }
 
     /// <summary>What Steam's files say about a game that was not found (docs/launcher.md#install-with-steam).</summary>
-    SteamGameState ReadSteamGame() => SteamGameState.Unknown;
+    Task<SteamGameState> ReadSteamGameAsync() => Task.FromResult(SteamGameState.Unknown);
     /// <summary>Clears a cache; a failure is a <see cref="Result"/> whose Error is a text key (<c>Settings.NoFolder</c>, <c>Settings.CacheGameRunning</c>, <c>Settings.CacheFailed</c>).</summary>
     /// <param name="kind">launcher or game</param>
     Result ClearCache(string kind);
