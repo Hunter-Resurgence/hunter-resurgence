@@ -213,7 +213,6 @@ mod tests {
     use super::*;
     use crate::fake::{FakeGame, IMAGE};
     use crate::game::{Outcome, expect};
-    use std::collections::BTreeMap;
 
     type Range = (u32, u32);
 
@@ -332,42 +331,11 @@ mod tests {
             .collect()
     }
 
-    /// The places the closed part's fixes ([`closed::AWAKE`]) read and write, as offsets from the image base (`tests_data/closed_places.json`). Their source is not here, so the list is what keeps a later fix off them.
-    /// Left out is what one of them reads of another fix's writes on purpose: `screen_ratio` of `wide_view`'s call, `collectable_pick` of `track_pick`'s.
-    fn closed_footprints() -> Vec<Footprint> {
-        type Places<'a> = BTreeMap<&'a str, Vec<(u32, u32)>>;
-        let list: BTreeMap<&str, Places> = serde_json::from_str(include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/tests_data/closed_places.json"
-        )))
-        .expect("the list is not valid");
-        let mut ids = closed::AWAKE.to_vec();
-        ids.sort_unstable();
-        assert_eq!(
-            ids,
-            list.keys().copied().collect::<Vec<_>>(),
-            "every awake fix, and no other, has its places listed"
-        );
-        closed::AWAKE
-            .iter()
-            .map(|&id| {
-                let of = |key| {
-                    list[id][key]
-                        .iter()
-                        .map(|&(at, len)| range(at, len as usize))
-                        .collect()
-                };
-                (id, of("reads"), of("writes"))
-            })
-            .collect()
-    }
-
     /// No fix writes in a place another fix checks or writes; every ordered pair is compared, so both directions are covered.
-    /// Each fix's writes come from applying it to an image made of its own checks (the fixes with a table), or to its recorded image (the others); the closed part's are listed.
+    /// Each fix's writes come from applying it to an image made of its own checks (the fixes with a table), or to its recorded image (the others). The build of the closed part compares its own fixes with these.
     #[test]
     fn no_fix_writes_where_another_checks_or_writes() {
         let mut footprints = footprints_without_table();
-        footprints.extend(closed_footprints());
         for f in fixes() {
             let mut memory = vec![0u8; IMAGE_SIZE];
             for (at, bytes) in &f.checks {
