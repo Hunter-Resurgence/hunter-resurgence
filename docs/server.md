@@ -1055,8 +1055,6 @@ The launcher's game core can load a closed file of fixes beside it. A launcher m
 
 The counts are in the table `closed_days`, made at a start; the database schema number is unchanged, so an older server runs on the same database, and ignores the table and `closed`.
 
-A launcher may also add `part` to the same report: `started` when an optional part of the start ran, else `signature`, `expired`, `other_exe`, `no_memory` or the number `launcher.log` names (2 to 4294967295). The server keeps the last value with that start of the account for 30 days, passes it on with the data about starts that it already passes on, and deletes it with the account. Another value is ignored. An older server on the same database ignores `part` and its table.
-
 ## Operator holds
 
 A hold delays and watches; it never refuses or bans.

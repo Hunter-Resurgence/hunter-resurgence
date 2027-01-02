@@ -756,7 +756,12 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     [Fact]
     public void AReportMovesWithItsAccountAndGoesWithIt()
     {
-        state.SetSpeciesContent(ACC, Session(L1), true);
+        long Parts()
+        {
+            using var con = state.Store.Open();
+            return (long)con.Scalar("SELECT COUNT(*) FROM start_parts WHERE account_id = 99")!;
+        }
+        state.SetSpeciesContent(ACC, Session(L1), true, part: "started");
         using (var con = state.Store.Open(ACC))
         {
             con.Begin();
@@ -764,8 +769,10 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
             con.Commit();
         }
         Assert.True(state.HasSpeciesContent(99, L1));
+        Assert.Equal(1L, Parts());
         state.Store.DeleteAccount(99);
         Assert.False(state.HasSpeciesContent(99, L1));
+        Assert.Equal(0L, Parts());
     }
 
     [Fact]

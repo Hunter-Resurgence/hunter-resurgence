@@ -26,13 +26,13 @@ public sealed partial class State
             if (con.Exec("INSERT OR IGNORE INTO species_reports VALUES (?1, ?2, ?3)", account, launch, ok ? 1 : 0) > 0)
                 con.Exec("INSERT OR REPLACE INTO addon_reports VALUES (?1, ?2, ?3, ?4)", account, launch, game.Version, game.Addons);
             if (part is not null)  // `ts` stays the first one: the days count from the start
-                con.Exec("INSERT INTO start_parts VALUES (?1, ?2, ?3, ?4) ON CONFLICT (account_id, launch) DO UPDATE SET part = ?3", account, launch, part, Store.Now());
+                con.Exec("INSERT INTO start_parts SELECT ?1, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM accounts WHERE id = ?1) ON CONFLICT (account_id, launch) DO UPDATE SET part = ?3", account, launch, part, Store.Now());
             con.Commit();
         }
         return ReportOf(account, launch) == ok && LaunchReport(account, launch) == game ? SpeciesReport.Taken : SpeciesReport.Exists;
     }
 
-    /// <summary>The `part` of a launcher's report of a start as it is kept (docs/server.md#closed-part): whether an optional part of the start ran, or the word or number that says why not. Null for a missing or any other value, which changes nothing.</summary>
+    /// <summary>The `part` of a launcher's report of a start as it is kept (docs/server/lodges.md#start-report): whether an optional part of the start ran, or the word or number that says why not. Null for a missing or any other value, which changes nothing.</summary>
     public static string? StartPart(string value) =>
         value is "started" or "signature" or "expired" or "other_exe" or "no_memory"
         || value is { Length: > 0 and <= 10 } && value[0] != '0' && value.All(char.IsAsciiDigit) && uint.TryParse(value, out var number) && number >= 2
