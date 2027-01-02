@@ -6,6 +6,28 @@ namespace Resurgence.Tests.WebTests;
 
 public class ModalServiceTests
 {
+    // #2781: the question shows while a start waits on it, comes back after the report, and goes once it is answered
+    [Fact]
+    public async Task TheStartsQuestionShowsWhileItWaits()
+    {
+        var question = new StartQuestion();
+        var modal = new ModalService(question: question);
+        var shown = new TaskCompletionSource();
+        modal.Changed += () => { if (modal.Type == typeof(StartAgainDialog)) shown.TrySetResult(); };
+        var asking = Task.Run(() => question.Ask(true));
+        await shown.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(typeof(StartAgainDialog), new ModalService(question: question).Type); // a page built again
+
+        modal.ReportDuringQuestion();
+        Assert.Equal(typeof(ReportModal), modal.Type);
+        modal.Close();
+        Assert.Equal(typeof(StartAgainDialog), modal.Type);
+
+        question.Give(StartQuestion.Answer.StartAgain);
+        Assert.Equal(StartQuestion.Answer.StartAgain, await asking);
+        Assert.Null(modal.Type);
+    }
+
     // #1325: the launcher builds its page again when the page lost its drawing after a hunt, and the new page has a new ModalService: the exit dialog the hunt opened must still be there
     [Fact]
     public void APageBuiltAgainShowsTheExitDialogUntilItIsAnswered()

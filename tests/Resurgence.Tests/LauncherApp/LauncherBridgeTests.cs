@@ -1712,6 +1712,50 @@ public class LauncherBridgeTests
         return clock;
     }
 
+    [Fact]
+    public async Task AQuestionNobodyAnswersLetsTheGameGoOn()  // #2781
+    {
+        var question = new Resurgence.Services.StartQuestion { Wait = TimeSpan.FromMilliseconds(20) };
+        Assert.Equal(Resurgence.Services.StartQuestion.Answer.PlayAnyway, await Task.Run(() => question.Ask(false)));
+        Assert.Null(question.Open);
+        Assert.True(question.CancelAsync().IsCompletedSuccessfully);
+    }
+
+    // #2781: the time stands still while the report form is open, but never past the longest wait
+    [Fact]
+    public async Task AHeldQuestionWaitsUntilReleasedButNotForEver()
+    {
+        var question = new Resurgence.Services.StartQuestion { Wait = TimeSpan.FromMilliseconds(100), Longest = TimeSpan.FromSeconds(60) };
+        question.Changed += () => { if (question.Open is not null) question.Hold(true); };
+        var asking = Task.Run(() => question.Ask(false));
+        await Task.Delay(TimeSpan.FromMilliseconds(400));
+        Assert.False(asking.IsCompleted);
+        question.Hold(false);
+        Assert.Equal(Resurgence.Services.StartQuestion.Answer.PlayAnyway, await asking.WaitAsync(TimeSpan.FromSeconds(10)));
+
+        var held = new Resurgence.Services.StartQuestion { Wait = TimeSpan.FromMinutes(1), Longest = TimeSpan.FromMilliseconds(100) };
+        held.Changed += () => held.Hold(true);
+        Assert.Equal(Resurgence.Services.StartQuestion.Answer.PlayAnyway, await Task.Run(() => held.Ask(false)).WaitAsync(TimeSpan.FromSeconds(10)));
+    }
+
+    // #2781: with no answer to the install check the start's own answer is what the clock is measured by; a measured one stands
+    [Theory]
+    [InlineData(40)]
+    [InlineData(-40)]
+    public void AStartsAnswerMeasuresTheClockOnlyWhileNothingElseDid(int days)
+    {
+        var now = new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+        var unmeasured = new ServerClock(() => now, () => TimeSpan.Zero);
+        using var s = new Start();
+        Watching(s, _ => null, clock: unmeasured).StartGame(new Resurgence.Services.GameLaunch("srv://x", ClockAhead: TimeSpan.FromDays(days)));
+        Assert.Equal(TimeSpan.FromDays(days), unmeasured.Offset);
+
+        var measured = ClockOff(TimeSpan.Zero);
+        using var other = new Start();
+        Watching(other, _ => null, clock: measured).StartGame(new Resurgence.Services.GameLaunch("srv://x", ClockAhead: TimeSpan.FromDays(days)));
+        Assert.Equal(TimeSpan.Zero, measured.Offset);
+    }
+
     [Theory]
     [InlineData(0, null)]
     [InlineData(240, null)]      // 4 minutes: in step

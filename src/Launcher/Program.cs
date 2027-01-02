@@ -103,10 +103,10 @@ static class Program
         w.Activate();
     }
 
-    /// <summary>Blinks the window's taskbar button until the player brings it forward.</summary>
-    public static void Flash(nint window)
+    /// <summary>Blinks the window's taskbar button until the player brings it forward; <paramref name="on"/> false stops it.</summary>
+    public static void Flash(nint window, bool on = true)
     {
-        var info = new FlashInfo { Size = (uint)Marshal.SizeOf<FlashInfo>(), Window = window, Flags = 3 | 12 }; // FLASHW_ALL | FLASHW_TIMERNOFG
+        var info = new FlashInfo { Size = (uint)Marshal.SizeOf<FlashInfo>(), Window = window, Flags = on ? 3u | 12 : 0 }; // FLASHW_ALL | FLASHW_TIMERNOFG, else FLASHW_STOP
         FlashWindowEx(ref info);
     }
 

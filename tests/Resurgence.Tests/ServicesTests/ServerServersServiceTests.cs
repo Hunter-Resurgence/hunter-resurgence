@@ -62,7 +62,7 @@ public class ServerServersServiceTests
         public MountedContent? PrepareStart(IReadOnlyList<string> addons) { Order.Add("content"); Prepared.Add(addons); OnPrepare?.Invoke(); return Mounted; }
         public List<GameLaunch> Launches { get; } = [];
         public Action<GameLaunch>? OnStart;
-        public Result StartGame(GameLaunch launch) { Order.Add("start"); Started.Add(launch.Url); Launches.Add(launch); OnStart?.Invoke(launch); return Next with { Part = StartPart }; }
+        public Result StartGame(GameLaunch launch) { Order.Add("start"); Started.Add(launch.Url); Launches.Add(launch); OnStart?.Invoke(launch); return StartPart is not (null or "started") && launch.PartMissing?.Invoke() == false ? Result.Fail(Result.Declined) with { Part = StartPart } : Next with { Part = StartPart }; }
         public TaskCompletionSource<GameExit?> Exits { get; } = new();  // the game runs on until a test ends it
         public Task<GameExit?> WhenGameExitsAsync() => Exits.Task;
         public string? StartPart;
@@ -116,9 +116,9 @@ public class ServerServersServiceTests
         public Task<bool> SetAsync(string id, bool on) => Task.FromResult(true);
     }
 
-    static ServerServersService Make(Fake fake, Bridge bridge, string? session = "secret", IGameSettingsService? settings = null, ServerCookie? cookie = null, IAddonsService? addons = null) =>
+    static ServerServersService Make(Fake fake, Bridge bridge, string? session = "secret", IGameSettingsService? settings = null, ServerCookie? cookie = null, IAddonsService? addons = null, StartQuestion? question = null) =>
         new(new HttpClient(fake) { BaseAddress = new Uri("http://server.test:8080") }, cookie ?? new ServerCookie { Value = session, Host = "site.test" }, new ServerCache<ServerLaunchCatalogue>(), bridge,
-            settings ?? new Resurgence.Services.Mocks.MockGameSettingsService(NullLogger<Resurgence.Services.Mocks.MockGameSettingsService>.Instance), addons ?? new Switches(), NullLogger<ServerServersService>.Instance);
+            settings ?? new Resurgence.Services.Mocks.MockGameSettingsService(NullLogger<Resurgence.Services.Mocks.MockGameSettingsService>.Instance), addons ?? new Switches(), NullLogger<ServerServersService>.Instance, question);
 
     [Fact]
     public async Task TheReservesAndTheirStartsAreTheServers()
@@ -381,6 +381,103 @@ public class ServerServersServiceTests
         // an older server reads the fields it knows and answers as ever; any refusal only ends the report
         answer.SetResult(Json(HttpStatusCode.NotFound, "{}"));
         await service.StartReport;
+    }
+
+    /// <summary>A question that is answered as soon as it is asked; <paramref name="asked"/> gets whether it said a second time.</summary>
+    static StartQuestion Answering(List<bool> asked, params StartQuestion.Answer[] answers)
+    {
+        var question = new StartQuestion();
+        question.Changed += () =>
+        {
+            if (question.Open is not { } again) return;
+            asked.Add(again);
+            question.Give(answers[Math.Min(asked.Count, answers.Length) - 1]);
+        };
+        return question;
+    }
+
+    [Fact]
+    public async Task AStartWhoseOptionalPartDidNotRunAsksAndFromTheSecondInARowSaysSoUnlessTheServerSwitchesThatOff()  // #2781
+    {
+        var bridge = new Bridge();
+        List<bool> asked = [];
+        var service = Make(new Fake(Answer), bridge, question: Answering(asked, StartQuestion.Answer.PlayAnyway));
+        async Task Start(string? part)
+        {
+            bridge.StartPart = part;
+            Assert.True((await service.StartTutorialAsync(1)).Ok);
+        }
+
+        // nothing handed over, or it ran: nothing asked; each reason else, also one the report has no word for
+        await Start(null);
+        await Start("started");
+        await Start("expired");
+        await Start("");
+        await Start("started");
+        await Start("7");
+        Assert.Equal([false, true, false], asked);
+
+        var off = Make(new Fake(r => r.RequestUri!.AbsolutePath == ServerLaunchApi.Launch ? Json(HttpStatusCode.OK, Launched.Replace("}", """, "start_part_message": false}""")) : Answer(r)), new Bridge { StartPart = "7" }, question: Answering(asked, StartQuestion.Answer.StartAgain));
+        Assert.True((await off.StartTutorialAsync(1)).Ok);
+        Assert.Equal(3, asked.Count);
+    }
+
+    [Fact]
+    public async Task StartAgainStartsTheSameGameAnewAndClosingTheLauncherEndsItsHunt()  // #2781
+    {
+        var fake = new Fake(Answer);
+        List<bool> asked = [];
+        var service = Make(fake, new Bridge { StartPart = "7" }, question: Answering(asked, StartQuestion.Answer.StartAgain, StartQuestion.Answer.PlayAnyway));
+        Assert.True((await service.JoinAsync(4000000002, 101, "letmein", 4)).Ok);
+        var launches = fake.Seen.Where(s => s.Path == ServerLaunchApi.Launch).Select(s => s.Body).ToList();
+        Assert.Equal(2, launches.Count);
+        Assert.Equal(launches[0], launches[1]);
+        Assert.Equal([false, true], asked);
+        var calls = fake.Seen.Select(s => s.Path).Where(p => p == ServerLaunchApi.Launch || p == ServerAccountApi.HuntEnd);
+        Assert.Equal([ServerLaunchApi.Launch, ServerAccountApi.HuntEnd, ServerLaunchApi.Launch], calls);  // the ended game's hunt is ended before the next one is asked for
+
+        var closing = new Fake(Answer);
+        var question = new StartQuestion();
+        Task? cleared = null;
+        question.Changed += () => { if (question.Open is not null) cleared = question.CancelAsync(); };
+        var result = await Make(closing, new Bridge { StartPart = "7" }, question: question).StartTutorialAsync(1);
+        Assert.Equal(Result.Declined, result.Error);
+        Assert.True(cleared!.IsCompletedSuccessfully);
+        Assert.Single(closing.Seen, s => s.Path == ServerLaunchApi.Launch);
+        Assert.Single(closing.Seen, s => s.Path == ServerAccountApi.HuntEnd);
+    }
+
+    [Fact]
+    public async Task NoOtherStartBeginsWhileOneWaitsOnItsQuestion()  // #2781
+    {
+        var question = new StartQuestion();
+        var asked = new TaskCompletionSource();
+        question.Changed += () => { if (question.Open is not null) asked.TrySetResult(); };
+        var fake = new Fake(Answer);
+        var service = Make(fake, new Bridge { StartPart = "7" }, question: question);
+        var first = service.StartTutorialAsync(1);
+        await asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal("Launch.AlreadyStarting", (await service.StartRangeAsync()).Error);
+        question.Give(StartQuestion.Answer.PlayAnyway);
+        Assert.True((await first).Ok);
+        Assert.Single(fake.Seen, s => s.Path == ServerLaunchApi.Launch);
+    }
+
+    [Fact]
+    public async Task TheStartGetsThisPcsClockAgainstTheAnswersDate()  // #2781: for a launcher whose own check of the server got no answer
+    {
+        foreach (var ahead in new[] { TimeSpan.FromDays(40), TimeSpan.FromDays(-40) })
+        {
+            var fake = new Fake(r =>
+            {
+                var answer = Answer(r);
+                answer.Headers.Date = DateTimeOffset.UtcNow - ahead;
+                return answer;
+            });
+            var bridge = new Bridge();
+            Assert.True((await Make(fake, bridge).StartTutorialAsync(1)).Ok);
+            Assert.InRange(bridge.Launches.Single().ClockAhead!.Value, ahead - TimeSpan.FromMinutes(1), ahead + TimeSpan.FromMinutes(1));
+        }
     }
 
     static string[] Posted(Fake fake) => [.. fake.Seen.Where(s => s.Path == ServerLaunchApi.LodgeJoin).Select(s => s.Body!)];
@@ -1115,7 +1212,7 @@ public class ServerServersServiceTests
         var bridge = new Bridge();
         var waits = new List<TimeSpan>();
         var fake = PayloadServer(LaunchedWith(sha: BlobSha), () => Json(HttpStatusCode.InternalServerError, "{}"), null, () => Json(HttpStatusCode.NotFound, "{}"));
-        Assert.Equal(Result.Fail("Launch.Failed"), await MakeQuick(fake, bridge, waits).StartTutorialAsync(1));
+        Assert.Equal(Result.Fail("Launch.StartFile"), await MakeQuick(fake, bridge, waits).StartTutorialAsync(1));
         Assert.Equal(3, fake.Seen.Count(s => s.Path.StartsWith(ServerLaunchApi.Payload)));
         Assert.Single(fake.Seen, s => s.Path == ServerLaunchApi.Launch);  // the start itself is never asked again
         Assert.Equal([TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)], waits);
@@ -1127,7 +1224,7 @@ public class ServerServersServiceTests
     {
         var bridge = new Bridge();
         var fake = PayloadServer(LaunchedWith(sha: BlobSha), () => Bytes([9, 9]), () => Bytes([9, 9]), () => Bytes([9, 9]));
-        Assert.Equal(Result.Fail("Launch.Failed"), await MakeQuick(fake, bridge).StartTutorialAsync(1));
+        Assert.Equal(Result.Fail("Launch.StartFile"), await MakeQuick(fake, bridge).StartTutorialAsync(1));
         Assert.Equal(3, fake.Seen.Count(s => s.Path.StartsWith(ServerLaunchApi.Payload)));
         Assert.Empty(bridge.Launches);
     }

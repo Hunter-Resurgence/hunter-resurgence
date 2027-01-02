@@ -50,6 +50,24 @@ public sealed class AlertDialogTests : UiContext
         Assert.False(cut.Find("button.btn-primary").HasAttribute("disabled"));
     }
 
+    // #2781: the first time the message and its two answers; with the clock off that comes first; from the second time what helps and the report
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("clock:ahead", true)]
+    public void TheStartAgainMessageSaysWhatItMust(string? mock, bool again)
+    {
+        Services.AddSingleton<Resurgence.Services.ILauncherBridge>(new Resurgence.Services.Mocks.MockLauncherBridge(Microsoft.Extensions.Logging.Abstractions.NullLogger<Resurgence.Services.Mocks.MockLauncherBridge>.Instance, mock));
+        Services.AddSingleton(new Resurgence.Services.StartQuestion());
+        var cut = Render<StartAgainDialog>(p => p.Add(d => d.Again, again));
+
+        var text = cut.Find("p").TextContent;
+        Assert.Equal(mock is null, text.StartsWith("A part of the game's start did not run.", StringComparison.Ordinal));
+        Assert.Contains("A part of the game's start did not run.", cut.Markup.Replace("&#39;", "'"));
+        Assert.Equal(["Start again", "Play anyway"], cut.FindAll(".buttons button").Select(b => b.TextContent.Trim()));
+        Assert.Equal(again, cut.FindAll("#start-part-report").Count == 1);
+        Assert.Equal(again, cut.FindAll("#start-part-help").Count == 1);
+    }
+
     // a question whose Yes takes something away (#2365): Enter must not remove, Escape must answer
     [Fact]
     public void ASafeQuestionStartsOnNoAndEscapeAnswersNo()

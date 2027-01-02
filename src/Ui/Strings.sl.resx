@@ -299,6 +299,11 @@
   <data name="Launch.ContentCheck" xml:space="preserve"><value>Preverjanje vsebine igre…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Igre ni bilo mogoče najti. Preveri njeno mapo v nastavitvah.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Igre ni bilo mogoče zagnati.</value></data>
+  <data name="Launch.StartFile" xml:space="preserve"><value>Datoteke, potrebne za zagon igre, ni bilo mogoče prenesti. Preverite povezavo in poskusite znova.</value></data>
+  <data name="StartPart.Text" xml:space="preserve"><value>Del zagona igre se ni izvedel. Znova zaženite igro.</value></data>
+  <data name="StartPart.Help" xml:space="preserve"><value>Tudi tokrat se ni izvedel. Običajno pomaga: dovolite zaganjalnik v protivirusnem programu ali požarnem zidu in izklopite VPN ali ga vklopite, če je bil izklopljen.</value></data>
+  <data name="StartPart.Again" xml:space="preserve"><value>Zaženi znova</value></data>
+  <data name="StartPart.Anyway" xml:space="preserve"><value>Vseeno igraj</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Igre ni bilo mogoče zagnati: Windows zanjo zahteva skrbniške pravice. Odpri Lastnosti programske datoteke igre, zavihek Združljivost, odkljukaj "Zaženi ta program kot skrbnik" (tudi pod "Spremeni nastavitve za vse uporabnike") in znova zaženi.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Launcher te kopije igre ni mogel povezati s strežnikom skupnosti, zato se ni zagnala. Poskusi znova; če še vedno ne uspe, launcher morda blokira varnostni program.</value></data>
   <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Popravkov igre za vsebino tega lova ni bilo mogoče uporabiti, zato se igra ni zagnala. Poskusi znova.</value></data>

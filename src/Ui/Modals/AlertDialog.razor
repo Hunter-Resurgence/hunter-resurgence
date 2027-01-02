@@ -37,6 +37,8 @@
 
     /// <summary>The focus starts on No and Escape answers No.</summary>
     [Parameter] public bool Safe { get; set; }
+    /// <summary>Escape answers No, with the focus left on Yes.</summary>
+    [Parameter] public bool Escapes { get; set; }
 
     readonly CancellationTokenSource gone = new();
     int wait;
@@ -60,7 +62,7 @@
 
     void Key(KeyboardEventArgs e)
     {
-        if (Safe && e.Key == "Escape") Done(false);
+        if ((Safe || Escapes) && e.Key == "Escape") Done(false);
     }
 
     void Done(bool yes)

@@ -31,7 +31,7 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
     /// <summary>The keys read at each use from the settings in force (the state's, <see cref="Replay.Configure"/>, or <see cref="Replay.Game.Cfg"/>) that log no line of their own: a change is logged by name only (some hold a secret).</summary>
     static readonly string[] Reread = ["addons", "content_sign_in", "event", "event_community_divisor", "all_licenses", "unlimited_ammo", "unlimited_fuel", "range_session", "start_part_message", "default_inventory_capacity", "playtime_since", "avatar_uploads", "avatar_uploads_dir", "images_dir",
         "game_build", "link_discord", "review_webhook", "signup_webhook", "trophy_feed", "news_webhook", "upload_account_files", "upload_account_bytes", "upload_total_bytes", "upload_min_free_bytes", "picture_link_hosts",
-        "geoip_file", "natpt_clients_file", "mission_texts_dir", "item_texts_dir", "page_texts_dir", "backup_store"];
+        "geoip_file", "natpt_clients_file", "closed_value_file", "mission_texts_dir", "item_texts_dir", "page_texts_dir", "backup_store"];
 
     public Action<string> Log { get; set; } = Console.WriteLine;
 
@@ -239,6 +239,7 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
             while (await timer.WaitForNextTickAsync(stop))
             {
                 Check();
+                state.ClosedValue.Look(Log, Alert);  // its file changes on its own
                 RefundPriceCuts();
                 try { state.RecordSalePicks(); pickError = null; }  // a period of a random sale that starts is written down at the next look
                 catch (Exception e)

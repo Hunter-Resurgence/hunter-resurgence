@@ -419,10 +419,12 @@ public static class HrCore
                 case SpeciesVerdict.NotConfirmed: return Refuse(SpeciesUnconfirmed) with { Closed = closed, Part = part };
             }
         }
+        // the optional part did not run: the player may rather start again, asked while the game still waits for go (docs/launcher.md#start-again)
+        if (part is not (null or "started") && request.Launch?.PartMissing is { } goesOn && !goesOn()) return Refuse(Declined) with { Closed = closed, Part = part };
         return game.Write(block + GoAt, D(Go.Run)) ? new(true, null, redirected, Applied("lodge_join") && Applied("lodge_flag") && Applied("lodge_far"), Closed: closed, Part: part) : new(false, Closed: closed, Part: part);
     }
 
-    /// <summary>hr_core's <c>payload</c> line as the <c>part</c> field of the report of a start (docs/hr-core.md#the-payload): <c>started</c>, the return code as digits, or the word for one of the failures without a number; null for any other reason.</summary>
+    /// <summary>hr_core's <c>payload</c> line as the <c>part</c> field of the report of a start (docs/hr-core.md#the-payload): <c>started</c>, the return code as digits, or the word for one of the failures without a number; empty for a failure the report has no word for, null for a line that says neither.</summary>
     internal static string? PartOf(char kind, string why)
     {
         const string code = "the payload did not start (code ";
@@ -434,9 +436,13 @@ public static class HrCore
             ('n', "for another exe") => "other_exe",
             ('n', "the payload could not be mapped") => "no_memory",
             ('n', _) when why.StartsWith(code, StringComparison.Ordinal) && why.EndsWith(')') => why[code.Length..^1],
+            ('n', _) => "",
             _ => null,
         };
     }
+
+    /// <summary>The <see cref="Outcome.Refused"/> of a game ended because <see cref="GameLaunch.PartMissing"/> said it must not go on: the player's own choice, nothing is recorded or reported against the start.</summary>
+    public const string Declined = "the start was given up before the game went on";
 
     /// <summary>The <see cref="Outcome.Refused"/> of a game ended because the species report said it must not run (<see cref="GameLaunch.SpeciesReport"/>): the launcher fails that start with its own text, not as an unsupported copy.</summary>
     public const string SpeciesRefused = "the species fixes for the content are not applied";
@@ -499,6 +505,7 @@ public static class HrCore
         ["body_remove"] = ("The game's body remove guard is applied", "The game's body remove guard is not applied, the game starts without it: {Why}"),
         ["dog_bird"] = ("The game's dog bird patch is applied", "The game's dog bird patch is not applied, the game starts without it: {Why}"),
         ["dog_in_blind"] = ("The game's dog in blind patch is applied", "The game's dog in blind patch is not applied, the game starts without it: {Why}"),
+        ["dog_refusal"] = ("The game's dog refusal patch is applied", "The game's dog refusal patch is not applied, the game starts without it: {Why}"),
         ["shot_weapon_name"] = ("The game's shot weapon name patch is applied", "The game's shot weapon name patch is not applied, the game starts without it: {Why}"),
         ["box_announce"] = ("The game's added items patch is applied", "The game's added items patch is not applied, the game starts without it: {Why}"),
         ["item_position"] = ("The game's item position guard is applied", "The game's item position guard is not applied, the game starts without it: {Why}"),
@@ -564,11 +571,14 @@ public static class HrCore
         ["flock_landing"] = ("The game's flock landing patch is applied", "The game's flock landing patch is not applied, the game starts without it: {Why}"),
         ["flock_air"] = ("The game's flock air patch is applied", "The game's flock air patch is not applied, the game starts without it: {Why}"),
         ["goose_flocks"] = ("The game's goose flocks patch is applied", "The game's goose flocks patch is not applied, the game starts without it: {Why}"),
+        ["flock_two"] = ("The game's second flock patch is applied", "The game's second flock patch is not applied, the game starts without it: {Why}"),
         ["reindeer_herds"] = ("The game's reindeer herds patch is applied", "The game's reindeer herds patch is not applied, the game starts without it: {Why}"),
         ["empty_ammo"] = ("The game's empty ammo patch is applied", "The game's empty ammo patch is not applied, the game starts without it: {Why}"),
         ["screen_ratio"] = ("The game's screen ratio patch is applied", "The game's screen ratio patch is not applied, the game starts without it: {Why}"),
         ["scope_shape"] = ("The game's scope shape patch is applied", "The game's scope shape patch is not applied, the game starts without it: {Why}"),
         ["scope_frame"] = ("The game's scope frame patch is applied", "The game's scope frame patch is not applied, the game starts without it: {Why}"),
+        ["photo_click"] = ("The game's photo click patch is applied", "The game's photo click patch is not applied, the game starts without it: {Why}"),
+        ["item_sound"] = ("The game's item sound patch is applied", "The game's item sound patch is not applied, the game starts without it: {Why}"),
         ["blind_seat"] = ("The game's blind seat patch is applied", "The game's blind seat patch is not applied, the game starts without it: {Why}"),
         ["log_lock"] = ("The game's log lock is applied", "The game's log lock is not applied, the game starts without it: {Why}"),
         ["payload"] = ("The game's payload is started", "The game's payload is not started, the game starts without it: {Why}"),
@@ -576,11 +586,11 @@ public static class HrCore
 
     /// <summary>The fixes that are the closed part's (hr_core's <c>AWAKE</c>, docs/hr-core.md#the-closed-part).</summary>
     static readonly string[] ClosedFixes = [
-        "rabbit_sound", "coat_table", "dog_answer", "cupid_arrow", "built_in_sight", "dog_in_blind", "help_hint", "confirm_score", "rack_draw", "pellet_organs", "hit_part",
+        "rabbit_sound", "coat_table", "dog_answer", "cupid_arrow", "built_in_sight", "dog_in_blind", "dog_refusal", "help_hint", "confirm_score", "rack_draw", "pellet_organs", "hit_part",
         "lodge_join", "lodge_flag", "lodge_visibility", "spawn_fuel", "tent_lodge_access", "lost_track", "track_jam", "track_pictures", "hint_places", "shot_scale", "small_turns", "decoy_message",
         "stand_outline", "left_player", "overheating", "dog_stay", "frameless_start", "guest_clock", "sound_device", "screen_ratio", "track_pick", "collectable_pick",
-        "predator_self", "lodge_recount", "keep_tracks", "dead_bodies", "guest_calls", "flock_air", "goose_flocks", "reindeer_herds",
-        "species_slots", "species_kin", "antler_location", "content_folder", "own_texts", "carcass_feeding", "scope_shape", "scope_frame",
+        "predator_self", "lodge_recount", "keep_tracks", "dead_bodies", "guest_calls", "flock_air", "goose_flocks", "flock_two", "reindeer_herds",
+        "species_slots", "species_kin", "antler_location", "content_folder", "own_texts", "carcass_feeding", "scope_shape", "scope_frame", "photo_click", "item_sound",
     ];
 
     /// <summary>The fixes a player may leave out (<c>skip_patches</c>), each by hr_core's id with what <c>launcher.log</c> calls it: every one of <see cref="Templates"/> but the payload, and the crash reporter's redirect. Never the host patch.</summary>
