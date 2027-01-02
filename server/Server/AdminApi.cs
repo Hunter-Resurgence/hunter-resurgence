@@ -464,8 +464,10 @@ public static class AdminApi
             steam = own;
         }
         else return (null, 404, $"no account {who}");
-        var account = state.Store.Ban(steam, Reason(reason), (long)state.Clock());
-        return (new BanResult(steam, account), 200, null);
+        var (account, holds) = state.Store.Ban(steam, Reason(reason), (long)state.Clock(), state.OldProfiles);
+        return (new BanResult(steam, account, Held: Any(holds?.Held), AlreadyHeld: Any(holds?.AlreadyHeld), NameOnly: Any(holds?.NameOnly), HoldError: holds?.Error), 200, null);
+
+        static List<Holds.Profile>? Any(List<Holds.Profile>? list) => list is { Count: > 0 } ? list : null;
     }
 
     /// <summary>A ban's reason as it is stored: trimmed, at most 200 characters.</summary>
@@ -485,10 +487,11 @@ public static class AdminApi
     {
         steam = steam.Trim();
         if (!IsSteamId(steam)) return (null, 400, "a Steam id is 17 digits");
-        if (!state.Store.Unban(steam, (long)state.Clock())) return (null, 404, $"{steam} is not banned");
+        var (lifted, released, holdError) = state.Store.Unban(steam, (long)state.Clock());
+        if (!lifted) return (null, 404, $"{steam} is not banned");
         var account = state.Store.AccountBySteam(steam);
         var keys = state.Store.BannedKeysOf(account, steam);
-        return (new BanResult(steam, account, PcStillBanned: keys.Count > 0 ? keys : null), 200, null);
+        return (new BanResult(steam, account, PcStillBanned: keys.Count > 0 ? keys : null, Released: released.Count > 0 ? released : null, HoldError: holdError), 200, null);
     }
 
     /// <summary>`admin rename`: the account (user id or handle) gets a new handle, checked as a sign-up checks it (<see cref="Handles.Problem"/>; unique in any case, and not reserved for another player). The operator's rename ignores
@@ -601,7 +604,12 @@ public static class AdminApi
     public sealed record Balance(string Currency, double Amount);
     public sealed record BanResult([property: Description("The Steam id (17 digits)")] string Steam, [property: Description("The account of that Steam id that was banned or unbanned; null: it has none")] long? Account,
         [property: Description("With `withIps`: the ranges banned and the addresses skipped"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AccountIpBans? Addresses = null,
-        [property: Description("Unban: the device keys of its PCs that stay banned (`admin unban-device` lifts one)"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<string>? PcStillBanned = null);
+        [property: Description("Unban: the device keys of its PCs that stay banned (`admin unban-device` lifts one)"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<string>? PcStillBanned = null,
+        [property: Description("Ban: the archived profiles it put on hold"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<Holds.Profile>? Held = null,
+        [property: Description("Ban: the account's archived profiles that were held already and keep their reason"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<Holds.Profile>? AlreadyHeld = null,
+        [property: Description("Ban: the archived profile of the account's name, not held: a name is no proof"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<Holds.Profile>? NameOnly = null,
+        [property: Description("Unban: the archived profiles whose hold it released"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<Holds.Profile>? Released = null,
+        [property: Description("Why profile holds could not be set or released; the ban or unban itself was done"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? HoldError = null);
 
     public sealed record IpUnbanResult([property: Description("The range lifted")] string Range, [property: Description("True: its Cloudflare rule is still there")] bool Pending);
 

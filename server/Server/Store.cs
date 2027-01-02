@@ -1712,6 +1712,7 @@ public sealed class Store
     {
         using var con = Open();
         con.Begin();
+        Holds.KeepThroughDelete(con, id);
         con.Exec("INSERT OR REPLACE INTO steam_deletions (steam_id64, ts) SELECT steam_id64, ?2 FROM accounts WHERE id = ?1 AND steam_id64 IS NOT NULL", id, at ?? Now());
         con.Exec("DELETE FROM friends WHERE account_id = ?1 OR other_id = ?1", id);
         con.Exec("DELETE FROM host_bans WHERE host_id = ?1 OR banned_id = ?1", id);
@@ -1762,42 +1763,45 @@ public sealed class Store
         return con.Scalar("SELECT COALESCE(reason, '') FROM banned_steam WHERE steam_id64 = ? AND lifted_ts IS NULL", steamId64) as string;
     }
 
-    /// <summary>Ban the Steam id (a ban again replaces the time and the reason) and set `banned` on its current account, if any; returns that account.</summary>
-    public long? Ban(string steamId64, string reason, long at)
+    /// <summary>Ban the Steam id (a ban again replaces the time and the reason), set `banned` on its current account, if any, and hold that account's archived profiles (<see cref="Holds.HoldForBan"/>); returns both.</summary>
+    public (long? Account, Holds.BanHeld? Holds) Ban(string steamId64, string reason, long at, Archive? archive = null)
     {
         using var con = Open();
         con.Begin();
-        var account = Ban(con, steamId64, reason, at);
+        var done = Ban(con, steamId64, reason, at, archive);
         con.Commit();
-        return account;
+        return done;
     }
 
-    /// <summary><see cref="Ban(string, string, long)"/> in the caller's transaction (also the PC ban's, <see cref="DeviceBans"/>).</summary>
-    internal static long? Ban(Db con, string steamId64, string reason, long at)
+    /// <summary><see cref="Ban(string, string, long, Archive)"/> in the caller's transaction (also the PC ban's, <see cref="DeviceBans"/>).</summary>
+    internal static (long? Account, Holds.BanHeld? Holds) Ban(Db con, string steamId64, string reason, long at, Archive? archive)
     {
         con.Exec("INSERT INTO banned_steam (steam_id64, ts, reason, lifted_ts) VALUES (?1, ?2, ?3, NULL) ON CONFLICT (steam_id64) DO UPDATE SET ts = ?2, reason = ?3, lifted_ts = NULL", steamId64, at, reason);
         con.Exec("UPDATE accounts SET banned = 1 WHERE steam_id64 = ?", steamId64);  // a locked account too: the ban's refusal wins, and Unban gives the lock its flag back
         var account = con.Scalar("SELECT id FROM accounts WHERE steam_id64 = ?", steamId64) as long?;
-        if (account is { } banned) Aggregates.Rebuild(con, banned);  // a banned account is on no board
-        return account;
+        if (account is not { } banned) return (null, null);
+        Aggregates.Rebuild(con, banned);  // a banned account is on no board
+        return (banned, Holds.HoldForBan(con, archive, banned, steamId64, at));
     }
 
-    /// <summary>Lift the ban of the Steam id and of its current account, if any; the row stays with its lift time. False: it was not banned.</summary>
-    public bool Unban(string steamId64, long at)
+    /// <summary>Lift the ban of the Steam id and of its current account, if any, and release the profile holds the ban set (<see cref="Holds.ReleaseForUnban"/>); the ban's row stays with its lift time. Lifted false: it was not banned.</summary>
+    public (bool Lifted, List<Holds.Profile> Released, string? HoldError) Unban(string steamId64, long at)
     {
         using var con = Open();
         con.Begin();
         var lifted = con.Exec("UPDATE banned_steam SET lifted_ts = ?2 WHERE steam_id64 = ?1 AND lifted_ts IS NULL", steamId64, at) > 0;
         lifted |= con.Exec($"UPDATE accounts SET banned = CASE WHEN id IN (SELECT account_id FROM account_deletions) THEN {AccountDeletes.Flag} WHEN steam_id64 IN (SELECT steam_id64 FROM locked_accounts) THEN {Locks.Flag} ELSE 0 END"
                             + " WHERE steam_id64 = ? AND banned = 1", steamId64) > 0;
-        if (con.Scalar("SELECT id FROM accounts WHERE steam_id64 = ?", steamId64) is long unbanned)
+        var account = con.Scalar("SELECT id FROM accounts WHERE steam_id64 = ?", steamId64) as long?;
+        if (account is { } unbanned)
         {
             Aggregates.Rebuild(con, unbanned);
             // a PC ban stands until `unban-device`: a session on a banned PC does not come back with the account
             if (lifted) con.Exec("DELETE FROM web_sessions WHERE account_id = ? AND key_jkt IN (SELECT key_jkt FROM banned_devices)", unbanned);
         }
+        var (released, error) = lifted ? Holds.ReleaseForUnban(con, steamId64, account) : ([], null);
         con.Commit();
-        return lifted;
+        return (lifted, released, error);
     }
 
     /// <summary>When the Steam id was banned and, if it was lifted, when; null when it never was.</summary>

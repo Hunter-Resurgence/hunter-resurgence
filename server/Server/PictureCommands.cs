@@ -205,7 +205,8 @@ public sealed class PictureCommand(bool writes, PictureCommand.Load load, Func<P
                         c.Out.WriteLine($"{z.Id}\trefused\taccount {z.Account}\thandle {Shown(z.Handle ?? "(deleted)")}\t{DateTimeOffset.FromUnixTimeSeconds(z.Ts):u}\t{z.Size} bytes\t{Shown(z.Reason)}");
                     foreach (var w in waiting)
                         c.Out.WriteLine($"c{w.Id}\tclaim\taccount {w.Account}\tarchived {w.Uid}\thandle {Shown(w.Handle)}\thunterscore {w.Hunterscore}\t{DateTimeOffset.FromUnixTimeSeconds(w.Ts):u}\t{(w.BackupRestored ? "backup restored\t" : "")}{Shown(w.Note)}"
-                                        + (w.EarlierBan is { } earlier ? $"\tsteam id banned before: {earlier}" : ""));
+                                        + (w.EarlierBan is { } earlier ? $"\tsteam id banned before: {earlier}" : "")
+                                        + (w.BannedTie is { } tie ? $"\tprofile {tie}" : ""));
                     var banTries = state.Store.BanAttempts();
                     foreach (var (steam, attempts, last) in banTries)
                         c.Out.WriteLine($"banned\tsteam id {steam}\taccount {state.Store.AccountBySteam(steam)?.ToString() ?? "none"}\t{attempts} sign-in attempts\tlast {DateTimeOffset.FromUnixTimeSeconds(last):u}");

@@ -32,6 +32,8 @@ public sealed partial class State
     public const int HEARTBEAT_INTERVAL = 20;
     /// <summary>The time of the stale checks and heartbeats; a test sets it.</summary>
     public Func<double> Clock { get; set; } = Py.Now;
+    /// <summary>The archive of profiles to claim, which a ban reads to hold the banned account's (<see cref="Holds.HoldForBan"/>); set by the server and the command line.</summary>
+    public Archive? OldProfiles { get; set; }
     IpBans? ips;
     /// <summary>The addresses of the accounts and the bans of addresses: the state's own until the server or the command line sets the one with the settings' trusted proxies and Cloudflare rule (<see cref="IpBans.For"/>).</summary>
     public IpBans Ips { get => ips ??= new(Store, [], null, () => (long)Clock()); set => ips = value; }

@@ -176,7 +176,8 @@ public static class ServerApp
             };
             builder.Services.AddSingleton(reports);
             // the operator's archive of public profiles to claim (Settings sets archive_db; tests leave it out and put archive.db in the work folder)
-            var claims = new Claims(state, new Archive((string?)o.Game.Cfg["archive_db"] ?? Path.Combine(o.WorkDir, "archive.db")), o.WorkDir) { Alert = text => Alerts.Review(o.Game.Cfg, text), Signup = text => Alerts.Signup(o.Game.Cfg, text) };
+            state.OldProfiles = new Archive((string?)o.Game.Cfg["archive_db"] ?? Path.Combine(o.WorkDir, "archive.db"));
+            var claims = new Claims(state, state.OldProfiles, o.WorkDir) { Alert = text => Alerts.Review(o.Game.Cfg, text), Signup = text => Alerts.Signup(o.Game.Cfg, text) };
             builder.Services.AddSingleton(claims);
             void Limits(System.Text.Json.Nodes.JsonObject up)  // at the start and at every change of the file
             {

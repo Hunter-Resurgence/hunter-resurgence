@@ -284,7 +284,12 @@ State? CommandState(bool readOnly = false, bool migrate = false, bool olderCopy 
 {
     if (migrate) RequireDatabase();
     else if (!olderCopy) CommandStore();  // refused before anything is loaded: loading can write the missing bonus-period row
-    try { return Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: readOnly, upkeep: false, migrate: migrate); }
+    try
+    {
+        var state = Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: readOnly, upkeep: false, migrate: migrate);
+        if (state is not null) state.OldProfiles = new Archive((string)settings.Cfg["archive_db"]!);
+        return state;
+    }
     catch (RefillTakenOverException e) { Die($"{e.Message}: the command can simply be run again"); return null; }
     catch (InvalidOperationException e) { Die(e.Message); return null; }
 }
@@ -1575,6 +1580,7 @@ void Admin(string[] a)
         var (done, _, error) = AdminApi.BanAsync(loaded, a[1], string.Join(' ', a[2..].Where(w => w != "--with-ips")), withIps).GetAwaiter().GetResult();  // the command line is synchronous
         if (done is null) Die(error!);
         Console.WriteLine($"banned Steam id {done!.Steam}" + (done.Account is { } banned ? $" and its account {banned}" : " (it has no account)"));
+        foreach (var line in new Holds.BanHeld(done.Held ?? [], done.AlreadyHeld ?? [], done.NameOnly ?? [], done.HoldError).Lines()) Console.WriteLine(line);
         if (done.Addresses is { } addresses)
         {
             foreach (var ban in addresses.Banned) Console.WriteLine($"banned {ban.Range}" + $" ({ban.Describe()})");
@@ -1661,6 +1667,8 @@ void Admin(string[] a)
         var (done, _, error) = AdminApi.Unban(loaded, a[1]);
         if (done is null) Die(error!);
         Console.WriteLine($"lifted the ban of Steam id {done!.Steam}" + (done.Account is { } lifted ? $" and of its account {lifted}" : ""));
+        foreach (var p in done.Released ?? []) Console.WriteLine($"released the hold of archived profile {p.Uid} ({State.Printable(p.Handle, int.MaxValue, '?')})");
+        if (done.HoldError is { } unreleased) Console.WriteLine($"the profile holds of the ban were NOT released ({unreleased}): see `admin hold --list` and `admin unhold-profile`");
         foreach (var key in done.PcStillBanned ?? [])
             Console.WriteLine($"{(done.Account is null ? "a PC banned together with it" : "its PC")} is still banned: device key {key} (`admin unban-device {key}` lifts that)");
         return;

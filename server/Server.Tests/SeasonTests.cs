@@ -522,7 +522,7 @@ public class SeasonTableTests : SeasonTestBase
         Assert.Equal("", await Board("score", Deer));
         using (var con = state.Store.Open())
             Assert.Equal(0L, con.Scalar("SELECT COUNT(*) FROM bests WHERE account_id = 60"));
-        Assert.True(state.Store.Unban(steam, Second + 1));
+        Assert.True(state.Store.Unban(steam, Second + 1).Lifted);
         Assert.Equal("nine:99", await Board("score", Deer));
         state.Store.DeleteAccount(60);
         Assert.Equal("", await Board("score", Deer));
