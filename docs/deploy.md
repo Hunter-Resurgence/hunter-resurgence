@@ -1537,9 +1537,9 @@ Once, two secrets of the environment `signing`. Both are secrets, not variables:
 | `HR_CLOSED_KEY` | the private half of a read-only deploy key of that repository |
 
 - **Update:** build the closed file from a commit on `main` under a new version, commit it as `<version>/hr_closed.dll` to the private repository (keep the older ones: an old lock must stay releasable), change the three values by pull request, then release as usual. When that pull request also moves fixes, build from its first commit: the file is checked against that commit's `AWAKE`. After the squash merge run the closed file's check of the places against the merged commit: another fix may have been merged meanwhile. When it passes, a second pull request sets `public_commit` to that commit (its `native/` must differ from the one built from only in the lock), and the tag comes after that. A new interface version in `hr_core` needs a new build first.
-- **Go back:** first stop the spread: `gh release edit v<new> --prerelease --latest=false`, then `gh release edit v<before> --latest`. Players who have the new release keep it until a later one is out, so then:
+- **Go back:** first stop the spread: `gh release edit v<new> --prerelease --latest=false`, then `gh release edit v<before> --latest`. Players who have the new release keep it until a later one is out, so then (a `min_launcher` or pinned Setup that already names the new release goes back first):
   1. On a branch from `main`, put back what the newer file changed in `AWAKE` (next paragraph), if anything.
-  2. Run the closed file's check of the earlier version against that branch. It compares the earlier file's own fixes with the ones here, which may have changed since.
+  2. Run the closed file's check of the earlier version against that branch (in the private repository; its README, "Going back to an older file"). It compares the earlier file's own fixes with the ones here, which may have changed since.
   3. Set the lock to the earlier `version` and `sha256`, and `public_commit` to the commit on `main` the branch starts from. The earlier lock unchanged stops the release when a fix here changed since. If step 1 put fixes back into `native/hr_core/src/patches/`, a second pull request sets `public_commit` to the merged commit, after the check passed on it.
   4. Merge, and tag a new version.
 
