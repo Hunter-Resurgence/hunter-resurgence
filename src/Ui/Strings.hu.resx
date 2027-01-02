@@ -1769,6 +1769,7 @@
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>A játéknak olyan összetevőre van szüksége, amely ezen a gépen nincs meg: {0} (hiányzik: {1}).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Az esemény tartalmát nem sikerült betölteni: a Windows-felhasználóneved olyan betűket tartalmaz, amelyeket a játék nem tud elolvasni.</value></data>
   <data name="Check.Launcher.Part" xml:space="preserve"><value>Az indító egy része hiányzik vagy le van tiltva (továbbra is játszhatsz, de néhány javítás hiányzik): engedélyezd az indító mappáját a víruskeresőben, vagy telepítsd újra az indítót.</value></data>
+  <data name="Check.Compat.On" xml:space="preserve"><value>A játék programfájljánál olyan kompatibilitási beállítások vannak bekapcsolva, amelyek megakadályozhatják a játék indulását. Nyissa meg a játék mappáját, kattintson jobb gombbal a(z) {0} fájlra, válassza a Tulajdonságok, majd a Kompatibilitás lapot. Törölje a pipát az "A program futtatása rendszergazdaként" és az "A program futtatása kompatibilis üzemmódban" elől, a "Beállítások módosítása az összes felhasználóra" alatt is, majd kattintson az OK gombra.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Steam megnyitása</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Összes megtekintése</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Játékellenőrzés</value></data>
@@ -1786,6 +1787,7 @@
   <data name="Check.Name.display" xml:space="preserve"><value>Kijelző</value></data>
   <data name="Check.Name.content" xml:space="preserve"><value>Esemény tartalma</value></data>
   <data name="Check.Name.launcher" xml:space="preserve"><value>Az indító fájljai</value></data>
+  <data name="Check.Name.compat" xml:space="preserve"><value>Kompatibilitási beállítások</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Figyelmeztetés</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Megakadályozza az indítást</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Régebbi beállítás található</value></data>

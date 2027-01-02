@@ -31,10 +31,11 @@ namespace Resurgence.Launcher;
 /// <param name="systemDrive">The system drive's root (Windows' temp folder and the game's caches live there; the disk check); null: the drive Windows runs from.</param>
 /// <param name="startWithSteam">The Game settings' box "Start the game using Steam"; false: the start never uses Steam, so the steam check reports ok. Null: checked.</param>
 /// <param name="searched">Where Windows looks for a DLL of the game after the exe's folder, the 32-bit system folder first (the runtime check); null: <see cref="StartFiles.Searched"/>.</param>
+/// <param name="compat">The compatibility settings of an exe as the registry holds them (<see cref="CompatFlags.Read(string)"/>); null: not asked.</param>
 /// <param name="partBroken">Whether a part of the launcher is missing or blocked, after the launcher has tried to put it back (<see cref="ClosedPart.Broken"/>; the launcher check); null: not asked.</param>
 public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Func<Task<long?>> serverBuild, Func<bool> steamSignedIn, Func<string, bool> isRunning,
     Func<GameInstall, string?>? manifest = null, Func<string, bool>? isNetwork = null, Func<IEnumerable<string>>? oneDrive = null, Func<string, long?>? freeBytes = null, string? temp = null,
-    Func<IEnumerable<string>>? blocks = null, Func<bool>? steamInstalled = null, IReadOnlyDictionary<string, (long Size, string Sha256)>? cleanDlls = null, ScreenProbes? screen = null, Func<bool>? startWithSteam = null, string? systemDrive = null, IReadOnlyList<string>? searched = null, Func<bool>? contentUnreadable = null, Func<DateTimeOffset?>? goodRunEnd = null, Func<bool>? partBroken = null)
+    Func<IEnumerable<string>>? blocks = null, Func<bool>? steamInstalled = null, IReadOnlyDictionary<string, (long Size, string Sha256)>? cleanDlls = null, ScreenProbes? screen = null, Func<bool>? startWithSteam = null, string? systemDrive = null, IReadOnlyList<string>? searched = null, Func<bool>? contentUnreadable = null, Func<DateTimeOffset?>? goodRunEnd = null, Func<bool>? partBroken = null, Func<string, IEnumerable<string>>? compat = null)
 {
     // two players' games crashed at their start with under 250 MB free on the system drive
     const long LowBytes = 1L << 30;
@@ -55,7 +56,8 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
             contentUnreadable: () => HrCore.ContentIn(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), LauncherProfile.Current) == HrCore.Content.PathUnreadable,
             screen: ScreenProbes.Real(s, () => env.Prefs.StartWithSteam ? SteamProbes.Real.PlannedMode() : "nosteam", () => env.Prefs.DisplayMode == DisplayMode.Fullscreen),
             // also a file that crashed or hung a game and is left out for it: <see cref="ClosedPart.Broken"/> does not count that, and the player would hear of it nowhere
-            partBroken: () => env.Closed.Broken() || env.Prefs.ClosedFailed?.Version == env.Version);
+            partBroken: () => env.Closed.Broken() || env.Prefs.ClosedFailed?.Version == env.Version,
+            compat: CompatFlags.Read);
     }
 
     /// <summary>Runs the checks off the calling thread.</summary>
@@ -83,6 +85,7 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
             version,
             Run("files", Files),
             Run("exe", x => Exe(x, version.Args?.GetValueOrDefault("build"))),
+            Info("compat", Compat),
             Info("path", PathCheck),
             // the game starts without Steam when it is not installed or not signed in: a warning, a block only when there is no game to start
             Safe("steam", () => startWithSteam?.Invoke() == false || steamSignedIn() ? Ok("steam")
@@ -167,6 +170,14 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
             return (true, build);
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException or InvalidOperationException) { return (false, null); }
+    }
+
+    // compat: "Run this program as an administrator" or a compatibility mode on the game's exe; a warning only, the player turns it off himself
+    InstallCheck Compat(GameInstall g)
+    {
+        var flags = compat is null ? [] : CompatFlags.Harm(compat(g.ClientExe));
+        return flags.Count == 0 ? Ok("compat")
+            : new("compat", "warn", "Check.Compat.On", new Dictionary<string, string> { ["file"] = Path.GetFileName(g.ClientExe), ["settings"] = string.Join(", ", flags) }, "open-folder");
     }
 
     // files: the archive set; a file Steam did not finish or lost is missing or empty

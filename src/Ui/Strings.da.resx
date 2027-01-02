@@ -1769,6 +1769,7 @@
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>Spillet har brug for en komponent, som denne pc ikke har: {0} ({1} mangler).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Begivenhedens indhold kunne ikke indlæses: dit Windows-brugernavn har bogstaver, som spillet ikke kan læse.</value></data>
   <data name="Check.Launcher.Part" xml:space="preserve"><value>En del af launcheren mangler eller er blokeret (du kan stadig spille, men nogle rettelser mangler): tillad launcherens mappe i dit antivirusprogram, eller installér launcheren igen.</value></data>
+  <data name="Check.Compat.On" xml:space="preserve"><value>Spillets programfil har kompatibilitetsindstillinger slået til, som kan forhindre spillet i at starte. Åbn spillets mappe, højreklik på {0}, vælg Egenskaber og derefter fanen Kompatibilitet. Fjern markeringen i "Kør dette program som administrator" og "Kør dette program i kompatibilitetstilstand til", også under "Skift indstillinger for alle brugere", og klik på OK.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Åbn Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Se alle</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Spiltjek</value></data>
@@ -1786,6 +1787,7 @@
   <data name="Check.Name.display" xml:space="preserve"><value>Skærm</value></data>
   <data name="Check.Name.content" xml:space="preserve"><value>Begivenhedens indhold</value></data>
   <data name="Check.Name.launcher" xml:space="preserve"><value>Launcherens filer</value></data>
+  <data name="Check.Name.compat" xml:space="preserve"><value>Kompatibilitetsindstillinger</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Advarsel</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Blokerer starten</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Ældre opsætning fundet</value></data>

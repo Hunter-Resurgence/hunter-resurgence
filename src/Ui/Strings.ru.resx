@@ -1769,6 +1769,7 @@
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>Игре нужен компонент, которого нет на этом компьютере: {0} (отсутствует {1}).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Не удалось загрузить контент события: в имени пользователя Windows есть буквы, которые игра не может прочитать.</value></data>
   <data name="Check.Launcher.Part" xml:space="preserve"><value>Часть лаунчера отсутствует или заблокирована (играть всё ещё можно, но некоторых исправлений не будет): разрешите папку лаунчера в антивирусе или установите лаунчер заново.</value></data>
+  <data name="Check.Compat.On" xml:space="preserve"><value>Для файла программы игры включены параметры совместимости, из-за которых игра может не запуститься. Откройте папку игры, щёлкните правой кнопкой по {0}, выберите «Свойства», затем вкладку «Совместимость». Снимите флажки «Выполнять эту программу от имени администратора» и «Запустить программу в режиме совместимости с», также в «Изменить параметры для всех пользователей», и нажмите «ОК».</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Открыть Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Показать все</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Проверка игры</value></data>
@@ -1786,6 +1787,7 @@
   <data name="Check.Name.display" xml:space="preserve"><value>Экран</value></data>
   <data name="Check.Name.content" xml:space="preserve"><value>Контент события</value></data>
   <data name="Check.Name.launcher" xml:space="preserve"><value>Файлы лаунчера</value></data>
+  <data name="Check.Name.compat" xml:space="preserve"><value>Параметры совместимости</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Предупреждение</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Мешает запуску</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Найдена прежняя настройка</value></data>
