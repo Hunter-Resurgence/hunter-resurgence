@@ -107,6 +107,13 @@ public sealed class Settings
             JsonValue flag when flag.TryGetValue<bool>(out var range) => range,
             _ => throw new InvalidDataException("range_session: true or false"),
         };
+        // false: the launch reply says the launcher shows no message about an optional part of a start (docs/server.md). On when absent
+        cfg["start_part_message"] = root["start_part_message"] switch
+        {
+            null => true,
+            JsonValue flag when flag.TryGetValue<bool>(out var message) => message,
+            _ => throw new InvalidDataException("start_part_message: true or false"),
+        };
         // true: a hunt's reply places the animals the player's missions name (docs/server.md#missions). Off by default (#838): a `spawn` entry the game does not accept could stop a hunt from starting.
         // Before switching it on: a placed animal's objective is then met only by an animal of its population, so the start's re-check finishes nothing from older harvests, and `missions-rollback` reopens what the old guess (any animal of the species within 1000 m) finished.
         cfg["spawn_named_animals"] = root["spawn_named_animals"] switch

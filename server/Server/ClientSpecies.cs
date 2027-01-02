@@ -29,6 +29,9 @@ public sealed partial class State
         return ReportOf(account, launch) == ok && LaunchReport(account, launch) == game ? SpeciesReport.Taken : SpeciesReport.Exists;
     }
 
+    /// <summary>settings.json `start_part_message`: false, and the launch reply tells the launcher to show no message about an optional part of the start.</summary>
+    public bool StartPartMessage { get; set; } = true;
+
     /// <summary>The report of a launch; null when it has none.</summary>
     bool? ReportOf(long account, string launch)
     {

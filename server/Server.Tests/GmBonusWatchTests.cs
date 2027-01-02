@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json.Nodes;
 using Resurgence.Server;
 using static Resurgence.Server.Tests.Fixtures;
@@ -23,12 +24,45 @@ public class GmBonusWatchTests : StateTestBase
         File.SetLastWriteTimeUtc(SettingsFile, new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(++edits));
     }
 
-    GmBonusWatch Start(double at, string json = "{}")
+    GmBonusWatch Start(double at, string json = "{}", bool offline = true)
     {
-        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES);
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: offline);
         state.Clock = () => at;
         Write(json);
         return new GmBonusWatch(state, SettingsFile, null) { Log = log.Add };
+    }
+
+    [Fact]
+    public async Task ALaunchReplySaysTheStartMessageIsOffOnlyWhileTheOperatorSwitchedItOff()
+    {
+        var watch = Start(T("2026-11-27T15:00:00Z"), offline: false);
+        state.CreateAccount(1, "player");
+        var hosts = new JsonObject(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
+        await using var server = await Loopback.StartAsync(new Replay.Game(hosts, state, tmp), tmp);
+
+        async Task<bool?> Told()
+        {
+            var reply = await server.SendAsync("POST", "web.test", "/auth/launch",
+                [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "XMLHttpRequest"), ("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(1, TimeSpan.FromHours(1))}")],
+                "reserve=1&lodge=100"u8.ToArray());
+            var body = JsonNode.Parse(reply.Body)!.AsObject();
+            Assert.NotNull(body["url"]);
+            return (bool?)body["start_part_message"];
+        }
+        async Task<bool?> After(string json)
+        {
+            Write(json);
+            watch.Check();
+            return await Told();
+        }
+
+        Assert.Null(await Told());
+        Assert.False(await After("""{"start_part_message": false}"""));
+        Assert.False(await After("""{"start_part_message": "yes"}"""));  // a wrong type: the last good value stays
+        Assert.Contains(log, l => l.Contains("start_part_message: true or false"));
+        Assert.Null(await After("""{"start_part_message": true}"""));
+        Assert.False(await After("""{"start_part_message": false}"""));
+        Assert.Null(await After("{}"));
     }
 
     long Events()
@@ -70,7 +104,7 @@ public class GmBonusWatchTests : StateTestBase
     [Fact]
     public void AnUnchangedFileOrAnEditOfAnotherSettingIsNotReadAgain()
     {
-        var watch = Start(T("2026-11-27T15:00:00Z"));
+        var watch = Start(T("2026-11-27T15:00:00Z"), offline: false);
         Write($$"""{"harvest_gm_bonus": [{{Weekend}}]}""");
         watch.Check();
         Assert.Single(log);

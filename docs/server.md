@@ -31,6 +31,7 @@ To start, a server needs only its game files (`install_dir`) and these settings.
 | `listeners` | Required, at least one `{address, port}`. Certificate files that are named must exist |
 | `offline_mode` | **`false` on a community server.** The default `true` is a player's own PC: a request without a valid token is the local account's |
 | `crash_host` | Recommended. Without it the game's crash reports go to a placeholder name and none is kept |
+| `start_part_message` | Optional, default `true`. `false`: the launcher shows no message when an optional part of the game's start did not run. Read while the server runs |
 
 The other `*_host` keys are optional; one left out is a placeholder no client asks for. Set `map_host` and `static_host` too if you have a mirror: they also name its folders of map tiles and of organ, lodge and award pictures. `nat_host` is the name players reach the punch-through server by (UDP 10000), default `web_host`. If `web_host` is proxied by Cloudflare, set `nat_host` to a DNS-only name that points at the machine: the proxy does not carry UDP, and without this multiplayer joins fail with nothing on the server saying why.
 
