@@ -199,6 +199,14 @@ jobs:
             native
             native/installer
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      # the form of the release's lock for the closed file (docs/deploy.md, "The closed file"): ci never fetches the file and needs no key
+      - name: Check the closed file's lock
+        shell: pwsh
+        run: .github\scripts\closed-file.ps1 -LockOnly
+      # a fix that is the closed file's (hr_core's AWAKE) must be in the file the lock names; no build asks this, so any lock still builds everywhere
+      - name: Check that the lock names a file that holds the fixes left to it
+        working-directory: native
+        run: cargo check -p hr_core --features lock-check --locked
       # the launcher: the exe, its settings and the page it shows (the exe loads wwwroot at start), packed with Velopack
       - name: Install vpk
         run: dotnet tool install -g vpk --version 1.2.161

@@ -302,6 +302,7 @@
   <data name="Launch.StartElevation" xml:space="preserve"><value>The game could not be started: Windows requires administrator rights for it. Open the Properties of the game's program file, go to Compatibility, untick "Run this program as an administrator" (also under "Change settings for all users"), then start again.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>The launcher could not connect this copy of the game to the community server, so it did not start. Try again; if it keeps failing, a security program may be blocking the launcher.</value></data>
   <data name="Launch.SpeciesFixes" xml:space="preserve"><value>The game fixes for this hunt's content could not be applied, so the game did not start. Try again.</value></data>
+  <data name="Launch.SpeciesPart" xml:space="preserve"><value>This hunt has special animals, and the part of the launcher that loads them does not work on this PC. You can join other hunts. Allow the launcher's folder in your antivirus, or install the launcher again.</value></data>
   <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>The server did not confirm this hunt's content, so the game did not start. Try again.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Starting Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Start without Steam</value></data>
@@ -1693,21 +1694,22 @@
   <data name="Data.Stored.Text" xml:space="preserve"><value>Your Steam id, your hunter name, your game data (hunts, scores, messages, friends), your pictures, the backup zips and problem reports you send, and your Discord id if you link it. Also connection data: your IP address, your country, and the browser or PC you sign in with.</value></data>
   <data name="Data.Stored.Others" xml:space="preserve"><value>Other signed-in hunters can see your name, hunts, scores and pictures. Anyone can open your avatar and the pictures you share by link. Special trophies are posted on our Discord server; you can turn this off in your harvest card settings. In a multiplayer hunt, the players' games can see each other's IP address.</value></data>
   <data name="Data.Stored.Report" xml:space="preserve"><value>A problem report holds logs and details of your PC. After a crash it can also hold a piece of the game's memory, which may contain private data such as your sign-in. You can turn automatic reports off in the launcher. The game also sends us its own crash reports. The switch for automatic reports doesn't stop those. Reports are deleted after 30 days; while an account is banned or on hold, they are kept longer.</value></data>
-  <data name="Data.Stored.Archive" xml:space="preserve"><value>We also keep an archive of public profiles from the original game, so that players can claim their old one.</value></data>
+  <data name="Data.Stored.FairPlay" xml:space="preserve"><value>Fair play: while you play, we check for cheating. For this we receive technical data from your PC about the game and about programs and windows that interact with it. We use it only to find cheating and to fix the check. It is kept for up to 90 days, or longer for confirmed cheating and restrictions.</value></data>
+  <data name="Data.Stored.Archive" xml:space="preserve"><value>We also have a partial copy of the public profiles from the original game, so that players can claim their old one.</value></data>
   <data name="Data.Stored.Cookies" xml:space="preserve"><value>Cookies keep you signed in and remember your settings. We use none for tracking.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Deleting your data</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Sign in, open Restore your backup and use Delete my data.</value></data>
-  <data name="Data.Delete.Records" xml:space="preserve"><value>Some records stay: your Steam id for 24 hours, or for good if you ever entered an invitation code; marks without your name, so that no reward is paid twice; security records; server logs with your name, for up to 30 days; and alerts on Discord with your name and Steam id, until the operator deletes them. A picture you took of another player's animal stays with that player, without your name. The data of a banned or held account may be kept as evidence, for the operator only. Backups and test copies still hold your data until they are replaced or deleted.</value></data>
+  <data name="Data.Delete.Records" xml:space="preserve"><value>Some records stay: your Steam id for 24 hours, or for good if you ever entered an invitation code; marks without your name, so that no reward is paid twice; security records; server logs with your name, for up to 30 days; and alerts on Discord with your name and Steam id, until the operator deletes them. A picture you took of another player's animal stays with that player, without your name. The data of a banned or held account may be kept as evidence, for the operator only. Confirmed cheating cases and restrictions can stay, and fair play marks without your name stay for up to 180 days. Backups and test copies still hold your data until they are replaced or deleted.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Terms of use</value></data>
   <data name="Terms.Intro" xml:space="preserve"><value>Hunter Resurgence is a free, unofficial fan project. It is not affiliated with the publisher of the game.</value></data>
   <data name="Terms.AsIs" xml:space="preserve"><value>The service is provided as it is, with no guarantee that it works, stays available or keeps your data.</value></data>
   <data name="Terms.Change" xml:space="preserve"><value>The service, its accounts and these terms can change or stop at any time. The date on this page shows when they last changed.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Rules of conduct</value></data>
-  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Do not harass or insult other hunters, use another person's account or let someone else use yours (this includes sharing your sign-in, cookies or tokens), claim an archived profile or upload a backup that is not yours, or attack or overload the service.</value></data>
+  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Do not harass or insult other hunters, use another person's account or let someone else use yours (this includes sharing your sign-in, cookies or tokens), claim an old profile or upload a backup that is not yours, or attack or overload the service.</value></data>
   <data name="Terms.Cheats" xml:space="preserve"><value>Do not use cheats, memory editing or modified game files. What our own launcher changes is allowed.</value></data>
   <data name="Terms.Suspend" xml:space="preserve"><value>The operator may suspend or ban every account involved when these rules are broken. If you think this was a mistake, write to us on Discord or at the contact address.</value></data>
   <data name="Terms.Trade" xml:space="preserve"><value>Do not sell or buy accounts or in-game money.</value></data>
-  <data name="Terms.Abuse" xml:space="preserve"><value>Do not abuse bugs or invitation rewards. Report bugs instead.</value></data>
+  <data name="Terms.Abuse" xml:space="preserve"><value>Do not abuse bugs or invitation rewards. Report bugs instead. Cheating or abusing rewards can lead to a ban and the loss of those rewards.</value></data>
   <data name="Terms.Offensive" xml:space="preserve"><value>Do not use offensive names or pictures.</value></data>
   <data name="Terms.Money" xml:space="preserve"><value>Em$ and gm$ are play money. They have no real value and can't be paid out. A donation buys nothing.</value></data>
   <data name="Terms.Uploads" xml:space="preserve"><value>Names and pictures you upload stay yours. We may show them on the website, in the launcher, in the game and on our Discord server.</value></data>
@@ -1720,7 +1722,7 @@
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Who helps us</value></data>
   <data name="Data.Helpers.Text" xml:space="preserve"><value>Our hosting, network, storage and error-tracking providers. Steam signs you in. Discord receives the trophies posted there and the alerts sent to the operator. If you link Discord, it also gets your hunter name, HunterScore and roles.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>How long it is kept</value></data>
-  <data name="Data.Keep.Text" xml:space="preserve"><value>Until you delete it. IP addresses, sign-in data and error data go automatically, three months at most after their last use, unless kept for security (for example a ban). The operator deletes alerts by hand.</value></data>
+  <data name="Data.Keep.Text" xml:space="preserve"><value>Until you delete it; fair play data has its own limit (see above). IP addresses, sign-in data and error data go automatically, three months at most after their last use, unless kept for security (for example a ban). The operator deletes alerts by hand. If you appeal a ban or a locked account, we keep what you write until 90 days after the appeal is closed. We remember that you appealed for as long as the ban or lock stays.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Your browser is open. Sign in with Steam there.</value></data>
   <data name="Signin.LinkCopy" xml:space="preserve"><value>The browser didn't open? Copy this address into your browser.</value></data>
   <data name="Signin.LinkNotOpened" xml:space="preserve"><value>Your browser could not be opened: copy this address into your browser.</value></data>
@@ -1744,6 +1746,7 @@
   <data name="Check.Steam.Fallback" xml:space="preserve"><value>Steam is not signed in: the game will start without Steam.</value></data>
   <data name="Check.Steam.NotInstalled" xml:space="preserve"><value>Steam is not installed: the game will start without Steam.</value></data>
   <data name="Check.Windows.Blocked" xml:space="preserve"><value>Windows blocked a game file ({0}): allow it in Windows Security.</value></data>
+  <data name="Check.Windows.SmartApp" xml:space="preserve"><value>Smart App Control in Windows blocked a game file ({0}): install Windows updates, restart the PC and try again first. Only switching Smart App Control off helps for certain (Windows Security &gt; App &amp; browser control &gt; Smart App Control), and Windows may not let you switch it back on easily. Switching it off lowers the PC's protection.</value></data>
   <data name="Check.Disk.Low" xml:space="preserve"><value>Low disk space on {0} ({1} left).</value></data>
   <data name="Check.Disk.System" xml:space="preserve"><value>Only {1} is left on {0}, the drive Windows runs from: the game is likely to crash at start. Free some space: empty your Downloads folder and the temp folder, or run Disk Cleanup.</value></data>
   <data name="Check.Display.Mode" xml:space="preserve"><value>Full screen is set to {0}, which your screen does not offer: the game may close at start.</value></data>
@@ -1755,6 +1758,7 @@
   <data name="Check.Running" xml:space="preserve"><value>The game is already running: close it, then start it from here.</value></data>
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>The game needs a component this PC does not have: {0} ({1} is missing).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>The event's content could not be loaded: your Windows user name has letters the game cannot read.</value></data>
+  <data name="Check.Launcher.Part" xml:space="preserve"><value>A part of the launcher is missing or blocked (you can still play, but some fixes are missing): allow the launcher's folder in your antivirus, or install the launcher again.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Open Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>See all</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Game check</value></data>
@@ -1771,6 +1775,7 @@
   <data name="Check.Name.exe" xml:space="preserve"><value>Game program file</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Screen</value></data>
   <data name="Check.Name.content" xml:space="preserve"><value>Event content</value></data>
+  <data name="Check.Name.launcher" xml:space="preserve"><value>Launcher files</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Warning</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Blocks the start</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Older setup found</value></data>
@@ -2056,7 +2061,7 @@ Off: the launcher starts it directly.</value></data>
   <data name="Help.Faq.Install.Title" xml:space="preserve"><value>Windows says “Windows protected your PC” when I install the launcher</value></data>
   <data name="Help.Faq.Old.Title" xml:space="preserve"><value>I played before: how do I get my old profile back?</value></data>
   <data name="Help.Faq.Old.Text" xml:space="preserve"><value>Sign in with the Steam account you play the game with. On your first sign-in choose “{0}”; later open {2}, then {1}, and choose “{3}”. Type your old hunter name and look it up. A claim brings back items, skills, achievements, trophies, lodges and statistics, but not your wallet. Old loadouts and missions only come from your own backup zip; missions you did here stay. One claim per account.</value></data>
-  <data name="Help.Faq.Old.Low" xml:space="preserve"><value>Players with over 500 HunterScore are the most likely to be found. A profile under 500 is probably not in the archive, and then you start as a new hunter. If you still have a backup zip made with the backup tool, upload it in the same place: an operator checks it by hand.</value></data>
+  <data name="Help.Faq.Old.Low" xml:space="preserve"><value>Players with over 500 HunterScore are the most likely to be found. A profile under 500 is probably not in our copy, and then you start as a new hunter. If you still have a backup zip made with the backup tool, upload it in the same place: an operator checks it by hand.</value></data>
   <data name="Help.Faq.Net.Title" xml:space="preserve"><value>Pictures stay empty, or the game does not connect</value></data>
   <data name="Help.Faq.Net.Text" xml:space="preserve"><value>With some internet providers the server's larger replies do not arrive: the launcher shows empty labelled boxes instead of pictures, or the game stays on a black screen. Restart the launcher first. If it stays, a VPN such as Cloudflare WARP has helped players. Then tell us on Discord which country and provider you are with, so we can look into it.</value></data>
   <data name="Help.Faq.Logs.Title" xml:space="preserve"><value>Where are the logs?</value></data>

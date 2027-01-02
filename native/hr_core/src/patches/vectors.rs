@@ -74,27 +74,12 @@ fn apply(case: &Case, game: &mut FakeGame) -> Outcome {
             text(case, "name"),
         ),
         "goose_call" => super::goose_call::GooseCall::KNOWN.apply(game),
-        "rabbit_sound" => super::rabbit_sound::RabbitSound::KNOWN.apply(game),
-        "coat_table" => super::coat_table::CoatTable::KNOWN.apply(game),
-        "dog_answer" => super::dog_answer::DogAnswer::KNOWN.apply(game),
-        "lodge_join" => super::lodge_join::LodgeJoin::KNOWN.apply(game),
         "remote_kill" => super::remote_kill::RemoteKill::KNOWN.apply(game),
         "key_bindings" => super::key_bindings::KeyBindings::KNOWN.apply(game),
         "joint_guard" => super::joint_guard::JointGuard::KNOWN.apply(game),
-        "help_hint" => super::help_hint::HelpHint::KNOWN.apply(game),
-        "confirm_score" => super::confirm_score::ConfirmScore::KNOWN.apply(game),
-        "predator_self" => super::predator_self::PredatorSelf::KNOWN.apply(game),
         "empty_fetch" => super::empty_fetch::EmptyFetch::KNOWN.apply(game),
         "shot_weapon_name" => super::shot_weapon_name::ShotWeaponName::KNOWN.apply(game),
-        "rack_draw" => super::rack_draw::RackDraw::KNOWN.apply(game),
-        "pellet_organs" => super::pellet_organs::PelletOrgans::KNOWN.apply(game),
-        "lodge_flag" => super::lodge_flag::LodgeFlag::KNOWN.apply(game),
         "lodge_far" => super::lodge_far::LodgeFar::KNOWN.apply(game),
-        "lodge_visibility" => super::lodge_visibility::LodgeVisibility::KNOWN.apply(game),
-        "lodge_recount" => super::lodge_recount::LodgeRecount::KNOWN.apply(game),
-        "spawn_fuel" => super::spawn_fuel::SpawnFuel::KNOWN.apply(game),
-        "shot_scale" => super::shot_scale::ShotScale::KNOWN.apply(game),
-        "frameless_start" => super::frameless_start::FramelessStart::KNOWN.apply(game),
         "crash_redirect" => super::crash_redirect::CrashRedirect::KNOWN.apply(
             game,
             text(case, "host"),
@@ -176,27 +161,12 @@ fixes!(
     log_lock,
     host_patch,
     goose_call,
-    rabbit_sound,
-    coat_table,
-    dog_answer,
-    lodge_join,
     remote_kill,
     key_bindings,
     joint_guard,
-    help_hint,
-    confirm_score,
-    predator_self,
     empty_fetch,
     shot_weapon_name,
-    rack_draw,
-    pellet_organs,
-    lodge_flag,
     lodge_far,
-    lodge_visibility,
-    lodge_recount,
-    spawn_fuel,
-    shot_scale,
-    frameless_start,
     crash_redirect,
     decompression,
 );
@@ -213,6 +183,7 @@ pub(super) fn applied(id: &str) -> FakeGame {
 }
 
 /// A start that asks for everything reports every fix module of `mod.rs` by its name, so none drops out of `apply_all` unnoticed.
+/// The closed part's fixes have no module here, but `content_folder`, whose module is the lookup: without a folder `apply_all` says so for all of them.
 #[test]
 fn every_fix_is_part_of_a_start() {
     let case = cases(include_str!(concat!(
@@ -228,12 +199,10 @@ fn every_fix_is_part_of_a_start() {
             canonical: direct["canonical"].as_str().expect("no canonical name"),
             host: direct["host"].as_str().expect("no host"),
         }),
-        frameless: true,
         compression: true,
         reporter_off: true,
         dlls_clean: true,
         content: Ok(None),
-        antler_colour: true,
         no_day_end: true,
         buffered: true,
         skip: "",
@@ -242,10 +211,12 @@ fn every_fix_is_part_of_a_start() {
     assert!(apply_all(&mut game(&case), &start, &mut |id, _| {
         reported.push(id)
     }));
+    reported.retain(|id| !crate::closed::is_awake(id));
     reported.sort_unstable();
     let mut modules: Vec<&str> = include_str!("mod.rs")
         .lines()
         .filter_map(|l| l.strip_prefix("pub mod ")?.strip_suffix(';'))
+        .filter(|m| !crate::closed::is_awake(m))
         .collect();
     modules.sort_unstable();
     assert_eq!(modules, reported);
@@ -271,12 +242,10 @@ fn a_start_writes_nothing_for_a_skipped_fix() {
         .join(",");
     let start = Start {
         direct: Some(Direct { canonical, host }),
-        frameless: true,
         compression: true,
         reporter_off: true,
         dlls_clean: true,
         content: Ok(Some(b"C:\\content".to_vec())),
-        antler_colour: true,
         no_day_end: true,
         buffered: true,
         skip: &every_fix,
@@ -311,12 +280,10 @@ fn full() {
         });
         let start = Start {
             direct,
-            frameless: flag(case, "frameless"),
             compression: flag(case, "compression"),
             reporter_off: flag(case, "reporter_off"),
             dlls_clean: flag(case, "dlls_clean"),
             content: Ok(None),
-            antler_colour: true,
             no_day_end: false,
             buffered: true,
             skip: "",

@@ -22,6 +22,8 @@ jobs:
       HR_CORE_MIN_PAYLOAD: ${{ vars.HR_CORE_MIN_PAYLOAD }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # closed-file.ps1 asks whether the lock's public_commit is an ancestor of the tagged commit
       - uses: ./.github/actions/setup-sdk
       # the toolchain of native/rust-toolchain.toml (rustup reads it from the working folder) for hr_core.dll, which the launcher's csproj builds with cargo; no cargo cache: a release builds the DLL from scratch
       - name: Install the Rust toolchain
@@ -36,6 +38,18 @@ jobs:
           $ver = $env:TAG -replace '^v', ''
           if ($ver -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') { throw "tag $env:TAG is not vMAJOR.MINOR.PATCH[-suffix]" }
           "VERSION=$ver" >> $env:GITHUB_ENV
+      # hr_closed.dll (docs/deploy.md, "The closed file"): none when native/hr_closed.lock.json is empty; else fetched and compared with the lock before anything is built. Only this step sees the deploy key,
+      # and only the publish below gets the file, so the builds and tests before it run as in a release without one
+      - name: Fetch the closed file
+        id: closed
+        shell: pwsh
+        env:
+          HR_CLOSED_REPO: ${{ secrets.HR_CLOSED_REPO }}
+          HR_CLOSED_KEY: ${{ secrets.HR_CLOSED_KEY }}
+        run: .github\scripts\closed-file.ps1
+      - name: Check that the lock names a file that holds the fixes left to it
+        working-directory: native
+        run: cargo check -p hr_core --features lock-check --locked
       - run: dotnet build src/Launcher -c Release -p:Version=${{ env.VERSION }}
       # the same tests already passed when the tagged commit's ci on main did (a push run of ci is on main only); otherwise, or while it still runs, they run here
       - name: The commit's ci on main
@@ -127,7 +141,15 @@ jobs:
           otp-uri: ${{ secrets.CERTUM_OTP_URI }}
       - name: Publish and pack the launcher
         shell: cmd
+        env:
+          HR_CLOSED_DLL: ${{ steps.closed.outputs.dll }} # empty: no closed file
         run: src\Launcher\publish.cmd "%RUNNER_TEMP%\launcher-settings.json" ${{ env.VERSION }}
+      # the packed file, signed by now, is started once as hr_core starts it (hr_core_probe.exe was built with hr_core by the publish, from the same lock)
+      - name: Start the closed file once
+        if: steps.closed.outputs.dll != ''
+        shell: pwsh
+        timeout-minutes: 2
+        run: .github\scripts\check-closed.ps1 -Releases src\Launcher\bin\Release\net10.0-windows10.0.17763.0\win-x64\releases -Version $env:VERSION -Probe native\target\i686-pc-windows-msvc\release\hr_core_probe.exe
       # DXVK's d3d9.dll is not code-signed (a signature would change it, and the launcher checks the file by the SHA-256 of the official release): the package must hold exactly that file, signed or not
       - name: Check DXVK's DLL in the package
         shell: pwsh
@@ -138,11 +160,12 @@ jobs:
         shell: pwsh
         env:
           SHA1: ${{ vars.CERTUM_CERTIFICATE_SHA1 }}
+          CLOSED: ${{ steps.closed.outputs.dll }}
         run: |
           $releases = "src\Launcher\bin\Release\net10.0-windows10.0.17763.0\win-x64\releases"
           $p = Start-Process "$releases\HunterResurgence-win-Setup.exe" -ArgumentList "--silent", "--nolaunch" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "setup exited with $($p.ExitCode)" }
-          .github\scripts\verify-signatures.ps1 -Releases $releases -Version $env:VERSION -Thumbprint $env:SHA1 -Installed "$env:LOCALAPPDATA\HunterResurgence" -Timestamp
+          .github\scripts\verify-signatures.ps1 -Releases $releases -Version $env:VERSION -Thumbprint $env:SHA1 -Installed "$env:LOCALAPPDATA\HunterResurgence" -Timestamp -Closed:([bool]$env:CLOSED)
           .github\scripts\check-dxvk.ps1 -Releases $releases -Version $env:VERSION -Installed "$env:LOCALAPPDATA\HunterResurgence"
       # Build provenance (attestations need a public repository on this plan: skipped while private).
       - name: Attest the launcher

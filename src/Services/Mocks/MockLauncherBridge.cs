@@ -4,7 +4,7 @@ namespace Resurgence.Services.Mocks;
 
 /// <param name="mock">Development states of the "Game folder" window: "folder:two" (a second install seen), "folder:manual" (chosen by the player), "folder:gone" (the chosen folder lost the game), "folder:none" (no game; a start says so),
 /// "folder:refuse" (the picker refuses the folder). "licence:owned", "licence:not_owned" and "licence:unknown" (no game, and the Steam licence the server reports for the account), "licence:nosteam" (no game, no Steam). States of the game check (docs/website.md#the-game-check): "check:old", "check:updating", "check:newer", "check:files", "check:path", "check:steam",
-/// "check:windows", "check:disk", "check:systemdisk" (the system drive is low: the warning, and a dialog with "Start anyway" at Play), "check:running", "check:dlls", "check:runtime", "check:content" (one problem each) and "check:many" (an old game, a path and a disk warning). Opening Steam "fixes" the problem, as the player would in Steam.
+/// "check:windows", "check:smartapp" (Smart App Control's block), "check:disk", "check:systemdisk" (the system drive is low: the warning, and a dialog with "Start anyway" at Play), "check:running", "check:dlls", "check:runtime", "check:content", "check:launcher" (a part of the launcher is missing or blocked) (one problem each) and "check:many" (an old game, a path and a disk warning). Opening Steam "fixes" the problem, as the player would in Steam.
 /// "clock:behind" (61 minutes) and "clock:ahead" (3 hours): the PC's clock is off the server's, so Play asks first.
 /// Steam states of a start (docs/website.md#starting-without-steam): "steam:none" (Steam is not installed: the start goes on without it at once) and "steam:wait" (Steam is not signed in: the start waits for it 20 seconds or until "Start without Steam"); "check:steam" is the first one.
 /// "launch:nodirect", "launch:unknown" and "launch:refused": the starts the direct connection refuses (no name announced, a copy of the game the launcher does not know, the host patch refused).
@@ -50,13 +50,14 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
             check == "exe" ? Problem("exe", "block", "Check.Exe.Other", "open-steam", ("version", "1.0.0.0")) : Ok("exe"),
             check is "path" or "many" ? path : Ok("path"),
             check == "steam" ? steam : check == "steam-none" ? noSteam : Ok("steam"),
-            check == "windows" ? Problem("windows", "warn", "Check.Windows.Blocked", null, ("file", "crashreport.dll")) : Ok("windows"),
+            check is "windows" or "smartapp" ? Problem("windows", "warn", check == "smartapp" ? "Check.Windows.SmartApp" : "Check.Windows.Blocked", null, ("file", "crashreport.dll")) : Ok("windows"),
             check is "disk" or "systemdisk" or "many" ? disk : Ok("disk"),
             check == "display" ? Problem("display", "warn", "Check.Display.Mode", "fix-display", ("mode", "1366x768 60 Hz")) : check == "virtual" ? Problem("display", "warn", "Check.Display.Virtual", null, ("adapter", "Remote Display Adapter")) : Ok("display"),
             check == "running" ? Problem("running", "block", "Check.Running") : Ok("running"),
             check == "dlls" ? Problem("dlls", "warn", "Check.Dlls.Extra", "open-folder", ("files", "d3d9.dll")) : Ok("dlls"),
             check == "runtime" ? Problem("runtime", "warn", "Check.Runtime.Missing", "install-runtimes", ("components", "Microsoft Visual C++ 2010 Redistributable (x86)"), ("files", "msvcr100.dll")) : Ok("runtime"),
             check == "content" ? Problem("content", "warn", "Check.Content.UserName") : Ok("content"),
+            check == "launcher" ? Problem("launcher", "warn", "Check.Launcher.Part") : Ok("launcher"),
         ];
         return all;
     }

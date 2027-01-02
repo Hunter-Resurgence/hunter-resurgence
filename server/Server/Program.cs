@@ -17,6 +17,8 @@ const string AdminUsage = """
     admin migrate, with the server stopped, brings the database to this server's schema and starts nothing else: the other commands refuse one that is behind (docs/deploy.md#backups). It does not check that the server is stopped; beside a running one it can clear the mark of the competition counts and leave them behind until a restart fills them again.
     admin content-counts (#2442) prints how the content packages were read, one JSON line per UTC day, newest first, the last 90 days: {"day", "lists": {"signedIn", "stale", "none"}, "files": {...}}:
     reads of the list and file downloads with a valid session, with a session cookie that is none and without one (docs/server.md#content-packages). The running server writes them once a minute. Reads only.
+    admin closed-counts prints the launchers' reports of the closed part, one JSON line per UTC day and launcher version, newest day first, the last 90 days: {"day", "launcher", "ran", "missing", "failed"}
+    (docs/server.md#closed-part). Reads only.
     admin player-ref --hash <ref> | --account <id> | --handle <name> | --hunt <id> tells which account a value of the anti-cheat service's calls is, and back: one JSON line {"ref", "account", "handle"}, with "hunt" (the hunt's value) for --hunt (docs/server.md#anti-cheat-service). Reads only.
     admin brought-harvests <ref> | admin restore-brought <ref> lists the harvests one player's game brought to others (<ref>: his value in the anti-cheat service's calls), one JSON line each, newest first; restore-brought puts all of them back on the boards, and a decision made before the command does not leave them out again (docs/server.md#anti-cheat-service). brought-harvests reads only; restore-brought writes nothing when there is nothing to restore.
     admin maintenance --at <UTC time> [--minutes <expected length>] [--note "<text>"] | admin maintenance --cancel announces a planned downtime (docs/server.md#planned-downtime): hunting players get an in-game notice 30, 10, 5 and 1 minute before it and the website and the launcher show a banner. Without options it says what is announced.
@@ -71,6 +73,9 @@ const string AdminUsage = """
     admin mission-weapons <folder> writes the two audit tables of the weapons the mission objectives accept into the folder: mission-objectives.md (every objective, its weapon condition and the accepted weapons) and weapon-missions.md (every weapon and the objectives that accept it). A community server's catalogue only; the same catalogue gives the same bytes (docs/server.md#weapons-of-a-mission).
     admin ban <account: user id or handle | Steam id (17 digits)> [reason] [--with-ips] bans the Steam id for good (no sign-in with it, deleting the account does not lift it) and sets banned on its current account, if any. The reason is private to the operator (kept in banned_steam, never shown to the player). admin ban --list prints the bans in force (Steam id, time, reason). --with-ips also bans every address the account used in the stored window (an IPv6 address as its /64), as ban-ip does.
     admin unban <Steam id> lifts the ban of the Steam id and of its account; the ban stays on record, the review list shows it on a claim of that Steam id.
+    admin ban-device <account: user id or handle | Steam id (17 digits)> [reason] [--only-key <key: 8 characters or more>] [--with-linked] previews a ban of the account's PCs and changes nothing: the device keys it used and every account that used one of them; in a block of their own, the further keys of those accounts, not included. `admin ban` never bans a PC.
+    admin ban-device <account> [reason] [--only-key <key>] [--with-linked] --apply --expect <check code of the preview> bans the listed keys and accounts (docs/server.md#pc-bans): every account that used a listed key is banned. --with-linked: also what is reached through others, with its own code. --list: the banned keys.
+    admin unban-device <key: 8 characters or more> lifts the ban of a PC; its accounts stay banned until `admin unban`.
     admin signout <account: user id or handle | Steam id (17 digits)> ends every cookie session (website, launcher) and every game token of the account, as the player's own "Sign out everywhere" does (docs/server/sign-in.md#session-guard): a running game fails its next request. Nothing else is changed; the player signs in again with Steam.
     admin devices <account: user id or handle | Steam id (17 digits)> lists the account's cookie sessions (id, kind, browser or launcher version, language, first and last use) and the read counts of its last 14 days (day, reads, busiest minute).
     admin ban-ip <ip | cidr> [reason] bans an address or a range (docs/server.md#network-logs): an IPv4 address bans itself, an IPv6 address its /64, a range exactly that range; the sign-in, Start game and every request of the game with a token from it are refused as a banned Steam id's are, and a signed-in website request from it is signed out. The ban is also made a Cloudflare IP Access Rule when the settings have cloudflare_api_token and cloudflare_zone_id. A range with a private, loopback, link-local or shared address or a trusted_proxies entry in it is refused.
@@ -382,6 +387,16 @@ void Admin(string[] a)
         var reading = CommandStore(olderCopy: true);  // a read: nothing is created, migrated or written
         reading.ReadOnly();
         foreach (var day in ContentCounts.Days(reading))
+            Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(day, System.Text.Json.JsonSerializerOptions.Web));
+        return;
+    }
+    if (a.Length > 0 && a[0] == "closed-counts")
+    {
+        if (a.Length != 1) { Die(AdminUsage); return; }
+        if (!File.Exists(Path.Combine(settings.DataDir, "state.db"))) Die($"no database at {Path.Combine(settings.DataDir, "state.db")}: the server has not run here yet");
+        var reading = CommandStore(olderCopy: true);  // a read: nothing is created, migrated or written
+        reading.ReadOnly();
+        foreach (var day in ClosedCounts.Days(reading))
             Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(day, System.Text.Json.JsonSerializerOptions.Web));
         return;
     }
@@ -1619,6 +1634,16 @@ void Admin(string[] a)
         }
         return;
     }
+    if (a.Length > 0 && a[0] is "ban-device" or "unban-device")  // docs/server.md#pc-bans
+    {
+        var command = DeviceBans.Command.Parse(a);
+        if (command is null) { Die(AdminUsage); return; }
+        var loaded = CommandState(readOnly: command.Reads);
+        if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
+        var code = command.Run(loaded, Console.Out, Console.Error);
+        if (code != 0) CliHooks.Exit(code);
+        return;
+    }
     if (a.Length > 0 && a[0] == "unban")
     {
         if (a.Length != 2) Die(AdminUsage);
@@ -1627,6 +1652,8 @@ void Admin(string[] a)
         var (done, _, error) = AdminApi.Unban(loaded, a[1]);
         if (done is null) Die(error!);
         Console.WriteLine($"lifted the ban of Steam id {done!.Steam}" + (done.Account is { } lifted ? $" and of its account {lifted}" : ""));
+        foreach (var key in done.PcStillBanned ?? [])
+            Console.WriteLine($"{(done.Account is null ? "a PC banned together with it" : "its PC")} is still banned: device key {key} (`admin unban-device {key}` lifts that)");
         return;
     }
     string? who = null;
@@ -1786,6 +1813,7 @@ async Task Serve()
                 k.Listen(l.Address, l.Port, o => { o.Protocols = HttpProtocols.Http1; if (tls != null) o.UseHttps(tls); });
             }
         });
+        var loops = app.Services.GetRequiredService<Loops>();
         Console.WriteLine("listening on " + string.Join(", ", settings.Listeners.Select(l => $"{(l.Cert is null ? "http" : "https")}://{l.Address}:{l.Port}{(l.Admin ? " (admin)" : "")}")));
         if (DirectHost.StartLine(settings.Cfg) is { } direct) Console.WriteLine(direct);  // docs/server.md#the-game-without-the-player-kit
         if (state is { Online: true })
@@ -1795,9 +1823,9 @@ async Task Serve()
             // LiveReferrals stays off until the start passes have decided and run
             state.SettingsStart = settings.Raw!.ToJsonString();  // with the bonuses in force at a decision, the settings version a kill records
             var bonuses = new GmBonusWatch(state, settingsFile, settings, game) { Alert = text => Alerts.Review(game.Cfg, text) };  // every setting again within 5 s of a change of the file (docs/server.md#settings-reload)
-            app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(() => bonuses.Run(app.Lifetime.ApplicationStopping)));
+            loops.Start(stop => bonuses.Run(stop));
         }
-        app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(() => Replay.CheckMirror(settings.MirrorDir, app.Lifetime.ApplicationStopping)));  // the mirror's pictures are looked at beside the serving (docs/server.md#mirror-pictures)
+        loops.Start(stop => { Replay.CheckMirror(settings.MirrorDir, stop); return Task.CompletedTask; });  // the mirror's pictures are looked at beside the serving (docs/server.md#mirror-pictures)
         start.Step("server built");
         await app.StartAsync();
         start.Step("ports opened");

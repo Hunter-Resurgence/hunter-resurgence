@@ -119,9 +119,18 @@ public static class DeviceKeys
     static Reply Json(int status, JsonObject body) =>
         new(status, [("Content-Type", "application/json"), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff")], Py.DumpBytes(body), "auth");
 
-    /// <summary>The key a sign-in's exchange carries (form `key`, `kind`, `sig` over <see cref="ExchangeText"/>): null when there is none, it is not good, or binding is off; the session is then unbound, as an older launcher's.</summary>
-    public static Key? AtExchange(State state, string code, string? jwk, string? sig) =>
-        state.Guard.Modes.Bind && Parse(jwk) is { } key && Verify(key, ExchangeText(code), sig) ? key : null;
+    /// <summary>The key a sign-in's exchange carries (form `key`, `kind`, `sig` over <see cref="ExchangeText"/>): null when there is none or it is not good; the session is then unbound, as an older launcher's.</summary>
+    public static Key? AtExchange(string code, string? jwk, string? sig) => Parse(jwk) is { } key && Verify(key, ExchangeText(code), sig) ? key : null;
+
+    /// <summary>A banned PC (<see cref="DeviceBans"/>) showed its key for <paramref name="account"/>: a log line and, for an account that is not banned itself, one alert per account, key and ban (<paramref name="since"/>: when the key was banned; kept in memory: a restart tells it once more).</summary>
+    public static void Refused(State state, long account, string jkt, string kind, long since, SessionGuard.Evidence evidence)
+    {
+        state.Guard.Log($"device ban: account {account} refused, device key {DeviceBans.Short(jkt)} is banned");
+        if (state.Store.OwnBan(account)) return;
+        var once = $"banned device {account} {jkt} {since}";
+        if (state.Guard.Once(once, int.MaxValue) && !state.Guard.Raise(account, "\U0001F6AB", "Refused on a banned PC", e: evidence, fields: [("key", $"{DeviceBans.Short(jkt)} ({kind})")]))
+            state.Guard.Forget(once);  // the alerts' limit held it back: the next refusal tells it
+    }
 
     /// <summary>The 👥 alert when another account used the key the account has just bound a session to (a sign-in or a bind, after its write committed; not every refresh).</summary>
     public static void Shared(State state, long account, string jkt, string kind, long now)
@@ -168,10 +177,16 @@ public static class DeviceKeys
         if (F("sig") is not { } sig) return Json(200, new() { ["nonce"] = Nonce(store, s.Hash, now) });
         if (F("nonce") is not { } nonce || !NonceOk(store, s.Hash, nonce, now) || Parse(F("key")) is not { } key || !Verify(key, NonceText(nonce), sig))
             return Json(400, new() { ["status"] = "invalid" });
-        if (!bind && s.KeyJkt is not null && s.KeyJkt != key.Jkt) return Json(409, new() { ["status"] = "bind" });  // an unbound session binds here, as at /auth/device/bind: the launcher's first fetch of a session made without a key is one request, not a 409 and a bind
-        if (!state.Guard.Once("nonce " + nonce, NonceSeconds)) return Json(400, new() { ["status"] = "invalid" });  // a nonce signs once
         var kind = Kind(F("kind"));
         var evidence = new SessionGuard.Evidence(r.Method + " " + r.Path, r.Ip, r.Country, r.Asn, Launcher: StatsApi.LauncherOf(r.Header("User-Agent")));
+        if (store.DeviceBannedAt(key.Jkt) is { } since)  // a banned PC: this session ends and is answered as a banned account's is; the account's sessions on other PCs stay
+        {
+            Refused(state, s.Account, key.Jkt, kind, since, evidence);
+            store.DeleteWebSessionHash(s.Hash);
+            return Json(401, new() { ["status"] = "signed_out" });
+        }
+        if (!bind && s.KeyJkt is not null && s.KeyJkt != key.Jkt) return Json(409, new() { ["status"] = "bind" });  // an unbound session binds here, as at /auth/device/bind: the launcher's first fetch of a session made without a key is one request, not a 409 and a bind
+        if (!state.Guard.Once("nonce " + nonce, NonceSeconds)) return Json(400, new() { ["status"] = "invalid" });  // a nonce signs once
         var rebind = s.KeyJkt != key.Jkt;
         if (rebind && s.KeyJkt is not null && s.Rekeyed is { } at && now - at < RekeyDays * 86400L)
         {

@@ -2,6 +2,8 @@ using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Resurgence.Server;
 using SkiaSharp;
 using static Resurgence.Server.Tests.Fixtures;
@@ -109,6 +111,40 @@ public class TrophyFeedTests : SeasonTestBase
     List<string> Deleted() => [.. hook.Sent.Where(s => s.Method == HttpMethod.Delete).Select(s => s.Url)];
 
     int PostCount() => hook.Sent.Count(s => s.Method == HttpMethod.Post);
+
+    // cut off between Discord's answer and the row that says so, the next start would post the shot a second time
+    [Fact]
+    public async Task TheStopWaitsForThePostUnderWay()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        Shot(20, 1);
+        clock += 16 * 60;
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var answer = new ManualResetEventSlim();
+        hook.Replies.Enqueue(() =>
+        {
+            asked.SetResult();
+            answer.Wait(TimeSpan.FromSeconds(90));
+            return Json(HttpStatusCode.OK, """{"id": "m1"}""");
+        });
+        server.Service<Loops>().Wait = TimeSpan.FromMinutes(1);  // the limit is not this test's: the post is held while the stop runs
+        state.TrophyLoopOff = false;  // the server's own loop posts at its next tick
+        try
+        {
+            await asked.Task.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+            var host = server.Service<IHost>();
+            var stop = Task.Run(() => host.StopAsync(TestContext.Current.CancellationToken), TestContext.Current.CancellationToken);  // the live server's stop; the test server's own waits longer
+            Assert.NotSame(stop, await Task.WhenAny(stop, Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken)));  // held by the post
+            answer.Set();
+            await stop;
+        }
+        finally
+        {
+            answer.Set();
+        }
+        Assert.Equal("posted", StateOf(Assert.Single(Posts())));
+    }
 
     [Theory]
     [InlineData("posted")]
