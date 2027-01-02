@@ -404,14 +404,63 @@ public sealed class GalleryTabTests : UiPageContext
     {
         Profile();
         Answers(() => Result<Stream>.Success(new MemoryStream()));
-        var shell = Shell(out var receive);
-        shell.Setup<bool>("lost", _ => true).SetResult(true);
+        var shell = Shell(out _);
+        shell.Setup<string?>("received", _ => true).SetResult("");
 
         var cut = Pressed();
-        EndsWhenCancelled(cut, receive);
 
         cut.WaitForAssertion(() => Assert.Equal(T("Prof.GalleryFailed"), cut.Find(".zip .what").TextContent), Wait);
         Assert.Equal(T("Board.Retry"), cut.Find(".zip button").TextContent);
+    }
+
+    // the connection drops after the last read, while the browser builds the file: the stream is closed and the answer lost
+    [Theory]
+    [InlineData("blob:gallery", "Prof.GallerySaved")]
+    [InlineData("", "Prof.GalleryFailed")]
+    public async Task AnOutcomeWhoseAnswerWasLostIsAskedForOnceTheStreamIsClosed(string outcome, string title)
+    {
+        Profile();
+        Answers(() => Result<Stream>.Success(new MemoryStream(new byte[16])));
+        var shell = Shell(out var receive);
+        var asked = shell.Setup<string?>("received", _ => true);  // no answer yet
+        var cut = Pressed();
+        cut.WaitForAssertion(() => Assert.Single(receive.Invocations), Wait);
+        await ReadToTheEndAndClose(receive);
+
+        asked.SetResult(outcome);
+
+        cut.WaitForAssertion(() => Assert.Equal(T(title), cut.Find(".zip .what").TextContent), Wait);
+        if (outcome == "") Assert.Empty(shell.Invocations["save"]);
+        else Assert.Equal([outcome, "Hunter01-gallery.zip"], shell.VerifyInvoke("save").Arguments);
+    }
+
+    // the launcher after a language change: the page that was asked is gone and nothing answers, not even with the stream closed and its watch off
+    [Fact]
+    public async Task APageThatIsGoneAndStaysSilentIsGivenUpAfterAMinute()
+    {
+        Profile();
+        Answers(() => Result<Stream>.Success(new MemoryStream(new byte[16])));
+        var shell = Shell(out var receive);
+        shell.Setup<string?>("received", _ => true).SetException(new TaskCanceledException());
+        var clock = new Clock();
+        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true).Add(g => g.Clock, clock));
+        Click(cut, "section.zip button");
+        cut.WaitForAssertion(() => Assert.Single(receive.Invocations), Wait);
+        await ReadToTheEndAndClose(receive);
+        cut.Instance.Dispose();
+
+        clock.Advance(TimeSpan.FromSeconds(61));
+
+        cut.WaitForAssertion(() => Assert.NotNull(AlertText), Wait);
+    }
+
+    // as the framework does with the stream it sends to the browser
+    static async Task ReadToTheEndAndClose(JSRuntimeInvocationHandler<string> receive)
+    {
+        var stream = ((DotNetStreamReference)receive.Invocations.Single().Arguments[0]!).Stream;
+        var buffer = new byte[64];
+        while (await stream.ReadAsync(buffer, Xunit.TestContext.Current.CancellationToken) > 0) { }
+        await stream.DisposeAsync();
     }
 
     [Theory]
@@ -444,6 +493,9 @@ public sealed class GalleryTabTests : UiPageContext
     {
         readonly List<Due> timers = [];
         TimeSpan now;
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => now.Ticks;
 
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {

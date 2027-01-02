@@ -159,27 +159,43 @@
             using var stream = new DotNetStreamReference(file);
             await JS.ShellAsync(async shell =>
             {
-                // the browser has as long as the file needs; the wait ends when it stops reading, or says that it gave the file up
-                using var end = CancellationTokenSource.CreateLinkedTokenSource(file.Unread);
-                var receive = shell.InvokeAsync<string>("receive", end.Token, stream).AsTask();
-                while (await Task.WhenAny(receive, Task.Delay(Tick)) != receive)
-                    if (await GivenUp(shell)) end.Cancel();
-                var url = await receive;
-                if (file.Failed) Fail("Prof.GalleryFailed");
-                await shell.InvokeVoidAsync("save", url, file.Failed ? null : name);
-                if (!file.Failed) saved = file.Bytes;
+                string url;
+                // closed here, not after the script is let go: a page loaded anew never answers that, and the server's request would stay open
+                try { url = await Receive(shell, stream, file.Unread); }
+                finally { file.Dispose(); }
+                var whole = url != "" && !file.Failed;
+                if (!whole) Fail("Prof.GalleryFailed");
+                if (url != "") await shell.InvokeVoidAsync("save", url, whole ? name : null);
+                if (whole) saved = file.Bytes;
             });
         }
         // the browser could not take the file, or the page had no connection to it
         catch (Exception e) when (e is JSException or OperationCanceledException or InvalidOperationException) { Fail("Prof.GalleryFailed"); }
     }
 
-    // A lost connection ends the browser's reading at once, but its answer is lost with it: after a reconnect only asking tells.
-    async Task<bool> GivenUp(IJSObjectReference shell)
+    // The address of the file the browser made of the stream, or "" when it will not make one. It has as long as the file needs; the wait ends when it stops reading.
+    // A lost connection takes the browser's answer with it, also once all of the file was read, so it is asked what came of the file as well.
+    async Task<string> Receive(IJSObjectReference shell, DotNetStreamReference stream, CancellationToken unread)
     {
-        try { return await shell.InvokeAsync<bool>("lost", AskLimit); }
-        catch (Exception e) when (e is JSDisconnectedException or JSException) { return true; }  // the page was closed or loaded anew
-        catch (Exception e) when (e is OperationCanceledException or InvalidOperationException) { return false; }  // no connection just now
+        using var end = CancellationTokenSource.CreateLinkedTokenSource(unread);
+        var receive = shell.InvokeAsync<string>("receive", end.Token, stream).AsTask();
+        var answered = Clock.GetTimestamp();
+        while (await Task.WhenAny(receive, Task.Delay(Tick)) != receive)
+        {
+            string? outcome;
+            try
+            {
+                outcome = await shell.InvokeAsync<string?>("received", AskLimit);
+                answered = Clock.GetTimestamp();
+            }
+            catch (Exception e) when (e is JSDisconnectedException or JSException) { outcome = ""; }  // the page was closed or loaded anew
+            // no connection just now; a page that was loaded anew may also just never answer
+            catch (Exception e) when (e is OperationCanceledException or InvalidOperationException) { outcome = gone && Clock.GetElapsedTime(answered) > IdleLimit ? "" : null; }
+            if (outcome is null) continue;
+            end.Cancel();  // `receive` is not waited for any more
+            return outcome;
+        }
+        return await receive;
     }
 
     // the block says why; a player who has left the tab meanwhile is told by an alert, else nobody would
