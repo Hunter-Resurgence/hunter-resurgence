@@ -678,7 +678,7 @@
   <data name="Mis.Today" xml:space="preserve"><value>vandaag</value></data>
   <data name="Mis.Ended" xml:space="preserve"><value>geëindigd</value></data>
   <data name="Mis.NextIn" xml:space="preserve"><value>A new Daily Mission will be available in:</value></data>
-  <data name="Mis.EndsIn" xml:space="preserve"><value>Ends in:</value></data>
+  <data name="Mis.EndsIn" xml:space="preserve"><value>Eindigt over:</value></data>
   <data name="Mis.Tomorrow" xml:space="preserve"><value>morgen</value></data>
   <data name="Mis.Description" xml:space="preserve"><value>Beschrijving</value></data>
   <data name="Mis.Objectives" xml:space="preserve"><value>Doelen</value></data>

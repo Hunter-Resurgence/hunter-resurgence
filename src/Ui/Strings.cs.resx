@@ -678,7 +678,7 @@
   <data name="Mis.Today" xml:space="preserve"><value>dnes</value></data>
   <data name="Mis.Ended" xml:space="preserve"><value>Skončeno</value></data>
   <data name="Mis.NextIn" xml:space="preserve"><value>A new Daily Mission will be available in:</value></data>
-  <data name="Mis.EndsIn" xml:space="preserve"><value>Ends in:</value></data>
+  <data name="Mis.EndsIn" xml:space="preserve"><value>Končí za:</value></data>
   <data name="Mis.Tomorrow" xml:space="preserve"><value>zítra</value></data>
   <data name="Mis.Description" xml:space="preserve"><value>Popis</value></data>
   <data name="Mis.Objectives" xml:space="preserve"><value>Cíle</value></data>
