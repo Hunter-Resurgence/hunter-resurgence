@@ -11,11 +11,15 @@ public class ServerServersServiceTests
     sealed class Fake(Func<HttpRequestMessage, HttpResponseMessage> answer) : HttpMessageHandler
     {
         public List<(HttpMethod Method, string Path, string? Cookie, string? Body)> Seen { get; } = [];
+        /// <summary><see cref="Seen"/> without the species reports, which every start sends too.</summary>
+        public IEnumerable<(HttpMethod Method, string Path, string? Cookie, string? Body)> Calls => Seen.Where(s => s.Path != ServerLaunchApi.SpeciesContent);
+        public Task<HttpResponseMessage>? Held;  // when set, the species report's answer comes when the test gives it
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             Seen.Add((request.Method, request.RequestUri!.AbsolutePath, request.Headers.TryGetValues("Cookie", out var c) ? c.Single() : null,
                 request.Content is null ? null : await request.Content.ReadAsStringAsync(ct)));
+            if (Held is { } later && request.RequestUri.AbsolutePath == ServerLaunchApi.SpeciesContent) return await later;
             return answer(request);
         }
     }
@@ -57,9 +61,12 @@ public class ServerServersServiceTests
         public List<IReadOnlyList<string>> Prepared { get; } = [];
         public MountedContent? PrepareStart(IReadOnlyList<string> addons) { Order.Add("content"); Prepared.Add(addons); OnPrepare?.Invoke(); return Mounted; }
         public List<GameLaunch> Launches { get; } = [];
-        public Result StartGame(GameLaunch launch) { Order.Add("start"); Started.Add(launch.Url); Launches.Add(launch); return Next; }
+        public Action<GameLaunch>? OnStart;
+        public Result StartGame(GameLaunch launch) { Order.Add("start"); Started.Add(launch.Url); Launches.Add(launch); OnStart?.Invoke(launch); return Next; }
         public TaskCompletionSource<GameExit?> Exits { get; } = new();  // the game runs on until a test ends it
         public Task<GameExit?> WhenGameExitsAsync() => Exits.Task;
+        public string? StartPart;
+        public string? TakeStartPart() => StartPart;
         public string? ClosedOutcome;
         public ClosedDayReport? TakeClosedReport() => ClosedOutcome is null ? null : new(ClosedOutcome, "a day");
         public List<bool> ClosedAnswers { get; } = [];
@@ -298,8 +305,8 @@ public class ServerServersServiceTests
         var told = new Bridge { ClosedOutcome = "failed" };
         var service = Make(fake, told);
         Assert.True((await service.JoinAsync(4000000002, 101, null, 4)).Ok);
-        await service.ClosedReport;
-        Assert.Equal([(HttpMethod.Post, "hr_session=secret", "closed=failed")], fake.Seen.Where(s => s.Path == ServerLaunchApi.SpeciesContent).Select(s => (s.Method, s.Cookie, s.Body)));
+        await service.StartReport;
+        Assert.Equal([(HttpMethod.Post, "hr_session=secret", $"session={Session}&ok=0&closed=failed")], fake.Seen.Where(s => s.Path == ServerLaunchApi.SpeciesContent).Select(s => (s.Method, s.Cookie, s.Body)));
         Assert.Equal([true], told.ClosedAnswers);
 
         // no answer, or a bad one: the start stands, the report is not done
@@ -310,7 +317,7 @@ public class ServerServersServiceTests
             var bridge = new Bridge { ClosedOutcome = "ran" };
             var unanswered = Make(server, bridge);
             Assert.True((await unanswered.JoinAsync(4000000002, 101, null, 4)).Ok);
-            await unanswered.ClosedReport;
+            await unanswered.StartReport;
             Assert.Single(server.Seen, s => s.Path == ServerLaunchApi.SpeciesContent);
             Assert.Equal([false], bridge.ClosedAnswers);
         }
@@ -319,15 +326,62 @@ public class ServerServersServiceTests
         var refused = new Fake(Answer);
         var refusing = Make(refused, new Bridge { ClosedOutcome = "missing", Next = Result.Fail("Launch.SpeciesFixes") });
         Assert.False((await refusing.JoinAsync(4000000002, 101, null, 4)).Ok);
-        await refusing.ClosedReport;
+        await refusing.StartReport;
         Assert.Equal("closed=missing", Assert.Single(refused.Seen, s => s.Path == ServerLaunchApi.SpeciesContent).Body);
 
-        // nothing to tell: no call
+        // no closed part to tell of: no such field
         var quiet = new Fake(Answer);
         var other = Make(quiet, new Bridge());
         await other.JoinAsync(4000000002, 101, null, 4);
-        await other.ClosedReport;
-        Assert.DoesNotContain(quiet.Seen, s => s.Path == ServerLaunchApi.SpeciesContent);
+        await other.StartReport;
+        Assert.Equal([$"session={Session}&ok=0"], Reports(quiet));
+    }
+
+    static string?[] Reports(Fake fake) => [.. fake.Seen.Where(s => s.Path == ServerLaunchApi.SpeciesContent).Select(s => s.Body)];
+
+    [Fact]
+    public async Task EveryStartReportsOnceWhetherItsOptionalPartRanBesideTheLaunchsSpeciesAnswer()  // #2780
+    {
+        // no content folder: no species report, so the one that follows the start names the launch
+        var fake = new Fake(Answer);
+        var service = Make(fake, new Bridge { StartPart = "started" });
+        Assert.True((await service.JoinAsync(4000000002, 101, null, 4)).Ok);
+        await service.StartReport;
+        Assert.Equal([$"session={Session}&ok=0&part=started"], Reports(fake));
+
+        // a species report went before the game ran: the same answer again, so the server does not refuse it
+        var told = new Fake(Answer);
+        var content = new Bridge { StartPart = "5", Mounted = new(3, ["a"]) };
+        content.OnStart = launch => launch.SpeciesReport!(true);
+        var mounted = Make(told, content);
+        Assert.True((await mounted.JoinAsync(4000000002, 101, null, 4)).Ok);
+        await mounted.StartReport;
+        var species = $"session={Session}&ok=1&content_version=3&addons=a";
+        Assert.Equal([species, species + "&part=5"], Reports(told));
+
+        // a start refused after the part's answer is known reports it too; one refused before any says nothing
+        var refused = new Fake(Answer);
+        var failed = Make(refused, new Bridge { StartPart = "expired", Next = Result.Fail("x") });
+        await failed.JoinAsync(4000000002, 101, null, 4);
+        await failed.StartReport;
+        Assert.Equal([$"session={Session}&ok=0&part=expired"], Reports(refused));
+        var silent = new Fake(Answer);
+        var before = Make(silent, new Bridge { Next = Result.Fail("x") });
+        await before.JoinAsync(4000000002, 101, null, 4);
+        await before.StartReport;
+        Assert.Empty(Reports(silent));
+    }
+
+    [Fact]
+    public async Task AStartNeitherWaitsForItsReportNorFailsBecauseOfItAlsoAtAServerWithoutTheField()  // #2780
+    {
+        var answer = new TaskCompletionSource<HttpResponseMessage>();
+        var service = Make(new Fake(Answer) { Held = answer.Task }, new Bridge { StartPart = "started" });
+        Assert.True((await service.JoinAsync(4000000002, 101, null, 4)).Ok);
+        Assert.False(service.StartReport.IsCompleted);
+        // an older server reads the fields it knows and answers as ever; any refusal only ends the report
+        answer.SetResult(Json(HttpStatusCode.NotFound, "{}"));
+        await service.StartReport;
     }
 
     static string[] Posted(Fake fake) => [.. fake.Seen.Where(s => s.Path == ServerLaunchApi.LodgeJoin).Select(s => s.Body!)];
@@ -339,14 +393,14 @@ public class ServerServersServiceTests
         var bridge = new Bridge { JoinsLodges = true };
         var service = Make(fake, bridge);
         Assert.True((await service.JoinAsync(4000000002, 101, "letmein", 4)).Ok);
-        Assert.Equal([ServerLaunchApi.Launch, ServerLaunchApi.LodgeJoin], fake.Seen.Select(s => s.Path));
+        Assert.Equal([ServerLaunchApi.Launch, ServerLaunchApi.LodgeJoin], fake.Calls.Select(s => s.Path));
         Assert.DoesNotContain("lodge_join", fake.Seen[0].Body);
-        Assert.Equal((HttpMethod.Post, "hr_session=secret", $"session={Session}&ok=1"), (fake.Seen[1].Method, fake.Seen[1].Cookie, fake.Seen[1].Body));
+        Assert.Equal((HttpMethod.Post, "hr_session=secret", $"session={Session}&ok=1"), (fake.Calls.ElementAt(1).Method, fake.Calls.ElementAt(1).Cookie, fake.Calls.ElementAt(1).Body));
 
         // a game that did not get every patch: the join goes through and nothing is reported
         var refused = new Fake(Answer);
         Assert.True((await Make(refused, new Bridge { JoinsLodges = false }).JoinAsync(4000000002, 101, null, 4)).Ok);
-        Assert.Equal([ServerLaunchApi.Launch], refused.Seen.Select(s => s.Path));
+        Assert.Equal([ServerLaunchApi.Launch], refused.Calls.Select(s => s.Path));
 
         // a join the server refuses starts no game and reports nothing; a report the server does not answer does not fail the join
         var failed = new Fake(r => r.RequestUri!.AbsolutePath == ServerLaunchApi.Launch ? Json(HttpStatusCode.BadRequest, """{"error": "full"}""") : Answer(r));
@@ -363,13 +417,14 @@ public class ServerServersServiceTests
         var fake = new Fake(Answer);
         var bridge = new Bridge();
         Assert.True((await Make(fake, bridge).StartSingleAsync(2, 101, 540, 0)).Ok);
-        Assert.Equal([ServerLaunchApi.Launch], fake.Seen.Select(s => s.Path));  // nothing reported by the service itself
+        Assert.Equal([ServerLaunchApi.Launch], fake.Calls.Select(s => s.Path));
+        fake.Seen.Clear();  // the report that follows every start
         Assert.Equal(SpeciesVerdict.Run, bridge.Launches[0].SpeciesReport!(true));
         Assert.Equal(SpeciesVerdict.Run, bridge.Launches[0].SpeciesReport!(false));  // a solo or host start without the content just runs without it
-        Assert.Equal([ServerLaunchApi.Launch, ServerLaunchApi.SpeciesContent, ServerLaunchApi.SpeciesContent], fake.Seen.Select(s => s.Path));
+        Assert.Equal([ServerLaunchApi.SpeciesContent, ServerLaunchApi.SpeciesContent], fake.Seen.Select(s => s.Path));
         Assert.Equal([(HttpMethod.Post, "hr_session=secret", $"session={Session}&ok=1"), (HttpMethod.Post, "hr_session=secret", $"session={Session}&ok=0")],
-            fake.Seen.Skip(1).Select(s => (s.Method, s.Cookie, s.Body)));
-        // a start that does not call it (no content folder, another exe) reports nothing; a report nobody answers does not throw
+            fake.Seen.Select(s => (s.Method, s.Cookie, s.Body)));
+        // a start that does not call it (no content folder, another exe) sends no species report; a report nobody answers does not throw
         var silent = new Fake(r => r.RequestUri!.AbsolutePath == ServerLaunchApi.SpeciesContent ? throw new HttpRequestException("down") : Answer(r));
         var quiet = new Bridge();
         Assert.True((await Make(silent, quiet).StartSingleAsync(2, 101, 540, 0)).Ok);
@@ -434,7 +489,7 @@ public class ServerServersServiceTests
 
         Assert.Equal(["wolverine", "mandarin_duck"], bridge.Prepared.Single());  // the ones that are on
         Assert.Equal("mp=join&network_id=4000000002&lodge=101&loadout=4&species_content=1&content_version=16&addons=wolverine%2Cmandarin_duck&lang=en_US", fake.Seen[0].Body);
-        Assert.Equal($"session={Session}&ok=1&content_version=16&addons=wolverine%2Cmandarin_duck", fake.Seen.Single(s => s.Path == ServerLaunchApi.SpeciesContent).Body);
+        Assert.Equal($"session={Session}&ok=1&content_version=16&addons=wolverine%2Cmandarin_duck", fake.Seen.Last(s => s.Path == ServerLaunchApi.SpeciesContent).Body);
     }
 
     [Fact]
@@ -446,7 +501,7 @@ public class ServerServersServiceTests
             var bridge = new Bridge { HasContentFolder = folder, Mounted = mounted };
             Assert.True((await Make(fake, bridge).JoinAsync(4000000002, 101, null, 4)).Ok);
             bridge.Launches[0].SpeciesReport!(ok);
-            return (fake.Seen[0].Body, fake.Seen.Single(s => s.Path == ServerLaunchApi.SpeciesContent).Body);
+            return (fake.Seen[0].Body, fake.Seen.Last(s => s.Path == ServerLaunchApi.SpeciesContent).Body);
         }
         const string Join = "mp=join&network_id=4000000002&lodge=101&loadout=4";
 
@@ -551,7 +606,7 @@ public class ServerServersServiceTests
         var only = Assert.Single((await service.LoadoutsAsync())!);
         Assert.Equal(new Loadout(4, "Bare"), only);
         Assert.True((await service.StartSingleAsync(2, 101, 480, only.Id)).Ok);
-        Assert.Contains("&loadout=4&", fake.Seen.Last().Body);
+        Assert.Contains("&loadout=4&", fake.Calls.Last().Body);
     }
 
     [Fact]
@@ -561,7 +616,7 @@ public class ServerServersServiceTests
         var bridge = new Bridge();
         Assert.True((await Make(fake, bridge).StartSingleAsync(2, 101, 480, 4)).Ok);
         Assert.Equal([$"game://play.test/{Session}/lang/en_US/access_token/a/refresh_token/b"], bridge.Started);
-        var post = Assert.Single(fake.Seen);
+        var post = Assert.Single(fake.Calls);
         Assert.Equal((HttpMethod.Post, ServerLaunchApi.Launch, "hr_session=secret", "reserve=2&lodge=101&time=480&loadout=4&lang=en_US"), (post.Method, post.Path, post.Cookie, post.Body));
     }
 
@@ -611,7 +666,7 @@ public class ServerServersServiceTests
 
         bridge.Refusal = null;
         Assert.True((await service.StartSingleAsync(2, 101, 480, 4)).Ok);
-        Assert.Equal([ServerLaunchApi.Launch], fake.Seen.Select(s => s.Path));
+        Assert.Equal([ServerLaunchApi.Launch], fake.Calls.Select(s => s.Path));
         Assert.Equal(["refuse", "refuse", "refuse", "refuse", "refuse", "content", "refuse", "start"], bridge.Order);
     }
 
@@ -677,7 +732,7 @@ public class ServerServersServiceTests
     {
         var fake = new Fake(Answer);
         Assert.True((await Make(fake, new Bridge()).StartSingleAsync(2, -501, 480, 4)).Ok);  // the marker id of a placed item is its negated guid
-        Assert.Equal("reserve=2&tent=501&time=480&loadout=4&lang=en_US", Assert.Single(fake.Seen).Body);
+        Assert.Equal("reserve=2&tent=501&time=480&loadout=4&lang=en_US", Assert.Single(fake.Calls).Body);
     }
 
     [Fact]
@@ -694,7 +749,7 @@ public class ServerServersServiceTests
         var fake = new Fake(Answer);
         var bridge = new Bridge();
         Assert.True((await Make(fake, bridge).StartTutorialAsync(3)).Ok);
-        Assert.Equal("tutorial=3&lang=en_US", Assert.Single(fake.Seen).Body);
+        Assert.Equal("tutorial=3&lang=en_US", Assert.Single(fake.Calls).Body);
         Assert.Single(bridge.Started);
     }
 
@@ -707,7 +762,7 @@ public class ServerServersServiceTests
         var servers = Make(fake, new Bridge(), settings: settings);
         Assert.True((await servers.StartSingleAsync(2, 101, 480, 4)).Ok);
         Assert.True((await servers.StartTutorialAsync(3)).Ok);
-        Assert.Equal(["reserve=2&lodge=101&time=480&loadout=4&lang=fr_FR", "tutorial=3&lang=fr_FR"], fake.Seen.Select(s => s.Body));
+        Assert.Equal(["reserve=2&lodge=101&time=480&loadout=4&lang=fr_FR", "tutorial=3&lang=fr_FR"], fake.Calls.Select(s => s.Body));
     }
 
     // #1320: with the launcher in French and no game language ever picked (a launcher.json from before #947 has none), every start sends lang=fr_FR: a hunt from a lodge and from a tent, a tutorial, hosting and joining
@@ -731,8 +786,8 @@ public class ServerServersServiceTests
             Assert.True((await servers.StartTutorialAsync(3)).Ok);
             Assert.True((await servers.CreateAsync(new("Test game", "", false, null, 4, null, null), 2, 101, 480, 0)).Ok);
             Assert.True((await servers.JoinAsync(4000000001, 101, null, 0)).Ok);
-            Assert.Equal(5, fake.Seen.Count);
-            Assert.All(fake.Seen, s => Assert.EndsWith("&lang=" + code, s.Body));
+            Assert.Equal(5, fake.Calls.Count());
+            Assert.All(fake.Calls, s => Assert.EndsWith("&lang=" + code, s.Body));
         }
         finally { (System.Globalization.CultureInfo.DefaultThreadCurrentCulture, System.Globalization.CultureInfo.DefaultThreadCurrentUICulture) = (culture, ui); }
     }
@@ -864,7 +919,7 @@ public class ServerServersServiceTests
         var bridge = new Bridge();
         Assert.True((await Make(fake, bridge).CreateAsync(new("Test game", "Come & hunt", true, "letmein", 4, 100, 2000, "pt-BR"), 2, 101, 480, 4)).Ok);
         Assert.Equal([$"game://play.test/{Session}/lang/en_US/access_token/a/refresh_token/b"], bridge.Started);
-        var post = Assert.Single(fake.Seen);
+        var post = Assert.Single(fake.Calls);
         Assert.Equal((HttpMethod.Post, ServerLaunchApi.Launch, "hr_session=secret",
             "mp=host&reserve=2&lodge=101&time=480&loadout=4&name=Test+game&description=Come+%26+hunt&public_game=0&free_players=1&max_players=4&language=pt-BR&hs_min=100&hs_max=2000&password=letmein&lang=en_US"),
             (post.Method, post.Path, post.Cookie, post.Body));
@@ -875,7 +930,7 @@ public class ServerServersServiceTests
     {
         var fake = new Fake(Answer);
         Assert.True((await Make(fake, new Bridge()).CreateAsync(new("Test game", "", false, null, 8, null, null), 2, -501, 480, 0)).Ok);
-        Assert.Equal("mp=host&reserve=2&tent=501&time=480&loadout=0&name=Test+game&description=&public_game=1&free_players=1&max_players=8&lang=en_US", Assert.Single(fake.Seen).Body);
+        Assert.Equal("mp=host&reserve=2&tent=501&time=480&loadout=0&name=Test+game&description=&public_game=1&free_players=1&max_players=8&lang=en_US", Assert.Single(fake.Calls).Body);
     }
 
     [Fact]
@@ -886,7 +941,7 @@ public class ServerServersServiceTests
         var service = Make(fake, bridge);
         Assert.True((await service.JoinAsync(4000000002, 101, "letmein", 4)).Ok);
         Assert.True((await service.JoinAsync(4000000001, -501, null, 0)).Ok);
-        Assert.Equal(["mp=join&network_id=4000000002&lodge=101&loadout=4&password=letmein&lang=en_US", "mp=join&network_id=4000000001&tent=501&loadout=0&host_tent=1&lang=en_US"], fake.Seen.Select(s => s.Body));
+        Assert.Equal(["mp=join&network_id=4000000002&lodge=101&loadout=4&password=letmein&lang=en_US", "mp=join&network_id=4000000001&tent=501&loadout=0&host_tent=1&lang=en_US"], fake.Calls.Select(s => s.Body));
         Assert.Equal(2, bridge.Started.Count);
     }
 

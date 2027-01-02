@@ -17,6 +17,8 @@ public interface ILauncherBridge
     bool AcceptsPayload => false;
     /// <summary>Asked after a start that succeeded: how the closed part (docs/hr-core.md) did in it, for the server to count; null once the server has counted this launcher version's UTC day or while a report of it is on its way, and always when the launcher expects no closed part. The website never has one.</summary>
     ClosedDayReport? TakeClosedReport() => null;
+    /// <summary>Asked after <see cref="StartGame"/>: whether the server's optional part of that start ran, as the <c>part</c> field of the report names it (docs/hr-core.md#the-payload); null when none was handed over or nothing is known. Given once.</summary>
+    string? TakeStartPart() => null;
     /// <summary>Told once for every report <see cref="TakeClosedReport"/> gave: the server counted it (<paramref name="counted"/>), or did not, and then a later start of that day gives it again.</summary>
     void ClosedReportAnswered(ClosedDayReport report, bool counted) { }
     /// <summary>Opens a folder in Explorer; a failure is a <see cref="Result"/> whose Error is a text key (<c>Settings.NoFolder</c>).</summary>

@@ -250,29 +250,31 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         _ => [("content_version", $"{mounted.Version}"), ("addons", string.Join(',', mounted.Addons))],
     };
 
-    /// <summary>The last <see cref="ReportClosedAsync"/>; tests wait for it.</summary>
-    internal Task ClosedReport { get; private set; } = Task.CompletedTask;
+    /// <summary>The last <see cref="ReportStartResultAsync"/>; tests wait for it.</summary>
+    internal Task StartReport { get; private set; } = Task.CompletedTask;
 
-    /// <summary>Tells the server how the closed part did (<see cref="ILauncherBridge.TakeClosedReport"/>), which it only counts: the report of <see cref="ServerLaunchApi.SpeciesContent"/> with <c>closed</c> alone, sent without holding the start.
-    /// Without a good answer the report is not done (<see cref="ILauncherBridge.ClosedReportAnswered"/>); nothing else changes.</summary>
-    async Task ReportClosedAsync(string userSession, ClosedDayReport closed)
+    /// <summary>The report of <see cref="ServerLaunchApi.SpeciesContent"/> that follows a start, sent once and without holding it. <paramref name="fields"/> name the start (<c>session</c>, <c>ok</c> and what was mounted, the same as the species report's, so the server takes it as that answer again; empty: the start says nothing) and <c>part</c>, whether its optional part ran (<see cref="ILauncherBridge.TakeStartPart"/>).
+    /// <paramref name="closed"/> (<see cref="ILauncherBridge.TakeClosedReport"/>) is only counted by the server; without a good answer it is not done (<see cref="ILauncherBridge.ClosedReportAnswered"/>). Nothing else changes.</summary>
+    async Task ReportStartResultAsync(string userSession, (string, string)[] fields, ClosedDayReport? closed)
     {
         var counted = false;
+        if (closed is not null) fields = [.. fields, ("closed", closed.Value)];
         try
         {
             using var timeout = new CancellationTokenSource(ReportWithin);
             using var request = cookie.Request(HttpMethod.Post, ServerLaunchApi.SpeciesContent, userSession);
             request.Headers.Add("X-Requested-With", "XMLHttpRequest");
-            request.Content = new FormUrlEncodedContent([KeyValuePair.Create("closed", closed.Value)]);
+            request.Content = new FormUrlEncodedContent(fields.Select(f => KeyValuePair.Create(f.Item1, f.Item2)));
             using var response = await http.SendAsync(request, timeout.Token);
-            counted = response.IsSuccessStatusCode;
+            // 409: this launch's species answer differs from its first one; the server has counted and kept the rest
+            counted = response.IsSuccessStatusCode || response.StatusCode == System.Net.HttpStatusCode.Conflict;
             if (!counted) log.LogWarning("The server refused {Path} ({Status})", ServerLaunchApi.SpeciesContent, (int)response.StatusCode);
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
         {
             log.LogWarning("The server did not answer {Path} ({Reason})", ServerLaunchApi.SpeciesContent, e.Message);
         }
-        finally { bridge.ClosedReportAnswered(closed, counted); }
+        finally { if (closed is not null) bridge.ClosedReportAnswered(closed, counted); }
     }
 
     /// <summary>#1970: once the game this start launched has exited, for any reason (menu quit, window close, crash), tells the server to end the account's open hunt (<see cref="ServerAccountApi.HuntEnd"/>) so the store sells and the page stops saying a hunt is on without the heartbeat timeout. <paramref name="session"/> is a token of the start's launch: the server ends the hunt only while that launch is still the latest. The bridge's watch is shared with the UI's; no watch (null: a game this launcher did not start) makes no call. A failure or no answer leaves the heartbeat timeout to end it; a launcher that is killed never calls it.</summary>
@@ -348,11 +350,18 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
                 // a join of a host whose game got the content is refused by the server at the connect unless this game has the species: it does not run without them (Launch.SpeciesFixes). A server that does not say whether the host has content gets the same
                 var stops = form.Contains(("mp", "join")) && launch.HostContent != false;
                 // a game that runs without the content (not ok) has mounted no version and no add-on
-                if (SessionOf(launch.Url) is { } launchSession) game = game with { SpeciesReport = ok => SpeciesVerdictOf(ReportStartAsync(ServerLaunchApi.SpeciesContent, "species_content", launchSession, ok, ok ? content : []).GetAwaiter().GetResult(), ok, stops) };
+                var launchSession = SessionOf(launch.Url);
+                bool? species = null;  // what the species report said; the server keeps a launch's first answer
+                if (launchSession is not null) game = game with { SpeciesReport = ok => { species ??= ok; return SpeciesVerdictOf(ReportStartAsync(ServerLaunchApi.SpeciesContent, "species_content", launchSession, ok, ok ? content : []).GetAwaiter().GetResult(), ok, stops); } };
                 var started = await Task.Run(() => bridge.StartGame(game));
-                if (started.Ok && SessionOf(launch.Url) is { } launched) HuntEnd = EndHuntWhenGameExitsAsync(session, launched);
-                // also after a refused start: a hunt with special animals ends the start when the closed file is missing or failed
-                if (bridge.TakeClosedReport() is { } closed) ClosedReport = ReportClosedAsync(session, closed);
+                if (started.Ok && launchSession is not null) HuntEnd = EndHuntWhenGameExitsAsync(session, launchSession);
+                // every start reports, also a refused one: one whose optional part did or did not run, and a hunt with special animals that the missing or failed closed file ended
+                var part = bridge.TakeStartPart();
+                var closed = bridge.TakeClosedReport();
+                (string, string)[] fields = launchSession is not null && (started.Ok || part is not null)
+                    ? [("session", launchSession), ("ok", species == true ? "1" : "0"), .. species == true ? content : [], .. part is null ? [] : new[] { ("part", part) }]
+                    : [];
+                if (fields.Length > 0 || closed is not null) StartReport = ReportStartResultAsync(session, fields, closed);
                 return started;
             }
             log.LogWarning("The server refused {Path} ({Status})", ServerLaunchApi.Launch, (int)response.StatusCode);
