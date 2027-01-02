@@ -1250,11 +1250,20 @@
   <data name="Prof.DogsEmpty" xml:space="preserve"><value>Deze jager heeft geen honden.</value></data>
   <data name="Prof.FriendsEmpty" xml:space="preserve"><value>Geen vrienden om weer te geven.</value></data>
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Galerij downloaden</value></data>
-  <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Galerij wordt gemaakt om te downloaden</value></data>
-  <data name="Prof.GalleryReady" xml:space="preserve"><value>Je galerij staat klaar om te downloaden!</value></data>
-  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Je galerijdownload wordt nog gemaakt, of de server is bezet. Probeer het over een minuut opnieuw.</value></data>
-  <data name="Prof.GalleryFailed" xml:space="preserve"><value>Er ging iets mis. Probeer het opnieuw.</value></data>
-  <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Sluit het venster niet</value></data>
+  <data name="Prof.GalleryTitle" xml:space="preserve"><value>Je galerij</value></data>
+  <data name="Prof.GalleryAll" xml:space="preserve"><value>Alle {0} afbeeldingen in één zipbestand</value></data>
+  <data name="Prof.GalleryOne" xml:space="preserve"><value>1 afbeelding in één zipbestand</value></data>
+  <data name="Prof.GalleryWait" xml:space="preserve"><value>Dit kan een paar minuten duren. Houd deze pagina open.</value></data>
+  <data name="Prof.GalleryDownloading" xml:space="preserve"><value>Je galerij wordt gedownload</value></data>
+  <data name="Prof.GallerySoFar" xml:space="preserve"><value>{0} tot nu toe</value></data>
+  <data name="Prof.GallerySaved" xml:space="preserve"><value>Downloaden voltooid</value></data>
+  <data name="Prof.GalleryInDownloads" xml:space="preserve"><value>bij je downloads</value></data>
+  <data name="Prof.GalleryAgain" xml:space="preserve"><value>Opnieuw downloaden</value></data>
+  <data name="Prof.GalleryFailed" xml:space="preserve"><value>Het downloaden is mislukt</value></data>
+  <data name="Prof.GalleryNotSaved" xml:space="preserve"><value>Er is niets opgeslagen.</value></data>
+  <data name="Prof.GalleryNotReady" xml:space="preserve"><value>Nog niet klaar</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Probeer het over een paar minuten opnieuw.</value></data>
+  <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Je galerij wordt voorbereid</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Weet je zeker dat je deze afbeelding wilt verwijderen? Dit kan niet ongedaan worden gemaakt!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Geschoten door {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Scoreblad</value></data>

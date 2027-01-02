@@ -68,7 +68,7 @@ public sealed class MockProfileService(string? mock = null, IFriendsService? fri
     {
         var pages = Math.Max(1, (all.Count + size - 1) / size);
         var n = Math.Clamp(page, 1, pages);
-        return new(all.Skip((n - 1) * size).Take(size).ToList(), n, pages);
+        return new(all.Skip((n - 1) * size).Take(size).ToList(), n, pages, all.Count);
     }
 
     // the own gallery starts empty (as captured), with the hook "profile:photos" it has 30 pictures; deleting changes the list. The second is a trophy shot of another member's kill (#1041): his, linked to his kill; the fourth is an imported picture (#1454), with no score and no kill

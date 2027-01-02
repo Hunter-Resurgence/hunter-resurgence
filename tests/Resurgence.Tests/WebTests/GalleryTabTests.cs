@@ -29,7 +29,8 @@ public sealed class GalleryTabTests : UiPageContext
         var tiles = cut.FindAll("ul.grid > li");
         Assert.Equal(24, tiles.Count);
         Assert.Empty(cut.FindAll("input"));  // no switch of any kind on the page
-        Assert.Equal("/profile/Hunter01/gallery/download", cut.Find("p.dl a").GetAttribute("href"));
+        Assert.Equal(T("Prof.GalleryAll", "30"), cut.Find("section.zip .more").TextContent.Trim());  // all the pictures, not the page's
+        Assert.Equal(T("Prof.DownloadGallery"), cut.Find("section.zip button").TextContent);
         Assert.Equal(23, cut.FindAll("button.share").Count); // the other member's trophy shot is his: nobody shares it but him
         Assert.Equal(23, cut.FindAll("button.del").Count);
         Assert.Empty(tiles[1].QuerySelectorAll("button"));
@@ -44,7 +45,7 @@ public sealed class GalleryTabTests : UiPageContext
         Profile();
         var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter02"));
         Assert.Equal(24, cut.FindAll("ul.grid > li").Count);
-        Assert.Empty(cut.FindAll("p.dl, button.share, button.del"));
+        Assert.Empty(cut.FindAll("section.zip, button.share, button.del"));
     }
 
     [Fact]
@@ -53,7 +54,16 @@ public sealed class GalleryTabTests : UiPageContext
         Services.AddSingleton<IProfileService>(sp => new MockProfileService(null, sp.GetRequiredService<IFriendsService>(), sp.GetRequiredService<MockWalletState>()));
         var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true));
         Assert.Equal(T("Prof.GalleryEmpty"), cut.Find("p.empty").TextContent);
-        Assert.Empty(cut.FindAll("p.dl"));
+        Assert.Empty(cut.FindAll("section.zip"));
+    }
+
+    [Fact]
+    public void AGalleryOfOnePictureCountsItAsOne()
+    {
+        Profile();
+        spy!.Replace[nameof(IProfileService.GalleryAsync)] = _ => Task.FromResult(new Page<Photo>([new(7, "Test Deer", 12.5, "https://example.test/full7.jpg")], 1, 1, 1));
+        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true));
+        Assert.Equal(T("Prof.GalleryOne"), cut.Find("section.zip .more").TextContent.Trim());
     }
 
     [Fact]
@@ -255,46 +265,67 @@ public sealed class GalleryTabTests : UiPageContext
         cut.WaitForAssertion(() => Assert.EndsWith("/profile/Hunter01/gallery/1", Nav.Uri), Wait);
     }
 
-    [Fact]
-    public void TheDownloadTabCountsUpThenOffersTheFile()
+    // the shell's two calls: `receive` takes the file and stays pending until the test answers it, `save` is recorded
+    BunitJSModuleInterop Shell(out JSRuntimeInvocationHandler<string> receive)
     {
-        Profile();
         var shell = JSInterop.SetupModule("./_content/Resurgence.Ui/shell.js");
-        shell.Setup<string>("receive", _ => true).SetResult("blob:gallery");
+        receive = shell.Setup<string>("receive", _ => true);
         shell.SetupVoid("save", _ => true).SetVoidResult();
-
-        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true).Add(g => g.Sub, "download"));
-
-        Assert.Contains(T("Prof.GalleryGenerating"), cut.Find("div.empty p").TextContent);
-        Assert.Equal(T("Prof.GalleryKeepOpen"), cut.Find("p.small").TextContent);
-        cut.WaitForAssertion(() => Assert.Equal(T("Prof.GalleryReady"), cut.Find("div.empty p").TextContent), Wait);
-
-        Click(cut, "div.empty button");
-
-        cut.WaitForAssertion(() => Assert.Equal(["blob:gallery", "Hunter01-gallery.zip"], shell.VerifyInvoke("save").Arguments), Wait);
-        Assert.Contains("GalleryZipAsync(Hunter01)", spy!.Calls);
+        return shell;
     }
 
+    IRenderedComponent<GalleryTab> Pressed()
+    {
+        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true));
+        Click(cut, "section.zip button");
+        return cut;
+    }
+
+    void Answers(Func<Result<Stream>> zip) => spy!.Replace[nameof(IProfileService.GalleryZipAsync)] = _ => Task.FromResult(zip());
+
+    static async Task<int> BrowserReads(JSRuntimeInvocationHandler<string> receive, int bytes) =>
+        await ((DotNetStreamReference)receive.Invocations.Single().Arguments[0]!).Stream.ReadAsync(new byte[bytes], Xunit.TestContext.Current.CancellationToken);
+
     [Fact]
-    public void WhileTheFileIsMadeThePageSaysSoAndASecondPressAsksNothing()
+    public void WhileTheFileIsMadeTheBlockSaysSoAndOffersNoSecondPressThenItNamesTheSavedFile()
     {
         Profile();
         var made = new TaskCompletionSource<Result<Stream>>();
         spy!.Replace[nameof(IProfileService.GalleryZipAsync)] = _ => made.Task;
-        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true).Add(g => g.Sub, "download"));
-        cut.WaitForElement("div.empty button", Wait);
+        var shell = Shell(out var receive);
+        receive.SetResult("blob:gallery");
 
-        Click(cut, "div.empty button");
-        cut.WaitForAssertion(() => Assert.True(cut.Find("div.empty button").HasAttribute("disabled")), Wait);
-        Assert.Equal(T("Prof.GalleryGenerating"), cut.Find("div.empty p").TextContent);
-        Assert.Equal(T("Prof.GalleryKeepOpen"), cut.Find("p.small").TextContent);
-        Click(cut, "div.empty button");  // a press that was on its way before the button was locked
-        made.SetResult(Result<Stream>.Fail("Prof.GalleryFailed"));
+        var cut = Pressed();
 
-        cut.WaitForAssertion(() => Assert.False(cut.Find("div.empty button").HasAttribute("disabled")), Wait);
-        Assert.Equal(T("Prof.GalleryFailed"), AlertText);
-        Assert.Equal(T("Prof.GalleryFailed"), cut.Find("div.empty p").TextContent); // no longer "ready": there is no file
-        Assert.Single(spy.Calls, c => c.StartsWith(nameof(IProfileService.GalleryZipAsync)));
+        Assert.Equal(T("Prof.GalleryGenerating"), cut.Find(".zip .what").TextContent);
+        Assert.Contains(T("Prof.GalleryWait"), cut.Find(".zip .more").TextContent);
+        Assert.Matches("^" + T("Prof.GallerySoFar", @"0:0\d") + "$", cut.Find(".zip .act .amount").TextContent);  // how long so far: nothing has arrived
+        Assert.Empty(cut.FindAll(".zip button"));
+
+        made.SetResult(Result<Stream>.Success(new MemoryStream()));
+
+        cut.WaitForAssertion(() => Assert.Equal(T("Prof.GallerySaved"), cut.Find(".zip .what").TextContent), Wait);
+        Assert.Equal(["blob:gallery", "Hunter01-gallery.zip"], shell.VerifyInvoke("save").Arguments);
+        Assert.Equal(["Hunter01-gallery.zip", T("Fmt.Bytes", 0), T("Prof.GalleryInDownloads")], cut.FindAll(".zip .more .name, .zip .more .size, .zip .more .where").Select(e => e.TextContent));
+        Assert.Equal(T("Prof.GalleryAgain"), cut.Find(".zip button").TextContent);
+        Assert.Equal(24, cut.FindAll("ul.grid > li").Count); // the pictures stay on the page
+    }
+
+    [Fact]
+    public async Task OnceTheFileArrivesTheBlockShowsHowMuchOfItThereIs()
+    {
+        Profile();
+        Answers(() => Result<Stream>.Success(new MemoryStream(new byte[4 << 20])));
+        Shell(out var receive);
+        var cut = Pressed();
+        cut.WaitForAssertion(() => Assert.Single(receive.Invocations), Wait);
+
+        Assert.Equal(2 << 20, await BrowserReads(receive, 2 << 20));
+
+        cut.WaitForAssertion(() => Assert.Equal(T("Prof.GallerySoFar", T("Fmt.Mb", 2)), cut.Find(".zip .act .amount").TextContent), Wait);
+        Assert.Equal(T("Prof.GalleryDownloading"), cut.Find(".zip .what").TextContent);
+        Assert.Equal(T("Prof.GalleryWait"), cut.Find(".zip .more").TextContent.Trim());
+        receive.SetResult("blob:gallery");
     }
 
     // a stream that throws would close the website's connection to the page, and the page could say nothing
@@ -302,22 +333,18 @@ public sealed class GalleryTabTests : UiPageContext
     public async Task AFileThatStopsArrivingEndsItsStreamAndSavesNothing()
     {
         Profile();
-        spy!.Replace[nameof(IProfileService.GalleryZipAsync)] = _ => Task.FromResult(Result<Stream>.Success(new Dropped()));
-        var shell = JSInterop.SetupModule("./_content/Resurgence.Ui/shell.js");
-        var receive = shell.Setup<string>("receive", _ => true);
-        shell.SetupVoid("save", _ => true).SetVoidResult();
-        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true).Add(g => g.Sub, "download"));
-        cut.WaitForElement("div.empty button", Wait);
-        Click(cut, "div.empty button");
+        Answers(() => Result<Stream>.Success(new Dropped()));
+        var shell = Shell(out var receive);
+        var cut = Pressed();
         cut.WaitForAssertion(() => Assert.Single(receive.Invocations), Wait);
 
-        var sent = (DotNetStreamReference)receive.Invocations.Single().Arguments[0]!;
-        Assert.Equal(0, await sent.Stream.ReadAsync(new byte[16], Xunit.TestContext.Current.CancellationToken));
+        Assert.Equal(0, await BrowserReads(receive, 16));
         receive.SetResult("blob:part");
 
-        cut.WaitForAssertion(() => Assert.Equal(["blob:part", null], shell.VerifyInvoke("save").Arguments), Wait);
-        Assert.Equal(T("Prof.GalleryFailed"), AlertText);
-        Assert.Equal(T("Prof.GalleryFailed"), cut.Find("div.empty p").TextContent);
+        cut.WaitForAssertion(() => Assert.Equal(T("Board.Retry"), cut.Find(".zip button").TextContent), Wait);
+        Assert.Equal(T("Prof.GalleryFailed"), cut.Find(".zip .what").TextContent);
+        Assert.Equal(T("Prof.GalleryNotSaved"), cut.Find(".zip .more").TextContent.Trim());
+        Assert.Equal(["blob:part", null], shell.VerifyInvoke("save").Arguments);
     }
 
     /// <summary>A file whose server drops the connection: every read fails.</summary>
@@ -327,37 +354,49 @@ public sealed class GalleryTabTests : UiPageContext
     }
 
     [Fact]
-    public void ABrowserThatCannotTakeTheFileGetsTheErrorAndTheButtonAgain()
+    public void ABrowserThatCannotTakeTheFileGetsTheErrorAndARetry()
     {
         Profile();
-        var shell = JSInterop.SetupModule("./_content/Resurgence.Ui/shell.js");
-        shell.Setup<string>("receive", _ => true).SetException(new JSException("out of memory"));
-        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true).Add(g => g.Sub, "download"));
-        cut.WaitForElement("div.empty button", Wait);
-        Click(cut, "div.empty button");
-        cut.WaitForAssertion(() => Assert.Equal(T("Prof.GalleryFailed"), AlertText), Wait);
-        cut.WaitForAssertion(() => Assert.False(cut.Find("div.empty button").HasAttribute("disabled")), Wait);
+        Shell(out var receive);
+        receive.SetException(new JSException("out of memory"));
+
+        var cut = Pressed();
+
+        cut.WaitForAssertion(() => Assert.Equal(T("Prof.GalleryFailed"), cut.Find(".zip .what").TextContent), Wait);
+        Assert.Equal(T("Board.Retry"), cut.Find(".zip button").TextContent);
     }
 
     [Theory]
-    [InlineData("Prof.GalleryFailed")]
-    [InlineData("Prof.GalleryBusy")]
-    public void AZipThatFailsOpensItsAlertAndSavesNothing(string error)
+    [InlineData("Prof.GalleryFailed", "Prof.GalleryFailed", "Prof.GalleryNotSaved")]
+    [InlineData("Prof.GalleryBusy", "Prof.GalleryNotReady", "Prof.GalleryBusy")]  // a busy server is no failure
+    public void AZipThatIsNotGivenIsSaidInTheBlockNotInAnAlertAndRetryAsksAgain(string error, string title, string line)
     {
         Profile();
-        spy!.Replace[nameof(IProfileService.GalleryZipAsync)] = _ => Task.FromResult(Result<Stream>.Fail(error));
-        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true).Add(g => g.Sub, "download"));
-        cut.WaitForElement("div.empty button", Wait);
-        Click(cut, "div.empty button");
-        cut.WaitForAssertion(() => Assert.Equal(T(error), AlertText), Wait);
+        Answers(() => Result<Stream>.Fail(error));
+
+        var cut = Pressed();
+
+        cut.WaitForAssertion(() => Assert.Equal(T(title), cut.Find(".zip .what").TextContent), Wait);
+        Assert.Equal(T(line), cut.Find(".zip .more").TextContent.Trim());
+        Assert.Null(Modal.Type);
+        Click(cut, ".zip button");
+        cut.WaitForAssertion(() => Assert.Equal(2, spy!.Calls.Count(c => c.StartsWith(nameof(IProfileService.GalleryZipAsync)))), Wait);
     }
 
-    [Fact]
-    public void SomeoneElsesDownloadAddressGoesBackToTheGallery()
+    [Theory]
+    [InlineData("Prof.GalleryFailed", "Prof.GalleryFailed", "Prof.GalleryNotSaved")]
+    [InlineData("Prof.GalleryBusy", "Prof.GalleryNotReady", "Prof.GalleryBusy")]
+    public async Task APlayerWhoLeftTheTabIsToldByAnAlert(string error, string title, string line)
     {
         Profile();
-        Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter02").Add(g => g.Sub, "download"));
-        Assert.EndsWith("/profile/Hunter02/gallery", Nav.Uri);
+        var made = new TaskCompletionSource<Result<Stream>>();
+        spy!.Replace[nameof(IProfileService.GalleryZipAsync)] = _ => made.Task;
+        var cut = Pressed();
+
+        await DisposeComponentsAsync();
+        made.SetResult(Result<Stream>.Fail(error));
+
+        cut.WaitForState(() => AlertText == $"{T(title)}. {T(line)}", Wait);
     }
 
     [Fact]

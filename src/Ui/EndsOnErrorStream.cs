@@ -5,10 +5,17 @@ namespace Resurgence.Ui;
 sealed class EndsOnErrorStream(Stream source) : Stream
 {
     public bool Failed { get; private set; }
+    /// <summary>How much of the file has been read so far.</summary>
+    public long Bytes { get; private set; }
 
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancel = default)
     {
-        try { return await source.ReadAsync(buffer, cancel); }
+        try
+        {
+            var read = await source.ReadAsync(buffer, cancel);
+            Bytes += read;
+            return read;
+        }
         catch (Exception e) when (e is IOException or HttpRequestException or OperationCanceledException or ObjectDisposedException)
         {
             Failed = true;

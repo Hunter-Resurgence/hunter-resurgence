@@ -677,7 +677,7 @@ public sealed class LiveSiteTests : UiContext
         Assert.StartsWith("Red Deer", cut.FindAll("ul.grid li > span")[0].TextContent);
         Assert.Equal("", cut.FindAll("ul.grid li > span")[1].TextContent);  // no kill, no score
         Assert.Equal(["/profile/Fox/score/1107254527"], cut.FindAll("ul.grid li > span a").Select(x => x.GetAttribute("href")));  // the kill whose score sheet the server has is linked
-        Assert.Equal((deletes, deletes, downloads), (cut.FindAll("button.del").Count, cut.FindAll("button.share").Count, cut.FindAll("p.dl a").Count));
+        Assert.Equal((deletes, deletes, downloads), (cut.FindAll("button.del").Count, cut.FindAll("button.share").Count, cut.FindAll("section.zip button").Count));
     }
 
     // a trophy shot the player took of another member's kill (#1041) is his: the caption links his kill's sheet and names him, and it has no Share or delete button on the player's own gallery
@@ -692,16 +692,6 @@ public sealed class LiveSiteTests : UiContext
         Assert.StartsWith("Red Deer", cut.Find("ul.grid li > span a").TextContent);
         Assert.Equal("Kill by Birch", cut.Find("ul.grid li > span small.by").TextContent);
         Assert.Equal((0, 0), (cut.FindAll("button.del").Count, cut.FindAll("button.share").Count));
-    }
-
-    // only your own gallery can be downloaded: another player's download page goes back to his gallery
-    [Fact]
-    public void AnotherPlayersGalleryDownloadPageGoesBackToTheGallery()
-    {
-        Services.AddSingleton<IProfileService>(new MockProfileService());
-        var cut = Render<GalleryTab>(p => p.Add(t => t.Handle, "Fox").Add(t => t.Own, false).Add(t => t.Sub, "download"));
-        Assert.EndsWith("/profile/Fox/gallery", Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().Uri);
-        Assert.Empty(cut.FindAll("button.btn-primary"));
     }
 
     [Fact]

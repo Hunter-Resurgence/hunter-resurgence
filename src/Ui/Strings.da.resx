@@ -1250,11 +1250,20 @@
   <data name="Prof.DogsEmpty" xml:space="preserve"><value>Denne jæger har ingen hunde.</value></data>
   <data name="Prof.FriendsEmpty" xml:space="preserve"><value>Ingen venner at vise.</value></data>
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Download galleri</value></data>
-  <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Galleriet klargøres til download</value></data>
-  <data name="Prof.GalleryReady" xml:space="preserve"><value>Dit galleri er klar til download!</value></data>
-  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Din galleri-download er stadig ved at blive lavet, eller serveren har travlt. Prøv igen om et minut.</value></data>
-  <data name="Prof.GalleryFailed" xml:space="preserve"><value>Noget gik galt. Prøv igen.</value></data>
-  <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Luk ikke vinduet</value></data>
+  <data name="Prof.GalleryTitle" xml:space="preserve"><value>Dit galleri</value></data>
+  <data name="Prof.GalleryAll" xml:space="preserve"><value>Alle {0} billeder i én zip-fil</value></data>
+  <data name="Prof.GalleryOne" xml:space="preserve"><value>1 billede i én zip-fil</value></data>
+  <data name="Prof.GalleryWait" xml:space="preserve"><value>Det kan tage nogle minutter. Lad denne side være åben.</value></data>
+  <data name="Prof.GalleryDownloading" xml:space="preserve"><value>Dit galleri downloades</value></data>
+  <data name="Prof.GallerySoFar" xml:space="preserve"><value>{0} indtil videre</value></data>
+  <data name="Prof.GallerySaved" xml:space="preserve"><value>Download fuldført</value></data>
+  <data name="Prof.GalleryInDownloads" xml:space="preserve"><value>i dine downloads</value></data>
+  <data name="Prof.GalleryAgain" xml:space="preserve"><value>Download igen</value></data>
+  <data name="Prof.GalleryFailed" xml:space="preserve"><value>Download mislykkedes</value></data>
+  <data name="Prof.GalleryNotSaved" xml:space="preserve"><value>Intet blev gemt.</value></data>
+  <data name="Prof.GalleryNotReady" xml:space="preserve"><value>Ikke klar endnu</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Prøv igen om nogle minutter.</value></data>
+  <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Dit galleri klargøres</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Er du sikker på, at du vil slette dette billede? Handlingen kan ikke fortrydes!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Nedlagt af {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Scoreark</value></data>
