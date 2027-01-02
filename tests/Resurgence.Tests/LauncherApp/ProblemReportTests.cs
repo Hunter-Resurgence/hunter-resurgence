@@ -322,6 +322,19 @@ public class ProblemReportTests
     }
 
     [Fact]
+    public void TheReportNamesTheCompatibilitySettingsOfTheGamesExe()
+    {
+        using var temp = new TempDir("resurgence-test-");
+        var g = NewGame(temp);
+        var row = new InstallCheck("compat", "warn", "Check.Compat.On", new Dictionary<string, string> { ["file"] = "client.exe", ["settings"] = "RUNASADMIN, WIN7RTM" }, "open-folder");
+
+        var report = Read(Direct(temp, g.Install, checks: () => [row]).Build("manual").Path);
+
+        Assert.Contains("compat: warn Check.Compat.On (file=client.exe, settings=RUNASADMIN, WIN7RTM)", report["system.txt"]);
+        Assert.Contains("RUNASADMIN, WIN7RTM", report["report.json"]);
+    }
+
+    [Fact]
     public void AGameOfAnotherBuildIsNotComparedAndADllNamedLikeACredentialKeepsTheManifestValid()
     {
         using var temp = new TempDir("resurgence-test-");

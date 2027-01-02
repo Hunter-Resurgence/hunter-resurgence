@@ -1774,6 +1774,7 @@
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>Gra potrzebuje składnika, którego nie ma na tym komputerze: {0} (brakuje {1}).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Nie udało się wczytać zawartości wydarzenia: nazwa użytkownika systemu Windows zawiera litery, których gra nie potrafi odczytać.</value></data>
   <data name="Check.Launcher.Part" xml:space="preserve"><value>Brakuje części launchera lub jest ona zablokowana (nadal możesz grać, ale brakuje niektórych poprawek): zezwól na folder launchera w programie antywirusowym albo zainstaluj launcher ponownie.</value></data>
+  <data name="Check.Compat.On" xml:space="preserve"><value>Plik programu gry ma włączone ustawienia zgodności, które mogą uniemożliwić uruchomienie gry. Otwórz folder gry, kliknij prawym przyciskiem {0}, wybierz Właściwości, a potem kartę Zgodność. Odznacz "Uruchom ten program jako administrator" i "Uruchom ten program w trybie zgodności z", także w "Zmień ustawienia dla wszystkich użytkowników", i kliknij OK.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Otwórz Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Pokaż wszystko</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Kontrola gry</value></data>
@@ -1791,6 +1792,7 @@
   <data name="Check.Name.display" xml:space="preserve"><value>Ekran</value></data>
   <data name="Check.Name.content" xml:space="preserve"><value>Zawartość wydarzenia</value></data>
   <data name="Check.Name.launcher" xml:space="preserve"><value>Pliki launchera</value></data>
+  <data name="Check.Name.compat" xml:space="preserve"><value>Ustawienia zgodności</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Ostrzeżenie</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Blokuje start</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Znaleziono starszą konfigurację</value></data>

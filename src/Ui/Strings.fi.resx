@@ -304,7 +304,7 @@
   <data name="StartPart.Help" xml:space="preserve"><value>Sitä ei suoritettu tälläkään kertaa. Yleensä auttaa, että sallit launcherin virustorjunnassa tai palomuurissa ja poistat VPN:n käytöstä, tai otat sen käyttöön, jos se ei ollut päällä.</value></data>
   <data name="StartPart.Again" xml:space="preserve"><value>Käynnistä uudelleen</value></data>
   <data name="StartPart.Anyway" xml:space="preserve"><value>Pelaa silti</value></data>
-  <data name="Launch.StartElevation" xml:space="preserve"><value>Peliä ei voitu käynnistää: Windows vaatii siihen järjestelmänvalvojan oikeudet. Avaa pelin ohjelmatiedoston Ominaisuudet, Yhteensopivuus-välilehti, poista valinta kohdasta "Suorita tämä ohjelma järjestelmänvalvojana" (myös kohdassa "Muuta kaikkien käyttäjien asetuksia") ja käynnistä uudelleen.</value></data>
+  <data name="Launch.StartElevation" xml:space="preserve"><value>Peliä ei voitu käynnistää: Windows vaatii siihen järjestelmänvalvojan oikeudet. Avaa pelin ohjelmatiedoston Ominaisuudet, Yhteensopivuus-välilehti, poista valinta kohdasta "Suorita ohjelma järjestelmänvalvojana" (myös kohdassa "Muuta kaikkien käyttäjien asetuksia") ja käynnistä uudelleen.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Launcher ei voinut yhdistää tätä pelin kopiota yhteisöpalvelimeen, joten se ei käynnistynyt. Yritä uudelleen; jos se ei edelleenkään onnistu, tietoturvaohjelma saattaa estää launcherin.</value></data>
   <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Tämän metsästyksen sisällön vaatimia pelikorjauksia ei voitu ottaa käyttöön, joten peli ei käynnistynyt. Yritä uudelleen.</value></data>
   <data name="Launch.SpeciesPart" xml:space="preserve"><value>Tässä metsästyksessä on erikoiseläimiä, eikä käynnistimen osa, joka lataa ne, toimi tällä tietokoneella. Voit liittyä muihin metsästyksiin. Salli käynnistimen kansio virustorjuntaohjelmassasi tai asenna käynnistin uudelleen.</value></data>
@@ -1774,6 +1774,7 @@
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>Peli tarvitsee osan, jota tässä tietokoneessa ei ole: {0} ({1} puuttuu).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Tapahtuman sisältöä ei voitu ladata: Windows-käyttäjänimessäsi on kirjaimia, joita peli ei pysty lukemaan.</value></data>
   <data name="Check.Launcher.Part" xml:space="preserve"><value>Osa käynnistimestä puuttuu tai se on estetty (voit yhä pelata, mutta osa korjauksista puuttuu): salli käynnistimen kansio virustorjuntaohjelmassasi tai asenna käynnistin uudelleen.</value></data>
+  <data name="Check.Compat.On" xml:space="preserve"><value>Pelin ohjelmatiedostossa on päällä yhteensopivuusasetuksia, jotka voivat estää peliä käynnistymästä. Avaa pelin kansio, napsauta tiedostoa {0} hiiren kakkospainikkeella, valitse Ominaisuudet ja sitten Yhteensopivuus-välilehti. Poista valinnat "Suorita ohjelma järjestelmänvalvojana" ja "Suorita ohjelma yhteensopivuustilassa", myös kohdassa "Muuta kaikkien käyttäjien asetuksia", ja valitse OK.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Avaa Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Näytä kaikki</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Pelin tarkistus</value></data>
@@ -1791,6 +1792,7 @@
   <data name="Check.Name.display" xml:space="preserve"><value>Näyttö</value></data>
   <data name="Check.Name.content" xml:space="preserve"><value>Tapahtuman sisältö</value></data>
   <data name="Check.Name.launcher" xml:space="preserve"><value>Käynnistimen tiedostot</value></data>
+  <data name="Check.Name.compat" xml:space="preserve"><value>Yhteensopivuusasetukset</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Varoitus</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Estää käynnistyksen</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Vanhempi asennus löytyi</value></data>

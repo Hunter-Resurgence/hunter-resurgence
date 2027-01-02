@@ -304,7 +304,7 @@
   <data name="StartPart.Help" xml:space="preserve"><value>Tampoco se ha ejecutado esta vez. Normalmente ayuda permitir el launcher en el antivirus o el cortafuegos y desactivar la VPN, o activarla si estaba desactivada.</value></data>
   <data name="StartPart.Again" xml:space="preserve"><value>Iniciar de nuevo</value></data>
   <data name="StartPart.Anyway" xml:space="preserve"><value>Jugar de todos modos</value></data>
-  <data name="Launch.StartElevation" xml:space="preserve"><value>No se pudo iniciar el juego: Windows exige derechos de administrador para él. Abre las Propiedades del archivo de programa del juego, pestaña Compatibilidad, desmarca "Ejecutar este programa como administrador" (también en "Cambiar la configuración de todos los usuarios") y vuelve a iniciar.</value></data>
+  <data name="Launch.StartElevation" xml:space="preserve"><value>No se pudo iniciar el juego: Windows exige derechos de administrador para él. Abre las Propiedades del archivo de programa del juego, pestaña Compatibilidad, desmarca "Ejecutar este programa como administrador" (también en "Cambiar la configuración para todos los usuarios") y vuelve a iniciar.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>El launcher no pudo conectar esta copia del juego al servidor de la comunidad, así que no se inició. Inténtalo de nuevo; si sigue fallando, puede que un programa de seguridad esté bloqueando el launcher.</value></data>
   <data name="Launch.SpeciesFixes" xml:space="preserve"><value>No se pudieron aplicar las correcciones del juego para el contenido de esta cacería, así que no se inició. Inténtalo de nuevo.</value></data>
   <data name="Launch.SpeciesPart" xml:space="preserve"><value>Esta cacería tiene animales especiales y la parte del lanzador que los carga no funciona en este PC. Puedes unirte a otras cacerías. Permite la carpeta del lanzador en tu antivirus o vuelve a instalar el lanzador.</value></data>
@@ -1774,6 +1774,7 @@
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>El juego necesita un componente que este PC no tiene: {0} (falta {1}).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>No se pudo cargar el contenido del evento: tu nombre de usuario de Windows tiene letras que el juego no puede leer.</value></data>
   <data name="Check.Launcher.Part" xml:space="preserve"><value>Falta una parte del lanzador o está bloqueada (puedes seguir jugando, pero faltan algunas correcciones): permite la carpeta del lanzador en tu antivirus o vuelve a instalar el lanzador.</value></data>
+  <data name="Check.Compat.On" xml:space="preserve"><value>El archivo de programa del juego tiene activadas opciones de compatibilidad que pueden impedir que el juego se inicie. Abre la carpeta del juego, haz clic derecho en {0}, elige Propiedades y la pestaña Compatibilidad. Desmarca "Ejecutar este programa como administrador" y "Ejecutar este programa en modo de compatibilidad para", también en "Cambiar la configuración para todos los usuarios", y haz clic en Aceptar.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Abrir Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Ver todo</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Comprobación del juego</value></data>
@@ -1791,6 +1792,7 @@
   <data name="Check.Name.display" xml:space="preserve"><value>Pantalla</value></data>
   <data name="Check.Name.content" xml:space="preserve"><value>Contenido del evento</value></data>
   <data name="Check.Name.launcher" xml:space="preserve"><value>Archivos del lanzador</value></data>
+  <data name="Check.Name.compat" xml:space="preserve"><value>Opciones de compatibilidad</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Aviso</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Impide el inicio</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Configuración anterior encontrada</value></data>
