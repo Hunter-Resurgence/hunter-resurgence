@@ -37,7 +37,15 @@ public sealed class StartQuestion
         held = false;
         lock (gate) (waiting, again, cleared) = (mine, secondTime, null);
         Changed?.Invoke();
-        if (!mine.Task.Wait(Wait)) mine.TrySetResult(Answer.PlayAnyway);
+        var since = Stopwatch.StartNew();
+        var tick = TimeSpan.FromTicks(Math.Clamp(Wait.Ticks / 10, TimeSpan.TicksPerMillisecond, TimeSpan.TicksPerSecond / 4));
+        for (TimeSpan counted = default, last = default; !mine.Task.Wait(tick);)
+        {
+            var now = since.Elapsed;
+            if (!held) counted += now - last;
+            last = now;
+            if (counted >= Wait || now >= Longest) mine.TrySetResult(Answer.PlayAnyway);
+        }
         Changed?.Invoke();
         return mine.Task.Result;
     }
