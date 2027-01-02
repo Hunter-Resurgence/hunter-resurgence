@@ -179,6 +179,10 @@ From the second start in a row without the piece the message also says what usua
 
 When the piece cannot be downloaded the start is refused with its own text. A launcher whose check of the server at its start got no answer measures the PC's clock by the answer to the start instead.
 
+## Tried again
+
+Windows' app control can hold back a file of the game for a while (exit code 3236495362) and allow it a little later. When that ends a start, while the launcher is still preparing the game or in the seconds right after, the launcher tries again by itself: up to 5 tries in all, with pauses of 3, 6, 12 and 20 seconds, and none started later than a minute after the first block. The panel says "Windows is still checking the game. The launcher tries again." and has **Cancel**, which works in the pauses. Each try is a start of its own, and the hunt of a blocked one is ended. Only this code is tried again; any other failure shows at once. After the last try the message says what to do.
+
 ## Report a problem
 
 Settings, **Report a problem** builds one zip and sends it to the community server at once, so opening it is the choice to send. You get a reference to quote, and can save a copy. After a failed start (no window, a quit within a minute, a refused start) or a game that ended with an error code, also in the middle of a hunt, the launcher offers a report; or it sends it by itself, if you agreed when asked once after your first sign-in. You can send at most ten by hand and ten automatic ones a day.

@@ -311,6 +311,7 @@
   <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>O servidor não confirmou o conteúdo desta caçada, então o jogo não foi iniciado. Tente novamente.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Iniciando o Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Iniciar sem o Steam</value></data>
+  <data name="Launch.Retrying" xml:space="preserve"><value>O Windows ainda está verificando o jogo. O launcher vai tentar de novo.</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Iniciado sem o Steam: as conquistas do Steam estão desativadas nesta sessão.</value></data>
   <data name="Launch.RouterWait" xml:space="preserve"><value>Iniciar uma caçada pode levar até 30 segundos enquanto o jogo procura o seu roteador. A janela pode não responder: aguarde.</value></data>
   <data name="Servers.Title" xml:space="preserve"><value>PROCURAR UM JOGO MULTIPLAYER</value></data>
@@ -1900,6 +1901,7 @@
   <data name="Exit.Title" xml:space="preserve"><value>O jogo fechou imediatamente</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Não foi possível iniciar o jogo, nem com a Steam nem sem ela.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>O Windows bloqueou o jogo.</value></data>
+  <data name="Exit.BlockedTried" xml:space="preserve"><value>O Windows não deixou um arquivo do jogo ser executado, mesmo depois de várias tentativas. O Windows verifica esses arquivos on-line e pode permitir o mesmo arquivo mais tarde: espere alguns minutos e inicie de novo. Se continuar, instale as atualizações do Windows, reinicie o PC, inicie de novo e envie um relatório de problema.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>O Smart App Control ou outra regra de controle de aplicativos do Windows não deixou um arquivo do jogo ser executado. O Windows verifica esses arquivos online e pode permitir o mesmo arquivo mais tarde, então tente de novo depois de um tempo. Segurança do Windows, Controle de aplicativos e do navegador, mostra se o Smart App Control está ativado. Ele não tem exceção para um único programa: só é removido desativando-o para o PC inteiro, o que reduz a proteção do PC.</value></data>
   <data name="Exit.BlockedChanged" xml:space="preserve"><value>Primeiro verifique os arquivos do jogo na Steam: estes foram alterados e o Windows pode estar bloqueando um deles: {0}</value></data>
   <data name="Exit.Denied" xml:space="preserve"><value>O Windows ou um programa de segurança recusou o próprio jogo (acesso negado).</value></data>

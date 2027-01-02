@@ -311,6 +311,7 @@
   <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>De server heeft de inhoud van deze jacht niet bevestigd, dus het spel is niet gestart. Probeer het opnieuw.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Steam wordt gestart…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Starten zonder Steam</value></data>
+  <data name="Launch.Retrying" xml:space="preserve"><value>Windows controleert het spel nog. De launcher probeert het opnieuw.</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Gestart zonder Steam: Steam-prestaties staan uit voor deze sessie.</value></data>
   <data name="Launch.RouterWait" xml:space="preserve"><value>Een jacht starten kan tot 30 seconden duren terwijl het spel naar je router zoekt. Het venster reageert mogelijk niet: wacht even.</value></data>
   <data name="Servers.Title" xml:space="preserve"><value>EEN MULTIPLAYERSPEL ZOEKEN</value></data>
@@ -1900,6 +1901,7 @@
   <data name="Exit.Title" xml:space="preserve"><value>Het spel sloot meteen af</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Het spel kon niet starten, met of zonder Steam.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows heeft het spel geblokkeerd.</value></data>
+  <data name="Exit.BlockedTried" xml:space="preserve"><value>Windows liet een bestand van het spel ook na meerdere pogingen niet starten. Windows controleert zulke bestanden online en kan hetzelfde bestand later toestaan: wacht een paar minuten en start opnieuw. Blijft het zo, installeer dan Windows-updates, start de pc opnieuw op, start opnieuw en stuur een probleemrapport.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control of een andere regel voor app-beheer van Windows liet een bestand van het spel niet uitvoeren. Windows controleert zulke bestanden online en kan hetzelfde bestand later toestaan, probeer het dus na een tijdje opnieuw. Windows-beveiliging, App- en browserbeheer, laat zien of Smart App Control aanstaat. Er is geen uitzondering voor één programma: alleen uitschakelen voor de hele pc heft het op, en dat verlaagt de bescherming van de pc.</value></data>
   <data name="Exit.BlockedChanged" xml:space="preserve"><value>Controleer eerst de spelbestanden in Steam: deze zijn gewijzigd en Windows blokkeert er misschien een van: {0}</value></data>
   <data name="Exit.Denied" xml:space="preserve"><value>Windows of een beveiligingsprogramma weigerde het spel zelf (toegang geweigerd).</value></data>

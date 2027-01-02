@@ -311,6 +311,7 @@
   <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>The server did not confirm this hunt's content, so the game did not start. Try again.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Starting Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Start without Steam</value></data>
+  <data name="Launch.Retrying" xml:space="preserve"><value>Windows is still checking the game. The launcher tries again.</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Started without Steam: Steam achievements are off for this session.</value></data>
   <data name="Launch.RouterWait" xml:space="preserve"><value>Starting a hunt can take up to 30 seconds while the game looks for your router. Its window may not respond: please wait.</value></data>
   <data name="Servers.Title" xml:space="preserve"><value>FIND A MULTIPLAYER GAME</value></data>
@@ -1900,6 +1901,7 @@
   <data name="Exit.Title" xml:space="preserve"><value>The game closed right away</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>The game could not start, with or without Steam.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows blocked the game.</value></data>
+  <data name="Exit.BlockedTried" xml:space="preserve"><value>Windows did not let a file of the game run, also after several tries. Windows checks such files online and can allow the same file later: wait a few minutes, then start again. If it stays, install Windows updates, restart the PC and start again, and send a problem report.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control or another Windows app control rule did not let a file of the game run. Windows checks such files online and can allow the same file later, so try again after a while. Windows Security, App &amp; browser control, shows whether Smart App Control is on. It has no exception for a single program: only turning it off for the whole PC lifts it, and that lowers the PC's protection.</value></data>
   <data name="Exit.BlockedChanged" xml:space="preserve"><value>Verify the game's files in Steam first: these were changed, and Windows may be blocking one of them: {0}</value></data>
   <data name="Exit.Denied" xml:space="preserve"><value>Windows or a security program refused the game itself (access denied).</value></data>

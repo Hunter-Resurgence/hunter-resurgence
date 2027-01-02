@@ -311,6 +311,7 @@
   <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>El servidor no confirmó el contenido de esta cacería, así que el juego no se inició. Inténtalo de nuevo.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Iniciando Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Iniciar sin Steam</value></data>
+  <data name="Launch.Retrying" xml:space="preserve"><value>Windows todavía está comprobando el juego. El lanzador lo intenta de nuevo.</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Iniciado sin Steam: los logros de Steam están desactivados en esta sesión.</value></data>
   <data name="Launch.RouterWait" xml:space="preserve"><value>Iniciar una cacería puede tardar hasta 30 segundos mientras el juego busca tu router. Puede que la ventana no responda: espera, por favor.</value></data>
   <data name="Servers.Title" xml:space="preserve"><value>ENCONTRAR UNA PARTIDA MULTIJUGADOR</value></data>
@@ -1900,6 +1901,7 @@
   <data name="Exit.Title" xml:space="preserve"><value>El juego se cerró enseguida</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>El juego no pudo iniciarse, ni con Steam ni sin él.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows bloqueó el juego.</value></data>
+  <data name="Exit.BlockedTried" xml:space="preserve"><value>Windows no ha dejado ejecutar un archivo del juego, tampoco después de varios intentos. Windows comprueba esos archivos en línea y puede permitir el mismo archivo más tarde: espera unos minutos y vuelve a iniciar. Si sigue así, instala las actualizaciones de Windows, reinicia el PC, vuelve a iniciar y envía un informe de problema.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control u otra regla de control de aplicaciones de Windows no ha dejado ejecutar un archivo del juego. Windows comprueba estos archivos en línea y puede permitir el mismo archivo más tarde, así que vuelve a intentarlo pasado un rato. Seguridad de Windows, Control de aplicaciones y navegador, muestra si Smart App Control está activado. No admite excepciones para un solo programa: solo se levanta desactivándolo para todo el PC, y eso reduce la protección del PC.</value></data>
   <data name="Exit.BlockedChanged" xml:space="preserve"><value>Verifica primero los archivos del juego en Steam: estos se han modificado y puede que Windows esté bloqueando uno de ellos: {0}</value></data>
   <data name="Exit.Denied" xml:space="preserve"><value>Windows o un programa de seguridad ha rechazado el propio juego (acceso denegado).</value></data>

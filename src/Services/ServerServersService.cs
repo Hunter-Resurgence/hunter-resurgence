@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net.Http.Json;
 using Microsoft.Extensions.Logging;
 
@@ -10,7 +11,7 @@ namespace Resurgence.Services;
 /// <param name="http">Base address is the server, <c>UseCookies</c> off.</param>
 /// <param name="cookie">The catalogue is the same for everyone and is asked without the session cookie; the loadouts and a start carry it.</param>
 /// <param name="settings">The game's language (<see cref="IGameSettingsService.LanguageAsync"/>) goes with every start, as the form's <c>lang</c>.</param>
-public sealed class ServerServersService(HttpClient http, ServerCookie cookie, ServerCache<ServerLaunchCatalogue> cache, ILauncherBridge bridge, IGameSettingsService settings, IAddonsService addons, ILogger<ServerServersService> log, StartQuestion? question = null) : IServersService
+public sealed class ServerServersService(HttpClient http, ServerCookie cookie, ServerCache<ServerLaunchCatalogue> cache, ILauncherBridge bridge, IGameSettingsService settings, IAddonsService addons, ILogger<ServerServersService> log, StartQuestion? question = null, StartRetry? retry = null) : IServersService
 {
     const string Failed = "Launch.Failed";
 
@@ -339,15 +340,38 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         if (Interlocked.Exchange(ref launching, 1) == 1) return Result.Fail("Launch.AlreadyStarting");
         try
         {
+            // a start Windows blocked is tried again by itself: the tries are counted over the whole start, Start again included
+            var blocked = 0;
+            Stopwatch? since = null;
+            StartQuestion.Answer? answer = null;
             while (true)
             {
-                var asked = new Asked();
+                var asked = new Asked { Answer = answer };
                 var result = await LaunchOnceAsync(form, asked, urlKnown, late);
-                if (asked.Answer != StartQuestion.Answer.StartAgain) return result;
+                if (asked.Answer == StartQuestion.Answer.StartAgain)
+                {
+                    answer = null;
+                    continue;
+                }
+                if (result.Exit is not { ExitCode: GameExit.WindowsBlocked } exit) return result;
+                since ??= Stopwatch.StartNew();
+                if (retry is null || ++blocked >= StartRetry.Tries || since.Elapsed + RetryPauses[blocked - 1] > RetryWithin)
+                    return result with { Exit = exit with { TriedAgain = blocked > 1 } };
+                log.LogInformation("Windows blocked the start, try {Next} of {Tries} in {Seconds} s", blocked + 1, StartRetry.Tries, (int)RetryPauses[blocked - 1].TotalSeconds);
+                answer = asked.Answer;  // "Play anyway" is not asked again
+                if (!await retry.PauseAsync(Delay(RetryPauses[blocked - 1]))) return Result.Fail(Result.Declined);
             }
         }
-        finally { Volatile.Write(ref launching, 0); }
+        finally
+        {
+            retry?.End();
+            Volatile.Write(ref launching, 0);
+        }
     }
+
+    static readonly TimeSpan[] RetryPauses = [TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(6), TimeSpan.FromSeconds(12), TimeSpan.FromSeconds(20)];
+    /// <summary>No further try starts later than this after the first block.</summary>
+    static readonly TimeSpan RetryWithin = TimeSpan.FromSeconds(60);
 
     int launching;
 
@@ -407,7 +431,8 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
                 if (part is not (null or "started")) partFailures++;
                 else if (started.Ok) partFailures = 0;
                 // the launcher ended this game itself, so its hunt is ended at once: the next start may fail and then nothing else would
-                if (asked.Answer is StartQuestion.Answer.StartAgain or StartQuestion.Answer.Cancel && launchSession is not null) await EndHuntAsync(session, launchSession);
+                // so is the hunt of a game Windows blocked: the next try has a launch and a hunt of its own
+                if ((asked.Answer is StartQuestion.Answer.StartAgain or StartQuestion.Answer.Cancel || started.Exit is { ExitCode: GameExit.WindowsBlocked }) && launchSession is not null) await EndHuntAsync(session, launchSession);
                 if (asked.Answer == StartQuestion.Answer.Cancel)
                 {
                     question!.Cancelled();

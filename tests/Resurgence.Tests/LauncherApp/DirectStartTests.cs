@@ -252,6 +252,27 @@ public class DirectStartTests
         Assert.Contains("\"trigger\": \"patch\"", await pc.SentReport());
     }
 
+    // Windows can block a file while hr_core runs or right after: one answer, with the code the start is tried again for, and no second game of the bridge's own
+    [Theory]
+    [InlineData("while hr_core ran")]
+    [InlineData("while the closed part ran")]
+    [InlineData("right after the start")]
+    public void AGameWindowsBlockedFailsTheStartWithItsCode(string when)
+    {
+        using var pc = new Pc();
+        pc.Direct = () =>
+        {
+            if (when == "right after the start") return new(new(() => false, () => LauncherBridge.Blocked));
+            if (when == "while the closed part ran") GameProcess.Closed = new(HrCore.ClosedState.Crashed, null);
+            return new(null, "the game ended while hr_core ran", ExitCode: LauncherBridge.Blocked);
+        };
+        var result = pc.Bridge(pc.Reports()).StartGame("srv://x");
+        Assert.False(result.Ok);
+        Assert.Equal((GameExit.WindowsBlocked, "blocked"), (result.Exit?.ExitCode, result.Exit?.Cause));
+        Assert.Single(pc.Starts);
+        Assert.Single(pc.History.Load());
+    }
+
     // #1466: the file Windows refuses to read and run is named in the dialog, a file of the game folder by its name there
     [Fact]
     public void ARefusalForAccessDeniedNamesTheRefusedFileAndWhereItLies()

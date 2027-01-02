@@ -311,6 +311,7 @@
   <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Der Server hat die Inhalte dieser Jagd nicht bestätigt, daher wurde das Spiel nicht gestartet. Versuchen Sie es erneut.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Steam wird gestartet…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Ohne Steam starten</value></data>
+  <data name="Launch.Retrying" xml:space="preserve"><value>Windows prüft das Spiel noch. Der Launcher versucht es erneut.</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Ohne Steam gestartet: Steam-Erfolge sind in dieser Sitzung aus.</value></data>
   <data name="Launch.RouterWait" xml:space="preserve"><value>Der Start einer Jagd kann bis zu 30 Sekunden dauern, während das Spiel nach Ihrem Router sucht. Das Fenster reagiert eventuell nicht: bitte warten.</value></data>
   <data name="Servers.Title" xml:space="preserve"><value>MULTIPLAYER-SPIEL FINDEN</value></data>
@@ -1900,6 +1901,7 @@
   <data name="Exit.Title" xml:space="preserve"><value>Das Spiel wurde sofort beendet</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Das Spiel konnte weder mit noch ohne Steam gestartet werden.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows hat das Spiel blockiert.</value></data>
+  <data name="Exit.BlockedTried" xml:space="preserve"><value>Windows hat eine Datei des Spiels auch nach mehreren Versuchen nicht ausführen lassen. Windows prüft solche Dateien online und kann dieselbe Datei später zulassen: Warten Sie ein paar Minuten und starten Sie erneut. Wenn es so bleibt, installieren Sie Windows-Updates, starten Sie den PC neu, starten Sie das Spiel erneut und senden Sie einen Problembericht.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control oder eine andere App-Steuerungsregel von Windows hat eine Datei des Spiels nicht ausführen lassen. Windows prüft solche Dateien online und kann dieselbe Datei später zulassen, versuchen Sie es also nach einer Weile erneut. Windows-Sicherheit, App- &amp; Browsersteuerung, zeigt, ob Smart App Control eingeschaltet ist. Eine Ausnahme für ein einzelnes Programm gibt es nicht: Aufheben lässt es sich nur, indem man es für den ganzen PC ausschaltet, und das verringert den Schutz des PCs.</value></data>
   <data name="Exit.BlockedChanged" xml:space="preserve"><value>Überprüfen Sie zuerst die Spieldateien in Steam: Diese wurden geändert, und Windows blockiert vielleicht eine davon: {0}</value></data>
   <data name="Exit.Denied" xml:space="preserve"><value>Windows oder ein Sicherheitsprogramm hat das Spiel selbst abgewiesen (Zugriff verweigert).</value></data>

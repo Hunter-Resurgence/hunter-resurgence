@@ -100,7 +100,8 @@ builder.Services.Replace(ServiceDescriptor.Scoped<ILeaderboardsService>(sp => ne
 // one launcher bridge per circuit: the "Game folder" window's state is the circuit's
 builder.Services.Replace(ServiceDescriptor.Scoped<ILauncherBridge>(sp => new MockLauncherBridge(sp.GetRequiredService<ILogger<MockLauncherBridge>>(), sp.GetRequiredService<HostMode>().Mock)));
 builder.Services.Replace(ServiceDescriptor.Scoped<StartQuestion, StartQuestion>()); // a question is its page's own
-builder.Services.Replace(ServiceDescriptor.Scoped<IServersService>(sp => new MockServersService(sp.GetRequiredService<ILogger<MockServersService>>(), sp.GetRequiredService<ILauncherBridge>(), sp.GetRequiredService<HostMode>().Mock, sp.GetRequiredService<StartQuestion>())));
+builder.Services.Replace(ServiceDescriptor.Scoped<StartRetry, StartRetry>());
+builder.Services.Replace(ServiceDescriptor.Scoped<IServersService>(sp => new MockServersService(sp.GetRequiredService<ILogger<MockServersService>>(), sp.GetRequiredService<ILauncherBridge>(), sp.GetRequiredService<HostMode>().Mock, sp.GetRequiredService<StartQuestion>(), sp.GetRequiredService<StartRetry>())));
 builder.Services.Replace(ServiceDescriptor.Scoped<IInventoryService>(sp => new MockInventoryService(sp.GetRequiredService<HostMode>().Mock)));
 builder.Services.Replace(ServiceDescriptor.Scoped<ILegacyCleanupService>(sp => new MockLegacyCleanupService(sp.GetRequiredService<HostMode>().Mock)));
 builder.Services.AddScoped<ICompetitionsService>(sp => new MockCompetitionsService(sp.GetRequiredService<HostMode>().Mock));

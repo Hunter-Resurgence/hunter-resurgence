@@ -311,6 +311,7 @@
   <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Strežnik ni potrdil vsebine tega lova, zato se igra ni zagnala. Poskusi znova.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Zagon Steama …</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Zaženi brez Steama</value></data>
+  <data name="Launch.Retrying" xml:space="preserve"><value>Windows še preverja igro. Zaganjalnik poskusi znova.</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Zagnano brez Steama: Steamovi dosežki so v tej seji izklopljeni.</value></data>
   <data name="Launch.RouterWait" xml:space="preserve"><value>Začetek lova lahko traja do 30 sekund, medtem ko igra išče tvoj usmerjevalnik. Okno se morda ne odziva: počakaj.</value></data>
   <data name="Servers.Title" xml:space="preserve"><value>NAJDI SKUPINSKI LOV</value></data>
@@ -1900,6 +1901,7 @@
   <data name="Exit.Title" xml:space="preserve"><value>Igra se je takoj zaprla</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Igre ni bilo mogoče zagnati, ne s Steamom ne brez njega.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows je igro blokiral.</value></data>
+  <data name="Exit.BlockedTried" xml:space="preserve"><value>Windows tudi po več poskusih ni dovolil zagnati datoteke igre. Windows takšne datoteke preverja prek spleta in lahko isto datoteko pozneje dovoli: počakajte nekaj minut in znova zaženite. Če težava ostane, namestite posodobitve sistema Windows, znova zaženite računalnik, znova zaženite igro in pošljite poročilo o težavi.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control ali drugo pravilo za nadzor aplikacij v sistemu Windows ni dovolilo zagnati ene od datotek igre. Windows takšne datoteke preveri prek spleta in lahko isto datoteko pozneje dovoli, zato čez nekaj časa poskusite znova. Varnost sistema Windows, Nadzor aplikacij in brskalnika, pokaže, ali je Smart App Control vklopljen. Izjeme za en sam program nima: blokado odpravi le izklop za ves računalnik, to pa zmanjša zaščito računalnika.</value></data>
   <data name="Exit.BlockedChanged" xml:space="preserve"><value>Najprej preverite datoteke igre v Steamu: te so bile spremenjene in Windows morda blokira eno od njih: {0}</value></data>
   <data name="Exit.Denied" xml:space="preserve"><value>Windows ali varnostni program je zavrnil samo igro (dostop zavrnjen).</value></data>

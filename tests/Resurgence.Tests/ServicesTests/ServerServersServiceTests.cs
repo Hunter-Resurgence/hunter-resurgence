@@ -116,9 +116,62 @@ public class ServerServersServiceTests
         public Task<bool> SetAsync(string id, bool on) => Task.FromResult(true);
     }
 
-    static ServerServersService Make(Fake fake, Bridge bridge, string? session = "secret", IGameSettingsService? settings = null, ServerCookie? cookie = null, IAddonsService? addons = null, StartQuestion? question = null) =>
+    static ServerServersService Make(Fake fake, Bridge bridge, string? session = "secret", IGameSettingsService? settings = null, ServerCookie? cookie = null, IAddonsService? addons = null, StartQuestion? question = null, StartRetry? retry = null) =>
         new(new HttpClient(fake) { BaseAddress = new Uri("http://server.test:8080") }, cookie ?? new ServerCookie { Value = session, Host = "site.test" }, new ServerCache<ServerLaunchCatalogue>(), bridge,
-            settings ?? new Resurgence.Services.Mocks.MockGameSettingsService(NullLogger<Resurgence.Services.Mocks.MockGameSettingsService>.Instance), addons ?? new Switches(), NullLogger<ServerServersService>.Instance, question);
+            settings ?? new Resurgence.Services.Mocks.MockGameSettingsService(NullLogger<Resurgence.Services.Mocks.MockGameSettingsService>.Instance), addons ?? new Switches(), NullLogger<ServerServersService>.Instance, question, retry);
+
+    static readonly Result Blocked = Result.Fail("Launch.Unsupported") with { Exit = new(GameExit.WindowsBlocked, 1, "steam", true, "blocked", Refused: true) };
+
+    // only a start Windows blocked is tried again, each try with a launch and a hunt of its own, five in all
+    [Theory]
+    [InlineData(0, 1, true)]
+    [InlineData(2, 3, true)]
+    [InlineData(5, 5, false)]
+    public async Task AStartWindowsBlockedIsTriedAgainUpToFiveTimes(int blocked, int launches, bool starts)
+    {
+        var fake = new Fake(Answer);
+        var tried = 0;
+        var bridge = new Bridge();
+        bridge.OnStart = _ => bridge.Next = ++tried <= blocked ? Blocked : Result.Success;
+        List<TimeSpan> pauses = [];
+        var retry = new StartRetry();
+        var service = Make(fake, bridge, retry: retry);
+        service.Delay = pause => { pauses.Add(pause); return Task.CompletedTask; };
+
+        var result = await service.StartTutorialAsync(1);
+
+        Assert.Equal(starts, result.Ok);
+        Assert.Equal(starts ? null : Blocked.Exit! with { TriedAgain = true }, result.Exit);
+        Assert.Equal(launches, fake.Seen.Count(s => s.Path == ServerLaunchApi.Launch));
+        Assert.Equal(new[] { 3, 6, 12, 20 }.Take(launches - 1).Select(s => TimeSpan.FromSeconds(s)), pauses);
+        // a blocked game's hunt is ended before the next launch
+        var calls = fake.Seen.Select(s => s.Path).Where(p => p == ServerLaunchApi.Launch || p == ServerAccountApi.HuntEnd).Take(2 * Math.Min(blocked, 5));
+        Assert.Equal(Enumerable.Range(0, Math.Min(blocked, 5)).SelectMany(_ => new[] { ServerLaunchApi.Launch, ServerAccountApi.HuntEnd }), calls);
+        Assert.False(retry.Active);
+    }
+
+    [Fact]
+    public async Task AnyOtherFailureIsNotTriedAgain()
+    {
+        var fake = new Fake(Answer);
+        var failure = Result.Fail("Launch.Unsupported") with { Exit = new(1, 1, "steam", true, "crash", Refused: true) };
+        Assert.Equal(failure, await Make(fake, new Bridge { Next = failure }, retry: new StartRetry()).StartTutorialAsync(1));
+        Assert.Single(fake.Seen, s => s.Path == ServerLaunchApi.Launch);
+    }
+
+    [Fact]
+    public async Task CancelInThePauseGivesTheStartUp()
+    {
+        var fake = new Fake(Answer);
+        var retry = new StartRetry();
+        retry.Changed += () => { if (retry.CanCancel) retry.Cancel(); };
+        var service = Make(fake, new Bridge { Next = Blocked }, retry: retry);
+        service.Delay = _ => new TaskCompletionSource().Task;
+        var result = await service.StartTutorialAsync(1).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.Equal(Result.Declined, result.Error);
+        Assert.Single(fake.Seen, s => s.Path == ServerLaunchApi.Launch);
+        Assert.False(retry.Active);
+    }
 
     [Fact]
     public async Task TheReservesAndTheirStartsAreTheServers()

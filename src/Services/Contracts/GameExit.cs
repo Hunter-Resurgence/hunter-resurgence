@@ -16,8 +16,13 @@ namespace Resurgence.Services;
 /// <param name="File">The file the cause is about: for causes dll and blocked the changed game DLLs (names; dll: the absent ones where any are); for cause denied the full path of the file Windows refuses, null when every start file opens.</param>
 /// <param name="FileKind">With a <paramref name="File"/>: for cause denied where it lies; for cause dll Missing when the named files are absent.</param>
 /// <param name="Fullscreen">Only for cause cardlost: the game ran in full screen, and the dialog adds the Borderless tip.</param>
+/// <param name="TriedAgain">The launcher had tried the start again by itself before it gave up (<see cref="StartRetry"/>).</param>
 /// <param name="Refused">The start was refused because the game ended while hr_core ran (#1930): its report went out with the refusal, and the dialog offers one where it did not.</param>
-public sealed record GameExit(int ExitCode, int Seconds, string Mode, bool Early, string? Cause, TimeSpan? ClockAhead = null, InstallCheck? Display = null, string? Direct = null, bool Router = false, ModFiles? Mods = null, bool LegacyCleanup = false, bool DxvkOff = false, string? File = null, bool Refused = false, RefusedFileKind FileKind = RefusedFileKind.Game, bool Fullscreen = false);
+public sealed record GameExit(int ExitCode, int Seconds, string Mode, bool Early, string? Cause, TimeSpan? ClockAhead = null, InstallCheck? Display = null, string? Direct = null, bool Router = false, ModFiles? Mods = null, bool LegacyCleanup = false, bool DxvkOff = false, string? File = null, bool Refused = false, RefusedFileKind FileKind = RefusedFileKind.Game, bool Fullscreen = false, bool TriedAgain = false)
+{
+    /// <summary>The exit code (3236495362) of a game that Windows' app control did not let run. Windows can allow the same file a little later, so such a start is tried again (<see cref="StartRetry"/>).</summary>
+    public const int WindowsBlocked = unchecked((int)3236495362u);
+}
 
 /// <summary>Where the file Windows refuses a start lies: a file of the game (Steam's verify brings it back), a file in the game folder that a clean install does not have, or a file elsewhere (never to be deleted).</summary>
 public enum RefusedFileKind { Game, Mod, Outside, Missing }
