@@ -37,10 +37,15 @@ public readonly record struct GameMemory(long Virtual, long Private, long PeakVi
     public const long StartNeeds = 512L << 20;
 
     /// <summary>The physical memory Windows has available now, in bytes, as <c>GlobalMemoryStatusEx</c> says (the figure the game checks); null when Windows does not tell.</summary>
-    public static long? AvailablePhysical()
+    public static long? AvailablePhysical() => Status() is { } s ? (long)s.AvailPhys : null;
+
+    /// <summary>The memory programs can still commit on this PC, in bytes; null when Windows does not tell.</summary>
+    public static long? AvailableCommit() => Status() is { } s ? (long)s.AvailPageFile : null;
+
+    static MemoryStatus? Status()
     {
         var status = new MemoryStatus { Length = (uint)Marshal.SizeOf<MemoryStatus>() };
-        return GlobalMemoryStatusEx(ref status) ? (long)status.AvailPhys : null;
+        return GlobalMemoryStatusEx(ref status) ? status : null;
     }
 
     [StructLayout(LayoutKind.Sequential)]

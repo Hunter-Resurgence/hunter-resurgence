@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Security.AccessControl;
 using Resurgence.Launcher;
 
 namespace Resurgence.Tests.LauncherApp;
@@ -44,8 +46,11 @@ public sealed class HangWatchTests
     }
 
     // a 32-bit process as the game is, with a window: it takes its messages for 3 s and then sleeps without taking any, as a game stuck in a loop does
-    [Fact]
-    public async Task AProcessWhoseWindowStopsRespondingGetsItsThreadsInTheLogAndOneDump()
+    /// <summary>The process refuses whoever opens it later: only the handle of its start still reads it.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AProcessWhoseWindowStopsRespondingGetsItsThreadsInTheLogAndOneDump(bool fromStartHandle)
     {
         var shell = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.SystemX86), "WindowsPowerShell", "v1.0", "powershell.exe");
         // Start-Sleep waits for messages too (Windows calls such a thread idle, not hung): the last sleep is the system's own
@@ -62,11 +67,24 @@ public sealed class HangWatchTests
         using var process = Process.Start(info)!;
         try
         {
-            var watch = HangWatch.RunAsync(process, "powershell.exe", dir.Path, Path.Combine(AppContext.BaseDirectory, "hr_dump.exe"), S(6), log);
+            using var forDump = fromStartHandle ? HangWatch.ForDump(process.Handle, log) : null;
+            var nobody = new RawSecurityDescriptor("D:"); // an empty list of who may open it
+            var bytes = new byte[nobody.BinaryLength];
+            nobody.GetBinaryForm(bytes, 0);
+            Assert.True(SetKernelObjectSecurity(process.Handle, DaclSecurityInformation, bytes));
+
+            var watch = HangWatch.RunAsync(process, "powershell.exe", dir.Path, Path.Combine(AppContext.BaseDirectory, "hr_dump.exe"), forDump, S(6), log);
             await watch.WaitAsync(S(150), TestContext.Current.CancellationToken);
             Assert.False(process.HasExited); // observed, not ended
         }
         finally { process.Kill(); }
+
+        if (!fromStartHandle)
+        {
+            Assert.Contains(log.Seen, l => l.StartsWith("No dump of the hung game: ", StringComparison.Ordinal));
+            Assert.Empty(HangWatch.Dumps(dir.Path));
+            return;
+        }
 
         Assert.Equal($"The game's window has not responded for 6 s (process {process.Id}): what it is doing follows", log.Seen[0]);
         var threads = log.Seen.Where(l => l.StartsWith("Hung game thread ", StringComparison.Ordinal)).ToList();
@@ -96,10 +114,14 @@ public sealed class HangWatchTests
         var log = new LogLines();
         using var process = Process.Start(info)!;
         _ = process.SafeHandle;
-        await HangWatch.RunAsync(process, "cmd.exe", dir.Path, "no-writer.exe", S(1), log).WaitAsync(S(30), TestContext.Current.CancellationToken);
+        await HangWatch.RunAsync(process, "cmd.exe", dir.Path, "no-writer.exe", null, S(1), log).WaitAsync(S(30), TestContext.Current.CancellationToken);
         Assert.Empty(log.Seen);
         Assert.Empty(HangWatch.Dumps(dir.Path));
     }
+
+    const int DaclSecurityInformation = 4;
+
+    [DllImport("advapi32.dll", SetLastError = true)] static extern bool SetKernelObjectSecurity(nint handle, int information, byte[] descriptor);
 
     [Fact]
     public void ANewGameDeletesTheEarlierGamesRecordAndNothingElse()
@@ -108,6 +130,21 @@ public sealed class HangWatchTests
         foreach (var name in new[] { "hang-11.dmp", "hang-12.part", "launcher.log", "hang.txt" }) Files.Touch(Path.Combine(dir.Path, name));
         HangWatch.Clear(dir.Path, null);
         Assert.Equal(["hang.txt", "launcher.log"], Directory.GetFiles(dir.Path).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(6L << 30, true)] // 2.5 times 2 GB and 1 GB more
+    [InlineData((6L << 30) - 1, false)]
+    [InlineData(null, false)]
+    public async Task ADumpIsTakenOnlyWithEnoughMemoryLeftForIt(long? freeCommit, bool taken)
+    {
+        using var dir = new TempDir("hang");
+        var log = new LogLines();
+        var writer = Path.Combine(dir.Path, "writer.cmd");
+        File.WriteAllText(writer, "@echo x>\"%~2\"\r\n@echo 7\r\n");
+        await HangWatch.DumpIfRoomAsync(freeCommit, 2L << 30, 1, dir.Path, writer, log);
+        Assert.Equal([taken ? "Dump of the hung game written: 3 bytes in 7 ms" : "No memory record: too little free memory"], log.Seen);
+        Assert.Equal(taken, HangWatch.Dumps(dir.Path).Any());
     }
 
     [Fact]

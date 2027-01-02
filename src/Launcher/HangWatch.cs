@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
+using Microsoft.Win32.SafeHandles;
 
 namespace Resurgence.Launcher;
 
@@ -88,18 +89,30 @@ static class HangWatch
         {
             var process = Process.GetProcessById(game.Id);
             _ = process.SafeHandle; // held from now on: the id stays this process's
+            var forDump = ForDump(game.Handle, log); // now, while the game's handle is surely open
             _ = Task.Run(async () =>
             {
                 using (process)
-                    await RunAsync(process, Path.GetFileName(exe), folder, Writer, NotResponding, log);
+                using (forDump)
+                    await RunAsync(process, Path.GetFileName(exe), folder, Writer, forDump, NotResponding, log);
             });
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception) { log?.LogWarning("The game's window is not watched for hangs: {Message}", e.Message); }
         return game;
     }
 
+    /// <summary>A copy of the handle the start gave, with only the rights the dump's writer needs; null: there is none, and the writer opens the process itself.
+    /// A handle from the start keeps its rights whatever the process allows to those who open it later.</summary>
+    internal static SafeProcessHandle? ForDump(nint start, ILogger? log)
+    {
+        if (start == 0) return null;
+        if (DuplicateHandle(-1, start, -1, out var copy, QueryInformation | VmRead | CreateProcess, false, 0)) return new(copy, ownsHandle: true);
+        log?.LogWarning("The game's handle could not be copied for the dump of a hung game: {Message}", Marshal.GetLastPInvokeErrorMessage());
+        return null;
+    }
+
     /// <summary>The loop of <see cref="Watch"/>: returns when <paramref name="process"/> has exited or the one record is made. Never throws.</summary>
-    internal static async Task RunAsync(Process process, string exe, string folder, string writer, TimeSpan notResponding, ILogger? log)
+    internal static async Task RunAsync(Process process, string exe, string folder, string writer, SafeProcessHandle? forDump, TimeSpan notResponding, ILogger? log)
     {
         try
         {
@@ -113,18 +126,19 @@ static class HangWatch
                 else atStart ??= CpuTimes(process);
                 if (!record) continue;
                 log?.LogWarning("The game's window has not responded for {Seconds} s (process {Pid}): what it is doing follows", (int)notResponding.TotalSeconds, process.Id);
-                await RecordAsync(process, exe, folder, writer, window, atStart!, log);
+                await RecordAsync(process, exe, folder, writer, forDump, window, atStart!, log);
                 return;
             }
         }
         catch (Exception e) { log?.LogWarning(e, "The record of the hung game failed"); } // observing must never take the launcher down
     }
 
-    static async Task RecordAsync(Process process, string exe, string folder, string writer, int window, Dictionary<int, TimeSpan> atStart, ILogger? log)
+    static async Task RecordAsync(Process process, string exe, string folder, string writer, SafeProcessHandle? forDump, int window, Dictionary<int, TimeSpan> atStart, ILogger? log)
     {
         // the threads first: the dump stops them
         foreach (var thread in Threads(process, window, atStart)) log?.LogInformation("{Line}", Line(thread));
-        await DumpAsync(process.Id, folder, writer, log);
+        process.Refresh();
+        await DumpIfRoomAsync(GameMemory.AvailableCommit(), process.PrivateMemorySize64, process.Id, folder, writer, log, forDump);
         foreach (var helper in Helpers(process.Id, exe)) log?.LogInformation("{Line}", Line(helper));
     }
 
@@ -177,8 +191,17 @@ static class HangWatch
         }
     }
 
-    /// <summary>Has <paramref name="writer"/> write the dump of <paramref name="pid"/> into <paramref name="folder"/>; the log says how long it took and how big it is, or why there is none, and what the game noted about a file read that Windows refused, when its stacks hold that (#2616). The game stands still while Windows writes it (under 2 seconds).</summary>
-    internal static async Task DumpAsync(int pid, string folder, string writer, ILogger? log)
+    /// <summary><see cref="DumpAsync"/>, unless the PC is too short of memory for the snapshot it takes: Windows charges a copy of the game's private memory while there is one
+    /// (twice over while it is made), so <paramref name="freeCommit"/> has to be 2.5 times <paramref name="gamePrivate"/> and 1 GB more; else, or when it is not known, the log says so.</summary>
+    internal static Task DumpIfRoomAsync(long? freeCommit, long gamePrivate, int pid, string folder, string writer, ILogger? log, SafeProcessHandle? handle = null)
+    {
+        if (freeCommit >= gamePrivate * 5 / 2 + (1L << 30)) return DumpAsync(pid, folder, writer, log, handle);
+        log?.LogWarning("No memory record: too little free memory");
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Has <paramref name="writer"/> write the dump of <paramref name="pid"/> into <paramref name="folder"/>, through <paramref name="handle"/> (<see cref="ForDump"/>) when given, which the writer inherits; the log says how long it took and how big it is, or why there is none, and what the game noted about a file read that Windows refused, when its stacks hold that (#2616). The writer dumps a snapshot, so the game is held only while that is taken.</summary>
+    internal static async Task DumpAsync(int pid, string folder, string writer, ILogger? log, SafeProcessHandle? handle = null)
     {
         var path = DumpPath(folder, pid);
         try
@@ -187,7 +210,8 @@ static class HangWatch
             var info = new ProcessStartInfo(writer) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
             info.ArgumentList.Add(pid.ToString(CultureInfo.InvariantCulture));
             info.ArgumentList.Add(path);
-            using var p = Process.Start(info)!;
+            if (handle is not null) info.ArgumentList.Add(handle.DangerousGetHandle().ToString(CultureInfo.InvariantCulture));
+            using var p = StartWith(info, handle);
             var (output, error) = (p.StandardOutput.ReadToEndAsync(), p.StandardError.ReadToEndAsync());
             using var wait = new CancellationTokenSource(DumpWithin);
             try { await p.WaitForExitAsync(wait.Token); }
@@ -203,6 +227,15 @@ static class HangWatch
         catch (Exception e) when (e is Win32Exception or IOException or UnauthorizedAccessException or InvalidOperationException) { log?.LogWarning("No dump of the hung game: {Why}", e.Message); }
     }
 
+    /// <summary>Starts <paramref name="info"/>, which redirects its output and so inherits what is inheritable: <paramref name="handle"/> is that only for this start.</summary>
+    static Process StartWith(ProcessStartInfo info, SafeProcessHandle? handle)
+    {
+        if (handle is null) return Process.Start(info)!;
+        if (!SetHandleInformation(handle, Inherit, Inherit)) throw new Win32Exception();
+        try { return Process.Start(info)!; }
+        finally { SetHandleInformation(handle, Inherit, 0); }
+    }
+
     /// <summary>The thread of a visible top-level window of <paramref name="pid"/> that Windows calls not responding; 0: none.</summary>
     internal static int HungWindowThread(int pid)
     {
@@ -215,6 +248,12 @@ static class HangWatch
         }, 0);
         return thread;
     }
+
+    // CreateProcess: what a snapshot of the process needs besides reading it
+    const uint QueryInformation = 0x400, VmRead = 0x10, CreateProcess = 0x80, Inherit = 1;
+
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool DuplicateHandle(nint fromProcess, nint handle, nint toProcess, out nint copy, uint access, bool inherit, uint options);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool SetHandleInformation(SafeProcessHandle handle, uint mask, uint flags);
 
     delegate bool EnumWindowsProc(nint window, nint param);
 

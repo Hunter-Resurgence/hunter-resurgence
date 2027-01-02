@@ -299,7 +299,8 @@ fn nothing_of_the_process_but_its_trace_is_in_the_dump() {
                 target.raw(FLAGS).unwrap(),
             )
         });
-        let (written, files) = files_made_by(&dir, || write(child.id(), &path));
+        let (written, files) =
+            files_made_by(&dir, || write(&Target::open(child.id()).unwrap(), &path));
         let _ = child.kill();
         let _ = child.wait();
         written.unwrap();

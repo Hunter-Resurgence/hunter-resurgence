@@ -1,4 +1,5 @@
-//! Writes the dump of a game whose window does not respond (the launcher's hang record, docs/launcher.md#the-hang-record): `hr_dump <pid> <file>`,
+//! Writes the dump of a game whose window does not respond (the launcher's hang record, docs/launcher.md#the-hang-record): `hr_dump <pid> <file> [handle]`,
+//! where `handle` is an inherited handle of that process, with the right to query it, read its memory and snapshot it (without one the process is opened by its id);
 //! and prints the milliseconds the write took (the game's threads are stopped for part of that time), then, on a line of its own, what the
 //! game itself noted about a file read that Windows refused, when its stacks hold that (`refused`).
 //! The file is not Windows' dump: it is built anew from it (`rebuild`), with only what a stack trace needs, so that nothing else can come along.
@@ -16,6 +17,7 @@ mod clean {
     const KEPT: [(usize, usize); 3] = [(0, 4), (140, 156), (180, 204)];
     const CONTEXT: usize = 716;
     const EBP: usize = 180;
+    const ESP: usize = 196;
 
     fn u32_at(d: &[u8], at: usize) -> Option<u32> {
         Some(u32::from_le_bytes(d.get(at..at + 4)?.try_into().ok()?))
@@ -41,6 +43,42 @@ mod clean {
         Relative(i32),
         /// `call r/m32`.
         Indirect,
+    }
+
+    /// A dump made from a snapshot lists a thread without its stack when Windows was not told where the thread keeps it: for each such
+    /// thread, what `stack` reads at its stack pointer (with the address it starts at) is added to `raw`.
+    pub fn fill_stacks(raw: &mut Vec<u8>, stack: &mut dyn FnMut(u32) -> Option<(u32, Vec<u8>)>) {
+        let threads = (|| {
+            let (streams, directory) = (u32_at(raw, 8)? as usize, u32_at(raw, 12)? as usize);
+            let entry = (0..streams)
+                .map(|i| directory + i * 12)
+                .find(|&entry| u32_at(raw, entry) == Some(THREADS))?;
+            let (bytes, at) = (
+                u32_at(raw, entry + 4)? as usize,
+                u32_at(raw, entry + 8)? as usize,
+            );
+            let count = u32_at(raw, at)? as usize;
+            let first = at + bytes.checked_sub(count.checked_mul(48)?)?;
+            Some((0..count).map(move |n| first + n * 48))
+        })();
+        for thread in threads.into_iter().flatten() {
+            // only one listed without a stack, and with its registers
+            if u32_at(raw, thread + 32) != Some(0) {
+                continue;
+            }
+            let Some(esp) = u32_at(raw, thread + 44).and_then(|c| u32_at(raw, c as usize + ESP))
+            else {
+                continue;
+            };
+            let Some((start, bytes)) = stack(esp) else {
+                continue;
+            };
+            let at = raw.len() as u32;
+            raw[thread + 24..thread + 32].copy_from_slice(&u64::from(start).to_le_bytes());
+            raw[thread + 32..thread + 36].copy_from_slice(&(bytes.len() as u32).to_le_bytes());
+            raw[thread + 36..thread + 40].copy_from_slice(&at.to_le_bytes());
+            raw.extend_from_slice(&bytes);
+        }
     }
 
     /// `before` is the seven bytes in front of a would-be return address.
@@ -307,19 +345,26 @@ mod dump {
     use std::ffi::c_void;
     use std::io;
     use std::path::Path;
-    use std::ptr::null;
+    use std::ptr::{null, null_mut};
     use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, S_FALSE, S_OK};
     use windows_sys::Win32::System::Diagnostics::Debug::{
-        IoFinishCallback, IoStartCallback, IoWriteAllCallback, MINIDUMP_CALLBACK_INFORMATION,
-        MINIDUMP_CALLBACK_INPUT, MINIDUMP_CALLBACK_OUTPUT, MINIDUMP_TYPE,
-        MiniDumpFilterModulePaths, MiniDumpNormal, MiniDumpWriteDump, ReadProcessMemory,
+        IoFinishCallback, IoStartCallback, IoWriteAllCallback, IsProcessSnapshotCallback,
+        MINIDUMP_CALLBACK_INFORMATION, MINIDUMP_CALLBACK_INPUT, MINIDUMP_CALLBACK_OUTPUT,
+        MINIDUMP_TYPE, MiniDumpFilterModulePaths, MiniDumpNormal, MiniDumpWriteDump,
+        ReadProcessMemory,
+    };
+    use windows_sys::Win32::System::Diagnostics::ProcessSnapshotting::{
+        HPSS, PSS_CAPTURE_THREAD_CONTEXT, PSS_CAPTURE_THREADS, PSS_CAPTURE_VA_CLONE,
+        PSS_CAPTURE_VA_SPACE, PSS_QUERY_VA_CLONE_INFORMATION, PSS_VA_CLONE_INFORMATION,
+        PssCaptureSnapshot, PssFreeSnapshot, PssQuerySnapshot,
     };
     use windows_sys::Win32::System::Memory::{
         MEM_IMAGE, MEMORY_BASIC_INFORMATION, PAGE_EXECUTE, PAGE_EXECUTE_READ,
         PAGE_EXECUTE_READWRITE, PAGE_EXECUTE_WRITECOPY, VirtualQueryEx,
     };
     use windows_sys::Win32::System::Threading::{
-        OpenProcess, PROCESS_QUERY_INFORMATION, PROCESS_VM_READ,
+        GetCurrentProcess, GetProcessId, OpenProcess, PROCESS_CREATE_PROCESS,
+        PROCESS_QUERY_INFORMATION, PROCESS_VM_READ,
     };
 
     /// What Windows is asked for: stacks and modules, no heap.
@@ -335,8 +380,8 @@ mod dump {
         // IoWriteAll call holds.
         unsafe {
             let kind = (&raw const (*input).CallbackType).read_unaligned() as i32;
-            if kind == IoStartCallback {
-                // S_FALSE: the output comes here instead of going to a file
+            if kind == IoStartCallback || kind == IsProcessSnapshotCallback {
+                // S_FALSE: the output comes here instead of going to a file; and: the handle is a snapshot's
                 (&raw mut (*output).Anonymous.Status).write_unaligned(S_FALSE);
             } else if kind == IoWriteAllCallback {
                 let io = (&raw const (*input).Anonymous.Io).read_unaligned();
@@ -355,6 +400,92 @@ mod dump {
         1
     }
 
+    /// The process at one moment: its threads with their registers, and a copy-on-write copy of its memory. The process runs on.
+    struct Snapshot {
+        handle: HPSS,
+        /// The copy of the memory, closed with the snapshot.
+        memory: HANDLE,
+    }
+
+    impl Drop for Snapshot {
+        fn drop(&mut self) {
+            // SAFETY: the snapshot `capture` made in this process.
+            unsafe { PssFreeSnapshot(GetCurrentProcess(), self.handle) };
+        }
+    }
+
+    impl Snapshot {
+        fn capture(process: HANDLE) -> io::Result<Self> {
+            let check = |error: u32| match error {
+                0 => Ok(()),
+                e => Err(io::Error::from_raw_os_error(e as i32)),
+            };
+            let what = PSS_CAPTURE_VA_CLONE
+                | PSS_CAPTURE_VA_SPACE
+                | PSS_CAPTURE_THREADS
+                | PSS_CAPTURE_THREAD_CONTEXT;
+            let mut handle = null_mut();
+            // SAFETY: the process handle is open.
+            check(unsafe {
+                PssCaptureSnapshot(
+                    process,
+                    what,
+                    windows_sys::Win32::System::Diagnostics::Debug::CONTEXT_ALL_X86,
+                    &mut handle,
+                )
+            })?;
+            let mut snapshot = Self {
+                handle,
+                memory: null_mut(),
+            };
+            let mut clone = PSS_VA_CLONE_INFORMATION {
+                VaCloneHandle: null_mut(),
+            };
+            // SAFETY: the buffer is what this question fills.
+            check(unsafe {
+                PssQuerySnapshot(
+                    handle,
+                    PSS_QUERY_VA_CLONE_INFORMATION,
+                    (&raw mut clone).cast(),
+                    size_of_val(&clone) as u32,
+                )
+            })?;
+            snapshot.memory = clone.VaCloneHandle;
+            Ok(snapshot)
+        }
+
+        /// What is in use of the stack that `esp` points into: from there to the end of its memory region, 1 MiB at most.
+        fn stack(&self, esp: u32) -> Option<(u32, Vec<u8>)> {
+            let start = esp & !3;
+            let mut region = MEMORY_BASIC_INFORMATION::default();
+            // SAFETY: fills `region`.
+            let got = unsafe {
+                VirtualQueryEx(
+                    self.memory,
+                    start as usize as *const _,
+                    &mut region,
+                    size_of_val(&region),
+                )
+            };
+            if got == 0 {
+                return None;
+            }
+            let end = region.BaseAddress as usize + region.RegionSize;
+            let mut bytes = vec![0; end.checked_sub(start as usize)?.min(1 << 20)];
+            // SAFETY: fills `bytes`.
+            let read = unsafe {
+                ReadProcessMemory(
+                    self.memory,
+                    start as usize as *const _,
+                    bytes.as_mut_ptr().cast(),
+                    bytes.len(),
+                    null_mut(),
+                )
+            };
+            (read != 0).then_some((start, bytes))
+        }
+    }
+
     /// A process opened for the dump and for reading its code.
     pub struct Target {
         handle: HANDLE,
@@ -369,18 +500,35 @@ mod dump {
     }
 
     impl Target {
+        /// A handle this process inherited from its starter; it is this one's to close.
+        pub fn inherited(pid: u32, handle: usize) -> io::Result<Self> {
+            let handle = handle as HANDLE;
+            // SAFETY: any value may be asked about; one that is no process handle gives 0.
+            if pid == 0 || unsafe { GetProcessId(handle) } != pid {
+                return Err(io::Error::other("the handle is not of that process"));
+            }
+            Ok(Self { handle, pid })
+        }
+
         pub fn open(pid: u32) -> io::Result<Self> {
             // SAFETY: no preconditions.
-            let handle =
-                unsafe { OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, 0, pid) };
+            let handle = unsafe {
+                OpenProcess(
+                    PROCESS_QUERY_INFORMATION | PROCESS_VM_READ | PROCESS_CREATE_PROCESS,
+                    0,
+                    pid,
+                )
+            };
             if handle.is_null() {
                 return Err(io::Error::last_os_error());
             }
             Ok(Self { handle, pid })
         }
 
-        /// Windows' own dump, which holds the stacks as they are: handed over piece by piece into memory, so it is never in a file.
+        /// Windows' own dump, which holds the stacks as they are: handed over piece by piece into memory, so it is never in a file. It is made
+        /// from a snapshot: given a process, Windows opens it again by its id, which a process may refuse to all but its starter.
         pub fn raw(&self, flags: MINIDUMP_TYPE) -> io::Result<Vec<u8>> {
+            let snapshot = Snapshot::capture(self.handle)?;
             let mut raw = Vec::new();
             let callback = MINIDUMP_CALLBACK_INFORMATION {
                 CallbackRoutine: Some(into_memory),
@@ -389,7 +537,7 @@ mod dump {
             // SAFETY: the process handle is open, the callback gets the vector above, which outlives the call, and no file is needed.
             let ok = unsafe {
                 MiniDumpWriteDump(
-                    self.handle,
+                    snapshot.handle.cast(),
                     self.pid,
                     std::ptr::null_mut(),
                     flags,
@@ -401,6 +549,7 @@ mod dump {
             if ok == 0 {
                 return Err(io::Error::last_os_error());
             }
+            clean::fill_stacks(&mut raw, &mut |esp| snapshot.stack(esp));
             Ok(raw)
         }
 
@@ -451,10 +600,9 @@ mod dump {
         }
     }
 
-    /// The dump of process `pid` in `path`, which exists only when it is complete (written as `<path>.part` first).
+    /// The dump of `target` in `path`, which exists only when it is complete (written as `<path>.part` first).
     /// Returns the game's own sentence about a refused file read, if its stacks hold one.
-    pub fn write(pid: u32, path: &Path) -> io::Result<Option<String>> {
-        let target = Target::open(pid)?;
+    pub fn write(target: &Target, path: &Path) -> io::Result<Option<String>> {
         let raw = target.raw(FLAGS)?;
         let mut known = std::collections::HashMap::new();
         let clean = clean::rebuild(&raw, &mut |word| {
@@ -479,11 +627,18 @@ fn main() -> std::process::ExitCode {
         args.next().and_then(|a| a.to_str()?.parse::<u32>().ok()),
         args.next(),
     ) else {
-        eprintln!("usage: hr_dump <pid> <file>");
+        eprintln!("usage: hr_dump <pid> <file> [handle]");
         return ExitCode::from(2);
     };
     let started = std::time::Instant::now();
-    match dump::write(pid, path.as_ref()) {
+    let target = match args.next() {
+        Some(handle) => match handle.to_str().and_then(|h| h.parse().ok()) {
+            Some(handle) => dump::Target::inherited(pid, handle),
+            None => Err(std::io::Error::other("the handle is not a number")),
+        },
+        None => dump::Target::open(pid),
+    };
+    match target.and_then(|target| dump::write(&target, path.as_ref())) {
         Ok(refused) => {
             println!("{}", started.elapsed().as_millis());
             if let Some(refused) = refused {

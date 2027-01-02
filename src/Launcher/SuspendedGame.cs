@@ -86,7 +86,7 @@ sealed class SuspendedProcess : ISuspendedGame
     {
         CloseHandle(thread);
         var (h, id) = (process, pid);
-        return new(() => ExitCode is null && GameProcess.HasVisibleWindow(id), () => ExitCode, () => CloseHandle(h)) { Id = (int)id, Memory = () => GameMemory.Read(h), Image = Image, Read = Read, Times = () => GameProcess.TimesOf(h) };
+        return new(() => ExitCode is null && GameProcess.HasVisibleWindow(id), () => ExitCode, () => CloseHandle(h)) { Id = (int)id, Handle = h, Memory = () => GameMemory.Read(h), Image = Image, Read = Read, Times = () => GameProcess.TimesOf(h) };
     }
 
     /// <summary>Ends a game that could not be resumed.</summary>
