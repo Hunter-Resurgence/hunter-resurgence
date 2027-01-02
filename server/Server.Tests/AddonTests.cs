@@ -302,6 +302,24 @@ public class AddonTests : StateTestBase
         Assert.Equal(59, reply["skills"]!["spotting"]!.AsArray().Count);
     }
 
+    /// <summary>settings.json `closed_value_file` (ClosedValueTests): with no value a joiner's declared version does not count, so the host's add-ons refuse him, though its game has no event content.</summary>
+    [Fact]
+    public async Task AJoinWithoutAValueForTheClosedPartIsRefusedByTheHostsAddons()
+    {
+        var game = Open("wolverine");
+        await using var server = await Loopback.StartAsync(new Replay.Game(WebCfg, state, tmp), tmp);
+        Task<Reply> PageJoin() => server.SendAsync("POST", "web.test", "/auth/launch",
+            [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "XMLHttpRequest"), ("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(Mate, TimeSpan.FromHours(1))}")],
+            Encoding.ASCII.GetBytes($"mp=join&network_id={game}&lodge=300&loadout=0&content_version=20&closed_value=1"));
+
+        state.ClosedValue.Source = Path.Combine(tmp, "absent");
+        var refused = await PageJoin();
+        Assert.Equal((400, "content_missing"), (refused.Status, (string)JsonNode.Parse(refused.Body)!["error"]!));
+
+        state.ClosedValue.Source = null;  // the same form is let in without the setting
+        Assert.Equal(200, (await PageJoin()).Status);
+    }
+
     [Fact]
     public async Task ThePlayerReadsAndSwitchesTheAddonsOnTheWebsite()
     {
