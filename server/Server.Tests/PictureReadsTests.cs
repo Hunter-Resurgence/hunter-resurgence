@@ -531,7 +531,6 @@ public class PictureReadLimitsServerTests : StateTestBase, IAsyncLifetime
         patience.CancelAfter(HeldBucket.Patience);
         while (!state.EnterZip(account))
             await Task.Delay(10, patience.Token);
-        state.ZipMade();
         state.LeaveZip(account);
     }
 
@@ -562,20 +561,38 @@ public class PictureReadLimitsServerTests : StateTestBase, IAsyncLifetime
     {
         var ct = TestContext.Current.CancellationToken;
         await Start(PhotoReadLimits.Default);
-        for (var i = 0; i < 3; i++) Photo();
+        for (var i = 0; i < State.ZipReadsAhead + 2; i++) Photo();
         held.Holds = _ => true;
         using var gone = new CancellationTokenSource();
         var zip = Task.Factory.StartNew(() => state.GalleryZip(Owner, gone.Token), ct, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-        await held.WaitForAsync(1);
+        await held.WaitForAsync(State.ZipReadsAhead);
         await gone.CancelAsync();
         held.Release.Set();
-        await zip.WaitAsync(HeldBucket.Patience, ct);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => zip.WaitAsync(HeldBucket.Patience, ct));
 
-        Assert.Equal(1, held.Asked);
+        Assert.Equal(State.ZipReadsAhead, held.Asked);  // what was already asked for, and nothing after
     }
 
     [Fact]
-    public async Task ASecondZipOfAnAccountAndANinthOfAllAreRefusedAndAFailedOrGivenUpOneGivesItsPlaceBack()
+    public async Task APictureThatCannotBeReadMidwayClosesTheConnectionInsteadOfEndingAShorterZip()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await Start(PhotoReadLimits.Default);
+        for (var i = 0; i < State.ZipReadsAhead + 2; i++) Photo();
+        var asked = 0;
+        bucket.Fault = _ => Interlocked.Increment(ref asked) > State.ZipReadsAhead ? FakeR2.Error(HttpStatusCode.ServiceUnavailable, "ServiceUnavailable") : null;
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "http://web.test/account/gallery/zip");
+        request.Headers.Add("Cookie", "hr_session=" + state.Store.CreateWebSession(Owner, TimeSpan.FromDays(1)));
+        using var response = await server!.Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).WaitAsync(HeldBucket.Patience, ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);  // the first pictures were on their way
+        await Assert.ThrowsAnyAsync<HttpRequestException>(() => response.Content.LoadIntoBufferAsync(ct).WaitAsync(HeldBucket.Patience, ct));
+        await ZipPlaceFree(Owner);
+    }
+
+    [Fact]
+    public async Task ASecondZipOfAnAccountAndAFifthOfAllAreRefusedAndAFailedOrGivenUpOneGivesItsPlaceBack()
     {
         var ct = TestContext.Current.CancellationToken;
         await Start(PhotoReadLimits.Default with { Timeout = TimeSpan.FromMinutes(2) });
@@ -606,9 +623,9 @@ public class PictureReadLimitsServerTests : StateTestBase, IAsyncLifetime
         await ZipPlaceFree(Owner);
         for (var other = 1; other <= State.ZipsAtOnce; other++)
             Assert.True(state.EnterZip(1000 + other));
-        using (var ninth = await Zip(Owner, ct))
-            Assert.Equal(HttpStatusCode.TooManyRequests, ninth.StatusCode);
-        state.ZipMade();  // one of the eight is made and not sent yet: its place among them is free
+        using (var fifth = await Zip(Owner, ct))
+            Assert.Equal(HttpStatusCode.TooManyRequests, fifth.StatusCode);
+        state.LeaveZip(1001);
         using var room = await Zip(Owner, ct);
         Assert.Equal(HttpStatusCode.OK, room.StatusCode);
     }

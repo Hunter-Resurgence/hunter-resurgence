@@ -5,6 +5,8 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http.Features;
+using MinDataRate = Microsoft.AspNetCore.Server.Kestrel.Core.MinDataRate;
+using Microsoft.AspNetCore.Server.Kestrel.Core.Features;
 using static Resurgence.Server.Replay;
 
 namespace Resurgence.Server;
@@ -374,17 +376,27 @@ public static class AccountApi
                     state.LeaveZip(account);
                     return Task.CompletedTask;
                 });
-                try
+                return new Reply(200, [("Content-Type", "application/zip"), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff")], [], "account")
                 {
-                    return new Reply(200, [("Content-Type", "application/zip"), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff")], state.GalleryZip(account, ctx.RequestAborted), "account");
-                }
-                finally
-                {
-                    state.ZipMade();
-                }
+                    Streamed = async http =>
+                    {
+                        // a client that takes less than this, or nothing, is cut off: it would hold one of the places for ever
+                        if (http.Features.Get<IHttpMinResponseDataRateFeature>() is { } rate)
+                            rate.MinDataRate = new MinDataRate(bytesPerSecond: 64 * 1024, gracePeriod: TimeSpan.FromMinutes(1));
+                        try
+                        {
+                            await state.WriteGalleryZip(account, http.Response.Body, http.RequestAborted);
+                        }
+                        catch when (http.Response.HasStarted)
+                        {
+                            http.Abort();  // the client must not take what it has for the whole file
+                            throw;
+                        }
+                    },
+                };
             })
             .WithName("AccountGalleryZip").WithSummary("The player's own gallery as a zip of its pictures")
-            .WithDescription("The pictures of `Gallery/list` (full size, one JPEG each, named by their link). At most 8 zips at once, one per account, until it has been sent: a further request is refused, 429 `busy`.")
+            .WithDescription("The pictures of `Gallery/list` (full size, one JPEG each, named by their link). At most 4 zips are sent at once, one per account: a further request is refused, 429 `busy`. The file is sent as it is made, without a length; a picture that cannot be read closes the connection, so a file that arrived whole is complete.")
             .Produces(200, contentType: "application/zip");
 
         // one line per trophy shot not accepted (the reason only: never the file's name, which is the player's); an accepted one writes nothing, the request line has no account or kind

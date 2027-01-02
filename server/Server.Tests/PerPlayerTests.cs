@@ -46,6 +46,16 @@ public class PerPlayerTests : StateTestBase, IAsyncLifetime
     /// <summary>A GET on the website's host as a signed-in player (a new session of `viewer`).</summary>
     Task<Reply> Web(string path, long viewer) => community.SendAsync("GET", "web.test", path, [("Cookie", "hr_session=" + state.Store.CreateWebSession(viewer, TimeSpan.FromHours(1)))]);
 
+    async Task<MemoryStream> WebZip(long viewer)
+    {
+        var http = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        var file = new MemoryStream();
+        http.Response.Body = file;
+        await (await Web("/account/gallery/zip", viewer)).Streamed!(http);
+        file.Position = 0;
+        return file;
+    }
+
     [Fact]
     public void TestEveryRuleMatchesItsOwnSample()
     {
@@ -420,9 +430,9 @@ public class PerPlayerTests : StateTestBase, IAsyncLifetime
         Assert.Equal(wide, (await Bare(path, "gameserver.test")).Body);
 
         // the zip is the owner's only: another player has no gallery zip of his own to ask for this one
-        using (var zip = new ZipArchive(new MemoryStream((await Web("/account/gallery/zip", 8)).Body)))
+        using (var zip = new ZipArchive(await WebZip(8)))
             Assert.Equal([Path.GetFileName(path)], zip.Entries.Select(e => e.FullName));
-        using (var zip = new ZipArchive(new MemoryStream((await Web("/account/gallery/zip", ME)).Body)))
+        using (var zip = new ZipArchive(await WebZip(ME)))
             Assert.Empty(zip.Entries);
 
         // the gallery links the original by an opaque name, with no Share for anyone but its owner
