@@ -17,6 +17,8 @@ public sealed class ClosedFileScriptTests : IDisposable
         };
         start.Environment.Remove("HR_CLOSED_REPO");
         start.Environment.Remove("HR_CLOSED_KEY");
+        // a git hook that runs the tests hands on its GIT_DIR: the git here would work on that repository, not on the test's
+        foreach (var name in start.Environment.Keys.Where(k => k.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)).ToList()) start.Environment.Remove(name);
         using var p = Process.Start(start)!;
         var output = p.StandardOutput.ReadToEnd();
         p.WaitForExit();
