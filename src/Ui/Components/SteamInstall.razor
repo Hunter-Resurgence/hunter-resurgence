@@ -1,31 +1,107 @@
+@implements IDisposable
 @inject ILauncherBridge Bridge
 @inject ISessionService Sessions
 @inject ModalService Modal
 
-@* where the game is not found (docs/launcher.md#install-with-steam): Steam's install dialog (only an account with the licence gets the game from it), what the server knows of the licence, and a new look for the game, only on "Check again", not on window focus: one place starts the look *@
+@* the way forward when the game is not found (docs/launcher.md#install-with-steam): which case it is, as Steam's files on this PC say, and the button for it; it looks again by itself *@
 <div class="steam-install">
-    @if (licence == "owned") { <p class="licence" id="steam-licence">@L["SteamInstall.Owned"]</p> }
-    else if (licence == "not_owned") { <p class="licence" id="steam-licence">@L["SteamInstall.NotOwned"] <a href="/help#steam-licence" id="steam-faq" @onclick="Modal.Close">@L["SteamInstall.Faq"]</a></p> }
+    <p class="licence" id="steam-licence">@L[TextKey]@if (State == SteamGameState.NotOwned) { @(" ")<a href="/help#steam-licence" id="steam-faq" @onclick="Modal.Close">@L["SteamInstall.Faq"]</a> }</p>
     <div class="actions">
-        <button type="button" class="btn btn-inverse" id="steam-install" @onclick="Install">@L[Bridge.SteamInstalled ? "SteamInstall.Button" : "SteamInstall.NoSteam"]</button>
+        @ChildContent
+        @if (State == SteamGameState.Downloading) { <button type="button" class="btn btn-inverse" id="steam-downloads" @onclick='() => Bridge.OpenExternal("steam://open/downloads")'>@L["SteamInstall.Downloads"]</button> }
+        else if (State != SteamGameState.NotOwned) { <button type="button" class="btn btn-inverse" id="steam-install" @onclick="Install">@L[Bridge.SteamInstalled ? "SteamInstall.Button" : "SteamInstall.NoSteam"]</button> }
         @if (OnCheckAgain.HasDelegate) { <button type="button" class="btn btn-inverse" id="steam-again" @onclick="Again">@L["SteamInstall.Again"]</button> }
     </div>
 </div>
 
 @code {
-    /// <summary>Set where the page shows the result of the search itself: its "Check again" button looks for the game again and then runs this to show what was found. Without it there is no such button (the window is closed and opened again).</summary>
+    /// <summary>"Check again" is offered, and called once the game is there.</summary>
     [Parameter] public EventCallback OnCheckAgain { get; set; }
 
-    string? licence;
+    /// <summary>Called once the game is there where no "Check again" is offered.</summary>
+    [Parameter] public EventCallback OnFound { get; set; }
 
-    protected override async Task OnInitializedAsync() => licence = (await Sessions.CurrentAsync())?.SteamLicence;
+    /// <summary>The caller's own buttons, first in the row.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
 
-    // the launcher puts its steam_app_id (settings.json) in place of the placeholder; Steam missing: Steam's own download page
+    /// <summary>Told which case it is, each time that changes; Unknown until then.</summary>
+    [Parameter] public EventCallback<SteamGameState> OnState { get; set; }
+
+    /// <summary>How often it looks again (the tests look sooner).</summary>
+    [CascadingParameter(Name = "SteamLookEvery")] public TimeSpan? LookEvery { get; set; }
+
+    readonly CancellationTokenSource gone = new();
+    SteamGameState local, told;
+    string? server;
+
+    // "doesn't have it" needs both: this PC's Steam files (the account signed in to Steam) and the server's answer (the launcher's account), and a server "owned" against it leaves it open;
+    // where the files cannot tell, the server's "owned" stands
+    SteamGameState State => local switch
+    {
+        SteamGameState.NotOwned => server == "not_owned" ? SteamGameState.NotOwned : SteamGameState.Unknown,
+        SteamGameState.Unknown when server == "owned" => SteamGameState.Owned,
+        _ => local,
+    };
+
+    string TextKey => "SteamInstall." + State;
+
+    protected override async Task OnInitializedAsync()
+    {
+        local = await Bridge.ReadSteamGameAsync();
+        _ = Watch();
+        await AskServer();
+    }
+
+    async Task AskServer() => server = (await Sessions.CurrentAsync())?.SteamLicence;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (State == told) return;
+        told = State;
+        await OnState.InvokeAsync(told);
+    }
+
+    async Task Watch()
+    {
+        using var timer = new PeriodicTimer(LookEvery ?? TimeSpan.FromSeconds(5));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(gone.Token))
+            {
+                try { await Look(); }
+                catch (Exception e) when (e is not OperationCanceledException) { } // a file in use or a failed request: the next round looks again
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    // the game is there once it is found and Steam has no more to fetch
+    async Task Look()
+    {
+        Bridge.DetectGame();
+        var now = await Bridge.ReadSteamGameAsync();
+        if (gone.IsCancellationRequested) return;
+        if (Bridge.GameInstall.Folder is not null && now != SteamGameState.Downloading)
+        {
+            await (OnCheckAgain.HasDelegate ? OnCheckAgain : OnFound).InvokeAsync();
+            gone.Cancel();
+        }
+        else if (now != local)
+        {
+            local = now;
+            await AskServer(); // another account may be signed in now
+            StateHasChanged();
+        }
+    }
+
     void Install() => Bridge.OpenExternal(Bridge.SteamInstalled ? "steam://install/{steam_app_id}" : "https://store.steampowered.com/about/");
 
     async Task Again()
     {
         Bridge.DetectGame();
+        local = await Bridge.ReadSteamGameAsync();
         await OnCheckAgain.InvokeAsync();
     }
+
+    public void Dispose() => gone.Cancel();
 }

@@ -100,6 +100,19 @@ public sealed class ModalService : IDisposable
         Changed?.Invoke();
     }
 
+    /// <summary>Closes the dialog of request <paramref name="serial"/> (<see cref="Serial"/>) if it is still the one shown: a dialog closing itself never takes away one that came meanwhile.</summary>
+    public void Close(int serial)
+    {
+        lock (gate)
+        {
+            if (Serial != serial || Type is null) return;
+            Release();
+            game.PendingExit = null;
+            Type = null;
+        }
+        Changed?.Invoke();
+    }
+
     /// <summary>A page changed the wallet after its dialog had closed (a sale back, <c>Inventory</c>): raises <see cref="Changed"/> so the status bar reads the balances again now.</summary>
     public void BalancesChanged() => Changed?.Invoke();
 

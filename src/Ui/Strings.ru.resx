@@ -2067,7 +2067,10 @@
   <data name="SteamInstall.NoSteam" xml:space="preserve"><value>Steam не установлен: скачать Steam</value></data>
   <data name="SteamInstall.Again" xml:space="preserve"><value>Проверить снова</value></data>
   <data name="SteamInstall.Owned" xml:space="preserve"><value>В вашем аккаунте Steam есть игра: установите её через Steam.</value></data>
-  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>В вашем аккаунте Steam нет лицензии на игру.</value></data>
+  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Игра должна быть в вашем аккаунте Steam. Если её там ещё нет, Steam уже не сможет вам её дать.</value></data>
+  <data name="SteamInstall.Downloading" xml:space="preserve"><value>Steam всё ещё скачивает игру.</value></data>
+  <data name="SteamInstall.Unknown" xml:space="preserve"><value>Лаунчер не может определить, есть ли игра в вашем аккаунте Steam. Если есть, установите её через Steam.</value></data>
+  <data name="SteamInstall.Downloads" xml:space="preserve"><value>Показать загрузки Steam</value></data>
   <data name="SteamInstall.Faq" xml:space="preserve"><value>Что делать?</value></data>
   <data name="Help.Faq.Steam.Title" xml:space="preserve"><value>Я не нахожу игру в Steam</value></data>
   <data name="Help.Faq.Steam.Text" xml:space="preserve"><value>В Steam откройте «Аккаунт» → «Лицензии и активация ключей» и поищите там игру. Если она там есть, нажмите кнопку «Установить через Steam» в лаунчере или используйте библиотеку Steam. Если её там нет, Steam больше не может её выдать.</value></data>

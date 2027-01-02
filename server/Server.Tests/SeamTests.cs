@@ -1128,6 +1128,26 @@ public class SeamTests : StateTestBase
     }
 
     [Fact]
+    public async Task AnEntryCarriesThePartOfItsStartOnlyOnceTheStartSaidIt()
+    {
+        NewState();
+        var seam = new Seam(state, Cfg(), new HttpClient(service));
+        state.Seam = seam;
+        var from = new Req("POST", "gameserver.test", Replay.HEARTBEAT, "", _ => null, [], false);
+        var said = state.Store.CreateToken(Player, Lifetimes.Session, launch: "launcha");
+        var silent = state.Store.CreateToken(Player, Lifetimes.Session, launch: "launchb");
+        void Beat(string token) => state.HeartbeatReply(Player, "{}"u8.ToArray(), from, Store.Credential.OfToken(token));
+        Beat(said);
+        state.SetSpeciesContent(Player, said, ok: false, part: "2");
+        Beat(said);
+        Beat(silent);
+        await seam.SyncAsync();
+        var beats = service.Sent("sync").Single()["beats"]!.AsArray();
+        Assert.Equal([false, true, false], beats.Select(b => b!.AsObject().ContainsKey("part")));
+        Assert.Equal("2", (string?)beats[1]!["part"]);
+    }
+
+    [Fact]
     public async Task EveryEntryCarriesTheLifeOfTheAccountItWasRecordedForAsStartSendsIt()
     {
         NewState();

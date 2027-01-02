@@ -863,6 +863,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
             then?.Invoke(session!);
             var reply = hostContent is { } content ? new JsonObject { ["url"] = url, ["host_content"] = content } : new JsonObject { ["url"] = url };
             if (evening) reply["day_end"] = false;  // the launcher has the game's end of day moved past midnight
+            if (!state.StartPartMessage) reply["start_part_message"] = false;  // left out while on
             (launched.Body, launched.Id) = (reply, launch);
             return Json(200, reply);
         }
@@ -931,7 +932,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     /// <summary>The 400 of a launcher's report or join form with a bad `content_version` or `addons` (<see cref="State.TryLaunchContent"/>).</summary>
     const string BadLaunchContent = "content_version is a whole number from 1, addons is add-on ids with commas";
 
-    /// <summary>POST /auth/species_content: the launcher says its game, started for the launch of `session` (a token of the launch URL), has the client-side species (<see cref="State.SetSpeciesContent"/>): a form with `session` and `ok` (1: the game has them, anything else: it has not), and optionally `content_version` (the version of the permanent content package the game mounted; absent: none) and `addons` (the ids of the add-ons it was started with, with commas). `{species_content}`: true when the report was taken (the session is the account's and has a launch); a launch's first answer stands: another answer for it is a 409 `{"error": "report_exists"}`, a bad `content_version` or `addons` a 400.</summary>
+    /// <summary>POST /auth/species_content: the launcher says its game, started for the launch of `session` (a token of the launch URL), has the client-side species (<see cref="State.SetSpeciesContent"/>): a form with `session` and `ok` (1: the game has them, anything else: it has not), and optionally `content_version` (the version of the permanent content package the game mounted; absent: none) and `addons` (the ids of the add-ons it was started with, with commas). `{species_content}`: true when the report was taken (the session is the account's and has a launch); a launch's first answer stands: another answer for it is a 409 `{"error": "report_exists"}`, a bad `content_version` or `addons` a 400. An optional `part` (<see cref="State.StartPart"/>) is kept with the launch; another value is ignored.</summary>
     public Reply SpeciesContent(Req r)
     {
         if (!OwnPost(r)) return Json(400, new JsonObject { ["error"] = "not from a page of this server" });
@@ -939,7 +940,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         var form = Py.ParseQs(Encoding.UTF8.GetString(r.Body));
         string F(string key) => form.TryGetValue(key, out var v) ? v[0] : "";
         if (!state.TryLaunchContent(F("content_version"), F("addons"), out var game)) return Json(400, new JsonObject { ["error"] = BadLaunchContent });
-        var report = F("session") == "" ? State.SpeciesReport.Unknown : state.SetSpeciesContent(account, F("session"), F("ok") == "1", game);
+        var report = F("session") == "" ? State.SpeciesReport.Unknown : state.SetSpeciesContent(account, F("session"), F("ok") == "1", game, State.StartPart(F("part")));
         // numbers only, without the account (ClosedCounts.cs); a launcher without a version is not counted
         if (StatsApi.LauncherOf(r.Header("User-Agent")) is { } launcher) ClosedCounts.Add(state, launcher, F("closed"));
         return report == State.SpeciesReport.Exists ? Json(409, new JsonObject { ["error"] = "report_exists" }) : Json(200, new JsonObject { ["species_content"] = report == State.SpeciesReport.Taken });

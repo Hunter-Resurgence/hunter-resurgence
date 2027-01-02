@@ -242,7 +242,14 @@ The line also says when a part of the launcher is missing or blocked, or is left
 
 ## Install with Steam
 
-When the game is not found, **Install with Steam** opens Steam's install dialog; an account without the game's licence gets Steam's "not available". The launcher says whether your Steam account has the licence, and **Check again** looks for the game again.
+When the game is not found, the launcher says which case it is and looks again by itself every few seconds (**Check again** looks at once):
+
+- **Steam is still downloading the game:** a button shows Steam's downloads. It shows no progress, as Steam's files don't keep it current.
+- **Your Steam account has the game:** **Install with Steam** opens Steam's install dialog.
+- **You need the game in your Steam account:** if you don't have it there yet, Steam can no longer give it to you. Said only when this PC's Steam files and the server's check both say so. The files are about the account signed in to Steam now, the server's answer about the account you use in the launcher.
+- **The launcher can't tell:** the files say no and the server says you have it, or they can't tell (Steam closed or nobody signed in, a file that can't be read) and the server does not say you have it.
+
+To tell, the launcher reads Steam's install records, and the licence list and package list of the account signed in to Steam. It only reads them, and nothing from them leaves your PC.
 
 ## Sign-in
 

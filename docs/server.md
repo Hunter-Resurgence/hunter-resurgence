@@ -51,6 +51,7 @@ The other `*_host` keys are optional; one left out is a placeholder no client as
 - **`content_sign_in`** ([content packages](#content-packages)): switch it on only when nearly all players have a launcher that sends the session with content requests. Releases before that send none and get no content.
 - **`review_webhook`**: where alerts go, a refused settings file included.
 - **`range_session`** ([range session](#range-session)): leave it off until the launcher you give your players offers it.
+- **`start_part_message`** (default on): set it to `false` and the launcher shows no message when an optional part of the game's start did not run. Read while the server runs.
 - **`sentry_dsn`** ([error tracking](#error-tracking)): sentry.io or any service that takes Sentry's events, such as GlitchTip.
 - **Picture storage** (`photo_store`) and **backup storage** (`backup_store`): optional private R2 buckets, one each. Each block takes `endpoint`, `bucket`, `access_key_id` and `secret_access_key`. A bucket made in Cloudflare's EU jurisdiction needs that jurisdiction's endpoint, `https://<account>.eu.r2.cloudflarestorage.com`. The secrets belong in `settings.json` and nowhere else. Switching: [pictures](deploy.md#picture-storage-r2), [backups](deploy.md#backups-in-r2).
 

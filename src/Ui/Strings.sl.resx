@@ -2067,7 +2067,10 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="SteamInstall.NoSteam" xml:space="preserve"><value>Steam ni nameščen: prenesi Steam</value></data>
   <data name="SteamInstall.Again" xml:space="preserve"><value>Preveri znova</value></data>
   <data name="SteamInstall.Owned" xml:space="preserve"><value>Tvoj račun Steam ima igro: namesti jo prek Steama.</value></data>
-  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Tvoj račun Steam nima licence za igro.</value></data>
+  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Igro moraš imeti na svojem računu Steam. Če je tam še nimaš, ti je Steam ne more več dati.</value></data>
+  <data name="SteamInstall.Downloading" xml:space="preserve"><value>Steam igro še prenaša.</value></data>
+  <data name="SteamInstall.Unknown" xml:space="preserve"><value>Zaganjalnik ne more ugotoviti, ali ima tvoj račun Steam to igro. Če jo ima, jo namesti prek Steama.</value></data>
+  <data name="SteamInstall.Downloads" xml:space="preserve"><value>Pokaži prenose v Steamu</value></data>
   <data name="SteamInstall.Faq" xml:space="preserve"><value>Kaj lahko storim?</value></data>
   <data name="Help.Faq.Steam.Title" xml:space="preserve"><value>Igre ne najdem v Steamu</value></data>
   <data name="Help.Faq.Steam.Text" xml:space="preserve"><value>V Steamu odpri Račun → Licence in aktivacije ključev izdelkov ter tam poišči igro. Če je tam, uporabi gumb „Namesti prek Steama“ v zaganjalniku ali svojo knjižnico Steam. Če je ni, ti je Steam ne more več dati.</value></data>

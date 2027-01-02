@@ -58,11 +58,16 @@ public static partial class GameFinder
     static IEnumerable<GameInstall> FromSteam(Settings s, string? steamPath)
     {
         if (string.IsNullOrWhiteSpace(steamPath)) yield break;
-        foreach (var lib in Libraries(steamPath))
+        List<string> libraries;
+        try { libraries = [.. Libraries(steamPath)]; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { yield break; } // Steam is writing the list: the next look reads it
+        foreach (var lib in libraries)
         {
             var manifest = Path.Combine(lib, "steamapps", $"appmanifest_{s.SteamAppId}.acf");
             if (!File.Exists(manifest)) continue;
-            var dir = VdfValue(File.ReadAllText(manifest), "installdir");
+            string? dir;
+            try { dir = VdfValue(SharedText(manifest), "installdir"); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; } // Steam is writing it: the next look reads it
             if (dir is null || dir.Split('\\', '/').Contains("..") || Path.IsPathRooted(dir)) continue;
             if (Check(s, Path.Combine(lib, "steamapps", "common", dir)) is { } g) yield return g;
         }
@@ -75,9 +80,18 @@ public static partial class GameFinder
     {
         var vdf = Path.Combine(steamPath, "steamapps", "libraryfolders.vdf");
         if (File.Exists(vdf))
-            foreach (Match m in VdfPair().Matches(File.ReadAllText(vdf)))
+            foreach (Match m in VdfPair().Matches(SharedText(vdf)))
                 if (m.Groups[1].Value == "path" && Path.IsPathRooted(Unescape(m.Groups[2].Value))) yield return Path.GetFullPath(Unescape(m.Groups[2].Value));
         yield return Path.GetFullPath(steamPath);
+    }
+
+    /// <summary>Opens a file of Steam's so that Steam can still write, rename or delete it meanwhile.</summary>
+    internal static FileStream Shared(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
+    internal static string SharedText(string path)
+    {
+        using var reader = new StreamReader(Shared(path));
+        return reader.ReadToEnd();
     }
 
     public static string? VdfValue(string text, string key) =>
