@@ -28,7 +28,7 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
     public string? RendererOffer() => mock switch { "cardlost:offer" => "CardLost.Offer", "cardlost:froze" => "CardLost.OfferFroze", _ => null };
 
     public InstallCheck? LowSystemDisk() => check == "systemdisk" ? SystemDisk : null;
-    public TimeSpan? ClockOff() => mock switch { "clock:behind" => TimeSpan.FromMinutes(-61), "clock:ahead" => TimeSpan.FromHours(3), _ => null };
+    public TimeSpan? ClockOff() => mock switch { "clock:behind" => TimeSpan.FromMinutes(-61), "clock:ahead" or "start:part:clock" => TimeSpan.FromHours(3), _ => null };
 
     IReadOnlyList<InstallCheck> Checks()
     {

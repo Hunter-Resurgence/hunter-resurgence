@@ -299,6 +299,11 @@
   <data name="Launch.ContentCheck" xml:space="preserve"><value>Tjekker spilindholdet…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Spillet blev ikke fundet. Tjek dets mappe i indstillingerne.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Spillet kunne ikke startes.</value></data>
+  <data name="Launch.StartFile" xml:space="preserve"><value>En fil til spillets start kunne ikke hentes. Tjek din forbindelse, og prøv igen.</value></data>
+  <data name="StartPart.Text" xml:space="preserve"><value>En del af spillets start blev ikke kørt. Start spillet igen.</value></data>
+  <data name="StartPart.Help" xml:space="preserve"><value>Den blev heller ikke kørt denne gang. Det hjælper som regel at tillade launcheren i dit antivirusprogram eller din firewall og at slå din VPN fra – eller til, hvis den var slået fra.</value></data>
+  <data name="StartPart.Again" xml:space="preserve"><value>Start igen</value></data>
+  <data name="StartPart.Anyway" xml:space="preserve"><value>Spil alligevel</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Spillet kunne ikke startes: Windows kræver administratorrettigheder til det. Åbn Egenskaber for spillets programfil, fanen Kompatibilitet, fjern markeringen i "Kør dette program som administrator" (også under "Skift indstillinger for alle brugere"), og start igen.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Launcheren kunne ikke forbinde denne kopi af spillet til fællesskabsserveren, så den startede ikke. Prøv igen; hvis det bliver ved, blokerer et sikkerhedsprogram måske launcheren.</value></data>
   <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Spilrettelserne til denne jagts indhold kunne ikke anvendes, så spillet startede ikke. Prøv igen.</value></data>

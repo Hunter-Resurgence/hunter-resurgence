@@ -419,10 +419,12 @@ public static class HrCore
                 case SpeciesVerdict.NotConfirmed: return Refuse(SpeciesUnconfirmed) with { Closed = closed, Part = part };
             }
         }
+        // the optional part did not run: the player may rather start again, asked while the game still waits for go (docs/launcher.md#start-again)
+        if (part is not (null or "started") && request.Launch?.PartMissing is { } goesOn && !goesOn()) return Refuse(Declined) with { Closed = closed, Part = part };
         return game.Write(block + GoAt, D(Go.Run)) ? new(true, null, redirected, Applied("lodge_join") && Applied("lodge_flag") && Applied("lodge_far"), Closed: closed, Part: part) : new(false, Closed: closed, Part: part);
     }
 
-    /// <summary>hr_core's <c>payload</c> line as the <c>part</c> field of the report of a start (docs/hr-core.md#the-payload): <c>started</c>, the return code as digits, or the word for one of the failures without a number; null for any other reason.</summary>
+    /// <summary>hr_core's <c>payload</c> line as the <c>part</c> field of the report of a start (docs/hr-core.md#the-payload): <c>started</c>, the return code as digits, or the word for one of the failures without a number; empty for a failure the report has no word for, null for a line that says neither.</summary>
     internal static string? PartOf(char kind, string why)
     {
         const string code = "the payload did not start (code ";
@@ -434,9 +436,13 @@ public static class HrCore
             ('n', "for another exe") => "other_exe",
             ('n', "the payload could not be mapped") => "no_memory",
             ('n', _) when why.StartsWith(code, StringComparison.Ordinal) && why.EndsWith(')') => why[code.Length..^1],
+            ('n', _) => "",
             _ => null,
         };
     }
+
+    /// <summary>The <see cref="Outcome.Refused"/> of a game ended because <see cref="GameLaunch.PartMissing"/> said it must not go on: the player's own choice, nothing is recorded or reported against the start.</summary>
+    public const string Declined = "the start was given up before the game went on";
 
     /// <summary>The <see cref="Outcome.Refused"/> of a game ended because the species report said it must not run (<see cref="GameLaunch.SpeciesReport"/>): the launcher fails that start with its own text, not as an unsupported copy.</summary>
     public const string SpeciesRefused = "the species fixes for the content are not applied";

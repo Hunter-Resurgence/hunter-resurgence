@@ -30,4 +30,7 @@ public sealed class ServerClock(Func<DateTimeOffset>? now = null, Func<TimeSpan>
     {
         if (answer.Headers.Date is { } server) seen = (server, Uptime);
     }
+
+    /// <summary>The difference another answer of the server showed just now (<see cref="Resurgence.Services.GameLaunch.ClockAhead"/>), taken only while none was measured here.</summary>
+    public void Assume(TimeSpan ahead) => seen ??= (Now - ahead, Uptime);
 }

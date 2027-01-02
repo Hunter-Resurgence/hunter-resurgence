@@ -653,7 +653,7 @@ public class HrCoreTests
             "The game's species kin patch is not applied, the game starts without the content folder: no species_kin", "The game's antler location patch is not applied, the game starts without the content folder: no antler_location", "The game's content folder patch is not applied" + Without + "no content_folder", "The game's own texts patch is not applied" + Without + "no own_texts", "The game's guest clock patch is not applied" + Without + "no guest_clock", "The game's guest calls patch is not applied" + Without + "no guest_calls", "The game's unknown caller patch is not applied" + Without + "no caller_sender", "The game's late answer patch is not applied" + Without + "no late_pong", "The game's missed reconnect patch is not applied" + Without + "no lost_page", "The game's lost device patch is not applied" + Without + "no device_lost", "The game's sound device patch is not applied" + Without + "no sound_device", "The game's wide view patch is not applied" + Without + "no wide_view", "The game's host answer patch is not applied" + Without + "no host_answer", "The game's flock landing patch is not applied" + Without + "no flock_landing", "The game's flock air patch is not applied" + Without + "no flock_air", "The game's goose flocks patch is not applied" + Without + "no goose_flocks", "The game's second flock patch is not applied" + Without + "no flock_two", "The game's reindeer herds patch is not applied" + Without + "no reindeer_herds", "The game's empty ammo patch is not applied" + Without + "no empty_ammo", "The game's screen ratio patch is not applied" + Without + "no screen_ratio", "The game's scope shape patch is not applied" + Without + "no scope_shape", "The game's scope frame patch is not applied" + Without + "no scope_frame", "The game's photo click patch is not applied" + Without + "no photo_click", "The game's item sound patch is not applied" + Without + "no item_sound", "The game's blind seat patch is not applied" + Without + "no blind_seat", "The game's log lock is not applied" + Without + "no log_lock",
             "The game's payload is not started" + Without + "no payload"], refused);
         Assert.All(refusedLevels, l => Assert.Equal(LogLevel.Warning, l));
-        Assert.Equal(new HrCore.Outcome(true, null, false, false), refusedOutcome);
+        Assert.Equal(new HrCore.Outcome(true, null, false, false, Part: ""), refusedOutcome);
 
         // the decompression switch off; no payload; no crash reporter's redirect tried; one lodge patch missing
         var (off, _, offOutcome) = Logged("file_buffering\to\t\ndecompression\to\t\nspecies_slots\to\t\nspecies_kin\to\t\nantler_location\to\t\ncontent_folder\to\t\nown_texts\to\t\nlodge_join\ta\t\nlodge_flag\ta\t\nlodge_far\tn\tcheck 6 holds other values\n");
@@ -742,7 +742,7 @@ public class HrCoreTests
     [InlineData("payload\tn\tfor another exe\n", "other_exe")]
     [InlineData("payload\tn\tthe payload could not be mapped\n", "no_memory")]
     [InlineData("payload\tn\tthe payload did not start (code 4294967295)\n", "4294967295")]
-    [InlineData("payload\tn\tnot a payload\n", null)]
+    [InlineData("payload\tn\tnot a payload\n", "")] // did not run, no word for why
     [InlineData("lodge_join\ta\t\n", null)] // none handed over
     public void TheStartSaysHowTheServersOptionalPartDid(string report, string? part) => Assert.Equal(part, Logged(report).Outcome.Part);
 
@@ -757,6 +757,25 @@ public class HrCoreTests
     {
         Assert.Contains(inSource, File.ReadAllText(Repo.Path("native", "hr_core", "src", "payload.rs")), StringComparison.Ordinal);
         Assert.Equal(part, HrCore.PartOf('n', why));
+    }
+
+    // #2781: asked only when the optional part did not run, before go; a "no" ends the game that never went on
+    [Theory]
+    [InlineData("payload\tn\texpired\n", false, 1)]
+    [InlineData("payload\tn\texpired\n", true, 1)]
+    [InlineData("payload\ta\t\n", false, 0)]
+    [InlineData("", false, 0)]
+    public void AGameWhosePartDidNotRunGoesOnOnlyIfTheAnswerSaysSo(string report, bool goesOn, int asks)
+    {
+        using var dir = new TempDir("hr-core-");
+        var game = Exe();
+        game.Init = Answer(HrCore.Status.Done, report);
+        var asked = 0;
+        var launch = new GameLaunch("game://x", PartMissing: () => { asked++; Assert.DoesNotContain(game.Writes, w => w.Address == game.Block + HrCore.GoAt); return goesOn; });
+        var outcome = HrCore.Start(game, new(HrCore.Flag.Direct, Canonical, Host, launch), new LogLines(), Dll(dir));
+        var ran = asks == 0 || goesOn;
+        Assert.Equal((asks, ran, ran ? null : HrCore.Declined, !ran), (asked, outcome.Resumed, outcome.Refused, game.Killed));
+        Assert.Equal(ran, game.Writes.Any(w => w.Address == game.Block + HrCore.GoAt));
     }
 
     // a payload that finds the game changed ends the start with the text of a copy the launcher does not know, logged and recorded without blame and without a report; the start hands its launch and the server's time down
