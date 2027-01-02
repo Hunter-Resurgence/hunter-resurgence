@@ -420,9 +420,9 @@ public class PerPlayerTests : StateTestBase, IAsyncLifetime
         Assert.Equal(wide, (await Bare(path, "gameserver.test")).Body);
 
         // the zip is the owner's only: another player has no gallery zip of his own to ask for this one
-        using (var zip = new ZipArchive(new MemoryStream((await Web("/account/gallery/zip", 8)).Body)))
+        using (var zip = new ZipArchive(await (await Web("/account/gallery/zip", 8)).Written()))
             Assert.Equal([Path.GetFileName(path)], zip.Entries.Select(e => e.FullName));
-        using (var zip = new ZipArchive(new MemoryStream((await Web("/account/gallery/zip", ME)).Body)))
+        using (var zip = new ZipArchive(await (await Web("/account/gallery/zip", ME)).Written()))
             Assert.Empty(zip.Entries);
 
         // the gallery links the original by an opaque name, with no Share for anyone but its owner
