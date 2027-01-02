@@ -1903,6 +1903,7 @@
   <data name="Exit.CardLost" xml:space="preserve"><value>Your graphics card stopped answering and the game froze, so the launcher closed it.</value></data>
   <data name="Exit.CardLostBorderless" xml:space="preserve"><value>Tip: choose Borderless instead of Fullscreen in the Game settings.</value></data>
   <data name="CardLost.Offer" xml:space="preserve"><value>Last time your graphics card stopped answering and the launcher closed the frozen game. Turn the Performance renderer off? The game then uses its own renderer. You can turn it on again in the Game settings.</value></data>
+  <data name="CardLost.OfferFroze" xml:space="preserve"><value>Last time your graphics card stopped answering and the game froze. Turn the Performance renderer off? The game then uses its own renderer. You can turn it on again in the Game settings.</value></data>
   <data name="CardLost.TurnOff" xml:space="preserve"><value>Turn it off</value></data>
   <data name="CardLost.Keep" xml:space="preserve"><value>Keep it on</value></data>
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Send a problem report so we can look.</value></data>

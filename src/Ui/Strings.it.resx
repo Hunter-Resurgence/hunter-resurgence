@@ -1903,6 +1903,7 @@
   <data name="Exit.CardLost" xml:space="preserve"><value>La scheda grafica ha smesso di rispondere e il gioco si è bloccato, quindi il launcher lo ha chiuso.</value></data>
   <data name="Exit.CardLostBorderless" xml:space="preserve"><value>Suggerimento: nelle Impostazioni di gioco scegli Senza bordi invece dello schermo intero.</value></data>
   <data name="CardLost.Offer" xml:space="preserve"><value>L’ultima volta la scheda grafica ha smesso di rispondere e il launcher ha chiuso il gioco bloccato. Disattivare il renderer per le prestazioni? Il gioco userà il proprio renderer. Puoi riattivarlo in Impostazioni di gioco.</value></data>
+  <data name="CardLost.OfferFroze" xml:space="preserve"><value>L’ultima volta la scheda grafica ha smesso di rispondere e il gioco si è bloccato. Disattivare il renderer per le prestazioni? Il gioco userà il proprio renderer. Puoi riattivarlo in Impostazioni di gioco.</value></data>
   <data name="CardLost.TurnOff" xml:space="preserve"><value>Disattivalo</value></data>
   <data name="CardLost.Keep" xml:space="preserve"><value>Lascialo attivo</value></data>
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Invia una segnalazione del problema così possiamo dare un'occhiata.</value></data>

@@ -88,10 +88,10 @@ public sealed class ModalService(RunningGame? game = null, ILegacyCleanupService
         return await done.Task;
     }
 
-    /// <summary>Before the game start that follows one the launcher closed for a lost graphics card: the offer to turn the Performance renderer off, once. The game starts whatever the answer; closing the dialog keeps the renderer. Always true.</summary>
+    /// <summary>Before the game start that follows one whose graphics card was lost: the offer to turn the Performance renderer off, once. The game starts whatever the answer; closing the dialog keeps the renderer. Always true.</summary>
     public async Task<bool> CardLostFirst(ILauncherBridge bridge, Microsoft.Extensions.Localization.IStringLocalizer l)
     {
-        if (bridge.RendererOfferDue()) bridge.AnswerRendererOffer(await Confirm(l["CardLost.Offer"].Value, yes: l["CardLost.TurnOff"].Value, no: l["CardLost.Keep"].Value));
+        if (bridge.RendererOffer() is { } text) bridge.AnswerRendererOffer(await Confirm(l[text].Value, yes: l["CardLost.TurnOff"].Value, no: l["CardLost.Keep"].Value));
         return true;
     }
 

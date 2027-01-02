@@ -1903,6 +1903,7 @@
   <data name="Exit.CardLost" xml:space="preserve"><value>Je videokaart reageerde niet meer en het spel liep vast, dus de launcher heeft het gesloten.</value></data>
   <data name="Exit.CardLostBorderless" xml:space="preserve"><value>Tip: kies in Spelinstellingen Randloos in plaats van volledig scherm.</value></data>
   <data name="CardLost.Offer" xml:space="preserve"><value>De vorige keer reageerde je videokaart niet meer en heeft de launcher het vastgelopen spel gesloten. De prestatie-renderer uitzetten? Het spel gebruikt dan zijn eigen renderer. Je kunt hem weer aanzetten in Spelinstellingen.</value></data>
+  <data name="CardLost.OfferFroze" xml:space="preserve"><value>De vorige keer reageerde je videokaart niet meer en liep het spel vast. De prestatie-renderer uitzetten? Het spel gebruikt dan zijn eigen renderer. Je kunt hem weer aanzetten in Spelinstellingen.</value></data>
   <data name="CardLost.TurnOff" xml:space="preserve"><value>Uitzetten</value></data>
   <data name="CardLost.Keep" xml:space="preserve"><value>Aan laten staan</value></data>
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Stuur een probleemrapport, dan kunnen wij ernaar kijken.</value></data>

@@ -1903,6 +1903,7 @@
   <data name="Exit.CardLost" xml:space="preserve"><value>Grafikkortet ditt sluttet å svare og spillet frøs, så launcheren lukket det.</value></data>
   <data name="Exit.CardLostBorderless" xml:space="preserve"><value>Tips: velg Kantløs i stedet for fullskjerm i Spillinnstillinger.</value></data>
   <data name="CardLost.Offer" xml:space="preserve"><value>Forrige gang sluttet grafikkortet ditt å svare, og launcheren lukket det frosne spillet. Vil du slå av ytelsesgjengiveren? Da bruker spillet sin egen gjengiver. Du kan slå den på igjen i Spillinnstillinger.</value></data>
+  <data name="CardLost.OfferFroze" xml:space="preserve"><value>Forrige gang sluttet grafikkortet ditt å svare, og spillet frøs. Vil du slå av ytelsesgjengiveren? Da bruker spillet sin egen gjengiver. Du kan slå den på igjen i Spillinnstillinger.</value></data>
   <data name="CardLost.TurnOff" xml:space="preserve"><value>Slå den av</value></data>
   <data name="CardLost.Keep" xml:space="preserve"><value>La den være på</value></data>
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Send en problemrapport så vi kan ta en titt.</value></data>

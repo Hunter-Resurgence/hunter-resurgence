@@ -421,7 +421,10 @@ public class DirectStartTests
         var b = pc.Bridge(earlyWithin: TimeSpan.Zero, dxvk: dxvk, prefs: pc.Prefs, stopClient: (_, _) => { stops++; ended = true; return Task.FromResult(false); });
         Assert.True(b.StartGame("srv://x").Ok);
         var exit = (await b.WhenGameExitsAsync())!;
-        Assert.Equal((closed ? 1 : 0, closed ? "cardlost" : null, closed), (stops, exit.Cause, b.RendererOfferDue()));
+        Assert.Equal((closed ? 1 : 0, closed ? "cardlost" : null), (stops, exit.Cause));
+        // an end the launcher had no part in still brings the offer, without saying the launcher closed the game, when the log of this start proves the loss
+        var lost = thisStart && line.StartsWith("err:");
+        Assert.Equal(closed ? "CardLost.Offer" : lost ? "CardLost.OfferFroze" : null, b.RendererOffer());
         // nothing is switched by itself
         Assert.True(pc.Prefs.Dxvk);
         Assert.False(exit.DxvkOff);
@@ -433,11 +436,11 @@ public class DirectStartTests
     public void TheRendererOfferComesOnceAndOnlyTheAnswerTurnsItOff(bool off)
     {
         using var pc = new Pc();
-        pc.Prefs.CardLost = true;
+        pc.Prefs.CardLost = "froze";
         var b = pc.Bridge(prefs: pc.Prefs);
-        Assert.True(b.RendererOfferDue());
+        Assert.NotNull(b.RendererOffer());
         b.AnswerRendererOffer(off);
-        Assert.Equal((false, !off), (b.RendererOfferDue(), pc.Prefs.Dxvk));
+        Assert.Equal(((string?)null, !off), (b.RendererOffer(), pc.Prefs.Dxvk));
     }
 
     // #1217 with #1215: a game the watch ended for showing no window exits 1 too, in the netlog's network start-up: it is told as nowindow, never as a router close

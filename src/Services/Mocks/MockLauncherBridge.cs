@@ -24,8 +24,8 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
     public Task<IReadOnlyList<InstallCheck>> CheckInstallAsync() => Task.FromResult(Checks());
 
     static InstallCheck SystemDisk => new("disk", "warn", "Check.Disk.System", new Dictionary<string, string> { ["drive"] = @"C:\", ["free"] = "228 MB" });
-    // "cardlost:offer" asks at Play about the renderer
-    public bool RendererOfferDue() => mock == "cardlost:offer";
+    // "cardlost:offer" asks at Play about the renderer, "cardlost:froze" after a game the launcher did not close
+    public string? RendererOffer() => mock switch { "cardlost:offer" => "CardLost.Offer", "cardlost:froze" => "CardLost.OfferFroze", _ => null };
 
     public InstallCheck? LowSystemDisk() => check == "systemdisk" ? SystemDisk : null;
     public TimeSpan? ClockOff() => mock switch { "clock:behind" => TimeSpan.FromMinutes(-61), "clock:ahead" => TimeSpan.FromHours(3), _ => null };

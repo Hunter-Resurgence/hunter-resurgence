@@ -145,7 +145,7 @@ The **Performance renderer (beta)** box in Game settings runs the game on Vulkan
 
 ### A lost graphics card
 
-With the renderer on, the graphics card can stop answering, and the game then freezes for good. The launcher closes the game only when both are true: DXVK's log of this start says the card is lost, and the game's window has not responded for 30 seconds. A slow or loading game stays open. The launcher then says why it closed the game, with a tip to use Borderless when the game ran in full screen. Before the next start it asks once whether to turn the Performance renderer off; nothing changes unless you say so.
+With the renderer on, the graphics card can stop answering, and the game then freezes for good. The launcher closes the game only when both are true: DXVK's log of this start says the card is lost, and the game's window has not responded for 30 seconds. A slow or loading game stays open. The launcher then says why it closed the game, with a tip to use Borderless when the game ran in full screen. A player who ends the frozen game himself gets no message then. In both cases, before the next start it asks once whether to turn the Performance renderer off; nothing changes unless you say so.
 
 ## Removing the old connection setup
 

@@ -1903,6 +1903,7 @@
   <data name="Exit.CardLost" xml:space="preserve"><value>A videokártyád nem válaszolt többé, és a játék lefagyott, ezért az indító bezárta.</value></data>
   <data name="Exit.CardLostBorderless" xml:space="preserve"><value>Tipp: a Játékbeállításokban a teljes képernyő helyett válaszd a Keret nélküli módot.</value></data>
   <data name="CardLost.Offer" xml:space="preserve"><value>Legutóbb a videokártyád nem válaszolt többé, és az indító bezárta a lefagyott játékot. Kikapcsolod a teljesítmény-megjelenítőt? A játék ekkor a saját megjelenítőjét használja. A Játékbeállításokban újra bekapcsolhatod.</value></data>
+  <data name="CardLost.OfferFroze" xml:space="preserve"><value>Legutóbb a videokártyád nem válaszolt többé, és a játék lefagyott. Kikapcsolod a teljesítmény-megjelenítőt? A játék ekkor a saját megjelenítőjét használja. A Játékbeállításokban újra bekapcsolhatod.</value></data>
   <data name="CardLost.TurnOff" xml:space="preserve"><value>Kikapcsolom</value></data>
   <data name="CardLost.Keep" xml:space="preserve"><value>Bekapcsolva hagyom</value></data>
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Küldj hibajelentést, hogy megnézhessük.</value></data>

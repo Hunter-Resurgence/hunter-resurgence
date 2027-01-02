@@ -249,12 +249,12 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     // #1342: what ModsAtPlay offered, kept for the answer: the files' key (names and sizes) and names
     (string Key, IReadOnlyList<string> Names)? offered;
 
-    public bool RendererOfferDue() => prefs is null ? rest.RendererOfferDue() : prefs is { CardLost: true, Dxvk: true };
+    public string? RendererOffer() => prefs is null ? rest.RendererOffer() : prefs is { Dxvk: true, CardLost: { } how } ? how == "closed" ? "CardLost.Offer" : "CardLost.OfferFroze" : null;
 
     public void AnswerRendererOffer(bool off)
     {
         if (prefs is null) { rest.AnswerRendererOffer(off); return; }
-        prefs.CardLost = false;
+        prefs.CardLost = null;
         if (off) prefs.Dxvk = false;
         savePrefs?.Invoke();
         log?.LogInformation("After a lost graphics card the player {Answer} the Performance renderer", off ? "turned off" : "kept");
@@ -838,11 +838,6 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
                     else
                     {
                         cardLost = true;
-                        if (prefs is not null)
-                        {
-                            prefs.CardLost = true;
-                            savePrefs?.Invoke();
-                        }
                     }
                 }
                 if (messages?.Arrived() == true) missionsChanged!();
@@ -854,6 +849,12 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
                 // the run ends when the process held has exited
             } while (game.ExitCode() is null && await Delay(step));
             LogMemory(game, true);
+            // the next start offers to turn the renderer off; also for a player who ended the frozen game himself: the log of this start is read once more
+            if (prefs is not null && (cardLost || held.Renderer is { On: true } && dxvk is not null && dxvk.CardLost(g.ClientExe, held.Asked)))
+            {
+                prefs.CardLost = cardLost ? "closed" : "froze";
+                savePrefs?.Invoke();
+            }
             // the exit code and the run's time are taken before anything else: nothing below may move a 19 s exit past the early limit
             var (code, elapsed) = (game.ExitCode(), ran.Elapsed);
             // #1829: the game's handle is still open, so its id is nobody else's: its direct children are verified as its own now, the only ones Close the game may end later. A WMI query (its connecting is not covered by its own timeout):

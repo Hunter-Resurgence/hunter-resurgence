@@ -1903,6 +1903,7 @@
   <data name="Exit.CardLost" xml:space="preserve"><value>Votre carte graphique a cessé de répondre et le jeu s’est figé, le lanceur l’a donc fermé.</value></data>
   <data name="Exit.CardLostBorderless" xml:space="preserve"><value>Astuce : dans Paramètres de jeu, choisissez « Fenêtré sans bordure » au lieu du plein écran.</value></data>
   <data name="CardLost.Offer" xml:space="preserve"><value>La dernière fois, votre carte graphique a cessé de répondre et le lanceur a fermé le jeu figé. Désactiver le moteur de rendu performant ? Le jeu utilisera alors son propre moteur de rendu. Vous pourrez le réactiver dans Paramètres de jeu.</value></data>
+  <data name="CardLost.OfferFroze" xml:space="preserve"><value>La dernière fois, votre carte graphique a cessé de répondre et le jeu s’est figé. Désactiver le moteur de rendu performant ? Le jeu utilisera alors son propre moteur de rendu. Vous pourrez le réactiver dans Paramètres de jeu.</value></data>
   <data name="CardLost.TurnOff" xml:space="preserve"><value>Le désactiver</value></data>
   <data name="CardLost.Keep" xml:space="preserve"><value>Le garder activé</value></data>
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Envoyez un rapport de problème pour que nous puissions regarder.</value></data>

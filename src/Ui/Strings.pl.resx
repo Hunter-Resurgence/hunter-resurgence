@@ -1903,6 +1903,7 @@
   <data name="Exit.CardLost" xml:space="preserve"><value>Twoja karta graficzna przestała odpowiadać i gra się zawiesiła, więc launcher ją zamknął.</value></data>
   <data name="Exit.CardLostBorderless" xml:space="preserve"><value>Wskazówka: w Ustawieniach gry wybierz tryb Bez ramki zamiast pełnego ekranu.</value></data>
   <data name="CardLost.Offer" xml:space="preserve"><value>Ostatnio twoja karta graficzna przestała odpowiadać i launcher zamknął zawieszoną grę. Wyłączyć renderer wydajnościowy? Gra użyje wtedy własnego renderera. Możesz włączyć go ponownie w Ustawieniach gry.</value></data>
+  <data name="CardLost.OfferFroze" xml:space="preserve"><value>Ostatnio twoja karta graficzna przestała odpowiadać i gra się zawiesiła. Wyłączyć renderer wydajnościowy? Gra użyje wtedy własnego renderera. Możesz włączyć go ponownie w Ustawieniach gry.</value></data>
   <data name="CardLost.TurnOff" xml:space="preserve"><value>Wyłącz</value></data>
   <data name="CardLost.Keep" xml:space="preserve"><value>Zostaw włączony</value></data>
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Wyślij raport o problemie, a my to sprawdzimy.</value></data>

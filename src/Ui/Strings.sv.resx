@@ -1903,6 +1903,7 @@
   <data name="Exit.CardLost" xml:space="preserve"><value>Ditt grafikkort slutade svara och spelet frös, så launchern stängde det.</value></data>
   <data name="Exit.CardLostBorderless" xml:space="preserve"><value>Tips: välj Kantlös i stället för helskärm i Spelinställningar.</value></data>
   <data name="CardLost.Offer" xml:space="preserve"><value>Förra gången slutade ditt grafikkort svara och launchern stängde det frusna spelet. Stänga av prestandarenderaren? Då använder spelet sin egen renderare. Du kan slå på den igen i Spelinställningar.</value></data>
+  <data name="CardLost.OfferFroze" xml:space="preserve"><value>Förra gången slutade ditt grafikkort svara och spelet frös. Stänga av prestandarenderaren? Då använder spelet sin egen renderare. Du kan slå på den igen i Spelinställningar.</value></data>
   <data name="CardLost.TurnOff" xml:space="preserve"><value>Stäng av</value></data>
   <data name="CardLost.Keep" xml:space="preserve"><value>Låt den vara på</value></data>
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Skicka en problemrapport så att vi kan titta på det.</value></data>

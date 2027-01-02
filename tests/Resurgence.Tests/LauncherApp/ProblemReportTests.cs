@@ -103,7 +103,7 @@ public class ProblemReportTests
         var g = NewGame(temp);
         var prefs = new Prefs
         {
-            Language = "fr", GameFolder = @"C:\Users\someone\Games\hunter", StartWithSteam = false, MinimizeWhileRunning = false, Dxvk = true, DxvkFallback = "exit 5", DxvkWritten = new() { Folder = "dxvk-folder-marker" },
+            Language = "fr", GameFolder = @"C:\Users\someone\Games\hunter", StartWithSteam = false, MinimizeWhileRunning = false, Dxvk = true, DxvkFallback = "exit 5", CardLost = "froze", DxvkWritten = new() { Folder = "dxvk-folder-marker" },
             ModsIgnored = "d3d9.dll:1", ModsAnswer = "started anyway\r\n  disable_gpu: false\nfake: line", DirectHost = "direct-host-marker", Compression = false, GameSettingsSaved = true, GameLanguage = "de", HostLanguage = "pt-BR", LastStart = new(3, 2, 14),
             DisplayMode = DisplayMode.Fullscreen, SteamOptionSet = "/steam", SteamOptionBefore = "before-marker", SteamOptionFile = "file-marker", SteamOptionAsked = new(2026, 12, 3, 20, 0, 0, TimeSpan.Zero), SteamOptionNever = true,
             ReportConsent = "ask", Window = new(11111, 22222, 33333, 44444, true), DisableGpu = true, OldSetupCleanup = new(true, ["old-setup-marker"]), SkipPatches = ["log_lock", "goose call"],
@@ -111,7 +111,7 @@ public class ProblemReportTests
         var system = Read(Direct(temp, g.Install, launcherSettings: () => prefs).Build("manual").Path)["system.txt"].Replace("\r", "").Split('\n');
         var block = system.SkipWhile(l => l != "Launcher settings:").Skip(1).TakeWhile(l => l.StartsWith("  ")).ToList();
         Assert.Equal([
-            "  language: fr", "  game_language: de", "  host_language: pt-BR", "  start_with_steam: false", "  minimize_while_running: false", "  dxvk_opt_in: true", "  dxvk_fallback: exit 5", "  dxvk_written: set", "  card_lost: false",
+            "  language: fr", "  game_language: de", "  host_language: pt-BR", "  start_with_steam: false", "  minimize_while_running: false", "  dxvk_opt_in: true", "  dxvk_fallback: exit 5", "  dxvk_written: set", "  card_lost: froze",
             "  display_mode: fullscreen", "  disable_gpu: true", "  compression: false", "  skip_patches: log_lock, goose call", "  game_settings_saved: true", "  report_consent: ask", "  report_text: 0", "  report_without_dump: false", "  mods_answer: started anyway   disable_gpu: false fake: line", "  mods_ignored: d3d9.dll:1",
             "  steam_option_set: /steam", "  steam_option_never: true", "  steam_option_asked: 2026-12-03", @"  game_folder: C:\Users\<user>\Games\hunter", "  last_start: reserve 3, start 2, hour 14"], block);
         var all = string.Join('\n', system);

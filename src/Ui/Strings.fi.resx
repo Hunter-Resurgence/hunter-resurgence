@@ -1903,6 +1903,7 @@
   <data name="Exit.CardLost" xml:space="preserve"><value>Näytönohjaimesi lakkasi vastaamasta ja peli jähmettyi, joten käynnistin sulki sen.</value></data>
   <data name="Exit.CardLostBorderless" xml:space="preserve"><value>Vinkki: valitse Pelin asetuksissa kokonäytön sijaan Reunaton.</value></data>
   <data name="CardLost.Offer" xml:space="preserve"><value>Viime kerralla näytönohjaimesi lakkasi vastaamasta ja käynnistin sulki jähmettyneen pelin. Poistetaanko suorituskykyrenderöijä käytöstä? Peli käyttää silloin omaa renderöijäänsä. Voit ottaa sen uudelleen käyttöön Pelin asetuksissa.</value></data>
+  <data name="CardLost.OfferFroze" xml:space="preserve"><value>Viime kerralla näytönohjaimesi lakkasi vastaamasta ja peli jähmettyi. Poistetaanko suorituskykyrenderöijä käytöstä? Peli käyttää silloin omaa renderöijäänsä. Voit ottaa sen uudelleen käyttöön Pelin asetuksissa.</value></data>
   <data name="CardLost.TurnOff" xml:space="preserve"><value>Poista käytöstä</value></data>
   <data name="CardLost.Keep" xml:space="preserve"><value>Pidä käytössä</value></data>
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Lähetä ongelmaraportti, niin voimme tutkia asiaa.</value></data>

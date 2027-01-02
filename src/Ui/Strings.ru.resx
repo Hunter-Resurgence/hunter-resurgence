@@ -1903,6 +1903,7 @@
   <data name="Exit.CardLost" xml:space="preserve"><value>Видеокарта перестала отвечать, и игра зависла, поэтому лаунчер её закрыл.</value></data>
   <data name="Exit.CardLostBorderless" xml:space="preserve"><value>Совет: в настройках игры выберите режим «Без рамки» вместо полного экрана.</value></data>
   <data name="CardLost.Offer" xml:space="preserve"><value>В прошлый раз видеокарта перестала отвечать, и лаунчер закрыл зависшую игру. Отключить производительный отрисовщик? Тогда игра будет использовать собственный. Включить его снова можно в Настройках игры.</value></data>
+  <data name="CardLost.OfferFroze" xml:space="preserve"><value>В прошлый раз видеокарта перестала отвечать, и игра зависла. Отключить производительный отрисовщик? Тогда игра будет использовать собственный. Включить его снова можно в Настройках игры.</value></data>
   <data name="CardLost.TurnOff" xml:space="preserve"><value>Отключить</value></data>
   <data name="CardLost.Keep" xml:space="preserve"><value>Оставить</value></data>
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Отправьте отчёт о проблеме, чтобы мы могли разобраться.</value></data>
