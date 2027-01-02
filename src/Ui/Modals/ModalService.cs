@@ -142,6 +142,13 @@ public sealed class ModalService : IDisposable
         return await done.Task;
     }
 
+    /// <summary>Before the game start that follows one whose graphics card was lost: the offer to turn the Performance renderer off, once. The game starts whatever the answer; closing the dialog keeps the renderer. Always true.</summary>
+    public async Task<bool> CardLostFirst(ILauncherBridge bridge, Microsoft.Extensions.Localization.IStringLocalizer l)
+    {
+        if (bridge.RendererOffer() is { } text) bridge.AnswerRendererOffer(await Confirm(l[text].Value, yes: l["CardLost.TurnOff"].Value, no: l["CardLost.Keep"].Value));
+        return true;
+    }
+
     /// <summary>Before a game start with under 1 GB free on the system drive (#1707) the install check's warning in a Yes/No dialog: Start anyway starts, Cancel does not. False when the start must not go on; true at once when the drive has room.</summary>
     public async Task<bool> LowDiskFirst(ILauncherBridge bridge, Microsoft.Extensions.Localization.IStringLocalizer l) =>
         await Task.Run(bridge.LowSystemDisk) is not { } low || await Confirm(l.Text(low), yes: l["Maintenance.StartAnyway"].Value, no: l["Dialog.Cancel"].Value);

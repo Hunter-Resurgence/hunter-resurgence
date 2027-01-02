@@ -17,6 +17,11 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     public int Id { get; init; }
     /// <summary>The handle the start gave, open until <see cref="Dispose"/>; 0: none. <see cref="HangWatch"/> watches the game through its own copy of it.</summary>
     internal nint Handle { get; init; }
+    /// <summary>Whether Windows calls the game's window not responding right now; default <see cref="HangWatch.Hung"/>.</summary>
+    public Func<bool>? Hung { get; init; }
+    public bool WindowHung() => Hung?.Invoke() ?? HangWatch.Hung(Id);
+    /// <summary><see cref="HangWatch"/>'s record of this game: completed once it is written, or there will be none. The game is not ended while one is being written.</summary>
+    public Task Record { get; internal set; } = Task.CompletedTask;
     /// <summary>The process's memory (<see cref="GameMemory"/>); null for a process without one (a test's). Still answers after the process has exited, until it is disposed.</summary>
     public Func<GameMemory?>? Memory { get; init; }
     /// <summary>Where the exe is loaded and a read-only view of the process's memory (the bytes, null when they cannot all be read): set only for a game started through the patches (<see cref="GameConnect"/>), so the known exe; null for any other.</summary>

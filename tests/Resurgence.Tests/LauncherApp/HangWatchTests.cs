@@ -11,7 +11,7 @@ public sealed class HangWatchTests
     static TimeSpan S(double seconds) => TimeSpan.FromSeconds(seconds);
 
     [Fact]
-    public void TheRecordIsMadeOnceAfterThirtySecondsWithoutResponseAndAResponseStartsTheCountAgain()
+    public void AWindowIsHungAfterThirtySecondsWithoutResponseAndAResponseStartsTheCountAgain()
     {
         var timer = new HangTimer(HangWatch.NotResponding);
         // Windows says "hung" 5 s after the last message: seen from second 100 on, the window has not responded since 95
@@ -19,7 +19,7 @@ public sealed class HangWatchTests
         Assert.False(timer.Look(false, S(124.5))); // it answers after 29.5 s
         for (var s = 125; s < 150; s++) Assert.False(timer.Look(true, S(s)));
         Assert.True(timer.Look(true, S(150)));
-        Assert.False(timer.Look(true, S(151)));
+        Assert.True(timer.Look(true, S(151))); // it stays so while it does not respond
         Assert.False(timer.Look(false, S(152)));
         Assert.False(timer.Look(true, S(153)));
     }

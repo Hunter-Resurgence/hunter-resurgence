@@ -351,7 +351,7 @@ public sealed class Dxvk(Prefs prefs, Action save, string source, string data, F
     {
         lock (gate)
         {
-            (prefs.Dxvk, prefs.DxvkFallback) = (false, reason);
+            (prefs.Dxvk, prefs.DxvkFallback, prefs.CardLost) = (false, reason, null); // nothing left to offer
             save();
             Remove();
             Last = new(false, $"off, fallback: {reason}");
@@ -359,6 +359,25 @@ public sealed class Dxvk(Prefs prefs, Action save, string source, string data, F
         log?.LogWarning("Vulkan renderer (DXVK) turned off for this PC, the game closed while it started: {Reason}", reason);
         // what DXVK itself said before the game ended: the last lines of its newest log (the report holds the files, but a player who read launcher.log first needs no zip)
         if (LogTail(LogLines) is { } tail) log?.LogWarning("DXVK's own log, last lines:\n{Log}", tail);
+    }
+
+    /// <summary>
+    /// Whether DXVK's own log of this start says the graphics card was lost: <c>VK_ERROR_DEVICE_LOST</c>, or DXVK gave up waiting for the card (<c>GPU likely hung</c>). DXVK names the log after the exe, starts it anew with the game and
+    /// writes each line out at once, so it is read while the game runs. A log last written before <paramref name="since"/> is an earlier start's and counts as none.
+    /// </summary>
+    public bool CardLost(string clientExe, DateTimeOffset since)
+    {
+        try
+        {
+            using var s = new FileStream(Path.Combine(Logs, Path.GetFileNameWithoutExtension(clientExe) + "_d3d9.log"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (File.GetLastWriteTimeUtc(s.SafeFileHandle) < since.UtcDateTime) return false;
+            using var reader = new StreamReader(s);
+            while (reader.ReadLine() is { } line)
+                if (line.StartsWith("err:", StringComparison.Ordinal) && (line.Contains("VK_ERROR_DEVICE_LOST", StringComparison.Ordinal) || line.Contains("GPU likely hung", StringComparison.Ordinal)))
+                    return true;
+            return false;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
     const int LogLines = 30;

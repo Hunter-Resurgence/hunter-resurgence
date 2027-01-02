@@ -1915,6 +1915,12 @@
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Komponenten des Spiels installieren</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Das Spiel wurde von selbst beendet, bevor die Jagd begann.</value></data>
   <data name="Exit.DxvkOff" xml:space="preserve"><value>Das Spiel wurde beim Start mit dem Leistungs-Renderer beendet, deshalb ist er für diesen PC ausgeschaltet worden. In den Spieleinstellungen lässt er sich wieder einschalten.</value></data>
+  <data name="Exit.CardLost" xml:space="preserve"><value>Ihre Grafikkarte hat nicht mehr geantwortet und das Spiel ist eingefroren, deshalb hat der Launcher es geschlossen.</value></data>
+  <data name="Exit.CardLostBorderless" xml:space="preserve"><value>Tipp: Wählen Sie in den Spieleinstellungen „Randlos“ statt „Vollbild“.</value></data>
+  <data name="CardLost.Offer" xml:space="preserve"><value>Beim letzten Mal hat Ihre Grafikkarte nicht mehr geantwortet und der Launcher hat das eingefrorene Spiel geschlossen. Den Leistungs-Renderer ausschalten? Das Spiel nutzt dann seinen eigenen Renderer. In den Spieleinstellungen lässt er sich wieder einschalten.</value></data>
+  <data name="CardLost.OfferFroze" xml:space="preserve"><value>Beim letzten Mal hat Ihre Grafikkarte nicht mehr geantwortet und das Spiel ist eingefroren. Den Leistungs-Renderer ausschalten? Das Spiel nutzt dann seinen eigenen Renderer. In den Spieleinstellungen lässt er sich wieder einschalten.</value></data>
+  <data name="CardLost.TurnOff" xml:space="preserve"><value>Ausschalten</value></data>
+  <data name="CardLost.Keep" xml:space="preserve"><value>Aktiv lassen</value></data>
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Senden Sie einen Problembericht, damit wir es uns ansehen können.</value></data>
   <data name="Exit.ClockAhead" xml:space="preserve"><value>Die Uhr Ihres PCs geht {0} vor: Stellen Sie sie auf automatische Aktualisierung.</value></data>
   <data name="Exit.ClockBehind" xml:space="preserve"><value>Die Uhr Ihres PCs geht {0} nach: Stellen Sie sie auf automatische Aktualisierung.</value></data>

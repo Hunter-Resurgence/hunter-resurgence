@@ -1915,6 +1915,12 @@
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Oyunun bileşenlerini yükle</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Oyun, av başlamadan kendiliğinden kapandı.</value></data>
   <data name="Exit.DxvkOff" xml:space="preserve"><value>Oyun, performans oluşturucu ile başlarken kapandı; bu yüzden bu bilgisayarda kapatıldı. Oyun ayarları bölümünden yeniden açabilirsiniz.</value></data>
+  <data name="Exit.CardLost" xml:space="preserve"><value>Ekran kartınız yanıt vermeyi bıraktı ve oyun dondu, bu yüzden başlatıcı oyunu kapattı.</value></data>
+  <data name="Exit.CardLostBorderless" xml:space="preserve"><value>İpucu: Oyun ayarları bölümünde tam ekran yerine Kenarlıksız seçeneğini seçin.</value></data>
+  <data name="CardLost.Offer" xml:space="preserve"><value>Geçen sefer ekran kartınız yanıt vermeyi bıraktı ve başlatıcı donan oyunu kapattı. Performans oluşturucu kapatılsın mı? Oyun o zaman kendi oluşturucusunu kullanır. Oyun ayarları bölümünden yeniden açabilirsiniz.</value></data>
+  <data name="CardLost.OfferFroze" xml:space="preserve"><value>Geçen sefer ekran kartınız yanıt vermeyi bıraktı ve oyun dondu. Performans oluşturucu kapatılsın mı? Oyun o zaman kendi oluşturucusunu kullanır. Oyun ayarları bölümünden yeniden açabilirsiniz.</value></data>
+  <data name="CardLost.TurnOff" xml:space="preserve"><value>Kapat</value></data>
+  <data name="CardLost.Keep" xml:space="preserve"><value>Açık kalsın</value></data>
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Bakabilmemiz için bir sorun raporu gönderin.</value></data>
   <data name="Exit.ClockAhead" xml:space="preserve"><value>Bilgisayarınızın saati {0} ileride: otomatik güncellenecek şekilde ayarlayın.</value></data>
   <data name="Exit.ClockBehind" xml:space="preserve"><value>Bilgisayarınızın saati {0} geride: otomatik güncellenecek şekilde ayarlayın.</value></data>

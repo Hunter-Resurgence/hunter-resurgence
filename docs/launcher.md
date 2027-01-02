@@ -143,6 +143,10 @@ The **Performance renderer (beta)** box in Game settings runs the game on Vulkan
 - DXVK's log and shader cache are in the launcher's data folder.
 - For OBS Game Capture, use Borderless or Windowed: in exclusive Fullscreen it can record a very small picture.
 
+### A lost graphics card
+
+With the renderer on, the graphics card can stop answering, and the game then freezes for good. The launcher closes the game only when both are true: DXVK's log of this start says the card is lost, and the game's window has not responded for 30 seconds. A slow or loading game stays open. Under Wine the launcher never closes it. The launcher then says why it closed the game, with a tip to use Borderless when the game ran in full screen. A player who ends the frozen game himself gets no message then. In both cases, before the next start it asks once whether to turn the Performance renderer off; nothing changes unless you say so.
+
 ## Removing the old connection setup
 
 Older launchers reached the server through lines in the Windows hosts file, a local certificate authority and its certificate. The launcher removes them by itself, once, after a hunt that connected and ran over five minutes; Windows asks for your permission. While any part is left, Settings has **Remove the old connection setup**. The hosts lines are between `# >>> hunter-resurgence play` and `# <<< hunter-resurgence play` if you want to remove them by hand.
@@ -196,7 +200,7 @@ The sign-in token file, the Steam sign-in, the hosts file and the launcher's ses
 
 ### The hang record
 
-When the game's window has not responded for 30 seconds, the launcher (on Windows, not under Wine) writes once per start a few lines in `launcher.log` and a small memory dump of the game. It only watches; it never ends the game. On a PC with little memory left to commit (less than 2.5 times the game's private memory plus 1 GB) it writes the lines but no dump. The dump holds the threads' stacks and the list of loaded program files, with words that are not return addresses zeroed: no other memory of the game, command line, environment, thread names or time zone. A rare four-byte piece that looks like a return address could remain, such as two Chinese characters. When Windows refused the game a file, the lines also hold the game's own note about it: the error number, the file's name without its folder, and the place in it.
+When the game's window has not responded for 30 seconds, the launcher (on Windows, not under Wine) writes once per start a few lines in `launcher.log` and a small memory dump of the game. The record ends nothing. The launcher ends a hung game in one case only, a [lost graphics card](#a-lost-graphics-card). On a PC with little memory left to commit (less than 2.5 times the game's private memory plus 1 GB) it writes the lines but no dump. The dump holds the threads' stacks and the list of loaded program files, with words that are not return addresses zeroed: no other memory of the game, command line, environment, thread names or time zone. A rare four-byte piece that looks like a return address could remain, such as two Chinese characters. When Windows refused the game a file, the lines also hold the game's own note about it: the error number, the file's name without its folder, and the place in it.
 
 The dump stays in `%APPDATA%\hunter-resurgence` until the launcher next starts the game, so a player who stops playing keeps it. A report you send by hand includes it (from the window menu it asks first); an automatic one only when you agreed to automatic reports and did not choose to send them without it; a report of a refused start never.
 

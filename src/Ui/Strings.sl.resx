@@ -1915,6 +1915,12 @@
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Namesti komponente igre</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Igra se je zaprla sama, preden se je lov začel.</value></data>
   <data name="Exit.DxvkOff" xml:space="preserve"><value>Igra se je zaprla med zagonom z upodabljanjem za boljšo zmogljivost, zato je bilo na tem računalniku izklopljeno. Znova ga lahko vklopiš v Nastavitvah igre.</value></data>
+  <data name="Exit.CardLost" xml:space="preserve"><value>Tvoja grafična kartica se je nehala odzivati in igra je zamrznila, zato jo je zaganjalnik zaprl.</value></data>
+  <data name="Exit.CardLostBorderless" xml:space="preserve"><value>Nasvet: v Nastavitvah igre namesto celozaslonskega načina izberi Brez robov.</value></data>
+  <data name="CardLost.Offer" xml:space="preserve"><value>Zadnjič se je tvoja grafična kartica nehala odzivati in zaganjalnik je zaprl zamrznjeno igro. Naj izklopim upodabljanje za boljšo zmogljivost? Igra bo nato uporabljala svoje upodabljanje. Znova ga lahko vklopiš v Nastavitvah igre.</value></data>
+  <data name="CardLost.OfferFroze" xml:space="preserve"><value>Zadnjič se je tvoja grafična kartica nehala odzivati in igra je zamrznila. Naj izklopim upodabljanje za boljšo zmogljivost? Igra bo nato uporabljala svoje upodabljanje. Znova ga lahko vklopiš v Nastavitvah igre.</value></data>
+  <data name="CardLost.TurnOff" xml:space="preserve"><value>Izklopi</value></data>
+  <data name="CardLost.Keep" xml:space="preserve"><value>Pusti vklopljeno</value></data>
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Pošlji poročilo o težavi, da si lahko ogledamo.</value></data>
   <data name="Exit.ClockAhead" xml:space="preserve"><value>Ura tvojega računalnika prehiteva za {0}: nastavi jo na samodejno posodabljanje.</value></data>
   <data name="Exit.ClockBehind" xml:space="preserve"><value>Ura tvojega računalnika zaostaja za {0}: nastavi jo na samodejno posodabljanje.</value></data>

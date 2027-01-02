@@ -110,6 +110,7 @@ public sealed class GameSettingsService(Settings settings, Prefs prefs, string a
             prefs.MinimizeWhileRunning = options.MinimizeLauncher;
             // checking the box again clears the reason the launcher gave when it turned the renderer off by itself (#1637)
             if (options.Dxvk) prefs.DxvkFallback = null;
+            else prefs.CardLost = null; // the player's own choice answers an offer still open
             prefs.Dxvk = options.Dxvk;
             prefs.PageSize = options.PageSize;
             savePrefs();

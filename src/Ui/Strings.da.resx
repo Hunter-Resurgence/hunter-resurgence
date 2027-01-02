@@ -1915,6 +1915,12 @@
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Installer spillets komponenter</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Spillet lukkede af sig selv, før jagten begyndte.</value></data>
   <data name="Exit.DxvkOff" xml:space="preserve"><value>Spillet lukkede under start med ydelsesrendereren, så den er slået fra på denne pc. Du kan slå den til igen under Spilindstillinger.</value></data>
+  <data name="Exit.CardLost" xml:space="preserve"><value>Dit grafikkort holdt op med at svare, og spillet frøs, så launcheren lukkede det.</value></data>
+  <data name="Exit.CardLostBorderless" xml:space="preserve"><value>Tip: vælg Kantløs i stedet for fuld skærm under Spilindstillinger.</value></data>
+  <data name="CardLost.Offer" xml:space="preserve"><value>Sidst holdt dit grafikkort op med at svare, og launcheren lukkede det frosne spil. Slå ydelsesrendereren fra? Så bruger spillet sin egen renderer. Du kan slå den til igen under Spilindstillinger.</value></data>
+  <data name="CardLost.OfferFroze" xml:space="preserve"><value>Sidst holdt dit grafikkort op med at svare, og spillet frøs. Slå ydelsesrendereren fra? Så bruger spillet sin egen renderer. Du kan slå den til igen under Spilindstillinger.</value></data>
+  <data name="CardLost.TurnOff" xml:space="preserve"><value>Slå den fra</value></data>
+  <data name="CardLost.Keep" xml:space="preserve"><value>Behold den</value></data>
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Send en problemrapport, så vi kan se nærmere på det.</value></data>
   <data name="Exit.ClockAhead" xml:space="preserve"><value>Din pc's ur er {0} forud: indstil det til at opdatere automatisk.</value></data>
   <data name="Exit.ClockBehind" xml:space="preserve"><value>Din pc's ur er {0} bagud: indstil det til at opdatere automatisk.</value></data>
