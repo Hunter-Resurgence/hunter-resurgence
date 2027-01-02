@@ -44,8 +44,8 @@ public static class PlayerRows
         con.Exec("INSERT OR REPLACE INTO purchases (account_id, guid, item_id, currency, paid, ts, restored) VALUES ($a, ?, ?, 'gm', 0, ?, 1)", guid, itemId, (long)Py.Now());
 
     /// <summary>A copy bought here, or given back for a purchase made here (#1473), is sold back at the price paid, in the currency paid: its mark in `purchases` (Store.Purchases), as `State.Charge` writes it.</summary>
-    public static void MarkBought(Db con, long guid, long itemId, string currency, long paid, long ts) =>
-        con.Exec("INSERT OR REPLACE INTO purchases (account_id, guid, item_id, currency, paid, ts, restored) VALUES ($a, ?, ?, ?, ?, ?, 0)", guid, itemId, currency, paid, ts);
+    public static void MarkBought(Db con, long guid, long itemId, string currency, long paid, long ts, long? payment = null) =>
+        con.Exec("INSERT OR REPLACE INTO purchases (account_id, guid, item_id, currency, paid, ts, restored, payment) VALUES ($a, ?, ?, ?, ?, ?, 0, ?)", guid, itemId, currency, paid, ts, payment);
 
     /// <summary>Adds each start item (<paramref name="kit"/>: the rows a new account gets) the account does not own, as a new account gets it: in its slot unless
     /// that is taken, else in the backpack; returns how many. <paramref name="have"/> is the (item id, slot) of the items it owns and <paramref name="guid"/> the highest of their guids.

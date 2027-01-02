@@ -129,7 +129,7 @@ public sealed partial class State
                 if (apply)
                 {
                     for (var j = 0; j < f.Guids.Length; j++)
-                        PlayerRows.MarkBought(con, f.Guids[j], f.ItemIds[j], f.Currency, f.Shares[j], f.Ts);
+                        PlayerRows.MarkBought(con, f.Guids[j], f.ItemIds[j], f.Currency, f.Shares[j], f.Ts, f.Payment);
                     con.Exec("INSERT INTO bundle_share_payments (account_id, payment, ts) VALUES ($a, ?, ?)", f.Payment, Store.Now());  // handled for good: a sale of a copy never reopens it
                 }
             }

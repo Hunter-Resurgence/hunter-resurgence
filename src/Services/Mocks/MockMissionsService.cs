@@ -2,7 +2,7 @@ namespace Resurgence.Services.Mocks;
 
 /// <summary>
 /// One active and 19 available missions and 71 packs; activating, favouriting, the two automatic settings and the broken daily streak are kept for as long as the
-/// service lives. The streak runs; the resume item is always offered, none owned. Mock "missions:resume" has a broken streak that can be resumed with one item owned, "missions:noresume" with none, "missions:owned" owns one with nothing broken,
+/// service lives. The streak runs; the resume item is always offered, none owned. Mock "missions:resume" has a broken streak that can be resumed with one item owned, "missions:noresume" with none, "missions:longer" like "missions:resume" with the new streak already longer than the broken one, "missions:owned" owns one with nothing broken,
 /// "missions:done" has today's mission done, "missions:streak" is an active streak on its 9th day whose 8th was protected, "missions:soon" ends the day in a few seconds.
 /// </summary>
 public sealed class MockMissionsService(string? mock = null) : IMissionsService
@@ -40,9 +40,9 @@ public sealed class MockMissionsService(string? mock = null) : IMissionsService
         .Select((n, i) => Pack(i + 1, n.Name, i % 7 == 0 ? 5 : 10, n.Species, mock == "missionitems:many")).ToList();
 
     // a broken streak that can be resumed: its last date
-    DateOnly? resumeUntil = mock is "missions:resume" or "missions:noresume" ? DateOnly.FromDateTime(DateTime.UtcNow).AddDays(13) : null;
+    DateOnly? resumeUntil = mock is "missions:resume" or "missions:noresume" or "missions:longer" ? DateOnly.FromDateTime(DateTime.UtcNow).AddDays(13) : null;
     bool auto, onlyFavourite, hideCompletedFavourite;
-    int resumeOwned = mock is "missions:resume" or "missions:owned" ? 1 : 0;
+    int resumeOwned = mock is "missions:resume" or "missions:owned" or "missions:longer" ? 1 : 0;
     DateTime dayEnd = DateTime.UtcNow.AddSeconds(mock == "missions:soon" ? 8 : 17407);
 
     public Task<IReadOnlyList<Mission>> ActiveAsync() => Task.FromResult<IReadOnlyList<Mission>>(missions.Where(m => m.State == "active").ToList());
@@ -64,7 +64,7 @@ public sealed class MockMissionsService(string? mock = null) : IMissionsService
                 ObjectivesDone = [true, mock == "missions:done", mock == "missions:done"],
                 ObjectiveCounts = mock == "missions:done" ? null : [null, new(1, 3), null]
             } : None).ToList(), (int)(dayEnd - DateTime.UtcNow).TotalSeconds, new(1051, "Resume Streak", resumeOwned), resumeUntil,
-            ProtectionFrom: mock == "missions:streak" ? DateOnly.FromDateTime(DateTime.UtcNow).AddDays(13) : null));
+            ProtectionFrom: mock == "missions:streak" ? DateOnly.FromDateTime(DateTime.UtcNow).AddDays(13) : null, StreakLonger: mock == "missions:longer"));
     }
 
     public Task<RegularMissions> RegularAsync()

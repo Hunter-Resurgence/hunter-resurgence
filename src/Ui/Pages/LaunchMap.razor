@@ -89,14 +89,14 @@ else
             @foreach (var m in markers.Where(m => strips.Contains(m.Kind) && Group(m) is null).Select(m => m.At(now)).OfType<MapMarker>().OrderBy(m => m.Kind))
             {
                 var slot = MapPlaceholder.SlotOf(Images, Nav, m, hover == m.Id);
-                <button type="button" class="hover-tint @(slot is null ? "" : "pic")" data-tip="@m.Name" aria-label="@m.Name" @onmouseenter="() => hover = m.Id" @onmouseleave="() => hover = null" @onclick="() => mapView?.CentreOn(m.Id)">@Picture(slot, m.Kind)</button>
+                <button type="button" class="@(slot is null ? "" : "pic")" data-tip="@m.Name" aria-label="@m.Name" @onmouseenter="() => hover = m.Id" @onmouseleave="() => hover = null" @onclick="() => mapView?.CentreOn(m.Id)">@Picture(slot, m.Kind)</button>
             }
             @foreach (var group in markers.Where(m => Group(m) is not null).GroupBy(m => Group(m)!).OrderBy(g => g.First().Kind))
             {
                 var name = L[$"Launch.Group.{group.Key}", group.Count()].Value;
                 @* the group shows its kind's picture, not that of one of its variants; archaeology sites are a variant themselves *@
                 var slot = MapPlaceholder.SlotOf(Images, Nav, group.First() with { Variant = group.Key == "Archaeology" ? "archaeology" : null }, group.Any(m => m.Id == hover));
-                <button type="button" class="hover-tint @(slot is null ? "" : "pic")" data-tip="@name" aria-label="@name" @onmouseleave="() => hover = null" @onclick="() => Next(group)">@Picture(slot, group.First().Kind)</button>
+                <button type="button" class="@(slot is null ? "" : "pic")" data-tip="@name" aria-label="@name" @onmouseleave="() => hover = null" @onclick="() => Next(group)">@Picture(slot, group.First().Kind)</button>
             }
         </div>
         <p class="legend"><Icon Name="house" /> @L["Launch.Lodges"]</p>
