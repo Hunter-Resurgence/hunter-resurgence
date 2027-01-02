@@ -5,13 +5,13 @@
 <div class="all dialog-card" role="dialog" aria-modal="true" aria-labelledby="check-title">
     <h1 id="check-title">@L["Check.Title"]</h1>
     <ul>
-        @foreach (var c in Results)
+        @foreach (var c in shown)
         {
             <li class="@c.Level" data-check="@c.Id">
                 <span class="level">@Level(c)</span>
                 <b>@L["Check.Name." + c.Id]</b>
                 @if (c.Level != "ok") { <span class="text">@L.Text(c)</span> }
-                @if (c.Id == "game" && c.Level != "ok") { <SteamInstall /> }
+                @if (c.Id == "game" && c.Level != "ok") { <SteamInstall OnFound="Recheck" /> }
                 @if (GameCheckText.FixLabel(c.Fix) is { } label) { <button type="button" class="btn btn-inverse fix" @onclick="() => Modal.FixAsync(c.Fix!, Bridge)">@L[label]</button> }
             </li>
         }
@@ -23,6 +23,13 @@
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<InstallCheck> Results { get; set; } = [];
+
+    IReadOnlyList<InstallCheck> shown = [];
+
+    protected override void OnInitialized() => shown = Results;
+
+    // the game arrived while the list is open: the list stays, checked again
+    async Task Recheck() => shown = await Bridge.CheckInstallAsync();
 
     string Level(InstallCheck c) => L[c.Level switch { "ok" => "Alert.Ok", "warn" => "Check.Level.Warn", _ => "Check.Level.Block" }].Value;
 }

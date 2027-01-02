@@ -8,15 +8,18 @@
 {
     <div id="game-check" class="check @(problem?.Level ?? "ok")" role="status">
         <span class="text">@(problem is null ? L["Check.Ok"] : L.Text(problem))</span>
-        @if (problem is not null && GameCheckText.FixLabel(problem.Fix) is { } label) { <button type="button" class="btn btn-inverse fix" id="game-check-fix" @onclick="Fix">@L[label]</button> }
-        @if (problem?.Id == "game") { <SteamInstall OnCheckAgain="Run" /> }
+        @if (problem?.Id != "game") { @FixButton }
         <button type="button" class="see-all" id="game-check-all" @onclick="SeeAll">@L["Check.SeeAll"]</button>
+        @* a missing game: its own lines under the first, the fix button in one row with Steam's *@
+        @if (problem?.Id == "game") { <SteamInstall OnCheckAgain="Run">@FixButton</SteamInstall> }
     </div>
 }
 
 @code {
     IReadOnlyList<InstallCheck>? results;
     bool away; // a window of the check is open: when it closes, the checks run again
+
+    RenderFragment FixButton => @<text>@if (problem is not null && GameCheckText.FixLabel(problem.Fix) is { } label) { <button type="button" class="btn btn-inverse fix" id="game-check-fix" @onclick="Fix">@L[label]</button> }</text>;
 
     InstallCheck? problem => results is null ? null : GameCheckText.FirstProblem(results);
 

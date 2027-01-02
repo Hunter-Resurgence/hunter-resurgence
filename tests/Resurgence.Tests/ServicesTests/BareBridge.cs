@@ -12,7 +12,11 @@ public sealed class BareBridge : ILauncherBridge
     public InstallCheck? LowSystemDisk() => LowDisk;
     public Result OpenFolder(string kind) => Result.Success;
     public Result ShowFile(string path) => Result.Success;
-    public GameInstallInfo GameInstall => new(null, null, []);
+    public GameInstallInfo GameInstall { get; set; } = new(null, null, []);
+    public SteamGameState Steam { get; set; }
+    public Task<SteamGameState> ReadSteamGameAsync() => Task.FromResult(Steam);
+    public Action? Detecting { get; set; }
+    public void DetectGame() => Detecting?.Invoke();
     public Result ChooseGameFolder() => Result.Success;
     public void UseAutomaticGameFolder() { }
     public Result ClearCache(string kind) => Result.Success;
@@ -34,6 +38,7 @@ public sealed class BareBridge : ILauncherBridge
     public string ReportConsent { get; set; } = "unset";
     public bool ReportNoticeDue => false;
     public void AnswerReportNotice(string consent, bool withDump) { }
-    public Task<IReadOnlyList<InstallCheck>> CheckInstallAsync() => Task.FromResult<IReadOnlyList<InstallCheck>>([]);
+    public IReadOnlyList<InstallCheck> Checks { get; set; } = [];
+    public Task<IReadOnlyList<InstallCheck>> CheckInstallAsync() => Task.FromResult(Checks);
     public Result FixDisplay() => Result.Success;
 }

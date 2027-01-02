@@ -2062,7 +2062,10 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="SteamInstall.NoSteam" xml:space="preserve"><value>A Steam nincs telepítve: Steam letöltése</value></data>
   <data name="SteamInstall.Again" xml:space="preserve"><value>Újraellenőrzés</value></data>
   <data name="SteamInstall.Owned" xml:space="preserve"><value>A Steam-fiókodban megvan a játék: telepítsd Steammel.</value></data>
-  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>A Steam-fiókodhoz nem tartozik licenc a játékhoz.</value></data>
+  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>A játéknak a Steam-fiókodban kell lennie. Ha még nincs benne, a Steam már nem tudja megadni neked.</value></data>
+  <data name="SteamInstall.Downloading" xml:space="preserve"><value>A Steam még tölti le a játékot.</value></data>
+  <data name="SteamInstall.Unknown" xml:space="preserve"><value>Az indító nem tudja megállapítani, hogy a Steam-fiókodban megvan-e a játék. Ha igen, telepítsd Steammel.</value></data>
+  <data name="SteamInstall.Downloads" xml:space="preserve"><value>Steam letöltéseinek megnyitása</value></data>
   <data name="SteamInstall.Faq" xml:space="preserve"><value>Mit tehetek?</value></data>
   <data name="Help.Faq.Steam.Title" xml:space="preserve"><value>Nem találom a játékot a Steamen</value></data>
   <data name="Help.Faq.Steam.Text" xml:space="preserve"><value>A Steamben nyisd meg a Fiók → Licencek és termékkulcs-aktiválások oldalt, és keresd ott a játékot. Ha ott van, használd az indító „Telepítés Steammel” gombját vagy a Steam-könyvtáradat. Ha nincs ott, a Steam már nem tudja megadni neked.</value></data>

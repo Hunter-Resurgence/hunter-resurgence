@@ -2062,7 +2062,10 @@ Uit: de launcher start het rechtstreeks.</value></data>
   <data name="SteamInstall.NoSteam" xml:space="preserve"><value>Steam is niet geïnstalleerd: download Steam</value></data>
   <data name="SteamInstall.Again" xml:space="preserve"><value>Opnieuw controleren</value></data>
   <data name="SteamInstall.Owned" xml:space="preserve"><value>Je Steam-account heeft het spel: installeer het met Steam.</value></data>
-  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Je Steam-account heeft de licentie van het spel niet.</value></data>
+  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Je hebt het spel in je Steam-account nodig. Als je het daar nog niet hebt, kan Steam het je niet meer geven.</value></data>
+  <data name="SteamInstall.Downloading" xml:space="preserve"><value>Steam is het spel nog aan het downloaden.</value></data>
+  <data name="SteamInstall.Unknown" xml:space="preserve"><value>De launcher kan niet zien of je Steam-account het spel heeft. Zo ja, installeer het dan met Steam.</value></data>
+  <data name="SteamInstall.Downloads" xml:space="preserve"><value>Steam-downloads tonen</value></data>
   <data name="SteamInstall.Faq" xml:space="preserve"><value>Wat kan ik doen?</value></data>
   <data name="Help.Faq.Steam.Title" xml:space="preserve"><value>Ik kan het spel niet vinden op Steam</value></data>
   <data name="Help.Faq.Steam.Text" xml:space="preserve"><value>Open in Steam Account → Licenties en activeringen van productsleutels en zoek daar het spel. Staat het er, gebruik dan de knop “Installeren met Steam” van de launcher of je Steam-bibliotheek. Staat het er niet, dan kan Steam het je niet meer geven.</value></data>
