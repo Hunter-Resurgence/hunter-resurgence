@@ -57,9 +57,10 @@ public static class Holds
 
     // The reason of a ban's hold, which is how `unban` knows it: one part per ban that holds the profile, each naming its Steam id, which still tells them apart after an account was deleted.
     // The operator's hand-written form, `banned account <id> <name>`, is a part too. A reason with anything else is the operator's own: never changed.
-    static string BanReason(long account, string steam) => $"banned account {account} (Steam {steam})";
+    // `; restored`: set when the account is deleted, whose rows then prove nothing any more (KeepThroughDelete).
+    static string BanReason(long account, string steam, bool restored = false) => $"banned account {account} (Steam {steam}{(restored ? "; restored" : "")})";
 
-    static readonly Regex Part = new(@"\Abanned account (?<account>\d+) (?:\(Steam (?<steam>[^)]+)\)|[A-Za-z0-9_-]+)\z");
+    static readonly Regex Part = new(@"\Abanned account (?<account>\d+) (?:\(Steam (?<steam>[^;)]+)(?<restored>; restored)?\)|[A-Za-z0-9_-]+)\z");
 
     /// <summary>The ban parts of a hold's reason; null when the reason is the operator's own.</summary>
     static List<Match>? Parts(string reason) => reason.Split(", ").Select(p => Part.Match(p)).ToList() is var parts && parts.TrueForAll(p => p.Success) ? parts : null;
@@ -131,15 +132,40 @@ public static class Holds
         return failed is null ? (released, null) : ([], failed);
     }
 
-    /// <summary>What ties the archived profile to a banned account, in words for the operator only; null when no ban that stands does. Read from the accounts as they are now, never from a hold's reason:
-    /// a lifted ban, a rejected claim and a revoked restore tie nothing. An account that is not banned and holds the profile is named instead.</summary>
+    /// <summary>Inside the transaction that deletes an account, before its rows go: the holds a banned account's ban has a part in keep its Steam id and whether it had restored the profile, for
+    /// <see cref="BannedTie"/> and `unban`. A hand-written part takes the ban's form. A failure never stops the delete.</summary>
+    public static void KeepThroughDelete(Db con, long account) => Guarded(con, $"keeping the profile holds of deleted account {account}", () =>
+    {
+        if (con.Scalar("SELECT a.steam_id64 FROM accounts a JOIN banned_steam b ON b.steam_id64 = a.steam_id64 AND b.lifted_ts IS NULL WHERE a.id = ?", account) is not string steam) return;
+        var number = account.ToString(CultureInfo.InvariantCulture);
+        foreach (var r in con.Rows("SELECT archived_uid, reason FROM held_profiles"))
+        {
+            var uid = (long)r[0];
+            if (Parts((string)r[1]) is not { } parts || !parts.Exists(p => p.Groups["account"].Value == number)) continue;
+            var restored = Ties(con, uid).Exists(t => t.Account == account && t.Checked);
+            var reason = string.Join(", ", parts.Select(p => p.Groups["account"].Value == number ? BanReason(account, steam, restored) : p.Value).Distinct());
+            con.Exec("UPDATE held_profiles SET reason = ?2 WHERE archived_uid = ?1", uid, reason);
+        }
+    });
+
+    /// <summary>What ties the archived profile to a banned account, in words for the operator only; null when no ban that stands does. A lifted ban, a rejected claim and a revoked restore tie nothing.
+    /// A deleted account is known by its part of the hold's reason, while the ban of its Steam id stands. An account that is not banned and holds the profile is named first.</summary>
     public static string? BannedTie(this Store store, long uid)
     {
         using var con = store.Open();
         var ties = Ties(con, uid);
-        if (ties.Count == 0) return null;
-        if (Store.Holder(con, uid) is not { } holder) return ties[0].Checked ? $"restored by banned account {ties[0].Account}" : $"claimed by banned account {ties[0].Account}, not checked";
-        return ties.Exists(t => t.Account == holder) ? $"restored by banned account {holder}" : $"restored by account {holder}, which is not banned";
+        var deleted = con.Scalar("SELECT reason FROM held_profiles WHERE archived_uid = ?", uid) is string reason && Parts(reason) is { } parts
+            ? parts.Where(p => p.Groups["steam"] is { Success: true } s && con.Scalar("SELECT 1 FROM banned_steam b WHERE b.steam_id64 = ?1 AND b.lifted_ts IS NULL"
+                    + " AND NOT EXISTS (SELECT 1 FROM accounts WHERE steam_id64 = ?1)", s.Value) is not null)
+                .OrderByDescending(p => p.Groups["restored"].Success).FirstOrDefault()
+            : null;
+        var banned = ties is [{ Checked: true } proven, ..] ? $"restored by banned account {proven.Account}"
+            : deleted?.Groups["restored"].Success == true ? $"restored by banned account {deleted.Groups["account"].Value} (deleted)"
+            : ties.Count > 0 ? $"claimed by banned account {ties[0].Account}, not checked"
+            : deleted is not null ? $"held since the ban of account {deleted.Groups["account"].Value}"
+            : null;
+        if (banned is null || Store.Holder(con, uid) is not { } holder) return banned;
+        return ties.Exists(t => t.Account == holder) ? $"restored by banned account {holder}" : $"restored by account {holder}, which is not banned; {banned}";
     }
 
     // the banned accounts tied to the profile, those with more than an unchecked (waiting) claim first

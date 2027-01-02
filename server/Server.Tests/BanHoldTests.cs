@@ -128,7 +128,7 @@ public class BanHoldTests : StateTestBase
         Assert.Equal("restored", claims.Claim(innocent, "alpha", false, false).Kind);
         claims.Claim(cheat, "alpha", false, false);
         Ban(cheat);
-        Assert.Equal($"restored by account {innocent}, which is not banned", state.Store.BannedTie(3001));
+        Assert.Equal($"restored by account {innocent}, which is not banned; claimed by banned account {cheat}, not checked", state.Store.BannedTie(3001));
     }
 
     [Fact]
@@ -231,8 +231,22 @@ public class BanHoldTests : StateTestBase
         Ban(id);
         state.Store.DeleteAccount(id);
         Assert.Equal([3001], Held());
-        Assert.Null(state.Store.BannedTie(3001));  // a deleted account's rows tie nothing
+        Assert.Equal($"restored by banned account {id} (deleted)", state.Store.BannedTie(3001));
         Assert.Equal([3001], Uids(Unban(steam).Released));
+    }
+
+    [Fact]
+    public void ADeletedAccountsUncheckedClaimIsNotCalledARestore()
+    {
+        var (id, steam) = Account("nobody");
+        claims.Claim(id, "bravo", false, false);
+        Ban(id);
+        claims.HoldProfile("alpha", $"banned account {id} nobody");
+        state.Store.DeleteAccount(id);
+        Assert.Equal($"held since the ban of account {id}", state.Store.BannedTie(3002));
+        Assert.Equal($"held since the ban of account {id}", state.Store.BannedTie(3001));  // the hand-written hold too
+        Assert.Equal([3001, 3002], Uids(Unban(steam).Released));
+        Assert.Null(state.Store.BannedTie(3002));
     }
 
     [Fact]
@@ -245,7 +259,7 @@ public class BanHoldTests : StateTestBase
         Ban(first);
         Ban(second);
         Assert.Null(Unban(firstSteam).Released);
-        Assert.Equal($"restored by account {first}, which is not banned", state.Store.BannedTie(3001));  // the first, unbanned, holds it
+        Assert.Equal($"restored by account {first}, which is not banned; claimed by banned account {second}, not checked", state.Store.BannedTie(3001));  // the first, unbanned, holds it
         Assert.Equal([3001], Uids(Unban(secondSteam).Released));
     }
 
