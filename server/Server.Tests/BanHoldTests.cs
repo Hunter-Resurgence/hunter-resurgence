@@ -245,7 +245,7 @@ public class BanHoldTests : StateTestBase
         Ban(first);
         Ban(second);
         Assert.Null(Unban(firstSteam).Released);
-        Assert.Equal(second, state.Store.BannedOwner(3001));
+        Assert.Equal($"restored by account {first}, which is not banned", state.Store.BannedTie(3001));  // the first, unbanned, holds it
         Assert.Equal([3001], Uids(Unban(secondSteam).Released));
     }
 
