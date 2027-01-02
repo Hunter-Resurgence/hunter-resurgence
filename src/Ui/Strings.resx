@@ -299,6 +299,11 @@
   <data name="Launch.ContentCheck" xml:space="preserve"><value>Checking game content…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>The game was not found. Check its folder in the settings.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>The game could not be started.</value></data>
+  <data name="Launch.StartFile" xml:space="preserve"><value>A file for the game's start could not be downloaded. Check your connection and try again.</value></data>
+  <data name="StartPart.Text" xml:space="preserve"><value>A part of the game's start did not run. Please start the game again.</value></data>
+  <data name="StartPart.Help" xml:space="preserve"><value>It did not run again. This usually helps: allow the launcher in your antivirus or firewall, and turn your VPN off, or on if it was off.</value></data>
+  <data name="StartPart.Again" xml:space="preserve"><value>Start again</value></data>
+  <data name="StartPart.Anyway" xml:space="preserve"><value>Play anyway</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>The game could not be started: Windows requires administrator rights for it. Open the Properties of the game's program file, go to Compatibility, untick "Run this program as an administrator" (also under "Change settings for all users"), then start again.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>The launcher could not connect this copy of the game to the community server, so it did not start. Try again; if it keeps failing, a security program may be blocking the launcher.</value></data>
   <data name="Launch.SpeciesFixes" xml:space="preserve"><value>The game fixes for this hunt's content could not be applied, so the game did not start. Try again.</value></data>

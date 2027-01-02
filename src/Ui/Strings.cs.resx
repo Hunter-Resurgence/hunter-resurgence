@@ -299,6 +299,11 @@
   <data name="Launch.ContentCheck" xml:space="preserve"><value>Kontrola herního obsahu…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Hra nebyla nalezena. Zkontrolujte její složku v nastavení.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Hru se nepodařilo spustit.</value></data>
+  <data name="Launch.StartFile" xml:space="preserve"><value>Soubor potřebný ke spuštění hry se nepodařilo stáhnout. Zkontrolujte připojení a zkuste to znovu.</value></data>
+  <data name="StartPart.Text" xml:space="preserve"><value>Část spuštění hry neproběhla. Spusťte prosím hru znovu.</value></data>
+  <data name="StartPart.Help" xml:space="preserve"><value>Opět neproběhla. Obvykle pomůže: povolte launcher v antiviru nebo firewallu a vypněte VPN, nebo ji zapněte, pokud byla vypnutá.</value></data>
+  <data name="StartPart.Again" xml:space="preserve"><value>Spustit znovu</value></data>
+  <data name="StartPart.Anyway" xml:space="preserve"><value>Přesto hrát</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Hru se nepodařilo spustit: Windows pro ni vyžaduje práva správce. Otevřete Vlastnosti programového souboru hry, kartu Kompatibilita, zrušte zaškrtnutí "Spustit tento program jako správce" (také v části "Změnit nastavení pro všechny uživatele") a spusťte hru znovu.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Launcher nemohl tuto kopii hry připojit ke komunitnímu serveru, proto se nespustila. Zkuste to znovu; pokud to selhává dál, launcher může blokovat bezpečnostní program.</value></data>
   <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Úpravy hry pro obsah tohoto lovu se nepodařilo použít, proto se hra nespustila. Zkuste to znovu.</value></data>

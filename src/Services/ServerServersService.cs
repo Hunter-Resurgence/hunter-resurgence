@@ -166,14 +166,14 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
     }
 
     public Task<Result> StartSingleAsync(int reserve, int marker, int minutes, int loadout) =>
-        LaunchAsync([("reserve", $"{reserve}"), Start(marker), ("time", $"{minutes}"), ("loadout", $"{loadout}")]);
+        LaunchAsync([("reserve", $"{reserve}"), Start(marker), ("time", $"{minutes}"), ("loadout", $"{loadout}")], () => StartSingleAsync(reserve, marker, minutes, loadout));
 
-    public Task<Result> StartTutorialAsync(int id) => LaunchAsync([("tutorial", $"{id}")]);
+    public Task<Result> StartTutorialAsync(int id) => LaunchAsync([("tutorial", $"{id}")], () => StartTutorialAsync(id));
 
     /// <summary>From the catalogue, so it shows or goes within <see cref="ServerCache{T}.Lifetime"/> of the server's switch.</summary>
     public async Task<int?> RangeAsync() => (await LoadAsync()).Range?.Reserve;
 
-    public Task<Result> StartRangeAsync() => LaunchAsync([("range", "1")]);
+    public Task<Result> StartRangeAsync() => LaunchAsync([("range", "1")], StartRangeAsync);
 
     public Task<Result> CreateAsync(NewGame game, int reserve, int marker, int minutes, int loadout)
     {
@@ -182,7 +182,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         if (game.Language.Length > 0) form.Add(("language", game.Language));
         if (game.MinScore is { } min && game.MaxScore is { } max) form.AddRange([("hs_min", $"{min}"), ("hs_max", $"{max}")]);
         if (game.Password is { Length: > 0 } password) form.Add(("password", password));
-        return LaunchAsync([.. form]);
+        return LaunchAsync([.. form], () => CreateAsync(game, reserve, marker, minutes, loadout));
     }
 
     /// <summary>The game has its reserve and start time, so a join sends neither. A tent marker of a join map (a negative id, the negated guid) is a tent of the game's host: <c>host_tent</c> says so, and the server checks it.</summary>
@@ -193,7 +193,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         // species_content (a content folder with an archive: hr_core mounts it with the species fixes where they apply, docs/hr-core.md; a host whose game has the content's species lets only such a launcher join) and, with it, what the content step mounted are the last fields read: LaunchAsync's `late`
         if (password is { Length: > 0 }) form.Add(("password", password));
         joinSession = null;
-        var started = await LaunchAsync([.. form], url => joinSession = SessionOf(url), late: content => bridge.HasContentFolder ? [("species_content", "1"), .. content] : []);
+        var started = await LaunchAsync([.. form], () => JoinAsync(server, marker, password, loadout), url => joinSession = SessionOf(url), late: content => bridge.HasContentFolder ? [("species_content", "1"), .. content] : []);
         // the game is patched at its start, so only now is known whether it loads a lodge the host allows: the door page then shows this player the other players' lodges (#1311)
         if (started.Ok && bridge.JoinsLodges && joinSession is { } session) await ReportStartAsync(ServerLaunchApi.LodgeJoin, "lodge_join", session);
         return started;
@@ -249,6 +249,12 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         { Addons: [] } => [("content_version", $"{mounted.Version}")],
         _ => [("content_version", $"{mounted.Version}"), ("addons", string.Join(',', mounted.Addons))],
     };
+
+    /// <summary>Starts in a row whose optional part did not run (<see cref="StartTrouble.Again"/>).</summary>
+    int partFailures;
+
+    /// <summary>How long <see cref="StartTrouble.Restart"/> waits for the server to hear that the closed game's hunt ended; tests shorten it.</summary>
+    internal TimeSpan HuntEndWithin { get; set; } = TimeSpan.FromSeconds(10);
 
     /// <summary>The last <see cref="ReportStartResultAsync"/>; tests wait for it.</summary>
     internal Task StartReport { get; private set; } = Task.CompletedTask;
@@ -318,7 +324,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
     static string? Known(MarkerKind kind, string? variant) => MapMarker.Variants.TryGetValue(kind, out var known) && known.Contains(variant) ? variant : null;
 
     /// <param name="late">Fields that depend on the PC and are read as late as possible (a walk of the content folder, off the UI thread): after the refusal check, right before the request, so whatever a start prepares first (a download of the content) counts. It gets the fields that say what the content step mounted.</param>
-    async Task<Result> LaunchAsync((string, string)[] form, Action<string>? urlKnown = null, Func<(string, string)[], (string, string)[]>? late = null)
+    async Task<Result> LaunchAsync((string, string)[] form, Func<Task<Result>> again, Action<string>? urlKnown = null, Func<(string, string)[], (string, string)[]>? late = null)
     {
         if (cookie.Value is not { } session) return Result.Fail(Failed);
         // a start the launcher refuses anyway (another game runs) leaves no trace on the server (#1832); a process list is slow, so off the UI thread
@@ -342,7 +348,10 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
             using var response = await http.SendAsync(request);
             if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<ServerLaunch>() is { Url.Length: > 0 } launch)
             {
-                if (await GameLaunchOf(launch) is not { } game) return Result.Fail(Failed);
+                var answered = response.Headers.Date is { } date ? DateTimeOffset.UtcNow - date : (TimeSpan?)null;
+                var made = await GameLaunchOf(launch);
+                if (made.Value is not { } game) return Result.Fail(made.Error!);
+                game = game with { ClockAhead = answered };
                 if (launch.DayEnd == false) game = game with { NoDayEnd = true };  // an evening start of a seasonal event: the day must not end at 19:00
                 urlKnown?.Invoke(launch.Url);
                 // off the UI thread: the launcher may wait for Steam to sign in
@@ -359,10 +368,15 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
                 var part = bridge.TakeStartPart();
                 var closed = bridge.TakeClosedReport();
                 (string, string)[] fields = launchSession is not null && (started.Ok || part is not null)
-                    ? [("session", launchSession), ("ok", species == true ? "1" : "0"), .. species == true ? content : [], .. part is null ? [] : new[] { ("part", part) }]
+                    ? [("session", launchSession), ("ok", species == true ? "1" : "0"), .. species == true ? content : [], .. part is { Length: > 0 } ? new[] { ("part", part) } : []]
                     : [];
                 if (fields.Length > 0 || closed is not null) StartReport = ReportStartResultAsync(session, fields, closed);
-                return started;
+                if (!started.Ok) return started;
+                partFailures = part is null or "started" ? 0 : partFailures + 1;
+                if (partFailures == 0 || launch.StartPartMessage == false) return started;
+                var ended = HuntEnd;
+                // the closed game's hunt is over at the server before the next one is asked for
+                return started with { Trouble = new(partFailures > 1, async () => { await Task.WhenAny(ended, Task.Delay(HuntEndWithin)); return await again(); }) };
             }
             log.LogWarning("The server refused {Path} ({Status})", ServerLaunchApi.Launch, (int)response.StatusCode);
             if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized) return Result.Fail(SignedOut);  // the server answers 401 only to a session it does not take any more
@@ -388,9 +402,9 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
 
     (string Sha256, byte[] Blob)? payloadCache;
 
-    /// <summary>The start the launch answer describes, or null when the server sent a malformed seed or launch id, or (when <see cref="ILauncherBridge.AcceptsPayload"/>) a malformed payload hash, or the payload could not be fetched: the game is never started half-configured.
+    /// <summary>The start the launch answer describes; a failure when the server sent a malformed seed or launch id, or (when <see cref="ILauncherBridge.AcceptsPayload"/>) a malformed payload hash (<see cref="Failed"/>), or the payload could not be fetched (<c>Launch.StartFile</c>): the game is never started half-configured.
     /// A launcher whose hr_core accepts no payload neither fetches nor checks the named one: the game starts with the seed and launch id alone.</summary>
-    async Task<GameLaunch?> GameLaunchOf(ServerLaunch launch)
+    async Task<Result<GameLaunch>> GameLaunchOf(ServerLaunch launch)
     {
         byte[]? seed = null;
         if (launch.Seed is { } s)
@@ -398,29 +412,29 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
             if (s.Length != 32 || !s.All(Uri.IsHexDigit))
             {
                 log.LogWarning("The server sent a malformed seed, the start is refused");
-                return null;
+                return Result<GameLaunch>.Fail(Failed);
             }
             seed = Convert.FromHexString(s);
         }
         if (launch.LaunchId is { } id && (id.Length is 0 or > 63 || id.Any(c => c is < ' ' or > '~')))
         {
             log.LogWarning("The server sent a malformed launch id, the start is refused");
-            return null;
+            return Result<GameLaunch>.Fail(Failed);
         }
-        if (launch.Payload is not { } payload) return new(launch.Url, seed, launch.LaunchId);
+        if (launch.Payload is not { } payload) return Result<GameLaunch>.Success(new(launch.Url, seed, launch.LaunchId));
         if (!bridge.AcceptsPayload)
         {
             log.LogWarning("The server named a payload, but hr_core.dll accepts none: the game starts without it");
-            return new(launch.Url, seed, launch.LaunchId);
+            return Result<GameLaunch>.Success(new(launch.Url, seed, launch.LaunchId));
         }
         var sha = payload.Sha256;
         if (sha is not { Length: 64 } || !sha.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f'))
         {
             log.LogWarning("The server sent a malformed payload hash, the start is refused");
-            return null;
+            return Result<GameLaunch>.Fail(Failed);
         }
-        if (await PayloadAsync(sha) is not { } blob) return null;
-        return new(launch.Url, seed, launch.LaunchId, blob);
+        if (await PayloadAsync(sha) is not { } blob) return Result<GameLaunch>.Fail("Launch.StartFile");
+        return Result<GameLaunch>.Success(new(launch.Url, seed, launch.LaunchId, blob));
     }
 
     /// <summary>The payload blob of <paramref name="sha256"/>: the last one fetched is kept, so starting again makes no request. At most three attempts; a transport error, a timeout, a refusal or a body of another hash fails one.</summary>

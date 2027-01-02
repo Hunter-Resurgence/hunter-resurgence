@@ -422,7 +422,7 @@ public static class HrCore
         return game.Write(block + GoAt, D(Go.Run)) ? new(true, null, redirected, Applied("lodge_join") && Applied("lodge_flag") && Applied("lodge_far"), Closed: closed, Part: part) : new(false, Closed: closed, Part: part);
     }
 
-    /// <summary>hr_core's <c>payload</c> line as the <c>part</c> field of the report of a start (docs/hr-core.md#the-payload): <c>started</c>, the return code as digits, or the word for one of the failures without a number; null for any other reason.</summary>
+    /// <summary>hr_core's <c>payload</c> line as the <c>part</c> field of the report of a start (docs/hr-core.md#the-payload): <c>started</c>, the return code as digits, or the word for one of the failures without a number; empty for a failure the report has no word for, null for a line that says neither.</summary>
     internal static string? PartOf(char kind, string why)
     {
         const string code = "the payload did not start (code ";
@@ -434,6 +434,7 @@ public static class HrCore
             ('n', "for another exe") => "other_exe",
             ('n', "the payload could not be mapped") => "no_memory",
             ('n', _) when why.StartsWith(code, StringComparison.Ordinal) && why.EndsWith(')') => why[code.Length..^1],
+            ('n', _) => "",
             _ => null,
         };
     }

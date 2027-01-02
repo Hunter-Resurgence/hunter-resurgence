@@ -384,6 +384,69 @@ public class ServerServersServiceTests
         await service.StartReport;
     }
 
+    [Fact]
+    public async Task AStartWhoseOptionalPartDidNotRunSaysSoAndFromTheSecondInARowSaysItAgainUnlessTheServerSwitchesThatOff()  // #2781
+    {
+        var bridge = new Bridge();
+        var service = Make(new Fake(Answer), bridge);
+        async Task<StartTrouble?> Start(string? part)
+        {
+            bridge.StartPart = part;
+            return (await service.StartTutorialAsync(1)).Trouble;
+        }
+
+        // nothing handed over, or it ran: no trouble
+        Assert.Null(await Start(null));
+        Assert.Null(await Start("started"));
+        // each reason, also one the report has no word for
+        Assert.False((await Start("expired"))!.Again);
+        Assert.True((await Start(""))!.Again);
+        Assert.Null(await Start("started"));
+        Assert.False((await Start("7"))!.Again);
+
+        var off = Make(new Fake(r => r.RequestUri!.AbsolutePath == ServerLaunchApi.Launch ? Json(HttpStatusCode.OK, Launched.Replace("}", """, "start_part_message": false}""")) : Answer(r)), new Bridge { StartPart = "7" });
+        Assert.Null((await off.StartTutorialAsync(1)).Trouble);
+        // a refused start has its own message
+        Assert.Null((await Make(new Fake(Answer), new Bridge { StartPart = "7", Next = Result.Fail("x") }).StartTutorialAsync(1)).Trouble);
+    }
+
+    [Fact]
+    public async Task StartingAgainTellsTheServerTheClosedHuntIsOverAndThenStartsTheSameGame()  // #2781
+    {
+        var fake = new Fake(Answer);
+        var bridge = new Bridge { StartPart = "7" };
+        var service = Make(fake, bridge);
+        var trouble = (await service.JoinAsync(4000000002, 101, "letmein", 4)).Trouble!;
+        var join = fake.Seen[0].Body;
+        var restart = trouble.Restart();
+        Assert.False(restart.IsCompleted);  // the game that was closed has not been seen to end yet
+        fake.Seen.Clear();
+        bridge.Exits.SetResult(new(0, 20, "steam", false, null));
+        var again = await restart;
+        Assert.True(again.Ok);
+        Assert.True(again.Trouble!.Again);
+        var calls = fake.Seen.Select(s => s.Path).Where(p => p != ServerLaunchApi.SpeciesContent).ToList();
+        Assert.Equal([ServerAccountApi.HuntEnd, ServerLaunchApi.Launch], calls.Take(2));  // then the new game's own hunt ends: this bridge's game has ended
+        Assert.Equal(join, fake.Seen.First(s => s.Path == ServerLaunchApi.Launch).Body);
+    }
+
+    [Fact]
+    public async Task TheStartGetsThisPcsClockAgainstTheAnswersDate()  // #2781: for a launcher whose own check of the server got no answer
+    {
+        foreach (var ahead in new[] { TimeSpan.FromDays(40), TimeSpan.FromDays(-40) })
+        {
+            var fake = new Fake(r =>
+            {
+                var answer = Answer(r);
+                answer.Headers.Date = DateTimeOffset.UtcNow - ahead;
+                return answer;
+            });
+            var bridge = new Bridge();
+            Assert.True((await Make(fake, bridge).StartTutorialAsync(1)).Ok);
+            Assert.InRange(bridge.Launches.Single().ClockAhead!.Value, ahead - TimeSpan.FromMinutes(1), ahead + TimeSpan.FromMinutes(1));
+        }
+    }
+
     static string[] Posted(Fake fake) => [.. fake.Seen.Where(s => s.Path == ServerLaunchApi.LodgeJoin).Select(s => s.Body!)];
 
     [Fact]
@@ -1116,7 +1179,7 @@ public class ServerServersServiceTests
         var bridge = new Bridge();
         var waits = new List<TimeSpan>();
         var fake = PayloadServer(LaunchedWith(sha: BlobSha), () => Json(HttpStatusCode.InternalServerError, "{}"), null, () => Json(HttpStatusCode.NotFound, "{}"));
-        Assert.Equal(Result.Fail("Launch.Failed"), await MakeQuick(fake, bridge, waits).StartTutorialAsync(1));
+        Assert.Equal(Result.Fail("Launch.StartFile"), await MakeQuick(fake, bridge, waits).StartTutorialAsync(1));
         Assert.Equal(3, fake.Seen.Count(s => s.Path.StartsWith(ServerLaunchApi.Payload)));
         Assert.Single(fake.Seen, s => s.Path == ServerLaunchApi.Launch);  // the start itself is never asked again
         Assert.Equal([TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)], waits);
@@ -1128,7 +1191,7 @@ public class ServerServersServiceTests
     {
         var bridge = new Bridge();
         var fake = PayloadServer(LaunchedWith(sha: BlobSha), () => Bytes([9, 9]), () => Bytes([9, 9]), () => Bytes([9, 9]));
-        Assert.Equal(Result.Fail("Launch.Failed"), await MakeQuick(fake, bridge).StartTutorialAsync(1));
+        Assert.Equal(Result.Fail("Launch.StartFile"), await MakeQuick(fake, bridge).StartTutorialAsync(1));
         Assert.Equal(3, fake.Seen.Count(s => s.Path.StartsWith(ServerLaunchApi.Payload)));
         Assert.Empty(bridge.Launches);
     }

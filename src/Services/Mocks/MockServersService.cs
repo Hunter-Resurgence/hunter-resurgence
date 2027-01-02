@@ -2,7 +2,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Resurgence.Services.Mocks;
 
-/// <param name="mock">Development states: "servers:none" (no games), "servers:nodots" (the games without a distance: an older server's list), "loadouts" (three saved loadouts; the player has none otherwise, as in the capture), "loadouts:many" (30 of them), "tents" (the player has tents), "range" (the server offers a range session; it offers none otherwise). The games always include the three event cases: Ranger_Test's game runs the seasonal event and differs from the player's own, Hunter15's runs it and does not differ, Hunter14's runs none and differs.</param>
+/// <param name="mock">Development states: "servers:none" (no games), "servers:nodots" (the games without a distance: an older server's list), "loadouts" (three saved loadouts; the player has none otherwise, as in the capture), "loadouts:many" (30 of them), "tents" (the player has tents), "range" (the server offers a range session; it offers none otherwise), "start:part" (a start whose optional part did not run), "start:part:second" (the second in a row) and "start:part:clock" (with the PC's clock off). The games always include the three event cases: Ranger_Test's game runs the seasonal event and differs from the player's own, Hunter15's runs it and does not differ, Hunter14's runs none and differs.</param>
 public sealed class MockServersService(ILogger<MockServersService> log, ILauncherBridge bridge, string? mock = null) : IServersService
 {
     static readonly (string Host, Distance? Distance, int Reserve, int Players, int Max, bool Password)[] Rows =
@@ -105,6 +105,8 @@ public sealed class MockServersService(ILogger<MockServersService> log, ILaunche
         log.LogInformation("start {What}", what);
         await Task.Delay(Delay);
         await Task.Run(() => bridge.PrepareStart([])); // as the real start flow: the content packages before the launch
-        return await Task.Run(() => bridge.StartGame("hunt://mock/" + Uri.EscapeDataString(what))); // off the UI thread: the real bridge may wait for Steam
+        var started = await Task.Run(() => bridge.StartGame("hunt://mock/" + Uri.EscapeDataString(what))); // off the UI thread: the real bridge may wait for Steam
+        if (!started.Ok || mock?.StartsWith("start:part") != true) return started;
+        return started with { Trouble = new(mock.EndsWith(":second"), () => Launch(what)) };
     }
 }

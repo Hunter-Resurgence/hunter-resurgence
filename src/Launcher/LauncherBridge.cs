@@ -424,6 +424,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     Result StartOne(GameLaunch launch)
     {
         var url = launch.Url;
+        if (launch.ClockAhead is { } ahead) clock?.Assume(ahead);
         if (install() is not { } g || !File.Exists(g.ClientExe)) return Result.Fail("Launch.NoGame");
         if (url.Any(c => char.IsWhiteSpace(c) || c == '"')) return Result.Fail("Launch.Failed");
         // #1812: one start at a time on this PC, whichever launcher it is: held from the check of the running game to the end of the start (the Steam retry included), so two launchers never both pass that check

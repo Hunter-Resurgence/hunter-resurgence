@@ -25,7 +25,7 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
 
     static InstallCheck SystemDisk => new("disk", "warn", "Check.Disk.System", new Dictionary<string, string> { ["drive"] = @"C:\", ["free"] = "228 MB" });
     public InstallCheck? LowSystemDisk() => check == "systemdisk" ? SystemDisk : null;
-    public TimeSpan? ClockOff() => mock switch { "clock:behind" => TimeSpan.FromMinutes(-61), "clock:ahead" => TimeSpan.FromHours(3), _ => null };
+    public TimeSpan? ClockOff() => mock switch { "clock:behind" => TimeSpan.FromMinutes(-61), "clock:ahead" or "start:part:clock" => TimeSpan.FromHours(3), _ => null };
 
     IReadOnlyList<InstallCheck> Checks()
     {

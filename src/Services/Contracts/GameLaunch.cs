@@ -7,7 +7,8 @@ namespace Resurgence.Services;
 /// <paramref name="SpeciesReport"/>: called once, on the start's own thread, by a start whose report does not say the content folder patch is off for want of a folder (applied; refused or skipped count as not applied, and so does a report with no line for it, as when the closed part did not run): with whether the content folder is mounted with the three species fixes applied, after hr_core's report and before the game runs its own code, so the server has the answer before the game's first connect. It blocks the start for as long as it runs: the caller bounds it. It returns whether the game may run (<see cref="SpeciesVerdict"/>): anything but <see cref="SpeciesVerdict.Run"/> ends the game before it runs, as for a join of a host whose game has the content's species, which the server would refuse at its connect.
 /// <paramref name="NoDayEnd"/>: the hunt starts in a seasonal event's evening hours (the server's <c>day_end: false</c>): hr_core moves the game's end of day past midnight (docs/hr-core.md).
 /// </summary>
-public sealed record GameLaunch(string Url, byte[]? Seed = null, string? LaunchId = null, byte[]? Payload = null, Func<bool, SpeciesVerdict>? SpeciesReport = null, bool NoDayEnd = false)
+/// <paramref name="ClockAhead"/>: this PC's clock minus the server's, as the answer to this start showed it (null: it had no <c>Date</c>): what the launcher goes by when its own check of the server got no answer.
+public sealed record GameLaunch(string Url, byte[]? Seed = null, string? LaunchId = null, byte[]? Payload = null, Func<bool, SpeciesVerdict>? SpeciesReport = null, bool NoDayEnd = false, TimeSpan? ClockAhead = null)
 {
     public static implicit operator GameLaunch(string url) => new(url);
 }

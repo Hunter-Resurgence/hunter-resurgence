@@ -167,6 +167,12 @@ The competition pages are the website's ([website.md](website.md)) and show the 
 
 The launcher keeps your last sign-in, says that it is retrying, offers **Try again** and tries again every 10 seconds. If it lasts, look on the community's Discord.
 
+## Start again
+
+When the optional piece the server hands a start did not run ([hr-core.md](hr-core.md#the-payload)), the launcher says so while the game loads, with **Start again** and **Play anyway** (Escape is Play anyway). Start again closes that game, waits until the server has heard that its hunt ended and starts the same hunt, tutorial, range visit or multiplayer game with the same choices; a game that cannot be closed is not started a second time. From the second start in a row without the piece the message also says what usually helps and offers a problem report. With the PC's clock more than 5 minutes off it says that first. The server switches the message off with `start_part_message: false` in its answer to a start.
+
+When the piece cannot be downloaded the start is refused with its own text. A launcher whose check of the server at its start got no answer measures the PC's clock by the answer to the start instead.
+
 ## Report a problem
 
 Settings, **Report a problem** builds one zip and sends it to the community server at once, so opening it is the choice to send. You get a reference to quote, and can save a copy. After a failed start (no window, a quit within a minute, a refused start) or a game that ended with an error code, also in the middle of a hunt, the launcher offers a report; or it sends it by itself, if you agreed when asked once after your first sign-in. You can send at most ten by hand and ten automatic ones a day.

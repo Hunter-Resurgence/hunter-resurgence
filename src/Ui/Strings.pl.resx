@@ -299,6 +299,11 @@
   <data name="Launch.ContentCheck" xml:space="preserve"><value>Sprawdzanie zawartości gry…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Nie znaleziono gry. Sprawdź jej folder w ustawieniach.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Nie udało się uruchomić gry.</value></data>
+  <data name="Launch.StartFile" xml:space="preserve"><value>Nie udało się pobrać pliku potrzebnego do uruchomienia gry. Sprawdź połączenie i spróbuj ponownie.</value></data>
+  <data name="StartPart.Text" xml:space="preserve"><value>Część uruchamiania gry nie została wykonana. Uruchom grę ponownie.</value></data>
+  <data name="StartPart.Help" xml:space="preserve"><value>Znowu nie została wykonana. Zwykle pomaga: zezwól na działanie launchera w programie antywirusowym lub zaporze i wyłącz VPN albo włącz go, jeśli był wyłączony.</value></data>
+  <data name="StartPart.Again" xml:space="preserve"><value>Uruchom ponownie</value></data>
+  <data name="StartPart.Anyway" xml:space="preserve"><value>Graj mimo to</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Nie udało się uruchomić gry: Windows wymaga dla niej uprawnień administratora. Otwórz Właściwości pliku programu gry, kartę Zgodność, odznacz "Uruchom ten program jako administrator" (także w "Zmień ustawienia dla wszystkich użytkowników") i uruchom grę ponownie.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Launcher nie mógł połączyć tej kopii gry z serwerem społeczności, więc się nie uruchomiła. Spróbuj ponownie; jeśli nadal się nie udaje, launcher może być blokowany przez program zabezpieczający.</value></data>
   <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Nie udało się zastosować poprawek gry dla zawartości tego polowania, więc gra się nie uruchomiła. Spróbuj ponownie.</value></data>

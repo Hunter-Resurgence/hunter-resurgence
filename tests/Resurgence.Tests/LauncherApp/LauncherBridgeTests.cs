@@ -1712,6 +1712,24 @@ public class LauncherBridgeTests
         return clock;
     }
 
+    // #2781: with no answer to the install check the start's own answer is what the clock is measured by; a measured one stands
+    [Theory]
+    [InlineData(40)]
+    [InlineData(-40)]
+    public void AStartsAnswerMeasuresTheClockOnlyWhileNothingElseDid(int days)
+    {
+        var now = new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+        var unmeasured = new ServerClock(() => now, () => TimeSpan.Zero);
+        using var s = new Start();
+        Assert.True(Watching(s, _ => null, clock: unmeasured).StartGame(new Resurgence.Services.GameLaunch("srv://x", ClockAhead: TimeSpan.FromDays(days))) is not null);
+        Assert.Equal(TimeSpan.FromDays(days), unmeasured.Offset);
+
+        var measured = ClockOff(TimeSpan.Zero);
+        using var other = new Start();
+        Assert.True(Watching(other, _ => null, clock: measured).StartGame(new Resurgence.Services.GameLaunch("srv://x", ClockAhead: TimeSpan.FromDays(days))) is not null);
+        Assert.Equal(TimeSpan.Zero, measured.Offset);
+    }
+
     [Theory]
     [InlineData(0, null)]
     [InlineData(240, null)]      // 4 minutes: in step

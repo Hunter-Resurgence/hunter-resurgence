@@ -124,7 +124,7 @@
             if (picker is not null) await picker.FirstRead;  // the preview's pick may be deleted by now; the map does not wait for this
             var result = await Servers.JoinAsync(Server.Id, marker.Id, pass, loadout);
             // the map stays until the "Done hunting" window replaces it, as in the old app
-            if (result.Ok) { await PickLoadout(0); Modal.GameStarted(Bridge); } else Modal.StartFailed(result);
+            if (result.Ok) { await PickLoadout(0); Modal.GameStarted(Bridge, trouble: result.Trouble); } else Modal.StartFailed(result);
         }
         finally { joining = false; }
     }
