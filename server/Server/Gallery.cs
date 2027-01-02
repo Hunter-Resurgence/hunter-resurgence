@@ -242,7 +242,8 @@ public sealed partial class State
         return have;
     }
 
-    /// <summary>Delete the account's photo (its row and files): true, false for an id that is not one of the account's photos. Under <see cref="PhotoLock"/>, so an upload of its parts is not in flight: one that comes after finds no row and writes nothing,
+    /// <summary>Delete the account's photo (its row and files): true, false for an id that is not one of the account's photos. On the player's own `request` only gallery pictures can be deleted (a camera photo, a trophy shot, a picture the gallery lists)
+    /// and look-at-self pictures; any other id answers false too. Under <see cref="PhotoLock"/>, so an upload of its parts is not in flight: one that comes after finds no row and writes nothing,
     /// and its name is never served other bytes.</summary>
     public bool DeletePhoto(long account, long photoId, bool request = false)
     {
@@ -252,6 +253,7 @@ public sealed partial class State
         {
             using var con = Con(account);
             var row = con.Rows($"SELECT file, photo_type, COALESCE(file IS NOT NULL AND (photo_type IN ({GalleryTypes}) OR saved IS NOT NULL), 0) FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();
+            if (request && row is not null && (long)row[2] != 1 && row[1] is not (1L or TrophyShot or LookAtSelf)) return false;
             if (row is not null && (long)row[2] == 1) DeleteCardCopies(account, photoId);  // only a picture that can have a card has copies (no listing for the others)  // the drawn copies (#1962) go first: a store that fails here fails the request with the row still there, so the delete can be tried again
             con.Begin();
             var found = con.Exec("DELETE FROM photos WHERE account_id = $a AND id = ?", photoId) > 0;

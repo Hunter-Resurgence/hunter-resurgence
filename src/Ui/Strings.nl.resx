@@ -302,6 +302,7 @@
   <data name="Launch.StartElevation" xml:space="preserve"><value>Het spel kon niet worden gestart: Windows vereist er beheerdersrechten voor. Open de Eigenschappen van het programmabestand van het spel, tabblad Compatibiliteit, schakel "Dit programma als beheerder uitvoeren" uit (ook onder "Instellingen voor alle gebruikers wijzigen") en start opnieuw.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>De launcher kon deze kopie van het spel niet met de communityserver verbinden, dus het is niet gestart. Probeer het opnieuw; als het blijft mislukken, blokkeert mogelijk een beveiligingsprogramma de launcher.</value></data>
   <data name="Launch.SpeciesFixes" xml:space="preserve"><value>De spelcorrecties voor de inhoud van deze jacht konden niet worden toegepast, dus het spel is niet gestart. Probeer het opnieuw.</value></data>
+  <data name="Launch.SpeciesPart" xml:space="preserve"><value>Deze jacht heeft bijzondere dieren, en het deel van de launcher dat ze laadt, werkt niet op deze pc. Je kunt wel aan andere jachten deelnemen. Sta de map van de launcher toe in je antivirusprogramma of installeer de launcher opnieuw.</value></data>
   <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>De server heeft de inhoud van deze jacht niet bevestigd, dus het spel is niet gestart. Probeer het opnieuw.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Steam wordt gestart…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Starten zonder Steam</value></data>
@@ -1694,7 +1695,7 @@
   <data name="Data.Stored.Others" xml:space="preserve"><value>Andere ingelogde jagers kunnen je naam, jachten, scores en afbeeldingen zien. Iedereen kan je avatar openen en de afbeeldingen die je via een link deelt. Bijzondere trofeeën worden op onze Discord-server geplaatst; je kunt dit uitzetten in de instellingen van je afschotkaart. In een multiplayerjacht kunnen de spellen van de spelers elkaars IP-adres zien.</value></data>
   <data name="Data.Stored.Report" xml:space="preserve"><value>Een probleemmelding bevat logbestanden en gegevens over je pc. Na een crash kan ze ook een stuk van het geheugen van het spel bevatten, waarin privégegevens kunnen staan, zoals je aanmelding. Je kunt automatische meldingen uitzetten in de launcher. Het spel stuurt ons ook zijn eigen crashmeldingen. De schakelaar voor automatische meldingen houdt die niet tegen. Meldingen worden na 30 dagen verwijderd; zolang een account geblokkeerd is of bewaakt wordt, blijven ze langer bewaard.</value></data>
   <data name="Data.Stored.FairPlay" xml:space="preserve"><value>Eerlijk spel: terwijl je speelt, controleren we of er wordt valsgespeeld. Daarvoor ontvangen we van je pc technische gegevens over het spel en over programma's en vensters die er interactie mee hebben. We gebruiken ze alleen om valsspelen op te sporen en fouten in de controle te herstellen. Ze worden maximaal 90 dagen bewaard, of langer bij bevestigd valsspelen en bij beperkingen.</value></data>
-  <data name="Data.Stored.Archive" xml:space="preserve"><value>We bewaren ook een archief van openbare profielen uit het originele spel, zodat spelers hun oude profiel kunnen claimen.</value></data>
+  <data name="Data.Stored.Archive" xml:space="preserve"><value>We hebben ook een gedeeltelijke kopie van de openbare profielen uit het originele spel, zodat spelers hun oude profiel kunnen claimen.</value></data>
   <data name="Data.Stored.Cookies" xml:space="preserve"><value>Cookies houden je ingelogd en onthouden je instellingen. We gebruiken er geen om je te volgen.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Je gegevens verwijderen</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Log in, open Je back-up herstellen en gebruik Mijn gegevens verwijderen.</value></data>
@@ -1704,7 +1705,7 @@
   <data name="Terms.AsIs" xml:space="preserve"><value>De dienst wordt geleverd zoals hij is, zonder garantie dat hij werkt, beschikbaar blijft of je gegevens bewaart.</value></data>
   <data name="Terms.Change" xml:space="preserve"><value>De dienst, de accounts en deze voorwaarden kunnen op elk moment veranderen of stoppen. De datum op deze pagina laat zien wanneer ze voor het laatst zijn gewijzigd.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Gedragsregels</value></data>
-  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Val andere jagers niet lastig en beledig ze niet, gebruik niet het account van iemand anders en laat niemand anders het jouwe gebruiken (dit omvat het delen van je inloggegevens, cookies of tokens), claim niet het gearchiveerde profiel van iemand anders en upload niet de back-up van iemand anders, en val de dienst niet aan en overbelast hem niet.</value></data>
+  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Val andere jagers niet lastig en beledig ze niet, gebruik niet het account van iemand anders en laat niemand anders het jouwe gebruiken (dit omvat het delen van je inloggegevens, cookies of tokens), claim niet het oude profiel van iemand anders en upload niet de back-up van iemand anders, en val de dienst niet aan en overbelast hem niet.</value></data>
   <data name="Terms.Cheats" xml:space="preserve"><value>Gebruik geen cheats, geheugenbewerking of aangepaste spelbestanden. Wat onze eigen launcher aanpast, is toegestaan.</value></data>
   <data name="Terms.Suspend" xml:space="preserve"><value>De beheerder kan alle betrokken accounts schorsen of blokkeren wanneer deze regels worden overtreden. Denk je dat dit een vergissing was, schrijf ons dan op Discord of via het contactadres.</value></data>
   <data name="Terms.Trade" xml:space="preserve"><value>Verkoop of koop geen accounts of spelgeld.</value></data>
@@ -1721,7 +1722,7 @@
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Wie ons helpt</value></data>
   <data name="Data.Helpers.Text" xml:space="preserve"><value>Onze aanbieders van hosting, netwerk, opslag en foutregistratie. Steam logt je in. Discord ontvangt de trofeeën die daar worden geplaatst en de waarschuwingen aan de beheerder. Als je Discord koppelt, krijgt het ook je jagersnaam, HunterScore en rollen.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Hoe lang het wordt bewaard</value></data>
-  <data name="Data.Keep.Text" xml:space="preserve"><value>Tot je ze verwijdert; voor gegevens over eerlijk spel geldt een eigen termijn (zie hierboven). IP-adressen, aanmeldgegevens en foutgegevens verdwijnen automatisch, hoogstens drie maanden na het laatste gebruik, tenzij ze om veiligheidsredenen worden bewaard (bijvoorbeeld een blokkering). Waarschuwingen verwijdert de beheerder handmatig.</value></data>
+  <data name="Data.Keep.Text" xml:space="preserve"><value>Tot je ze verwijdert; voor gegevens over eerlijk spel geldt een eigen termijn (zie hierboven). IP-adressen, aanmeldgegevens en foutgegevens verdwijnen automatisch, hoogstens drie maanden na het laatste gebruik, tenzij ze om veiligheidsredenen worden bewaard (bijvoorbeeld een blokkering). Waarschuwingen verwijdert de beheerder handmatig. Als je bezwaar maakt tegen een blokkering of een vergrendeld account, bewaren we wat je schrijft tot 90 dagen nadat het bezwaar is afgesloten. We onthouden dat je bezwaar hebt gemaakt zolang de blokkering of vergrendeling duurt.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Je browser is geopend. Log daar in met Steam.</value></data>
   <data name="Signin.LinkCopy" xml:space="preserve"><value>Is je browser niet geopend? Kopieer dit adres naar je browser.</value></data>
   <data name="Signin.LinkNotOpened" xml:space="preserve"><value>Je browser kon niet worden geopend: kopieer dit adres naar je browser.</value></data>
@@ -1745,6 +1746,7 @@
   <data name="Check.Steam.Fallback" xml:space="preserve"><value>Steam is niet aangemeld: het spel start zonder Steam.</value></data>
   <data name="Check.Steam.NotInstalled" xml:space="preserve"><value>Steam is niet geïnstalleerd: het spel start zonder Steam.</value></data>
   <data name="Check.Windows.Blocked" xml:space="preserve"><value>Windows heeft een spelbestand geblokkeerd ({0}): sta het toe in Windows-beveiliging.</value></data>
+  <data name="Check.Windows.SmartApp" xml:space="preserve"><value>Smart App Control van Windows heeft een spelbestand geblokkeerd ({0}): installeer eerst de Windows-updates, start de pc opnieuw op en probeer het nog eens. Alleen Smart App Control uitschakelen helpt zeker (Windows-beveiliging &gt; App- en browserbeheer &gt; Smart App Control), en Windows laat je het daarna misschien niet makkelijk weer inschakelen. Uitschakelen verlaagt de bescherming van de pc.</value></data>
   <data name="Check.Disk.Low" xml:space="preserve"><value>Weinig schijfruimte op {0} ({1} over).</value></data>
   <data name="Check.Disk.System" xml:space="preserve"><value>Er is nog maar {1} vrij op {0}, de schijf waar Windows op draait: het spel crasht waarschijnlijk bij het starten. Maak ruimte vrij: leeg de map Downloads en de tijdelijke map, of start Schijfopruiming.</value></data>
   <data name="Check.Display.Mode" xml:space="preserve"><value>Volledig scherm is ingesteld op {0}, wat je scherm niet biedt: het spel kan bij het starten sluiten.</value></data>
@@ -1756,6 +1758,7 @@
   <data name="Check.Running" xml:space="preserve"><value>Het spel draait al: sluit het af en start het daarna vanaf hier.</value></data>
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>Het spel heeft een onderdeel nodig dat deze pc niet heeft: {0} ({1} ontbreekt).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>De inhoud van het evenement kon niet worden geladen: je Windows-gebruikersnaam bevat letters die het spel niet kan lezen.</value></data>
+  <data name="Check.Launcher.Part" xml:space="preserve"><value>Een deel van de launcher ontbreekt of is geblokkeerd (je kunt gewoon blijven spelen, maar sommige fixes ontbreken): sta de map van de launcher toe in je antivirusprogramma of installeer de launcher opnieuw.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Steam openen</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Alles bekijken</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Spelcontrole</value></data>
@@ -1772,6 +1775,7 @@
   <data name="Check.Name.exe" xml:space="preserve"><value>Programmabestand van het spel</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Scherm</value></data>
   <data name="Check.Name.content" xml:space="preserve"><value>Evenementinhoud</value></data>
+  <data name="Check.Name.launcher" xml:space="preserve"><value>Bestanden van de launcher</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Waarschuwing</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Blokkeert de start</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Oudere instelling gevonden</value></data>
@@ -2056,7 +2060,7 @@ Uit: de launcher start het rechtstreeks.</value></data>
   <data name="Help.Faq.Install.Title" xml:space="preserve"><value>Windows toont “Windows heeft je pc beschermd” als ik de launcher installeer</value></data>
   <data name="Help.Faq.Old.Title" xml:space="preserve"><value>Ik heb eerder gespeeld: hoe krijg ik mijn oude profiel terug?</value></data>
   <data name="Help.Faq.Old.Text" xml:space="preserve"><value>Log in met het Steam-account waarmee je het spel speelt. Kies bij je eerste aanmelding “{0}”; open later {2}, dan {1}, en kies “{3}”. Typ je oude jagersnaam en zoek hem op. Een claim brengt voorwerpen, vaardigheden, prestaties, trofeeën, hutten en statistieken terug, maar niet je portemonnee. Oude opgeslagen uitrustingssets en missies komen alleen uit je eigen back-upzip; missies die je hier deed, blijven. Eén claim per account.</value></data>
-  <data name="Help.Faq.Old.Low" xml:space="preserve"><value>Spelers met meer dan 500 HunterScore worden het vaakst gevonden. Een profiel onder de 500 staat waarschijnlijk niet in het archief; dan begin je als nieuwe jager. Heb je nog een back-up-zip gemaakt met de back-uptool, upload die dan op dezelfde plek: een operator controleert hem met de hand.</value></data>
+  <data name="Help.Faq.Old.Low" xml:space="preserve"><value>Spelers met meer dan 500 HunterScore worden het vaakst gevonden. Een profiel onder de 500 staat waarschijnlijk niet in onze kopie; dan begin je als nieuwe jager. Heb je nog een back-up-zip gemaakt met de back-uptool, upload die dan op dezelfde plek: een operator controleert hem met de hand.</value></data>
   <data name="Help.Faq.Net.Title" xml:space="preserve"><value>Afbeeldingen blijven leeg, of het spel maakt geen verbinding</value></data>
   <data name="Help.Faq.Net.Text" xml:space="preserve"><value>Bij sommige internetproviders komen de grotere antwoorden van de server niet aan: de launcher toont lege vakken met een label in plaats van afbeeldingen, of het spel blijft op een zwart scherm staan. Start eerst de launcher opnieuw. Helpt dat niet, dan heeft een vpn zoals Cloudflare WARP spelers geholpen. Vertel ons daarna op Discord in welk land je zit en bij welke provider, zodat we het kunnen onderzoeken.</value></data>
   <data name="Help.Faq.Logs.Title" xml:space="preserve"><value>Waar staan de logs?</value></data>

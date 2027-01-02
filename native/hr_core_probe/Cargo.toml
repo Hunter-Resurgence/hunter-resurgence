@@ -7,3 +7,7 @@ publish.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_System_LibraryLoader"] }
+
+# the closed part's check (src/closed_check.rs) is 32-bit only, like the game
+[target.'cfg(all(windows, target_arch = "x86"))'.dependencies]
+hr_core = { path = "../hr_core" }

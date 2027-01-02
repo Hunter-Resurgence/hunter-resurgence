@@ -1135,10 +1135,11 @@ public sealed class Store
                 con.Script($"ALTER TABLE web_sessions ADD COLUMN {column}");
         con.Script(ReadDaysTable);  // #1761, every start and guarded by its own IF NOT EXISTS (not by the version)
         con.Script(DevicesTable);  // #1761, the same
+        con.Script(DeviceBans.Table);  // the PCs the operator banned (`admin ban-device`), the same
         // schema 44 (#1041), every start and guarded by the table and the columns (not by the version): a trophy shot of another member's kill is that kill's photo (`photos.kill_id`, in the shooter's
-        // account), and `taker` is the account whose game took and uploads it (its gallery links it)
+        // account), and `taker` is the account whose game took and uploads it (its gallery links it). The columns after them are what is recorded of an upload (PictureRecords.cs); an older server ignores them and no picture is filled in
         con.Script(HarvestLinks);
-        foreach (var column in (string[])["taker INTEGER REFERENCES accounts (id) ON DELETE SET NULL", "kill_id INTEGER"])
+        foreach (var column in (string[])["taker INTEGER REFERENCES accounts (id) ON DELETE SET NULL", "kill_id INTEGER", "size INTEGER", "sha256 TEXT", "black INTEGER", "repeat_of INTEGER", "upload_failed INTEGER"])
             if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('photos') WHERE name = ?", column.Split(' ')[0])! == 0)
                 con.Script($"ALTER TABLE photos ADD COLUMN {column}");
         con.Script("CREATE INDEX IF NOT EXISTS photos_taker ON photos (taker) WHERE taker IS NOT NULL");
@@ -1263,6 +1264,7 @@ public sealed class Store
         Locks.Migrate(con);  // the same, guarded by its own IF NOT EXISTS: the operator's account locks
         AccountDeletes.Migrate(con);  // #2502, the same, guarded by its own IF NOT EXISTS (an older server ignores the table, so `Version` stays): the delete orders
         ContentCounts.Migrate(con);  // #2442, the same, guarded by its own IF NOT EXISTS: the reads of the content packages per day
+        ClosedCounts.Migrate(con);  // the same: the launchers' reports of the closed part per day, numbers only
         // #1402, once (the mark in `schema_marks` is keyed by the issue number, not a schema number; every start, guarded by it and not by the version): the loadout rows of the accounts that own more units of the loadout item
         // than they have loadouts (a profile restored from public data brought the item and no loadout), State.AddMissingLoadouts. No other table is written; an older server ignores the mark.
         con.Script("CREATE TABLE IF NOT EXISTS schema_marks (version INTEGER PRIMARY KEY, ts INTEGER NOT NULL, last_event INTEGER NOT NULL)");
@@ -1694,7 +1696,7 @@ public sealed class Store
     /// sessions, its Steam id and handle, its Discord link and tokens; its friend edges both ways; and its private messages (sent and received), blocks and reports. Files are the caller's.
     /// What outlives the delete (a promise to players): `steam_deletions` (Steam id and time `at`, default now, for the claim cooldown); `banned_steam` (a delete does not undo a ban; a lifted row stays too);
     /// `held_accounts`, `held_notes`, `held_profiles` and `locked_accounts` (until the operator lifts them); `discord_rewards` and `bug_bounty_paid` (keyed hashes, the account cleared, so nothing is paid twice);
-    /// `referral_steam` (Steam id and times, so no second entry and a cancelled one stays cancelled); `competition_prizes` and `photo_versions` (no Steam id or name); a banned account's `account_ips` rows (under the negative id, until the ban ends);
+    /// `referral_steam` (Steam id and times, so no second entry and a cancelled one stays cancelled); `competition_prizes` and `photo_versions` (no Steam id or name); a banned account's `account_ips` rows (under the negative id, until the ban ends); a banned PC's `banned_devices` row (until the ban ends);
     /// the anti-cheat decisions' keyed values (`attestation_keep_days`); a trophy shot taken of another member's kill (that member's photo, only `taker` is cleared).
     /// The restore page's delete box (`Restore.Delete.*` and `Data.Delete.Records`, which the privacy page shows too) tells the player: a new record that survives needs its words there, in every language.</summary>
     public void DeleteAccount(long id, long? at = null)
@@ -1755,11 +1757,18 @@ public sealed class Store
     {
         using var con = Open();
         con.Begin();
+        var account = Ban(con, steamId64, reason, at);
+        con.Commit();
+        return account;
+    }
+
+    /// <summary><see cref="Ban(string, string, long)"/> in the caller's transaction (also the PC ban's, <see cref="DeviceBans"/>).</summary>
+    internal static long? Ban(Db con, string steamId64, string reason, long at)
+    {
         con.Exec("INSERT INTO banned_steam (steam_id64, ts, reason, lifted_ts) VALUES (?1, ?2, ?3, NULL) ON CONFLICT (steam_id64) DO UPDATE SET ts = ?2, reason = ?3, lifted_ts = NULL", steamId64, at, reason);
         con.Exec("UPDATE accounts SET banned = 1 WHERE steam_id64 = ?", steamId64);  // a locked account too: the ban's refusal wins, and Unban gives the lock its flag back
         var account = con.Scalar("SELECT id FROM accounts WHERE steam_id64 = ?", steamId64) as long?;
         if (account is { } banned) Aggregates.Rebuild(con, banned);  // a banned account is on no board
-        con.Commit();
         return account;
     }
 
@@ -1771,7 +1780,12 @@ public sealed class Store
         var lifted = con.Exec("UPDATE banned_steam SET lifted_ts = ?2 WHERE steam_id64 = ?1 AND lifted_ts IS NULL", steamId64, at) > 0;
         lifted |= con.Exec($"UPDATE accounts SET banned = CASE WHEN id IN (SELECT account_id FROM account_deletions) THEN {AccountDeletes.Flag} WHEN steam_id64 IN (SELECT steam_id64 FROM locked_accounts) THEN {Locks.Flag} ELSE 0 END"
                             + " WHERE steam_id64 = ? AND banned = 1", steamId64) > 0;
-        if (con.Scalar("SELECT id FROM accounts WHERE steam_id64 = ?", steamId64) is long unbanned) Aggregates.Rebuild(con, unbanned);
+        if (con.Scalar("SELECT id FROM accounts WHERE steam_id64 = ?", steamId64) is long unbanned)
+        {
+            Aggregates.Rebuild(con, unbanned);
+            // a PC ban stands until `unban-device`: a session on a banned PC does not come back with the account
+            if (lifted) con.Exec("DELETE FROM web_sessions WHERE account_id = ? AND key_jkt IN (SELECT key_jkt FROM banned_devices)", unbanned);
+        }
         con.Commit();
         return lifted;
     }
@@ -2423,8 +2437,9 @@ public sealed class Store
 
     /// <summary>A new session cookie. <paramref name="kind"/> says who asked (`web`, `app` or `link`; null only for a test's bare session), <paramref name="label"/> the launcher's version when the creating request was the launcher's,
     /// <paramref name="launcher"/> that it was (rule D, <see cref="SessionGuard"/>), <paramref name="keyJkt"/> and <paramref name="keyKind"/> the device key it is bound to (<see cref="DeviceKeys"/>; null: unbound), whose `devices` row
-    /// is written in the same transaction (the hourly purge never sees the binding without it).</summary>
-    public string CreateWebSession(long accountId, TimeSpan lifetime, string? kind = null, string? label = null, bool launcher = false, string? keyJkt = null, string? keyKind = null)
+    /// is written in the same transaction (the hourly purge never sees the binding without it). <paramref name="shownJkt"/>: a key the request showed and the session is not bound to (`session_bind: off`); nothing is kept when either key
+    /// is banned (<see cref="DeviceBans"/>).</summary>
+    public string CreateWebSession(long accountId, TimeSpan lifetime, string? kind = null, string? label = null, bool launcher = false, string? keyJkt = null, string? keyKind = null, string? shownJkt = null)
     {
         var cookie = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
         var now = Now();
@@ -2432,9 +2447,9 @@ public sealed class Store
         con.Begin();
         try
         {
-            // a locked account's session is not kept (the cookie then resolves to nothing): one made in a race with the lock would come alive at the unlock
-            var kept = con.Exec($"INSERT INTO web_sessions (hash, account_id, expires_ts, kind, label, launcher, created_ts, last_ts, key_jkt, key_kind) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10 WHERE NOT EXISTS (SELECT 1 FROM accounts a WHERE a.id = ?2 AND {Locks.Of()})",
-                                Hash(cookie), accountId, now + (long)lifetime.TotalSeconds, kind, label, launcher ? 1 : 0, now, now, keyJkt, keyKind) > 0;
+            // a locked account's session is not kept (the cookie then resolves to nothing): one made in a race with the lock would come alive at the unlock. Nor one on a banned PC (a race with `ban-device`)
+            var kept = con.Exec($"INSERT INTO web_sessions (hash, account_id, expires_ts, kind, label, launcher, created_ts, last_ts, key_jkt, key_kind) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10 WHERE NOT EXISTS (SELECT 1 FROM accounts a WHERE a.id = ?2 AND {Locks.Of()}) AND NOT EXISTS (SELECT 1 FROM banned_devices WHERE key_jkt IN (?9, ?11))",
+                                Hash(cookie), accountId, now + (long)lifetime.TotalSeconds, kind, label, launcher ? 1 : 0, now, now, keyJkt, keyKind, shownJkt) > 0;
             if (kept && keyJkt is not null) UsedDevice(con, accountId, keyJkt, keyKind!, now);
             con.Commit();
         }
@@ -2471,14 +2486,14 @@ public sealed class Store
     /// <summary>A use of the device key <paramref name="jkt"/> by the session <paramref name="hash"/> of <paramref name="account"/>, which is bound to <paramref name="was"/> (null: unbound): binds it to the key when that differs
     /// (<paramref name="rekey"/> records the time of a lost key's replacement) and records the use in `devices` (`last_ts` at most once a day, enough for the 90-day purge), both in one transaction (BEGIN IMMEDIATE) that first checks
     /// the session is still that account's and bound to <paramref name="was"/>: the hourly purge, an account's deletion or adoption and another bind commit before or after it, never between. False, with nothing written: it changed
-    /// meanwhile. A session made before the kinds (`kind` NULL) becomes an `app` session of the launcher whose version <paramref name="launcher"/> is (#1784).</summary>
+    /// meanwhile, or the key is banned (<see cref="DeviceBans"/>). A session made before the kinds (`kind` NULL) becomes an `app` session of the launcher whose version <paramref name="launcher"/> is (#1784).</summary>
     public bool UseKey(string hash, long account, string? was, string jkt, string kind, bool rekey, long now, string? launcher = null)
     {
         using var con = Open();
         con.Begin();
         try
         {
-            if (con.Scalar("SELECT 1 FROM web_sessions WHERE hash = ? AND account_id = ? AND key_jkt IS ?", hash, account, was) is null)
+            if (con.Scalar("SELECT 1 FROM web_sessions WHERE hash = ? AND account_id = ? AND key_jkt IS ? AND NOT EXISTS (SELECT 1 FROM banned_devices WHERE key_jkt = ?)", hash, account, was, jkt) is null)
             {
                 con.Rollback();
                 return false;
@@ -2519,12 +2534,12 @@ public sealed class Store
     }
 
     /// <summary>Deletes the device keys last used <see cref="DeviceKeys.DeviceDays"/> days or more before <paramref name="now"/> (the hourly purge), and the binding of every session to a key its account has no `devices` row of any more:
-    /// the session goes on, unbound (its launcher binds it again with its next proof), and the thumbprint is gone with the row.</summary>
+    /// the session goes on, unbound (its launcher binds it again with its next proof), and the thumbprint is gone with the row. The rows of a banned key stay while its ban lasts: they say which accounts used that PC.</summary>
     public int PurgeDevices(long now)
     {
         using var con = Open();
         con.Begin();
-        var purged = con.Exec($"DELETE FROM devices WHERE last_ts <= ? AND account_id NOT IN ({LockedAccounts})", now - DeviceKeys.DeviceDays * 86400L);
+        var purged = con.Exec($"DELETE FROM devices WHERE last_ts <= ? AND account_id NOT IN ({LockedAccounts}) AND key_jkt NOT IN (SELECT key_jkt FROM banned_devices)", now - DeviceKeys.DeviceDays * 86400L);
         con.Exec("UPDATE web_sessions SET key_jkt = NULL, key_kind = NULL WHERE key_jkt IS NOT NULL AND NOT EXISTS (SELECT 1 FROM devices d WHERE d.account_id = web_sessions.account_id AND d.key_jkt = web_sessions.key_jkt)");
         con.Commit();
         return purged;

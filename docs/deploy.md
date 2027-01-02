@@ -349,6 +349,7 @@ This comparison counts, also where the script says `none recorded, only with the
 
 | Going back to before | Do |
 |---|---|
+| the release with `admin ban-device` | Only when a PC was banned. The bans of its accounts stay, but the older server does not refuse the PC: a new account can sign in on it. The PC bans are kept in the database and count again after the roll-forward: then run the preview again for accounts made in between. |
 | the release with `admin referral take-back` (#2678) | Only when `--apply` was run. The older server does not pay back what was taken, and pays a taken step again only when enough other recruits reach it; but it accepts the codes of cancelled accounts and pays those accounts as recruiters. After the roll-forward, `admin referral list` shows such recruits under them: take those back the same way. It also leaves `referral_takebacks` rows behind when it adopts or deletes an account: check them for such accounts |
 | the release with the key file check (#2667) | Only when the anti-cheat service is or was on. The older server does not check `state.db.jwtkey`: with a missing or different file it deletes the stored anti-cheat decisions when it starts. If this release's server refused to start over that file, put the right one back **before** an older server starts. The automatic way back starts the older server too, so check **before** you deploy this release that the file is in place |
 | the release with the small installer (#2630) | When `SETUP_RELEASE` names an `installer-` tag: **first** put a launcher release's tag into the repository variable and into `~/web/.env`, or the older page's Download button leads to no file. After an automatic way back, do it then and run `docker compose up -d web` in `~/web` |
@@ -579,6 +580,7 @@ Edit `~/server/settings.json`; all take effect within 5 s unless marked.
 | A trophy feed post or webhook | [Trophy feed](#trophy-feed) |
 | A bad event or content package | [Withdraw](#withdraw-content) |
 | One account | `admin hold-account`, `admin lock-account`, `admin ban` ([below](#admin-commands-on-the-vps)) |
+| One PC, with every account that used its launcher | `admin ban-device` ([PC bans](#pc-bans)) |
 
 ### Admin commands on the VPS
 
@@ -589,12 +591,25 @@ A command says the database is behind: with the server **stopped**, `docker comp
 #### Safe on the running server
 
 - Every dry run (the command without `--apply`) and the lists and reports.
-- Changes of one account or row: `item`, `em`, `gm`, `ban`, `unban`, `message`, `maintenance`, `news`, `rescore --account <id> --apply`, `mark-restored ... --apply`, `carcasses --apply`, `shot-names --apply`, `avatars --from-game --apply`, `card-copies`. Take a [backup](#backups) before one that changes player data.
+- Changes of one account or row: `item`, `em`, `gm`, `ban`, `unban`, `ban-device`, `unban-device`, `message`, `maintenance`, `news`, `rescore --account <id> --apply`, `mark-restored ... --apply`, `carcasses --apply`, `shot-names --apply`, `avatars --from-game --apply`, `card-copies`. Take a [backup](#backups) before one that changes player data.
 - `coverage` (without `admin`), `mission-weapons` and `weapon-families` use a scratch folder.
 
 `claim`, `import`, `review ... approve`, `review reject`, `review shots ... reject`, `admin avatars`, `admin avatar reset` and `admin revoke --apply` write or delete pictures: they need the [admin listener](#admin-listener) and `exec`, not `run`.
 
 **Never on the live database:** `admin boards-check` migrates and writes the file it is given; give it a copy of `state.db` outside `/data`.
+
+#### PC bans
+
+Beside the running server. Preview first, and apply with the check code it prints:
+
+```
+docker compose exec -T server dotnet server.dll admin ban-device <account> "<reason>"
+docker compose exec -T server dotnet server.dll admin ban-device <account> "<reason>" --apply --expect <check code>
+docker compose exec -T server dotnet server.dll admin ban-device --list
+docker compose exec -T server dotnet server.dll admin unban-device <key>
+```
+
+On a shared PC (a family's, an internet cafe's) the ban takes every account that used the same Windows user's launcher: read the whole list, and narrow it with `--only-key` when it holds more than you mean. The PCs reached only through others stay free unless you add `--with-linked`. What the ban does: [server.md](server.md#pc-bans).
 
 #### With the server stopped
 
@@ -1492,6 +1507,38 @@ Once: the environment `signing` accepts only `v*` and `installer-*` tags and has
 ## The payload key
 
 `hr_core.dll` accepts a signed payload ([hr-core.md](hr-core.md#the-payload)) by two repository **variables** (Settings → Secrets and variables → Actions); the private key is never on GitHub. `HR_CORE_PAYLOAD_KEY`: the Ed25519 public key, 64 hex digits. `HR_CORE_MIN_PAYLOAD`: the lowest version accepted (0 to 4294967295; unset: 0); raising it makes the next release refuse older ones, so serve the newer payload first. Then make a launcher release. Without the key the game starts with the fixes alone and the launcher logs `The server named a payload, but hr_core.dll accepts none: the game starts without it`. A value that does not parse fails the release's build.
+
+## The closed file
+
+A release can carry `hr_closed.dll` next to `hr_core.dll`, built from source in a private repository. A build without it (a pull request, `ci`, your PC) is complete and needs no key; its game starts without the [fixes that are in that file](hr-core.md#the-closed-part). A fork that publishes its own releases sets the three values below to `null` and also empties `AWAKE` in `native/hr_core/src/closed.rs`; its launcher then has those fixes nowhere.
+
+`native/hr_closed.lock.json` says which file the next release packs:
+
+| Key | Value |
+|---|---|
+| `version` | the build id: new with every build of the closed file, compiled into it and into `hr_core.dll` (1 to 32 letters, digits, `.`, `_`, `-`; the first a letter or digit). While `AWAKE` in `native/hr_core/src/closed.rs` names fixes it is a number, at least `FIRST_WITH_AWAKE` there: the first file that holds them all |
+| `sha256` | SHA-256 of the file, unsigned |
+| `public_commit` | full SHA of the commit of this repository that the file was built from |
+
+**All three `null`** (only while `AWAKE` is empty)**:** the release packs no closed file, its log says so, `hr_core.dll` loads none, and with signing the release fails if the package or the installed launcher holds one. **All three set:** the release
+
+1. fails unless `public_commit` is the tagged commit or one of its ancestors,
+2. fetches `<version>/hr_closed.dll` from the private repository's default branch and fails unless its SHA-256 is the lock's,
+3. packs it, signed like every other DLL; the signing comes before the build, so that the launcher holds the signed file's SHA-256 and can take the file again from its package when it goes missing on a player's PC, and the release fails unless the built launcher holds the SHA-256 of the file in the package,
+4. starts the packed file once (`hr_core_probe.exe closed`) and fails unless it answers `ran`: another interface version or build id, or a file that lacks a fix of `AWAKE`, stops here,
+5. with signing, verifies its signature in the package and in the installed folder.
+
+Once, two secrets of the environment `signing`. Both are secrets, not variables: the log of a public repository shows variables.
+
+| Name | Value |
+|---|---|
+| `HR_CLOSED_REPO` | the SSH address (`git@github.com:...`) of the private repository that holds the finished files, as plain files (no Git LFS), beside their source |
+| `HR_CLOSED_KEY` | the private half of a read-only deploy key of that repository |
+
+- **Update:** build the closed file from a commit on `main` under a new version, commit it as `<version>/hr_closed.dll` to the private repository (keep the older ones: an old lock must stay releasable), change the three values by pull request, then release as usual. When that pull request also moves fixes, build from its first commit: the file is checked against that commit's `AWAKE`. After the squash merge a second pull request sets `public_commit` to the merged commit (its `native/` must differ from the one built from only in the lock), and the tag comes after that. A new interface version in `hr_core` needs a new build first.
+- **Go back:** put the earlier lock back and release. A lock that is empty or older than `FIRST_WITH_AWAKE` only together with putting those fixes back into `hr_core` and out of `AWAKE`, or `ci` and the release fail (`cargo check -p hr_core --features lock-check`): reverting the pull request that moved them does both (first the one that set `public_commit` after it, if there was one).
+- **A leaked key:** replace the deploy key. It could not change anything, but it could read the whole repository, the source included.
+- **On your PC:** `publish.cmd` packs the file named by the environment variable `HR_CLOSED_DLL` (full path), signed as a copy when `SIGN_PARAMS` is set. Without it there is none. `hr_core.dll` loads it only when the lock of your checkout names its build id.
 
 ## The content packages
 
