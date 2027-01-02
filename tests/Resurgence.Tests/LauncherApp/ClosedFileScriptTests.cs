@@ -57,4 +57,27 @@ public sealed class ClosedFileScriptTests : IDisposable
         else Assert.Contains("are not both set", said);
         Assert.Contains("names version 1", Script("-LockOnly")); // ci asks only for the lock's form
     }
+
+    [Fact]
+    public void AnEarlierFileIsReleasedAgainOnceItsLockNamesALaterCommit()
+    {
+        Run("git", "init", "--quiet");
+        var built = Commit("native/hr_core/src/patches/wide_view.rs", "one");
+        string Locked(string commit) => $$"""{ "version": "1", "sha256": "{{new string('a', 64)}}", "public_commit": "{{commit}}" }""";
+        var main = Commit("native/hr_core/src/patches/wide_view.rs", "two");
+
+        Commit(Lock, Locked(built));
+        Assert.Contains("Go back for an earlier one", Script());
+        Commit(Lock, Locked(main));
+        Assert.Contains("are not both set", Script());
+    }
+
+    [Fact]
+    public void AReleaseStopsWhenTheFolderOfTheFixesIsGone()
+    {
+        Run("git", "init", "--quiet");
+        var built = Commit("native/hr_core/src/fixes/wide_view.rs", "one");
+        Commit(Lock, $$"""{ "version": "1", "sha256": "{{new string('a', 64)}}", "public_commit": "{{built}}" }""");
+        Assert.Contains("native/hr_core/src/patches is gone", Script());
+    }
 }
