@@ -62,11 +62,10 @@ public class ServerServersServiceTests
         public MountedContent? PrepareStart(IReadOnlyList<string> addons) { Order.Add("content"); Prepared.Add(addons); OnPrepare?.Invoke(); return Mounted; }
         public List<GameLaunch> Launches { get; } = [];
         public Action<GameLaunch>? OnStart;
-        public Result StartGame(GameLaunch launch) { Order.Add("start"); Started.Add(launch.Url); Launches.Add(launch); OnStart?.Invoke(launch); return Next; }
+        public Result StartGame(GameLaunch launch) { Order.Add("start"); Started.Add(launch.Url); Launches.Add(launch); OnStart?.Invoke(launch); return Next with { Part = StartPart }; }
         public TaskCompletionSource<GameExit?> Exits { get; } = new();  // the game runs on until a test ends it
         public Task<GameExit?> WhenGameExitsAsync() => Exits.Task;
         public string? StartPart;
-        public string? TakeStartPart() => StartPart;
         public string? ClosedOutcome;
         public ClosedDayReport? TakeClosedReport() => ClosedOutcome is null ? null : new(ClosedOutcome, "a day");
         public List<bool> ClosedAnswers { get; } = [];

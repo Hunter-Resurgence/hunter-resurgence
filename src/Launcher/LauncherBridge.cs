@@ -116,8 +116,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     public bool HasContentFolder => HrCore.HasContent(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), LauncherProfile.Current);
     public bool AcceptsPayload => HrCore.AcceptsPayload();
 
-    string? startPart;
-    public string? TakeStartPart() => Interlocked.Exchange(ref startPart, null);
+    string? startPart; // of the start under way; only the StartGame that holds `starting` touches it
     public ClosedDayReport? TakeClosedReport() => closed?.TakeReport(DateTimeOffset.UtcNow);
     public void ClosedReportAnswered(ClosedDayReport report, bool counted) => closed?.ReportAnswered(report, counted);
     volatile bool lodges;
@@ -387,7 +386,12 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     {
         // a second press while this launcher is still starting (a double click while it waits for Steam) is no other launcher's start
         if (Interlocked.Exchange(ref starting, 1) == 1) return Result.Fail("Launch.AlreadyStarting");
-        try { return StartOne(launch); }
+        try
+        {
+            startPart = null;
+            var result = StartOne(launch);
+            return result with { Part = startPart };
+        }
         finally { Volatile.Write(ref starting, 0); }
     }
 

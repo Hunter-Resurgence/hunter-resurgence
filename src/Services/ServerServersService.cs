@@ -356,7 +356,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
                 var started = await Task.Run(() => bridge.StartGame(game));
                 if (started.Ok && launchSession is not null) HuntEnd = EndHuntWhenGameExitsAsync(session, launchSession);
                 // every start reports, also a refused one: one whose optional part did or did not run, and a hunt with special animals that the missing or failed closed file ended
-                var part = bridge.TakeStartPart();
+                var part = started.Part;
                 var closed = bridge.TakeClosedReport();
                 (string, string)[] fields = launchSession is not null && (started.Ok || part is not null)
                     ? [("session", launchSession), ("ok", species == true ? "1" : "0"), .. species == true ? content : [], .. part is null ? [] : new[] { ("part", part) }]
