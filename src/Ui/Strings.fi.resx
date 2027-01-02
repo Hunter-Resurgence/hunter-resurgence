@@ -2052,7 +2052,10 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="SteamInstall.NoSteam" xml:space="preserve"><value>Steam ei ole asennettu: hae Steam</value></data>
   <data name="SteamInstall.Again" xml:space="preserve"><value>Tarkista uudelleen</value></data>
   <data name="SteamInstall.Owned" xml:space="preserve"><value>Steam-tililläsi on peli: asenna se Steamillä.</value></data>
-  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Steam-tililläsi ei ole pelin lisenssiä.</value></data>
+  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Tarvitset pelin Steam-tilillesi. Jos sitä ei vielä ole siellä, Steam ei voi enää antaa sitä sinulle.</value></data>
+  <data name="SteamInstall.Downloading" xml:space="preserve"><value>Steam lataa peliä vielä.</value></data>
+  <data name="SteamInstall.Unknown" xml:space="preserve"><value>Käynnistin ei pysty selvittämään, onko Steam-tililläsi peli. Jos on, asenna se Steamillä.</value></data>
+  <data name="SteamInstall.Downloads" xml:space="preserve"><value>Näytä Steamin lataukset</value></data>
   <data name="SteamInstall.Faq" xml:space="preserve"><value>Mitä voin tehdä?</value></data>
   <data name="Help.Faq.Steam.Title" xml:space="preserve"><value>En löydä peliä Steamista</value></data>
   <data name="Help.Faq.Steam.Text" xml:space="preserve"><value>Avaa Steamissa Tili → Lisenssit ja tuoteavainten aktivoinnit ja etsi peli sieltä. Jos se on siellä, käytä käynnistimen painiketta ”Asenna Steamillä” tai Steam-kirjastoasi. Jos ei ole, Steam ei enää voi antaa sitä sinulle.</value></data>

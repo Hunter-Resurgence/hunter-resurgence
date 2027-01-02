@@ -12,7 +12,9 @@ public sealed class BareBridge : ILauncherBridge
     public InstallCheck? LowSystemDisk() => LowDisk;
     public Result OpenFolder(string kind) => Result.Success;
     public Result ShowFile(string path) => Result.Success;
-    public GameInstallInfo GameInstall => new(null, null, []);
+    public GameInstallInfo GameInstall { get; set; } = new(null, null, []);
+    public SteamGameState Steam { get; set; }
+    public SteamGameState ReadSteamGame() => Steam;
     public Result ChooseGameFolder() => Result.Success;
     public void UseAutomaticGameFolder() { }
     public Result ClearCache(string kind) => Result.Success;

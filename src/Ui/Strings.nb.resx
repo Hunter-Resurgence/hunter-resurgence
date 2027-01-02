@@ -2052,7 +2052,10 @@ Av: starteren starter det direkte.</value></data>
   <data name="SteamInstall.NoSteam" xml:space="preserve"><value>Steam er ikke installert: last ned Steam</value></data>
   <data name="SteamInstall.Again" xml:space="preserve"><value>Sjekk igjen</value></data>
   <data name="SteamInstall.Owned" xml:space="preserve"><value>Steam-kontoen din har spillet: installer det med Steam.</value></data>
-  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Steam-kontoen din har ikke lisensen til spillet.</value></data>
+  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Du må ha spillet på Steam-kontoen din. Hvis du ikke har det der ennå, kan Steam ikke lenger gi det til deg.</value></data>
+  <data name="SteamInstall.Downloading" xml:space="preserve"><value>Steam laster fortsatt ned spillet.</value></data>
+  <data name="SteamInstall.Unknown" xml:space="preserve"><value>Starteren kan ikke se om Steam-kontoen din har spillet. Hvis den har det, installer det med Steam.</value></data>
+  <data name="SteamInstall.Downloads" xml:space="preserve"><value>Vis Steams nedlastinger</value></data>
   <data name="SteamInstall.Faq" xml:space="preserve"><value>Hva kan jeg gjøre?</value></data>
   <data name="Help.Faq.Steam.Title" xml:space="preserve"><value>Jeg finner ikke spillet på Steam</value></data>
   <data name="Help.Faq.Steam.Text" xml:space="preserve"><value>Åpne Konto → Lisenser og aktivering av produktnøkler i Steam og se etter spillet der. Hvis det står der, bruk knappen «Installer med Steam» i starteren eller Steam-biblioteket ditt. Hvis ikke, kan Steam ikke lenger gi deg det.</value></data>

@@ -46,6 +46,7 @@ namespace Resurgence.Launcher;
 /// <param name="owner">The game this launcher started (<see cref="GameOwner"/>): the only one it closes, ends, watches or brings forward; a game it did not start only blocks a start (<c>Launch.OtherGame</c>). Null: a bridge of its own.</param>
 /// <param name="copies">Every process of the exe with its parent and start (<see cref="ClientCopies.Read"/>): what tells the leftover children of a game this launcher started (its browser helpers, after the game quit or crashed) from another launcher's game. Null: none is known to be the launcher's.</param>
 /// <param name="stopCopies">Ends those leftover copies, true when Windows refused (<see cref="GameFiles.StopCopiesAsync"/>). Null: none is ended.</param>
+/// <param name="steamGame">What Steam's files say about a game that was not found (<see cref="SteamGameFiles"/>); null: <paramref name="rest"/>'s answer.</param>
 /// <param name="startLock">Takes the game-start lock (<see cref="GameStartLock.TryTake"/>), held through a whole start and a move of the game folder's files; null from it: another start holds it and this one is refused (<c>Launch.OtherGame</c>). Null function: no lock.</param>
 public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge rest, Func<string, bool> isRunning, Func<ProcessStartInfo, GameProcess?> start, SteamProbes steam, string? steamAppId, Func<bool>? restart = null, TimeSpan? poll = null,
     RunHistory? history = null, ProblemReporter? reports = null, Action<string>? openFolder = null, Action<string>? showFile = null, string? appData = null, string? pictures = null, Func<Task>? clearBrowser = null,
@@ -54,7 +55,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     Func<string, IReadOnlyList<ClientProcess>>? processes = null, Action<nint>? bringToFront = null, Func<GameProcess, TimeSpan, Task<bool>>? stopClient = null, Func<bool, (bool Borderless, string? Error)>? display = null, Func<bool>? startWithSteam = null, TimeSpan? memoryEvery = null, Action? detectGame = null,
     DirectMode? direct = null, Func<ProcessStartInfo, string, GameLaunch, long, GameStart>? startDirect = null, TimeSpan? connectEvery = null, Func<string>? winHttp = null, TimeSpan? leftOverWithin = null, TimeSpan? noWindowWithin = null, TimeSpan? routerWithin = null, Func<long?>? availableMemory = null,
     string? movedFiles = null, TimeSpan? modsWithin = null, Func<string, bool>? blocks = null, Func<string, bool>? blocksReadOnly = null, TimeSpan? scanWithin = null, Prefs? prefs = null, Action? savePrefs = null, Func<string?, TimeSpan, bool>? legacyDue = null, Dxvk? dxvk = null, Func<string, bool>? dpiAware = null,
-    GameOwner? owner = null, Func<IDisposable?>? startLock = null, Func<string, IReadOnlyList<ClientCopy>>? copies = null, Func<IReadOnlyList<ClientCopy>, TimeSpan, Task<bool>>? stopCopies = null, ContentPackages? content = null,
+    GameOwner? owner = null, Func<SteamGameState>? steamGame = null, Func<IDisposable?>? startLock = null, Func<string, IReadOnlyList<ClientCopy>>? copies = null, Func<IReadOnlyList<ClientCopy>, TimeSpan, Task<bool>>? stopCopies = null, ContentPackages? content = null,
     Func<int, int, Func<bool>, TimeSpan, bool, Task>? gamma = null, Func<int>? gammaRun = null, Action? missionsChanged = null, TimeSpan? contentNoticeAfter = null, Func<string?>? session = null, ClosedPart? closed = null) : ILauncherBridge
 {
     readonly GameOwner owner = owner ?? new();
@@ -67,6 +68,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         gameInstall: () => env.GameInstallInfo, chooseFolder: () => env.ChooseGameFolder(env.PickFolder), useAutomatic: env.UseAutomaticGameFolder, checks: env.Checks, settings: env.Settings, log: bridgeLog, runInstaller: RunInstaller, clock: env.Clock,
         processes: GameFiles.ClientProcesses, bringToFront: GameProcess.BringToFront, stopClient: (game, grace) => GameFiles.StopGameAsync(game, grace, bridgeLog),
         display: new GameSettingsService(env.Settings, env.Prefs, GameFiles.AppData, env.Save, clientExe: () => env.Install?.ClientExe, compat: Microsoft.Win32.Registry.CurrentUser, machineCompat: Microsoft.Win32.Registry.LocalMachine, log: bridgeLog, dxvkOn: () => env.Dxvk.Last is { RunsOnDxvk: true }).PrepareStart, startWithSteam: () => env.Prefs.StartWithSteam, detectGame: env.Detect,
+        steamGame: () => SteamGameFiles.Read(env.SteamPath, env.Settings.SteamAppId, Steam.ActiveAccount()),
         direct: env.Direct, startDirect: (info, host, launch, now) => GameProcess.StartDirect(info, env.Settings.GameWebHost!, host, env.Prefs.Compression, launch, now, bridgeLog), winHttp: WinHttpSetup.Describe, availableMemory: GameMemory.AvailablePhysical,
         movedFiles: GameFolderMods.RootNextTo(env.PrefsPath), blocks: exe => GameFiles.ClientBlocks(exe, bridgeLog, own: GameOwner.Launcher.Ids), blocksReadOnly: exe => GameFiles.ClientBlocks(exe, bridgeLog), prefs: env.Prefs, savePrefs: env.Save, legacyDue: env.Legacy.Due, dxvk: env.Dxvk,
         dpiAware: exe => DpiCompat.Aware(Microsoft.Win32.Registry.CurrentUser, Microsoft.Win32.Registry.LocalMachine, exe), owner: GameOwner.Launcher, startLock: () => GameStartLock.TryTake(),
@@ -123,6 +125,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     public GameInstallInfo GameInstall => gameInstall?.Invoke() ?? rest.GameInstall;
     public bool SteamInstalled => steam.Installed();
     public void DetectGame() => detectGame?.Invoke();
+    public SteamGameState ReadSteamGame() => steamGame?.Invoke() ?? rest.ReadSteamGame();
     bool opened;
     /// <summary>All fourteen checks; the game-running check only on the first call (the launcher's own start is what runs the game afterwards).</summary>
     public Task<IReadOnlyList<InstallCheck>> CheckInstallAsync()

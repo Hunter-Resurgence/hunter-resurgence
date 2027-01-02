@@ -2052,7 +2052,10 @@ Désactivé : le launcher le démarre directement.</value></data>
   <data name="SteamInstall.NoSteam" xml:space="preserve"><value>Steam n'est pas installé : télécharger Steam</value></data>
   <data name="SteamInstall.Again" xml:space="preserve"><value>Vérifier à nouveau</value></data>
   <data name="SteamInstall.Owned" xml:space="preserve"><value>Votre compte Steam possède le jeu : installez-le avec Steam.</value></data>
-  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Votre compte Steam n'a pas la licence du jeu.</value></data>
+  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Il vous faut le jeu sur votre compte Steam. Si vous ne l'y avez pas encore, Steam ne peut plus vous le donner.</value></data>
+  <data name="SteamInstall.Downloading" xml:space="preserve"><value>Steam est encore en train de télécharger le jeu.</value></data>
+  <data name="SteamInstall.Unknown" xml:space="preserve"><value>Le lanceur ne peut pas savoir si votre compte Steam possède le jeu. Si c'est le cas, installez-le avec Steam.</value></data>
+  <data name="SteamInstall.Downloads" xml:space="preserve"><value>Voir les téléchargements Steam</value></data>
   <data name="SteamInstall.Faq" xml:space="preserve"><value>Que faire ?</value></data>
   <data name="Help.Faq.Steam.Title" xml:space="preserve"><value>Je ne trouve pas le jeu sur Steam</value></data>
   <data name="Help.Faq.Steam.Text" xml:space="preserve"><value>Dans Steam, ouvrez Compte → Licences et activations de clés de produit et cherchez-y le jeu. S'il y figure, utilisez le bouton « Installer avec Steam » du launcher ou votre bibliothèque Steam. Sinon, Steam ne peut plus vous le donner.</value></data>

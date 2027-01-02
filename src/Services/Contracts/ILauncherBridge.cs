@@ -34,6 +34,9 @@ public interface ILauncherBridge
     bool SteamInstalled => true;
     /// <summary>Looks for the game again, so that <see cref="GameInstall"/> and the install check see an install made meanwhile (the player installed it with Steam).</summary>
     void DetectGame() { }
+
+    /// <summary>What Steam's files say about a game that was not found (docs/launcher.md#install-with-steam).</summary>
+    SteamGameState ReadSteamGame() => SteamGameState.Unknown;
     /// <summary>Clears a cache; a failure is a <see cref="Result"/> whose Error is a text key (<c>Settings.NoFolder</c>, <c>Settings.CacheGameRunning</c>, <c>Settings.CacheFailed</c>).</summary>
     /// <param name="kind">launcher or game</param>
     Result ClearCache(string kind);

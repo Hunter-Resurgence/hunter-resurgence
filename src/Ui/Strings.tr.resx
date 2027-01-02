@@ -2052,7 +2052,10 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="SteamInstall.NoSteam" xml:space="preserve"><value>Steam yüklü değil: Steam'i indirin</value></data>
   <data name="SteamInstall.Again" xml:space="preserve"><value>Yeniden denetle</value></data>
   <data name="SteamInstall.Owned" xml:space="preserve"><value>Steam hesabınızda oyun var: Steam ile yükleyin.</value></data>
-  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Steam hesabınızda oyunun lisansı yok.</value></data>
+  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Oyunun Steam hesabınızda olması gerekir. Orada henüz yoksa Steam artık onu size veremez.</value></data>
+  <data name="SteamInstall.Downloading" xml:space="preserve"><value>Steam oyunu hâlâ indiriyor.</value></data>
+  <data name="SteamInstall.Unknown" xml:space="preserve"><value>Başlatıcı, Steam hesabınızda oyunun olup olmadığını anlayamıyor. Varsa Steam ile yükleyin.</value></data>
+  <data name="SteamInstall.Downloads" xml:space="preserve"><value>Steam indirmelerini göster</value></data>
   <data name="SteamInstall.Faq" xml:space="preserve"><value>Ne yapabilirim?</value></data>
   <data name="Help.Faq.Steam.Title" xml:space="preserve"><value>Oyunu Steam'de bulamıyorum</value></data>
   <data name="Help.Faq.Steam.Text" xml:space="preserve"><value>Steam'de Hesap → Lisanslar ve ürün anahtarı etkinleştirmeleri sayfasını açın ve oyunu orada arayın. Oradaysa başlatıcının “Steam ile yükle” düğmesini ya da Steam kütüphanenizi kullanın. Orada değilse Steam artık size veremez.</value></data>

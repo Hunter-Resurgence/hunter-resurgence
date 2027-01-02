@@ -62,7 +62,9 @@ public static partial class GameFinder
         {
             var manifest = Path.Combine(lib, "steamapps", $"appmanifest_{s.SteamAppId}.acf");
             if (!File.Exists(manifest)) continue;
-            var dir = VdfValue(File.ReadAllText(manifest), "installdir");
+            string? dir;
+            try { dir = VdfValue(File.ReadAllText(manifest), "installdir"); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; } // Steam is writing it: the next look reads it
             if (dir is null || dir.Split('\\', '/').Contains("..") || Path.IsPathRooted(dir)) continue;
             if (Check(s, Path.Combine(lib, "steamapps", "common", dir)) is { } g) yield return g;
         }

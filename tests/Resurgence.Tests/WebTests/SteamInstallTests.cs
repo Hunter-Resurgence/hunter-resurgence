@@ -1,8 +1,11 @@
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using Resurgence.Services;
 using Resurgence.Services.Mocks;
+using Resurgence.Tests.ServicesTests;
+using Resurgence.Ui;
 using Resurgence.Ui.Components;
 using Resurgence.Ui.Modals;
 
@@ -56,11 +59,12 @@ public sealed class SteamInstallTests : UiContext
 
     [Theory]
     [InlineData("licence:owned", "Your Steam account has the game: install it with Steam.", false)]
-    [InlineData("licence:not_owned", "Your Steam account doesn't have the game's licence. What can I do?", true)]
-    public void TheLicenceTheServerReportsIsSaidNextToTheButton(string state, string text, bool faq)
+    [InlineData("licence:not_owned", "You need the game in your Steam account. If you don't have it there yet, Steam can no longer give it to you. What can I do?", true)]
+    [InlineData("licence:unknown", "The launcher can't tell whether your Steam account has the game. If it does, install it with Steam.", false)]
+    public void EachCaseIsSaidNextToTheButton(string state, string text, bool faq)
     {
         Use(state);
-        var cut = Render<SteamInstall>();
+        var cut = Render<GameFolderModal>();
 
         cut.WaitForAssertion(() => Assert.Equal(text, cut.Find("#steam-licence").TextContent));
         Assert.Equal(faq ? "/help#steam-licence" : null, cut.FindAll("#steam-faq").SingleOrDefault()?.GetAttribute("href"));
@@ -68,13 +72,55 @@ public sealed class SteamInstallTests : UiContext
     }
 
     [Fact]
-    public void AnUnknownLicenceSaysNothingExtra()
+    public void ADownloadOffersSteamsDownloadsInsteadOfInstalling()
     {
-        Use("licence:unknown");
+        var log = Use("licence:downloading");
+        var cut = Render<GameFolderModal>();
+
+        Assert.Equal("Steam is still downloading the game.", cut.Find("#steam-licence").TextContent);
+        Assert.Empty(cut.FindAll("#steam-install"));
+        cut.Find("#steam-downloads").Click();
+        Assert.Equal(["steam://open/downloads"], log.Urls);
+    }
+
+    // "doesn't have it" needs the PC's files and the server to agree; the files' "has it" wins
+    [Theory]
+    [InlineData(SteamGameState.NotOwned, "not_owned", "NotOwned")]
+    [InlineData(SteamGameState.NotOwned, "unknown", "Unknown")]
+    [InlineData(SteamGameState.NotOwned, null, "Unknown")]
+    [InlineData(SteamGameState.NotOwned, "owned", "Owned")]
+    [InlineData(SteamGameState.Owned, "not_owned", "Owned")]
+    [InlineData(SteamGameState.Unknown, "not_owned", "Unknown")]
+    [InlineData(SteamGameState.Unknown, "owned", "Owned")]
+    [InlineData(SteamGameState.Downloading, "not_owned", "Downloading")]
+    public void ThePcsFilesAndTheServerTogetherDecide(SteamGameState files, string? server, string text)
+    {
+        Services.AddSingleton<ILauncherBridge>(new BareBridge { Steam = files });
+        Services.AddSingleton<ISessionService>(new MockSessionService(() => server is null ? null : "licence:" + server));
         var cut = Render<SteamInstall>();
 
-        Assert.Empty(cut.FindAll("#steam-licence"));
-        Assert.NotEmpty(cut.FindAll("#steam-install"));
+        var expected = Services.GetRequiredService<IStringLocalizer<Strings>>()["SteamInstall." + text].Value;
+        cut.WaitForAssertion(() => Assert.StartsWith(expected, cut.Find("#steam-licence").TextContent));
+        Assert.Equal(text == "NotOwned", cut.FindAll("#steam-faq").Count == 1);
+    }
+
+    [Fact]
+    public async Task ItChangesByItselfWhenTheDownloadEnds()
+    {
+        var bridge = new BareBridge { Steam = SteamGameState.Downloading };
+        Services.AddSingleton<ILauncherBridge>(bridge);
+        Services.AddSingleton<ISessionService>(new MockSessionService(() => null));
+        var found = new TaskCompletionSource();
+        var cut = Render<SteamInstall>(p => p.Add(x => x.Every, TimeSpan.FromMilliseconds(10)).Add(x => x.OnCheckAgain, found.SetResult));
+        cut.Find("#steam-downloads");
+
+        // the program is there, Steam still busy: not yet
+        bridge.GameInstall = new(@"C:\Steam\game", "steam-library", []);
+        await Task.Delay(100, Xunit.TestContext.Current.CancellationToken);
+        Assert.False(found.Task.IsCompleted);
+
+        bridge.Steam = SteamGameState.Unknown;
+        await found.Task.WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);
     }
 
     [Fact]

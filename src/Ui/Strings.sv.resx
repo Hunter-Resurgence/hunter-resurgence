@@ -2052,7 +2052,10 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="SteamInstall.NoSteam" xml:space="preserve"><value>Steam är inte installerat: hämta Steam</value></data>
   <data name="SteamInstall.Again" xml:space="preserve"><value>Kontrollera igen</value></data>
   <data name="SteamInstall.Owned" xml:space="preserve"><value>Ditt Steam-konto har spelet: installera det med Steam.</value></data>
-  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Ditt Steam-konto har inte spelets licens.</value></data>
+  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Du behöver ha spelet på ditt Steam-konto. Om du inte har det där än kan Steam inte längre ge dig det.</value></data>
+  <data name="SteamInstall.Downloading" xml:space="preserve"><value>Steam laddar fortfarande ner spelet.</value></data>
+  <data name="SteamInstall.Unknown" xml:space="preserve"><value>Launchern kan inte avgöra om ditt Steam-konto har spelet. Om det har det, installera det med Steam.</value></data>
+  <data name="SteamInstall.Downloads" xml:space="preserve"><value>Visa Steams nedladdningar</value></data>
   <data name="SteamInstall.Faq" xml:space="preserve"><value>Vad kan jag göra?</value></data>
   <data name="Help.Faq.Steam.Title" xml:space="preserve"><value>Jag hittar inte spelet på Steam</value></data>
   <data name="Help.Faq.Steam.Text" xml:space="preserve"><value>Öppna Konto → Licenser och aktivering av produktnycklar i Steam och leta efter spelet där. Finns det där, använd knappen ”Installera med Steam” i startprogrammet eller ditt Steam-bibliotek. Finns det inte där, kan Steam inte längre ge dig det.</value></data>
