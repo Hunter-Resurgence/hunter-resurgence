@@ -178,6 +178,24 @@ public partial class SignInFlowTests
         Assert.Contains("came back", Admin("ban-device", "--list").Out);
     }
 
+    /// <summary>settings.json `closed_value_file` (ClosedValueTests).</summary>
+    [Fact]
+    public async Task ASessionOfABannedPcGetsNoValueForTheClosedPart()
+    {
+        var file = Path.Combine(tmp, "closed.bin");
+        File.WriteAllBytes(file, RandomNumberGenerator.GetBytes(1000));
+        state.ClosedValue.Source = file;
+        state.ClosedValue.Look(_ => { }, null);
+        using var pc = Pc();
+        var cookie = await SignedIn(PcA, pc);
+        Task<Reply> Launch() => server.SendAsync("POST", "web.test", "/auth/launch", [.. Form, ("X-Requested-With", "launcher"), Ck("hr_session", cookie)], "closed_value=1"u8.ToArray());
+        Assert.NotNull(JsonNode.Parse((await Launch()).Body)!["closed"]);
+
+        Assert.Equal(0, Apply(Id(PcA).ToString()).Code);
+        var refused = await Launch();
+        Assert.Equal((401, """{"error":"signed out"}"""), (refused.Status, JsonNode.Parse(refused.Body)!.ToJsonString()));
+    }
+
     [Fact]
     public async Task OnlyKeyBansThatPcAndItsAccountsAlone()
     {

@@ -110,6 +110,47 @@ public static class CommandRelay
 
     // ------------------------------------------------------------------ the command line's side
 
+    /// <summary>A client of the admin API of a server on this host.</summary>
+    static HttpClient AdminClient(Listener listener)
+    {
+        var address = listener.Address.AddressFamily == AddressFamily.InterNetworkV6 ? $"[{listener.Address}]" : listener.Address.ToString();
+        var handler = new SocketsHttpHandler { UseProxy = false, ConnectTimeout = TimeSpan.FromSeconds(5) };
+        handler.SslOptions.RemoteCertificateValidationCallback = (_, _, _, _) => true;  // loopback, this server's own certificate, whatever name it has
+        var http = new HttpClient(handler) { BaseAddress = new Uri($"{(listener.Cert is null ? "http" : "https")}://{address}:{listener.Port}/admin/"), Timeout = Timeout.InfiniteTimeSpan };
+        http.DefaultRequestHeaders.Host = "localhost";
+        return http;
+    }
+
+    /// <summary>Prints what the running server answers at `GET /admin/<paramref name="route"/>`, for a command about what only that process holds. 1 when no server answers.</summary>
+    public static async Task<int> ReadAsync(IReadOnlyList<Listener> listeners, string route, TextWriter output, TextWriter error)
+    {
+        if (listeners.FirstOrDefault(l => l.Admin) is not { } listener)
+        {
+            error.WriteLine($"this asks the running server through its admin API: settings.json has no admin listener. Add {ListenerLine} to \"listeners\" and restart the server (docs/deploy.md#admin-listener).");
+            return 1;
+        }
+        using var http = AdminClient(listener);
+        try
+        {
+            using var wait = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var reply = await http.GetAsync(route, wait.Token);
+            var answer = await reply.Content.ReadAsStringAsync(wait.Token);
+            if (!reply.IsSuccessStatusCode)
+            {
+                var why = reply.StatusCode == HttpStatusCode.NotFound ? "it is older than this command line and does not know the command" : answer;
+                error.WriteLine($"the server at {http.BaseAddress} refused ({(int)reply.StatusCode}): {why}");
+                return 1;
+            }
+            output.WriteLine(answer);
+            return 0;
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
+        {
+            error.WriteLine($"no answer from a running server at {http.BaseAddress} (in a deployment: `docker compose exec server`): {e.Message}");
+            return 1;
+        }
+    }
+
     /// <summary>The exit code. Every failure says whether anything may have been changed.</summary>
     public static async Task<int> SendAsync(IReadOnlyList<Listener> listeners, string dataDir, string[] words, TextWriter output, TextWriter error)
     {
@@ -120,12 +161,8 @@ public static class CommandRelay
                             + "or stop the server first.");
             return 1;
         }
-        var address = listener.Address.AddressFamily == AddressFamily.InterNetworkV6 ? $"[{listener.Address}]" : listener.Address.ToString();
-        var root = new Uri($"{(listener.Cert is null ? "http" : "https")}://{address}:{listener.Port}/admin/");
-        using var handler = new SocketsHttpHandler { UseProxy = false, ConnectTimeout = TimeSpan.FromSeconds(5) };
-        handler.SslOptions.RemoteCertificateValidationCallback = (_, _, _, _) => true;  // loopback, this server's own certificate, whatever name it has
-        using var http = new HttpClient(handler) { BaseAddress = root, Timeout = Timeout.InfiniteTimeSpan };
-        http.DefaultRequestHeaders.Host = "localhost";
+        using var http = AdminClient(listener);
+        var root = http.BaseAddress;
         var unreachable = $"{running}, but it does not answer at {root}. It may be starting or hung, another admin command may be at work, or this is a one-off container (`docker compose run`), which cannot reach the server: use `docker compose exec server`.";
         try
         {

@@ -254,6 +254,14 @@ public sealed class Settings
         cfg["item_texts_dir"] = Path_("item_texts_dir", Path.Combine(dataDir, "item-texts"));  // the items' names, variants and descriptions per language: game text, so not in the repository (ItemTexts.Load); a missing folder or file means English
         cfg["page_texts_dir"] = Path_("page_texts_dir", Path.Combine(dataDir, "page-texts"));  // the in-game pages' words where the original left English: game text, so not in the repository (PageTexts.Load); a missing folder or file means the original's words
         cfg["images_dir"] = Path_("images_dir", "images");  // the operator's pictures: the game's avatars are `avatar-<id>.png` there (Replay.Game.AvatarPicture), the website's slots too (docs/images.md)
+
+        // optional: the file of the value for the closed part (ClosedValue.cs), read again when it changes
+        cfg["closed_value_file"] = root["closed_value_file"] switch
+        {
+            null => null,
+            JsonValue v when v.TryGetValue<string>(out var s) => s.Length == 0 ? null : OutsideServed("closed_value_file", Path.GetFullPath(s, baseDir), cfg),
+            _ => throw new InvalidDataException("closed_value_file: a path, or null"),
+        };
         return new Settings
         {
             Cfg = cfg,
@@ -541,6 +549,18 @@ public sealed class Settings
         JsonValue n when n.TryGetValue<long>(out var v) && v >= min => v,
         _ => throw new InvalidDataException($"{key}: a whole number, at least {min}"),
     };
+
+    /// <summary><paramref name="file"/> when it is neither in `data_dir` nor in a folder whose files the server serves.</summary>
+    static string OutsideServed(string key, string file, JsonObject cfg)
+    {
+        foreach (var folder in (string[])["data_dir", "images_dir", "mirror_dir", "avatar_uploads_dir"])
+        {
+            var rest = Path.GetRelativePath((string)cfg[folder]!, file);
+            if (!Path.IsPathRooted(rest) && rest != ".." && !rest.StartsWith(".." + Path.DirectorySeparatorChar))
+                throw new InvalidDataException($"{key}: choose a file outside {folder}");
+        }
+        return file;
+    }
 
     internal static string? Text(JsonObject o, string key) =>
         o[key] is JsonValue v && v.TryGetValue<string>(out var s) && s.Length > 0 ? s : null;

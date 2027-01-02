@@ -60,6 +60,14 @@ public static class AdminApi
                 log.Misses().Length)))
              .WithName("GetStatus").WithSummary("What the server serves from");
 
+        admin.MapGet("/closed-value", Results<Ok<ClosedValueStatus>, ProblemHttpResult> () =>
+            {
+                if (state is null) return NoState();
+                var held = state.ClosedValue.Current;  // read once: the size and the hash are of one value
+                return TypedResults.Ok(new ClosedValueStatus(state.ClosedValue.Source is not null, held?.Bytes, held?.Sha256, ClosedCounts.NoValueDays(state.Store)));
+            })
+             .WithName("GetClosedValue").WithSummary("The size and SHA-256 of the value for the closed part the server holds").ProducesProblem(503);
+
         admin.MapGet("/wallet", Results<Ok<Dictionary<string, double>>, ProblemHttpResult> ([Description(AccountDoc)] string? account) =>
                 state is null ? NoState() : ResolveAccount(state, account) is not { } id ? NoAccount(account!)
                 : TypedResults.Ok(state.Wallet(id).ToDictionary(kv => kv.Key, kv => Py.D(kv.Value))))
@@ -573,6 +581,12 @@ public static class AdminApi
         [property: Description("Player state database, null when off")] string? StateDb,
         [property: Description("Install archive entries served")] int ArchiveEntries,
         [property: Description("Lines in the miss log")] int Misses);
+
+    public sealed record ClosedValueStatus(
+        [property: Description("settings.json `closed_value_file` is set")] bool Set,
+        [property: Description("Size of the value held, null when there is none")] int? Bytes,
+        [property: Description("SHA-256 of the value held, null when there is none")] string? Sha256,
+        [property: Description("Game starts per UTC day that got no value, newest first")] List<ClosedValueDay> Missing);
 
     public sealed record ItemGrant(
         [property: Description("Catalogue item id")] long? ItemId,
