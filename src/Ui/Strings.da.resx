@@ -1250,10 +1250,20 @@
   <data name="Prof.DogsEmpty" xml:space="preserve"><value>Denne jæger har ingen hunde.</value></data>
   <data name="Prof.FriendsEmpty" xml:space="preserve"><value>Ingen venner at vise.</value></data>
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Download galleri</value></data>
-  <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Galleriet klargøres til download</value></data>
-  <data name="Prof.GalleryReady" xml:space="preserve"><value>Dit galleri er klar til download!</value></data>
-  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Din galleri-download er stadig ved at blive lavet, eller serveren har travlt. Prøv igen om et minut.</value></data>
-  <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Luk ikke vinduet</value></data>
+  <data name="Prof.GalleryTitle" xml:space="preserve"><value>Dit galleri</value></data>
+  <data name="Prof.GalleryAll" xml:space="preserve"><value>Alle {0} billeder i én zip-fil</value></data>
+  <data name="Prof.GalleryOne" xml:space="preserve"><value>1 billede i én zip-fil</value></data>
+  <data name="Prof.GalleryWait" xml:space="preserve"><value>Det kan tage nogle minutter. Lad denne side være åben.</value></data>
+  <data name="Prof.GalleryDownloading" xml:space="preserve"><value>Dit galleri downloades</value></data>
+  <data name="Prof.GallerySoFar" xml:space="preserve"><value>{0} indtil videre</value></data>
+  <data name="Prof.GallerySaved" xml:space="preserve"><value>Download fuldført</value></data>
+  <data name="Prof.GalleryInDownloads" xml:space="preserve"><value>i dine downloads</value></data>
+  <data name="Prof.GalleryAgain" xml:space="preserve"><value>Download igen</value></data>
+  <data name="Prof.GalleryFailed" xml:space="preserve"><value>Download mislykkedes</value></data>
+  <data name="Prof.GalleryNotSaved" xml:space="preserve"><value>Intet blev gemt.</value></data>
+  <data name="Prof.GalleryNotReady" xml:space="preserve"><value>Ikke klar endnu</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Prøv igen om nogle minutter.</value></data>
+  <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Dit galleri klargøres</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Er du sikker på, at du vil slette dette billede? Handlingen kan ikke fortrydes!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Nedlagt af {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Scoreark</value></data>
@@ -1720,7 +1730,7 @@
   <data name="Data.Why.Title" xml:space="preserve"><value>Hvorfor det gemmes</value></data>
   <data name="Data.Why.Text" xml:space="preserve"><value>For at drive spilserveren og hjemmesiden og holde dem sikre. Intet sælges eller bruges til reklamer.</value></data>
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Hvem hjælper os</value></data>
-  <data name="Data.Helpers.Text" xml:space="preserve"><value>Vores udbydere af hosting, netværk, lagerplads og fejlsporing. Steam logger dig ind. Discord modtager de trofæer, der slås op dér, og de advarsler, der sendes til operatøren. Hvis du forbinder Discord, får det også dit jægernavn, din HunterScore og dine roller.</value></data>
+  <data name="Data.Helpers.Text" xml:space="preserve"><value>Vores udbydere af hosting, netværk, lagerplads og fejlsporing. Steam logger dig ind. Discord modtager de trofæer, der slås op dér, og de advarsler, der sendes til operatøren. Hvis du forbinder Discord, får det også dit jægernavn, din HunterScore og dine roller. Hvis du spørger vores hjælpebot på Discord om dine egne jagttal, skriver den dem i den kanal, hvor du spurgte.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Hvor længe det gemmes</value></data>
   <data name="Data.Keep.Text" xml:space="preserve"><value>Indtil du sletter dem; fair play-data har deres egen frist (se ovenfor). IP-adresser, login-data og fejldata slettes automatisk, senest tre måneder efter sidste brug, medmindre de gemmes af sikkerhedshensyn (f.eks. en udelukkelse). Operatøren sletter advarsler manuelt. Hvis du klager over en udelukkelse eller en låst konto, gemmer vi det, du skriver, indtil 90 dage efter at klagen er lukket. Vi husker, at du har klaget, så længe udelukkelsen eller låsningen varer.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Din browser er åben. Log ind med Steam der.</value></data>
@@ -2058,7 +2068,10 @@ Fra: launcheren starter det direkte.</value></data>
   <data name="SteamInstall.NoSteam" xml:space="preserve"><value>Steam er ikke installeret: hent Steam</value></data>
   <data name="SteamInstall.Again" xml:space="preserve"><value>Tjek igen</value></data>
   <data name="SteamInstall.Owned" xml:space="preserve"><value>Din Steam-konto har spillet: installer det med Steam.</value></data>
-  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Din Steam-konto har ikke spillets licens.</value></data>
+  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Du skal have spillet på din Steam-konto. Hvis du ikke har det der endnu, kan Steam ikke længere give dig det.</value></data>
+  <data name="SteamInstall.Downloading" xml:space="preserve"><value>Steam er stadig ved at downloade spillet.</value></data>
+  <data name="SteamInstall.Unknown" xml:space="preserve"><value>Launcheren kan ikke se, om din Steam-konto har spillet. Hvis den har, så installer det med Steam.</value></data>
+  <data name="SteamInstall.Downloads" xml:space="preserve"><value>Vis Steams downloads</value></data>
   <data name="SteamInstall.Faq" xml:space="preserve"><value>Hvad kan jeg gøre?</value></data>
   <data name="Help.Faq.Steam.Title" xml:space="preserve"><value>Jeg kan ikke finde spillet på Steam</value></data>
   <data name="Help.Faq.Steam.Text" xml:space="preserve"><value>Åbn Konto → Licenser og aktivering af produktnøgler i Steam, og se efter spillet dér. Hvis det er der, så brug launcherens knap »Installer med Steam« eller dit Steam-bibliotek. Hvis ikke, kan Steam ikke længere give dig det.</value></data>

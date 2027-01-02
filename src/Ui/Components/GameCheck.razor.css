@@ -6,6 +6,7 @@
 .block .text { color: var(--su-error); }
 .fix { padding: 4px 12px; font-size: 15px; line-height: 20px; }
 .btn-inverse { background-color: var(--surface-5); }
+.check ::deep .steam-install { flex: 1 1 100%; margin: 0; }
 .see-all { margin-inline-start: auto; padding: 0; border: 0; background: none; font: inherit; color: var(--text-3); text-decoration: underline; cursor: pointer; }
 @media (hover: hover) {
     .btn-inverse:hover { background-color: var(--surface-4); }

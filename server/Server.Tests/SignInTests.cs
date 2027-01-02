@@ -1038,7 +1038,7 @@ public partial class SignInFlowTests : StateTestBase, IAsyncLifetime
         // the zip holds the player's pictures at full size, no one else's
         var zip = await Get("web.test", "/account/gallery/zip", ck);
         Assert.Equal(("application/zip", 200), (zip.Headers.Single(h => h.Name == "Content-Type").Value, zip.Status));
-        using (var archive = new System.IO.Compression.ZipArchive(new MemoryStream(zip.Body)))
+        using (var archive = new System.IO.Compression.ZipArchive(await zip.Written()))
             Assert.Equal(["1-2.jpg", "2-2.jpg"], archive.Entries.Select(e => e.FullName).Order());
 
         Assert.Equal(404, (await Delete(foreign, xhr)).Status);  // another player's photo
@@ -1284,7 +1284,7 @@ public partial class SignInFlowTests : StateTestBase, IAsyncLifetime
         var row = Assert.Single((await boards.RowsAsync("hunterscore", 0, 1, 0)).Rows);
         Assert.Equal(new Resurgence.Services.Ranked(1, "Hunter_One", served, Avatar: "avatar-1000000"), row);
 
-        var profiles = new Resurgence.Services.ServerProfileService(http, browser, sessions, new Resurgence.Services.Mocks.MockProfileService(),
+        var profiles = new Resurgence.Services.ServerProfileService(http, http, browser, sessions, new Resurgence.Services.Mocks.MockProfileService(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<Resurgence.Services.ServerProfileService>.Instance);
         var profile = await profiles.ProfileAsync("Hunter_One");
         Assert.True(profile!.Own);

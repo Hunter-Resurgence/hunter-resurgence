@@ -5,6 +5,8 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http.Features;
+using MinDataRate = Microsoft.AspNetCore.Server.Kestrel.Core.MinDataRate;
+using Microsoft.AspNetCore.Server.Kestrel.Core.Features;
 using static Resurgence.Server.Replay;
 
 namespace Resurgence.Server;
@@ -69,6 +71,7 @@ public static class AccountApi
         var reports = app.Services.GetRequiredService<ProblemReports>();
         var discord = app.Services.GetService<LinkedRoles>();
         var site = $"https://{game.Web}";  // the avatar pictures are on the website's own host, like the gallery's
+        var stopping = app.Lifetime.ApplicationStopping;
         var group = app.MapGroup("/account").RequireHost(game.Web).WithGroupName("game").WithTags("Account (web_host, session cookie)");
 
         long? Account(HttpContext ctx) => SignIn.CookieOf(ctx.Request.Headers.Cookie.ToString(), SignIn.SessionCookie) is { } c ? state.Store.ResolveWebSession(c) : null;
@@ -374,17 +377,21 @@ public static class AccountApi
                     state.LeaveZip(account);
                     return Task.CompletedTask;
                 });
-                try
+                return new Reply(200, [("Content-Type", "application/zip"), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff")], [], "account")
                 {
-                    return new Reply(200, [("Content-Type", "application/zip"), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff")], state.GalleryZip(account, ctx.RequestAborted), "account");
-                }
-                finally
-                {
-                    state.ZipMade();
-                }
+                    Streamed = async http =>
+                    {
+                        // Kestrel's own limit counts each write alone (WriteGalleryZip's counts the whole file): it watches the file's end, which leaves after the last write
+                        if (http.Features.Get<IHttpMinResponseDataRateFeature>() is { } rate)
+                            rate.MinDataRate = new MinDataRate(bytesPerSecond: 64 * 1024, gracePeriod: TimeSpan.FromMinutes(1));
+                        using var ended = CancellationTokenSource.CreateLinkedTokenSource(http.RequestAborted, stopping);  // a server stop does not wait for a download
+                        if (!await state.WriteGalleryZip(account, http.Response.Body, ended.Token))
+                            http.Abort();  // the client must not take what it has for the whole file
+                    },
+                };
             })
             .WithName("AccountGalleryZip").WithSummary("The player's own gallery as a zip of its pictures")
-            .WithDescription("The pictures of `Gallery/list` (full size, one JPEG each, named by their link). At most 8 zips at once, one per account, until it has been sent: a further request is refused, 429 `busy`.")
+            .WithDescription("The pictures of `Gallery/list` (full size, one JPEG each, named by their link). At most 4 zips are sent at once, one per account: a further request is refused, 429 `busy`. The file is sent as it is made, without a length; a picture that cannot be read closes the connection, so a file that arrived whole is complete.")
             .Produces(200, contentType: "application/zip");
 
         // one line per trophy shot not accepted (the reason only: never the file's name, which is the player's); an accepted one writes nothing, the request line has no account or kind

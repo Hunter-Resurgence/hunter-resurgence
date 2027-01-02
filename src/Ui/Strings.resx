@@ -1249,11 +1249,21 @@
   <data name="Prof.ChallengesEmpty" xml:space="preserve"><value>No challenges to display.</value></data>
   <data name="Prof.DogsEmpty" xml:space="preserve"><value>This hunter does not have any dogs.</value></data>
   <data name="Prof.FriendsEmpty" xml:space="preserve"><value>No friends to display.</value></data>
-  <data name="Prof.DownloadGallery" xml:space="preserve"><value>Download Gallery</value></data>
-  <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Generating the gallery to download</value></data>
-  <data name="Prof.GalleryReady" xml:space="preserve"><value>Your gallery is ready for downloading!</value></data>
-  <data name="Prof.GalleryBusy" xml:space="preserve"><value>A gallery download of yours is still being made, or the server is busy. Try again in a minute.</value></data>
-  <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Please do not close the window</value></data>
+  <data name="Prof.DownloadGallery" xml:space="preserve"><value>Download gallery</value></data>
+  <data name="Prof.GalleryTitle" xml:space="preserve"><value>Your gallery</value></data>
+  <data name="Prof.GalleryAll" xml:space="preserve"><value>All {0} pictures in one zip file</value></data>
+  <data name="Prof.GalleryOne" xml:space="preserve"><value>1 picture in one zip file</value></data>
+  <data name="Prof.GalleryWait" xml:space="preserve"><value>This can take a few minutes. Keep this page open.</value></data>
+  <data name="Prof.GalleryDownloading" xml:space="preserve"><value>Downloading your gallery</value></data>
+  <data name="Prof.GallerySoFar" xml:space="preserve"><value>{0} so far</value></data>
+  <data name="Prof.GallerySaved" xml:space="preserve"><value>Download finished</value></data>
+  <data name="Prof.GalleryInDownloads" xml:space="preserve"><value>in your downloads</value></data>
+  <data name="Prof.GalleryAgain" xml:space="preserve"><value>Download again</value></data>
+  <data name="Prof.GalleryFailed" xml:space="preserve"><value>The download failed</value></data>
+  <data name="Prof.GalleryNotSaved" xml:space="preserve"><value>Nothing was saved.</value></data>
+  <data name="Prof.GalleryNotReady" xml:space="preserve"><value>Not ready yet</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Try again in a few minutes.</value></data>
+  <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Preparing your gallery</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Are you sure you want to delete this image? This action cannot be undone!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Kill by {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Score sheet</value></data>
@@ -1720,7 +1730,7 @@
   <data name="Data.Why.Title" xml:space="preserve"><value>Why it is kept</value></data>
   <data name="Data.Why.Text" xml:space="preserve"><value>To run the game server and the website, and to keep them safe. Nothing is sold or used for advertising.</value></data>
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Who helps us</value></data>
-  <data name="Data.Helpers.Text" xml:space="preserve"><value>Our hosting, network, storage and error-tracking providers. Steam signs you in. Discord receives the trophies posted there and the alerts sent to the operator. If you link Discord, it also gets your hunter name, HunterScore and roles.</value></data>
+  <data name="Data.Helpers.Text" xml:space="preserve"><value>Our hosting, network, storage and error-tracking providers. Steam signs you in. Discord receives the trophies posted there and the alerts sent to the operator. If you link Discord, it also gets your hunter name, HunterScore and roles. If you ask our Discord helper bot for your own hunting numbers, it posts them in the channel where you asked.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>How long it is kept</value></data>
   <data name="Data.Keep.Text" xml:space="preserve"><value>Until you delete it; fair play data has its own limit (see above). IP addresses, sign-in data and error data go automatically, three months at most after their last use, unless kept for security (for example a ban). The operator deletes alerts by hand. If you appeal a ban or a locked account, we keep what you write until 90 days after the appeal is closed. We remember that you appealed for as long as the ban or lock stays.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Your browser is open. Sign in with Steam there.</value></data>
@@ -2059,7 +2069,10 @@ Off: the launcher starts it directly.</value></data>
   <data name="SteamInstall.NoSteam" xml:space="preserve"><value>Steam is not installed: get Steam</value></data>
   <data name="SteamInstall.Again" xml:space="preserve"><value>Check again</value></data>
   <data name="SteamInstall.Owned" xml:space="preserve"><value>Your Steam account has the game: install it with Steam.</value></data>
-  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Your Steam account doesn't have the game's licence.</value></data>
+  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>You need the game in your Steam account. If you don't have it there yet, Steam can no longer give it to you.</value></data>
+  <data name="SteamInstall.Downloading" xml:space="preserve"><value>Steam is still downloading the game.</value></data>
+  <data name="SteamInstall.Unknown" xml:space="preserve"><value>The launcher can't tell whether your Steam account has the game. If it does, install it with Steam.</value></data>
+  <data name="SteamInstall.Downloads" xml:space="preserve"><value>Show Steam's downloads</value></data>
   <data name="SteamInstall.Faq" xml:space="preserve"><value>What can I do?</value></data>
   <data name="Help.Faq.Steam.Title" xml:space="preserve"><value>I can't find the game on Steam</value></data>
   <data name="Help.Faq.Steam.Text" xml:space="preserve"><value>In Steam, open Account → Licences and product key activations and look for the game there. If it is there, use the launcher's “Install with Steam” button or your Steam library. If it is not, Steam can no longer give it to you.</value></data>

@@ -1250,10 +1250,20 @@
   <data name="Prof.DogsEmpty" xml:space="preserve"><value>Tällä metsästäjällä ei ole koiria.</value></data>
   <data name="Prof.FriendsEmpty" xml:space="preserve"><value>Ei näytettäviä kavereita.</value></data>
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Lataa galleria</value></data>
-  <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Luodaan galleriaa ladattavaksi</value></data>
-  <data name="Prof.GalleryReady" xml:space="preserve"><value>Galleriasi on valmis ladattavaksi!</value></data>
-  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Galleriasi latausta valmistellaan vielä, tai palvelin on kiireinen. Yritä uudelleen minuutin kuluttua.</value></data>
-  <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Älä sulje ikkunaa</value></data>
+  <data name="Prof.GalleryTitle" xml:space="preserve"><value>Galleriasi</value></data>
+  <data name="Prof.GalleryAll" xml:space="preserve"><value>Kaikki kuvasi ({0}) yhdessä zip-tiedostossa</value></data>
+  <data name="Prof.GalleryOne" xml:space="preserve"><value>1 kuva yhdessä zip-tiedostossa</value></data>
+  <data name="Prof.GalleryWait" xml:space="preserve"><value>Tämä voi kestää muutaman minuutin. Pidä tämä sivu auki.</value></data>
+  <data name="Prof.GalleryDownloading" xml:space="preserve"><value>Galleriaasi ladataan</value></data>
+  <data name="Prof.GallerySoFar" xml:space="preserve"><value>{0} tähän mennessä</value></data>
+  <data name="Prof.GallerySaved" xml:space="preserve"><value>Lataus valmis</value></data>
+  <data name="Prof.GalleryInDownloads" xml:space="preserve"><value>latauksissa</value></data>
+  <data name="Prof.GalleryAgain" xml:space="preserve"><value>Lataa uudelleen</value></data>
+  <data name="Prof.GalleryFailed" xml:space="preserve"><value>Lataus epäonnistui</value></data>
+  <data name="Prof.GalleryNotSaved" xml:space="preserve"><value>Mitään ei tallennettu.</value></data>
+  <data name="Prof.GalleryNotReady" xml:space="preserve"><value>Ei vielä valmis</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Yritä uudelleen muutaman minuutin kuluttua.</value></data>
+  <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Galleriaasi valmistellaan</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Haluatko varmasti poistaa tämän kuvan? Toimintoa ei voi kumota!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Kaatoi {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Pistekortti</value></data>
@@ -1720,7 +1730,7 @@
   <data name="Data.Why.Title" xml:space="preserve"><value>Miksi tiedot säilytetään</value></data>
   <data name="Data.Why.Text" xml:space="preserve"><value>Pelipalvelimen ja sivuston ylläpitoon ja niiden turvallisuuden varmistamiseen. Mitään ei myydä eikä käytetä mainontaan.</value></data>
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Ketkä auttavat meitä</value></data>
-  <data name="Data.Helpers.Text" xml:space="preserve"><value>Hosting-, verkko-, tallennus- ja virheenseurantapalvelujemme tarjoajat. Steam kirjaa sinut sisään. Discord saa sinne julkaistavat trofeet ja operaattorille lähetetyt hälytykset. Jos yhdistät Discordin, se saa myös metsästäjänimesi, HunterScoresi ja roolisi.</value></data>
+  <data name="Data.Helpers.Text" xml:space="preserve"><value>Hosting-, verkko-, tallennus- ja virheenseurantapalvelujemme tarjoajat. Steam kirjaa sinut sisään. Discord saa sinne julkaistavat trofeet ja operaattorille lähetetyt hälytykset. Jos yhdistät Discordin, se saa myös metsästäjänimesi, HunterScoresi ja roolisi. Jos kysyt Discordin apubotiltamme omia metsästyslukujasi, se julkaisee ne kanavalla, jolla kysyit.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Kuinka kauan tiedot säilytetään</value></data>
   <data name="Data.Keep.Text" xml:space="preserve"><value>Kunnes poistat ne; reilun pelin tiedoilla on oma määräaikansa (katso yllä). IP-osoitteet, kirjautumistiedot ja virhetiedot poistuvat automaattisesti, viimeistään kolmen kuukauden kuluttua viimeisestä käytöstä, ellei niitä säilytetä turvallisuussyistä (esimerkiksi esto). Operaattori poistaa hälytykset käsin. Jos valitat estosta tai lukitusta tilistä, säilytämme kirjoittamasi tekstin, kunnes valituksen sulkemisesta on kulunut 90 päivää. Muistamme, että olet valittanut, niin kauan kuin esto tai lukitus on voimassa.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Selaimesi on auki. Kirjaudu siellä Steamilla.</value></data>
@@ -2058,7 +2068,10 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="SteamInstall.NoSteam" xml:space="preserve"><value>Steam ei ole asennettu: hae Steam</value></data>
   <data name="SteamInstall.Again" xml:space="preserve"><value>Tarkista uudelleen</value></data>
   <data name="SteamInstall.Owned" xml:space="preserve"><value>Steam-tililläsi on peli: asenna se Steamillä.</value></data>
-  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Steam-tililläsi ei ole pelin lisenssiä.</value></data>
+  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Tarvitset pelin Steam-tilillesi. Jos sitä ei vielä ole siellä, Steam ei voi enää antaa sitä sinulle.</value></data>
+  <data name="SteamInstall.Downloading" xml:space="preserve"><value>Steam lataa peliä vielä.</value></data>
+  <data name="SteamInstall.Unknown" xml:space="preserve"><value>Käynnistin ei pysty selvittämään, onko Steam-tililläsi peli. Jos on, asenna se Steamillä.</value></data>
+  <data name="SteamInstall.Downloads" xml:space="preserve"><value>Näytä Steamin lataukset</value></data>
   <data name="SteamInstall.Faq" xml:space="preserve"><value>Mitä voin tehdä?</value></data>
   <data name="Help.Faq.Steam.Title" xml:space="preserve"><value>En löydä peliä Steamista</value></data>
   <data name="Help.Faq.Steam.Text" xml:space="preserve"><value>Avaa Steamissa Tili → Lisenssit ja tuoteavainten aktivoinnit ja etsi peli sieltä. Jos se on siellä, käytä käynnistimen painiketta ”Asenna Steamillä” tai Steam-kirjastoasi. Jos ei ole, Steam ei enää voi antaa sitä sinulle.</value></data>

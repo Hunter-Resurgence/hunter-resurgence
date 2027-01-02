@@ -78,6 +78,8 @@ public sealed record Req(string Method, string Host, string Path, string Query, 
 /// mirror, weak, sink, denied, miss, direct: the direct host's own) for the log, and a `Note` the log line ends with (null: none). 204 and 304 have no Content-Length; HEAD gets the headers only.</summary>
 public sealed record Reply(int Status, List<(string Name, string Value)> Headers, byte[] Body, string Source, string? Note = null) : IResult
 {
+    /// <summary>Writes the body as it is made, instead of <see cref="Body"/>: no length is announced, and a failure after its first byte closes the connection.</summary>
+    public Func<HttpContext, Task>? Streamed { get; init; }
     /// <summary>The account whose photo upload this `429` refuses, when the route may hold the request instead.</summary>
     public long? HeldFor { get; init; }
 
@@ -99,6 +101,12 @@ public sealed record Reply(int Status, List<(string Name, string Value)> Headers
                 response.Headers.AccessControlAllowOrigin = req.Header("Origin");
             if (reply.Status is 204 or 304)
                 return;
+            if (reply.Streamed is { } stream)
+            {
+                if (!HttpMethods.IsHead(req.Method))
+                    await stream(ctx);
+                return;
+            }
             response.ContentLength = reply.Body.Length;
             if (!HttpMethods.IsHead(req.Method))
                 await response.Body.WriteAsync(reply.Body);

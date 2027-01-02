@@ -1250,10 +1250,20 @@
   <data name="Prof.DogsEmpty" xml:space="preserve"><value>Este cazador no tiene ningún perro.</value></data>
   <data name="Prof.FriendsEmpty" xml:space="preserve"><value>No hay amigos que mostrar.</value></data>
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Descargar galería</value></data>
-  <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Generando la galería para descargar</value></data>
-  <data name="Prof.GalleryReady" xml:space="preserve"><value>¡Tu galería está lista para descargar!</value></data>
-  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Tu descarga de la galería aún se está preparando, o el servidor está ocupado. Inténtalo de nuevo en un minuto.</value></data>
-  <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>No cierres la ventana, por favor</value></data>
+  <data name="Prof.GalleryTitle" xml:space="preserve"><value>Tu galería</value></data>
+  <data name="Prof.GalleryAll" xml:space="preserve"><value>Tus {0} imágenes en un solo archivo zip</value></data>
+  <data name="Prof.GalleryOne" xml:space="preserve"><value>1 imagen en un solo archivo zip</value></data>
+  <data name="Prof.GalleryWait" xml:space="preserve"><value>Esto puede tardar unos minutos. Mantén esta página abierta.</value></data>
+  <data name="Prof.GalleryDownloading" xml:space="preserve"><value>Descargando tu galería</value></data>
+  <data name="Prof.GallerySoFar" xml:space="preserve"><value>{0} hasta ahora</value></data>
+  <data name="Prof.GallerySaved" xml:space="preserve"><value>Descarga terminada</value></data>
+  <data name="Prof.GalleryInDownloads" xml:space="preserve"><value>en tus descargas</value></data>
+  <data name="Prof.GalleryAgain" xml:space="preserve"><value>Descargar de nuevo</value></data>
+  <data name="Prof.GalleryFailed" xml:space="preserve"><value>La descarga ha fallado</value></data>
+  <data name="Prof.GalleryNotSaved" xml:space="preserve"><value>No se ha guardado nada.</value></data>
+  <data name="Prof.GalleryNotReady" xml:space="preserve"><value>Todavía no está lista</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Vuelve a intentarlo en unos minutos.</value></data>
+  <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Preparando tu galería</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>¿Seguro que quieres eliminar esta imagen? ¡Esta acción no se puede deshacer!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Abatido por {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Hoja de puntuación</value></data>
@@ -1720,7 +1730,7 @@
   <data name="Data.Why.Title" xml:space="preserve"><value>Por qué se conservan</value></data>
   <data name="Data.Why.Text" xml:space="preserve"><value>Para hacer funcionar el servidor de juego y la web, y mantenerlos seguros. Nada se vende ni se usa para publicidad.</value></data>
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Quién nos ayuda</value></data>
-  <data name="Data.Helpers.Text" xml:space="preserve"><value>Nuestros proveedores de alojamiento, red, almacenamiento y seguimiento de errores. Steam inicia tu sesión. Discord recibe los trofeos que se publican allí y las alertas enviadas al operador. Si vinculas Discord, también recibe tu nombre de cazador, tu HunterScore y tus roles.</value></data>
+  <data name="Data.Helpers.Text" xml:space="preserve"><value>Nuestros proveedores de alojamiento, red, almacenamiento y seguimiento de errores. Steam inicia tu sesión. Discord recibe los trofeos que se publican allí y las alertas enviadas al operador. Si vinculas Discord, también recibe tu nombre de cazador, tu HunterScore y tus roles. Si le preguntas a nuestro bot de ayuda de Discord por tus propios números de caza, los publica en el canal donde preguntaste.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Cuánto tiempo se conservan</value></data>
   <data name="Data.Keep.Text" xml:space="preserve"><value>Hasta que los elimines; los datos de juego limpio tienen su propio plazo (ver arriba). Las direcciones IP, los datos de inicio de sesión y los datos de errores se borran automáticamente, como máximo tres meses después de su último uso, salvo que se conserven por seguridad (por ejemplo, un baneo). El operador borra las alertas a mano. Si apelas un baneo o el bloqueo de tu cuenta, guardamos lo que escribas hasta 90 días después de cerrarse la apelación. Mientras dure el baneo o el bloqueo, guardamos constancia de que apelaste.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Tu navegador está abierto. Inicia sesión allí con Steam.</value></data>
@@ -2058,7 +2068,10 @@ Desactivado: el launcher lo inicia directamente.</value></data>
   <data name="SteamInstall.NoSteam" xml:space="preserve"><value>Steam no está instalado: descargar Steam</value></data>
   <data name="SteamInstall.Again" xml:space="preserve"><value>Comprobar de nuevo</value></data>
   <data name="SteamInstall.Owned" xml:space="preserve"><value>Tu cuenta de Steam tiene el juego: instálalo con Steam.</value></data>
-  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Tu cuenta de Steam no tiene la licencia del juego.</value></data>
+  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Necesitas tener el juego en tu cuenta de Steam. Si todavía no lo tienes ahí, Steam ya no puede dártelo.</value></data>
+  <data name="SteamInstall.Downloading" xml:space="preserve"><value>Steam todavía está descargando el juego.</value></data>
+  <data name="SteamInstall.Unknown" xml:space="preserve"><value>El lanzador no puede saber si tu cuenta de Steam tiene el juego. Si lo tiene, instálalo con Steam.</value></data>
+  <data name="SteamInstall.Downloads" xml:space="preserve"><value>Ver las descargas de Steam</value></data>
   <data name="SteamInstall.Faq" xml:space="preserve"><value>¿Qué puedo hacer?</value></data>
   <data name="Help.Faq.Steam.Title" xml:space="preserve"><value>No encuentro el juego en Steam</value></data>
   <data name="Help.Faq.Steam.Text" xml:space="preserve"><value>En Steam, abre Cuenta → Licencias y activaciones de claves de producto y busca allí el juego. Si aparece, usa el botón «Instalar con Steam» del lanzador o tu biblioteca de Steam. Si no aparece, Steam ya no puede dártelo.</value></data>

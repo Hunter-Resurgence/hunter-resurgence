@@ -24,6 +24,8 @@ The current build's page at the lodge door lists only the player's own lodges, s
 
 A seasonal event can bring animals and coats that only a game with the event's content knows (client-side species). The server records and judges such an animal as its base species: scores, boards, skills and statistics see no difference. The launcher reports for each start of the game whether it has the content, and only then is that game sent the variant: in the hunt, and on a mounted trophy in a lodge. Every other game sees the plain animal. The harvest keeps a record of the variant, the event and the content packages published then, so that it can be shown again.
 
+<a id="start-report"></a>In the same report the launcher may say in `part`, as a short result, whether an optional part of the start ran. The server keeps it with that start of the account for 30 days, passes it on with the data about starts that it already passes on, and deletes it with the account.
+
 A game without the content cannot join a multiplayer game that has it, since the host's game shows its animals to everyone.
 
 An [add-on animal](../server.md#add-on-animals) whose mount a game cannot load is left out of that game's lodges and trophy list. The saved lodge keeps it unless the player puts something else in its place, and the website still shows it.

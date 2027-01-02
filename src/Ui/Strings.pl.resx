@@ -1250,10 +1250,20 @@
   <data name="Prof.DogsEmpty" xml:space="preserve"><value>Ten myśliwy nie ma żadnych psów.</value></data>
   <data name="Prof.FriendsEmpty" xml:space="preserve"><value>Brak znajomych do wyświetlenia.</value></data>
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Pobierz galerię</value></data>
-  <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Przygotowywanie galerii do pobrania</value></data>
-  <data name="Prof.GalleryReady" xml:space="preserve"><value>Twoja galeria jest gotowa do pobrania!</value></data>
-  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Twoja galeria jest jeszcze przygotowywana do pobrania lub serwer jest zajęty. Spróbuj ponownie za minutę.</value></data>
-  <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Nie zamykaj tego okna</value></data>
+  <data name="Prof.GalleryTitle" xml:space="preserve"><value>Twoja galeria</value></data>
+  <data name="Prof.GalleryAll" xml:space="preserve"><value>Wszystkie obrazki ({0}) w jednym pliku zip</value></data>
+  <data name="Prof.GalleryOne" xml:space="preserve"><value>1 obrazek w jednym pliku zip</value></data>
+  <data name="Prof.GalleryWait" xml:space="preserve"><value>To może potrwać kilka minut. Nie zamykaj tej strony.</value></data>
+  <data name="Prof.GalleryDownloading" xml:space="preserve"><value>Pobieranie galerii</value></data>
+  <data name="Prof.GallerySoFar" xml:space="preserve"><value>na razie {0}</value></data>
+  <data name="Prof.GallerySaved" xml:space="preserve"><value>Pobieranie zakończone</value></data>
+  <data name="Prof.GalleryInDownloads" xml:space="preserve"><value>w pobranych plikach</value></data>
+  <data name="Prof.GalleryAgain" xml:space="preserve"><value>Pobierz ponownie</value></data>
+  <data name="Prof.GalleryFailed" xml:space="preserve"><value>Pobieranie się nie powiodło</value></data>
+  <data name="Prof.GalleryNotSaved" xml:space="preserve"><value>Nic nie zostało zapisane.</value></data>
+  <data name="Prof.GalleryNotReady" xml:space="preserve"><value>Jeszcze niegotowe</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Spróbuj ponownie za kilka minut.</value></data>
+  <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Przygotowywanie galerii</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Czy na pewno chcesz usunąć to zdjęcie? Tej czynności nie można cofnąć!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Upolowane przez {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Karta punktów</value></data>
@@ -1720,7 +1730,7 @@
   <data name="Data.Why.Title" xml:space="preserve"><value>Dlaczego dane są przechowywane</value></data>
   <data name="Data.Why.Text" xml:space="preserve"><value>Aby prowadzić serwer gry i stronę oraz dbać o ich bezpieczeństwo. Nic nie jest sprzedawane ani używane do reklam.</value></data>
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Kto nam pomaga</value></data>
-  <data name="Data.Helpers.Text" xml:space="preserve"><value>Nasi dostawcy hostingu, sieci, przechowywania danych i śledzenia błędów. Steam Cię loguje. Discord otrzymuje publikowane tam trofea oraz alerty wysyłane do operatora. Jeśli połączysz Discord, otrzymuje on także Twoją nazwę myśliwego, HunterScore i role.</value></data>
+  <data name="Data.Helpers.Text" xml:space="preserve"><value>Nasi dostawcy hostingu, sieci, przechowywania danych i śledzenia błędów. Steam Cię loguje. Discord otrzymuje publikowane tam trofea oraz alerty wysyłane do operatora. Jeśli połączysz Discord, otrzymuje on także Twoją nazwę myśliwego, HunterScore i role. Jeśli zapytasz naszego bota pomocy na Discordzie o własne liczby z polowań, opublikuje je na kanale, na którym padło pytanie.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Jak długo dane są przechowywane</value></data>
   <data name="Data.Keep.Text" xml:space="preserve"><value>Dopóki ich nie usuniesz; dane o uczciwej grze mają własny termin (patrz wyżej). Adresy IP, dane logowania i dane o błędach są usuwane automatycznie, najpóźniej trzy miesiące po ich ostatnim użyciu, chyba że przechowujemy je ze względów bezpieczeństwa (na przykład blokada). Alerty operator usuwa ręcznie. Jeśli odwołasz się od blokady lub zablokowania konta, przechowujemy to, co napiszesz, do 90 dni po zamknięciu odwołania. Dopóki trwa blokada lub zablokowanie konta, pamiętamy, że złożono odwołanie.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Przeglądarka jest otwarta. Zaloguj się tam przez Steam.</value></data>
@@ -2058,7 +2068,10 @@ Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
   <data name="SteamInstall.NoSteam" xml:space="preserve"><value>Steam nie jest zainstalowany: pobierz Steam</value></data>
   <data name="SteamInstall.Again" xml:space="preserve"><value>Sprawdź ponownie</value></data>
   <data name="SteamInstall.Owned" xml:space="preserve"><value>Twoje konto Steam ma tę grę: zainstaluj ją przez Steam.</value></data>
-  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Twoje konto Steam nie ma licencji na tę grę.</value></data>
+  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Musisz mieć tę grę na swoim koncie Steam. Jeśli jeszcze jej tam nie masz, Steam nie może Ci jej już dać.</value></data>
+  <data name="SteamInstall.Downloading" xml:space="preserve"><value>Steam wciąż pobiera grę.</value></data>
+  <data name="SteamInstall.Unknown" xml:space="preserve"><value>Launcher nie może sprawdzić, czy Twoje konto Steam ma tę grę. Jeśli ją ma, zainstaluj ją przez Steam.</value></data>
+  <data name="SteamInstall.Downloads" xml:space="preserve"><value>Pokaż pobieranie w Steam</value></data>
   <data name="SteamInstall.Faq" xml:space="preserve"><value>Co mogę zrobić?</value></data>
   <data name="Help.Faq.Steam.Title" xml:space="preserve"><value>Nie mogę znaleźć gry na Steam</value></data>
   <data name="Help.Faq.Steam.Text" xml:space="preserve"><value>W Steam otwórz Konto → Licencje i aktywacje kluczy produktu i poszukaj tam gry. Jeśli jest, użyj przycisku „Zainstaluj przez Steam” w launcherze albo swojej biblioteki Steam. Jeśli jej nie ma, Steam nie może już jej Tobie dać.</value></data>

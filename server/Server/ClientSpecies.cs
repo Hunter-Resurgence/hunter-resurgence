@@ -13,8 +13,9 @@ public sealed partial class State
     /// first answer of a launch stands, the same answer again is taken as it is, and another answer is refused, so nothing can revoke what a game's connect already got (the hosted session pins its mode at that connect).
     /// The report is kept in the database (`species_reports`) while its launch has a token, so a restart of the server changes nothing a running game is told. It never outlives its game: a launch is one start of the game, which mounts
     /// its content then, and the next start (after an update or a withdrawal of the content) is another launch that has to report for itself.
-    /// <paramref name="game"/> (default: nothing) is what the same report says for the add-ons, kept beside the answer (`addon_reports`) and part of it.</summary>
-    public SpeciesReport SetSpeciesContent(long account, string session, bool ok, LaunchContent game = default)
+    /// <paramref name="game"/> (default: nothing) is what the same report says for the add-ons, kept beside the answer (`addon_reports`) and part of it. <paramref name="part"/> (<see cref="StartPart"/>; null: none) is no part of the answer:
+    /// the launch's last one is kept (`start_parts`).</summary>
+    public SpeciesReport SetSpeciesContent(long account, string session, bool ok, LaunchContent game = default, string? part = null)
     {
         if (Store.ResolveToken(session) != account || Store.LaunchOf(session) is not { } launch)
             return SpeciesReport.Unknown;
@@ -24,10 +25,18 @@ public sealed partial class State
             con.Begin();
             if (con.Exec("INSERT OR IGNORE INTO species_reports VALUES (?1, ?2, ?3)", account, launch, ok ? 1 : 0) > 0)
                 con.Exec("INSERT OR REPLACE INTO addon_reports VALUES (?1, ?2, ?3, ?4)", account, launch, game.Version, game.Addons);
+            if (part is not null)  // `ts` stays the first one: the days count from the start
+                con.Exec("INSERT INTO start_parts SELECT ?1, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM accounts WHERE id = ?1) ON CONFLICT (account_id, launch) DO UPDATE SET part = ?3", account, launch, part, Store.Now());
             con.Commit();
         }
         return ReportOf(account, launch) == ok && LaunchReport(account, launch) == game ? SpeciesReport.Taken : SpeciesReport.Exists;
     }
+
+    /// <summary>The `part` of a launcher's report of a start as it is kept (docs/server/lodges.md#start-report): whether an optional part of the start ran, or the word or number that says why not. Null for a missing or any other value, which changes nothing.</summary>
+    public static string? StartPart(string value) =>
+        value is "started" or "signature" or "expired" or "other_exe" or "no_memory"
+        || value is { Length: > 0 and <= 10 } && value[0] != '0' && value.All(char.IsAsciiDigit) && uint.TryParse(value, out var number) && number >= 2
+            ? value : null;
 
     /// <summary>The report of a launch; null when it has none.</summary>
     bool? ReportOf(long account, string launch)

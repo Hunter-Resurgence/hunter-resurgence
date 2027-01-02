@@ -240,8 +240,9 @@ public static class HrCore
     /// <paramref name="CrashRedirected"/>: whether the crash reporter's call was retargeted, null when not tried. <paramref name="LodgePatches"/>: the three lodge patches all applied. <paramref name="Tampered"/>: the payload ended the start.
     /// <paramref name="ExitCode"/>: only when the game ended by itself while hr_core ran (#1930), with <paramref name="Ran"/> the time from its resume.
     /// <paramref name="Closed"/>: how the closed part did; null when hr_core was not asked to load it, or the start failed before or after it in a way that says nothing about it.
+    /// <paramref name="Part"/>: whether the server's optional part of this start ran, as the report of it names it (<see cref="PartOf"/>); null when none was handed over or hr_core's report was not read.
     /// </summary>
-    public sealed record Outcome(bool Resumed, string? Refused = null, bool? CrashRedirected = null, bool LodgePatches = false, bool Tampered = false, int? ExitCode = null, TimeSpan Ran = default, ClosedOutcome? Closed = null);
+    public sealed record Outcome(bool Resumed, string? Refused = null, bool? CrashRedirected = null, bool LodgePatches = false, bool Tampered = false, int? ExitCode = null, TimeSpan Ran = default, ClosedOutcome? Closed = null, string? Part = null);
 
     /// <summary>
     /// Starts <paramref name="game"/> (created suspended) through hr_core (<paramref name="dll"/>, default <see cref="DllPath"/>), logs the report as each fix logged it before, and lets the game run. Every game that does not run
@@ -406,6 +407,7 @@ public static class HrCore
             log?.LogWarning("These fixes of the game's closed part did not run, so they are not applied: {Patches}", string.Join(", ", lacking.Select(id => PatchNames[id])));
         log?.LogInformation("hr_core answered after {Ms} ms", waited.ElapsedMilliseconds);
         var closed = lines.Where(l => l.Id == "closed").Select(l => ClosedFrom(l.Kind, l.Why)).FirstOrDefault();
+        var part = lines.Where(l => l.Id == "payload").Select(l => PartOf(l.Kind, l.Why)).FirstOrDefault();
         bool Applied(string id) => lines.Any(l => l.Id == id && l.Kind == 'a');
         bool? redirected = lines.Any(l => l.Id == "crash_redirect") ? Applied("crash_redirect") : null;
         // a game whose report does not say the content folder patch is off for want of a folder (applied; refused or skipped count as not applied, and so does no line at all: the closed part, whose fix it is, did not run it) tells the server whether the content is mounted with the species fixes now: the game does not run its own code before `go`
@@ -413,11 +415,27 @@ public static class HrCore
         {
             switch (report(Applied("species_slots") && Applied("species_kin") && Applied("antler_location") && Applied("content_folder")))
             {
-                case SpeciesVerdict.FixesFailed: return Refuse(SpeciesRefused) with { Closed = closed };
-                case SpeciesVerdict.NotConfirmed: return Refuse(SpeciesUnconfirmed) with { Closed = closed };
+                case SpeciesVerdict.FixesFailed: return Refuse(SpeciesRefused) with { Closed = closed, Part = part };
+                case SpeciesVerdict.NotConfirmed: return Refuse(SpeciesUnconfirmed) with { Closed = closed, Part = part };
             }
         }
-        return game.Write(block + GoAt, D(Go.Run)) ? new(true, null, redirected, Applied("lodge_join") && Applied("lodge_flag") && Applied("lodge_far"), Closed: closed) : new(false, Closed: closed);
+        return game.Write(block + GoAt, D(Go.Run)) ? new(true, null, redirected, Applied("lodge_join") && Applied("lodge_flag") && Applied("lodge_far"), Closed: closed, Part: part) : new(false, Closed: closed, Part: part);
+    }
+
+    /// <summary>hr_core's <c>payload</c> line as the <c>part</c> field of the report of a start (docs/hr-core.md#the-payload): <c>started</c>, the return code as digits, or the word for one of the failures without a number; null for any other reason.</summary>
+    internal static string? PartOf(char kind, string why)
+    {
+        const string code = "the payload did not start (code ";
+        return (kind, why) switch
+        {
+            ('a', _) => "started",
+            ('n', "bad signature") => "signature",
+            ('n', "expired") => "expired",
+            ('n', "for another exe") => "other_exe",
+            ('n', "the payload could not be mapped") => "no_memory",
+            ('n', _) when why.StartsWith(code, StringComparison.Ordinal) && why.EndsWith(')') => why[code.Length..^1],
+            _ => null,
+        };
     }
 
     /// <summary>The <see cref="Outcome.Refused"/> of a game ended because the species report said it must not run (<see cref="GameLaunch.SpeciesReport"/>): the launcher fails that start with its own text, not as an unsupported copy.</summary>

@@ -3,6 +3,7 @@
 // whatever its saved type), are gallery pictures; the game's other photos (its automatic screenshots, the avatar picture) are stored and never listed or linked, and every file name carries a token nobody can guess.
 // On the website's host a picture's link (its opaque display name) opens for anyone who has it, signed in or not (<see cref="WebPhoto"/>, #1573); the original file names are served to a signed-in player only.
 // The served `client.js` also holds `profile/gallery`, `profile/galleryDownload` and `profile/profileLayout` templates that no route renders: the game has no gallery screen.
+using System.Diagnostics;
 using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
@@ -269,27 +270,24 @@ public sealed partial class State
         }
     }
 
-    public const int ZipsAtOnce = 8;
+    /// <summary>Zips being sent at once: each holds its place until its file has left or the client is gone.</summary>
+    public const int ZipsAtOnce = 4;
+
+    /// <summary>Pictures of one zip asked from the store at once, the next one to send among them: a remote store answers each after a round trip.</summary>
+    public const int ZipReadsAhead = 3;
+
+    /// <summary>A client that takes its zip slower than this is cut off, or it would hold one of the places for hours: after the grace time
+    /// the whole file so far counts, not each picture for itself (each would get the grace anew, and a crawling client would stay).</summary>
+    public (TimeSpan Grace, int BytesPerSecond) ZipPace { get; set; } = (TimeSpan.FromMinutes(1), 64 * 1024);
 
     readonly HashSet<long> zipping = [];  // the accounts with a zip that is not sent yet
-    int zipsBeingMade;
 
-    /// <summary>A zip of the account's gallery is to be made: false while one of this account is being made or sent, or <see cref="ZipsAtOnce"/> are being made.
-    /// <see cref="ZipMade"/> frees the place among those, <see cref="LeaveZip"/> the account's once its file has been sent or the client is gone.</summary>
+    /// <summary>A zip of the account's gallery is to be sent: false while one of this account is, or <see cref="ZipsAtOnce"/> are.
+    /// <see cref="LeaveZip"/> frees the place once the file has been sent or the client is gone.</summary>
     public bool EnterZip(long account)
     {
         lock (zipping)
-        {
-            if (zipsBeingMade >= ZipsAtOnce || !zipping.Add(account)) return false;
-            zipsBeingMade++;
-            return true;
-        }
-    }
-
-    public void ZipMade()
-    {
-        lock (zipping)
-            zipsBeingMade--;
+            return zipping.Count < ZipsAtOnce && zipping.Add(account);
     }
 
     public void LeaveZip(long account)
@@ -298,40 +296,91 @@ public sealed partial class State
             zipping.Remove(account);
     }
 
-    /// <summary>The account's gallery as a zip of its pictures. ponytail: built in memory; stream it if galleries grow past a few hundred MiB.
-    /// `cancel`: the request is gone, the rest of the pictures is not read (what is returned then goes to nobody).</summary>
-    public byte[] GalleryZip(long account, CancellationToken cancel = default)
+    /// <summary>Writes the account's gallery to `into` as a zip of its pictures, one picture at a time: memory holds the one being sent and the
+    /// two read behind it (<see cref="ZipReadsAhead"/>), whatever the gallery's size. Nothing is written before the first picture is read, so a store that fails
+    /// at once still answers with an error; a later failure throws and leaves the zip without its directory.
+    /// False, and no directory either, when the zip is given up: `cancel` (the request is gone, or the server stops) or a client under <see cref="ZipPace"/>.
+    /// No further picture is read then, and it is no failure to report.</summary>
+    public async Task<bool> WriteGalleryZip(long account, Stream into, CancellationToken cancel = default)
     {
         PictureReads.TurnWait.Value = TimeSpan.FromSeconds(30);  // one refused picture fails the whole zip: it rather waits for a busy moment to pass
+        using var cut = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        using var rows = GalleryRows(account).GetEnumerator();
+        var reads = new Queue<(string Name, double? Ts, Task<byte[]?> Bytes)>();
+        void ReadAhead()
+        {
+            while (reads.Count < ZipReadsAhead && !cut.IsCancellationRequested && rows.MoveNext())
+            {
+                var (owner, row, ts) = rows.Current;
+                var name = Path.GetFileName((string)row["url"]!);
+                reads.Enqueue((name, ts, Task.Run(() => PhotoBytes($"{PHOTO_PREFIX}{owner}/{name}"))));
+            }
+        }
+
+        using var ready = new ZipOutbox(ZipPace.Grace, ZipPace.BytesPerSecond);
+        ZipArchive? zip = null;
         try
         {
-            return Zipped(account, cancel);
+            for (ReadAhead(); reads.TryDequeue(out var read); ReadAhead())
+            {
+                var bytes = await read.Bytes;
+                cut.Token.ThrowIfCancellationRequested();
+                if (bytes is null) continue;  // a picture that is not there is left out
+                zip ??= new ZipArchive(ready, ZipArchiveMode.Create, true);
+                var entry = zip.CreateEntry(read.Name, CompressionLevel.NoCompression);  // a JPEG does not compress
+                // dated by the picture's own time (`photos.ts`), as the file's date was before the store: the store's modification time is a copy's once the pictures moved. A zip holds 1980 to 2107 only; a picture without a time keeps the download's
+                if (read.Ts is { } at && DateTimeOffset.FromUnixTimeSeconds((long)at).ToLocalTime() is { Year: >= 1980 and <= 2107 } taken)
+                    entry.LastWriteTime = taken;
+                using (var stream = entry.Open())
+                    stream.Write(bytes);
+                await ready.Send(into, cut);
+            }
+            (zip ?? new ZipArchive(ready, ZipArchiveMode.Create, true)).Dispose();  // the directory: only a whole zip has it
+            await ready.Send(into, cut);
+            return true;
+        }
+        catch (OperationCanceledException) when (cut.IsCancellationRequested)
+        {
+            return false;
         }
         finally
         {
-            PictureReads.TurnWait.Value = null;
+            // the reads still under way end before the account's place is free again; their outcome goes to nobody
+            await ((Task)Task.WhenAll(reads.Select(r => r.Bytes))).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
     }
 
-    byte[] Zipped(long account, CancellationToken cancel)
+    /// <summary>What <see cref="ZipArchive"/> has written and the client has not been sent. The archive writes synchronously, which a response refuses; it cannot seek, so sizes follow each entry.</summary>
+    sealed class ZipOutbox(TimeSpan grace, int bytesPerSecond) : Stream
     {
-        using var ms = new MemoryStream();
-        using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, true))
-            foreach (var (owner, row, ts) in GalleryRows(account))
-            {
-                if (cancel.IsCancellationRequested) break;
-                var name = Path.GetFileName((string)row["url"]!);
-                if (PhotoBytes($"{PHOTO_PREFIX}{owner}/{name}") is { } bytes)
-                {
-                    var entry = zip.CreateEntry(name, CompressionLevel.NoCompression);  // a JPEG does not compress
-                    // dated by the picture's own time (`photos.ts`), as the file's date was before the store: the store's modification time is a copy's once the pictures moved. A zip holds 1980 to 2107 only; a picture without a time keeps the download's
-                    if (ts is { } at && DateTimeOffset.FromUnixTimeSeconds((long)at).ToLocalTime() is { Year: >= 1980 and <= 2107 } taken)
-                        entry.LastWriteTime = taken;
-                    using var stream = entry.Open();
-                    stream.Write(bytes);
-                }
-            }
-        return ms.ToArray();
+        readonly MemoryStream held = new();
+        long sent;
+        TimeSpan taken;  // what the client needed to take it in; the time the store needs is not held against it
+
+        /// <summary>Sends what is held, cancelling `cut` when the client's time runs out: the grace time and, at the floor, the time of all it was sent, this included.</summary>
+        public async Task Send(Stream into, CancellationTokenSource cut)
+        {
+            sent += held.Length;
+            var left = grace + TimeSpan.FromSeconds((double)sent / bytesPerSecond) - taken;
+            cut.CancelAfter(left > TimeSpan.Zero ? left : TimeSpan.Zero);
+            var from = Stopwatch.GetTimestamp();
+            await into.WriteAsync(held.GetBuffer().AsMemory(0, (int)held.Length), cut.Token);
+            taken += Stopwatch.GetElapsedTime(from);
+            cut.CancelAfter(Timeout.InfiniteTimeSpan);
+            held.SetLength(0);
+        }
+
+        public override void Write(byte[] buffer, int offset, int count) => held.Write(buffer, offset, count);
+        public override void Write(ReadOnlySpan<byte> buffer) => held.Write(buffer);
+        public override void Flush() { }
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => true;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
     }
 
     /// <summary>The website's link of a picture: the original under its opaque name (<see cref="DisplayName"/>), which anyone who has it opens (#1573).</summary>

@@ -68,7 +68,7 @@ public sealed class MockProfileService(string? mock = null, IFriendsService? fri
     {
         var pages = Math.Max(1, (all.Count + size - 1) / size);
         var n = Math.Clamp(page, 1, pages);
-        return new(all.Skip((n - 1) * size).Take(size).ToList(), n, pages);
+        return new(all.Skip((n - 1) * size).Take(size).ToList(), n, pages, all.Count);
     }
 
     // the own gallery starts empty (as captured), with the hook "profile:photos" it has 30 pictures; deleting changes the list. The second is a trophy shot of another member's kill (#1041): his, linked to his kill; the fourth is an imported picture (#1454), with no score and no kill
@@ -83,13 +83,13 @@ public sealed class MockProfileService(string? mock = null, IFriendsService? fri
     public Task<Result> DeleteGalleryImageAsync(long id) => Task.FromResult(own.RemoveAll(p => p.Id == id) > 0 ? Result.Success : Result.Fail("Mis.Failed"));
 
     // a small real zip of the pictures' names, so the browser has a file to save
-    public Task<Result<byte[]>> GalleryZipAsync(string handle)
+    public Task<Result<Stream>> GalleryZipAsync(string handle)
     {
         using var ms = new MemoryStream();
         using (var zip = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Create, true))
         using (var w = new StreamWriter(zip.CreateEntry("gallery.txt").Open()))
             foreach (var p in handle == Own ? own : Photos()) w.WriteLine($"{p.Id} {p.Animal} {p.Score}");
-        return Task.FromResult(Result<byte[]>.Success(ms.ToArray()));
+        return Task.FromResult(Result<Stream>.Success(new MemoryStream(ms.ToArray())));
     }
 
     public Task<Page<Trophy>> TrophiesAsync(string handle, int page) => Task.FromResult(Slice<Trophy>(

@@ -2,18 +2,52 @@
 @inject ModalService Modal
 @inject NavigationManager Nav
 @inject IJSRuntime JS
+@implements IDisposable
+@using System.Diagnostics
 
-@if (Sub == "download" && Own)
+@if (photos is not null)
 {
-    <div class="empty">
-        <p>@(done ? L["Prof.GalleryReady"] : L["Prof.GalleryGenerating"] + " (" + progress + "%)")</p>
-        @if (done) { <button class="btn btn-primary" @onclick="Save">@L["Prof.DownloadGallery"]</button> }
-        else { <p class="small">@L["Prof.GalleryKeepOpen"]</p> }
-    </div>
-}
-else if (photos is not null)
-{
-    @if (Own && photos.Rows.Count > 0) { <p class="dl"><a class="btn btn-primary" href="/profile/@Handle/gallery/download">@L["Prof.DownloadGallery"]</a></p> }
+    @if (Own && photos.Rows.Count > 0)
+    {
+        var busy = failed == "Prof.GalleryBusy";
+        var bytes = arriving?.Bytes ?? 0;
+        // while it works: how long so far until the first byte is here, then how much has arrived
+        var time = Stopwatch.GetElapsedTime(since);
+        string? amount = saving ? L["Prof.GallerySoFar", bytes == 0 ? $"{(int)time.TotalMinutes}:{time.Seconds:00}" : L.SizeShort(bytes)] : null;
+        var (icon, tone) = failed is not null ? busy ? ("clock", null) : ("triangle-exclamation", "bad") : saved is not null ? ("check", "good") : ("download", (string?)null);
+        <div class="zipbox">
+            <section class="panel zip" aria-label="@L["Prof.DownloadGallery"]">
+                <span class="mark @(saving ? null : tone)" aria-hidden="true">
+                    @if (saving) { <span class="loading"></span> }
+                    else { <Icon Name="@icon" /> }
+                </span>
+                <div class="say">
+                    <p class="what" role="status">@L[saving ? bytes > 0 ? "Prof.GalleryDownloading" : "Prof.GalleryGenerating" : failed is not null ? busy ? "Prof.GalleryNotReady" : failed : saved is not null ? "Prof.GallerySaved" : "Prof.GalleryTitle"]</p>
+                    <p class="more">
+                        @if (saving) { @L["Prof.GalleryWait"] }
+                        else if (failed is not null) { @L[busy ? failed : "Prof.GalleryNotSaved"] }
+                        else if (saved is { } size)
+                        {
+                            <span class="done">
+                                <span class="file"><span class="name" title="@FileName">@FileName</span><span class="size">@L.SizeShort(size)</span></span>
+                                <span class="where">@L["Prof.GalleryInDownloads"]</span>
+                            </span>
+                        }
+                        else if (photos.Total == 1) { @L["Prof.GalleryOne"] }
+                        else { @L["Prof.GalleryAll", photos.Total.ToString("N0")] }
+                    </p>
+                </div>
+                @* the place of the button, kept while there is none, so that nothing moves *@
+                <div class="act">
+                    @if (saving) { <span class="amount">@amount</span> }
+                    else
+                    {
+                        <button @ref="button" type="button" class="btn btn-tall @(saved is not null && failed is null ? "btn-inverse" : "btn-primary")" @onclick="Save">@L[failed is not null ? "Board.Retry" : saved is not null ? "Prof.GalleryAgain" : "Prof.DownloadGallery"]</button>
+                    }
+                </div>
+            </section>
+        </div>
+    }
     @if (photos.Rows.Count == 0) { <p class="empty">@L["Prof.GalleryEmpty"]</p> }
     <ul class="grid">
         @foreach (var (ph, at) in photos.Rows.Select((x, i) => (x, i)))
@@ -35,27 +69,28 @@ else if (photos is not null)
 
 @code {
     Page<Photo>? photos;
-    bool done;
-    int progress;
+    // what the block says: the file is being made or sent, why the last press brought none, or the size of the one saved
+    bool saving, gone;
+    string? failed;
+    long? saved;
+    long since;
+    EndsOnErrorStream? arriving;
+    static int downloads;  // numbers them, for every tab and player alike
+    ElementReference button;
+    bool refocus;
+    string FileName => $"{Handle}-gallery.zip";
+    // how long nothing may move, the server sending or the browser taking, before the download is given up; the whole of it has no limit, so a slow line gets its file too
+    static readonly TimeSpan IdleLimit = TimeSpan.FromSeconds(60);
+    // how often the time and the amount that has arrived are shown anew, and how long the browser may take to answer a question
+    static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(500), AskLimit = TimeSpan.FromSeconds(5);
 
     [Parameter, EditorRequired] public string Handle { get; set; } = "";
     [Parameter] public bool Own { get; set; }
     [Parameter] public string? Sub { get; set; }
     [Parameter] public int? Arg { get; set; }
+    [Parameter] public TimeProvider Clock { get; set; } = TimeProvider.System;  // of the waits for the browser (tests move it)
 
-    protected override async Task OnParametersSetAsync()
-    {
-        if (Sub == "download")
-        {
-            // only your own gallery can be downloaded: on anyone else's the page goes back to the gallery
-            if (!Own) { Nav.NavigateTo($"/profile/{Handle}/gallery", replace: true); return; }
-            // the progress is only shown: the file is made by the server when the button is pressed
-            done = false;
-            for (progress = 0; progress < 100; progress += 20) { StateHasChanged(); await Task.Delay(300); }
-            done = true;
-        }
-        else photos = await Service.GalleryAsync(Handle, int.TryParse(Sub, out var n) ? n : 1);
-    }
+    protected override async Task OnParametersSetAsync() => photos = await Service.GalleryAsync(Handle, int.TryParse(Sub, out var n) ? n : 1);
 
     // the card's link names the card it was made for, and the lightbox can change the card after the page was read: the picture's links are read again when Share is pressed (the page's own if the read fails)
     async Task Share(Photo ph)
@@ -97,10 +132,84 @@ else if (photos is not null)
 
     async Task Save()
     {
-        var zip = await Service.GalleryZipAsync(Handle);
-        if (!zip.Ok) { Modal.Alert(L[zip.Error!]); return; }
-        using var file = new MemoryStream(zip.Value!);
-        using var stream = new DotNetStreamReference(file);
-        await JS.ShellAsync(shell => shell.InvokeVoidAsync("save", $"{Handle}-gallery.zip", stream));
+        if (saving) return;  // a second press sent before the button was gone
+        (saving, failed, saved, since) = (true, null, null, Stopwatch.GetTimestamp());
+        var fetch = Fetch();
+        while (!gone && await Task.WhenAny(fetch, Task.Delay(Tick)) != fetch) StateHasChanged();
+        await fetch;
+        (saving, arriving, refocus) = (false, null, true);
     }
+
+    // the pressed button was taken away while it worked; the one in its place gets the focus back, unless the player has moved on
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!refocus || saving) return;
+        refocus = false;
+        await JS.ShellAsync(shell => shell.InvokeVoidAsync("refocus", button));
+    }
+
+    // the file goes on to the browser as it arrives from the server, never held whole here
+    async Task Fetch()
+    {
+        var name = FileName;
+        try
+        {
+            var zip = await Service.GalleryZipAsync(Handle);
+            if (!zip.Ok) { Fail(zip.Error!); return; }
+            using var file = arriving = new EndsOnErrorStream(zip.Value!, IdleLimit, Clock);
+            using var stream = new DotNetStreamReference(file);
+            await JS.ShellAsync(async shell =>
+            {
+                string url;
+                // closed here, not after the script is let go: a page loaded anew never answers that, and the server's request would stay open
+                try { url = await Receive(shell, stream, file); }
+                finally { file.Dispose(); }
+                var whole = url != "" && !file.Failed;
+                if (!whole) Fail("Prof.GalleryFailed");
+                if (url != "") await shell.InvokeVoidAsync("save", url, whole ? name : null);
+                if (whole) saved = file.Bytes;
+            });
+        }
+        // the browser could not take the file, or the page had no connection to it
+        catch (Exception e) when (e is JSException or OperationCanceledException or InvalidOperationException) { Fail("Prof.GalleryFailed"); }
+    }
+
+    // The address of the file the browser made of the stream, or "" when it will not make one. It has as long as the file needs; the wait ends when it stops reading.
+    // A lost connection takes the browser's answer with it, also once all of the file was read, so it is asked what came of the file as well.
+    async Task<string> Receive(IJSObjectReference shell, DotNetStreamReference stream, EndsOnErrorStream file)
+    {
+        var number = Interlocked.Increment(ref downloads);  // the browser keeps the outcome of the last file only: this one's is asked for
+        using var end = CancellationTokenSource.CreateLinkedTokenSource(file.Unread);
+        var receive = shell.InvokeAsync<string>("receive", end.Token, stream, number).AsTask();
+        var (alive, read) = (Clock.GetTimestamp(), 0L);  // the last sign of life: an answer, or the file moving on
+        while (await Task.WhenAny(receive, Task.Delay(Tick, Clock)) != receive)
+        {
+            string? outcome;
+            try
+            {
+                outcome = await shell.InvokeAsync<string?>("received", AskLimit, number);
+                alive = Clock.GetTimestamp();
+            }
+            catch (Exception e) when (e is JSDisconnectedException or JSException) { outcome = ""; }  // the page was closed or loaded anew
+            // No answer: no connection just now, or the question waits behind the file's bytes on a slow line, or the page was loaded anew and never will.
+            catch (Exception e) when (e is OperationCanceledException or InvalidOperationException)
+            {
+                if (file.Bytes != read) (alive, read) = (Clock.GetTimestamp(), file.Bytes);
+                outcome = gone && Clock.GetElapsedTime(alive) > IdleLimit ? "" : null;
+            }
+            if (outcome is null) continue;
+            end.Cancel();  // `receive` is not waited for any more
+            return outcome;
+        }
+        return await receive;
+    }
+
+    // the block says why; a player who has left the tab meanwhile is told by an alert, else nobody would
+    void Fail(string error)
+    {
+        failed = error;
+        if (gone) Modal.Alert(error == "Prof.GalleryBusy" ? $"{L["Prof.GalleryNotReady"]}. {L[error]}" : $"{L[error]}. {L["Prof.GalleryNotSaved"]}");
+    }
+
+    public void Dispose() => gone = true;
 }

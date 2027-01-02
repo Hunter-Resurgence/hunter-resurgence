@@ -56,6 +56,7 @@ Profiles, hunt pages, score sheets, leaderboards and the hunting statistics show
 
 - A hunt in progress is shown with what it has made so far. A restored hunt shows its backup's antlers, achievements and collectables per type; a kill of a restored hunt has a score sheet only if the backup held its page.
 - A shared gallery picture's link can be opened by anyone who has it, signed out too, and stops working when the photo is deleted. Another player's gallery can be viewed, not downloaded or shared.
+- **Download gallery** (your own, as a zip): the block above the pictures shows how long it has taken or how much has arrived, then that the file is saved or that it failed, with a button to try again. A large gallery can take minutes. A download that stops for a minute or loses its connection saves no file.
 - A photo of a harvest with a score sheet links it from its caption, and has a button to it beside the other buttons in the picture viewer.
 - A player can taxidermize their own harvest for a limited time after it (72 hours; harvests made before the day taxidermy went live on this server share one window, which ends 72 hours after that day). The dialog points to the trophy lodge in the game, because the website has no lodge editor.
 - The player can rename themselves; the first change has no waiting period, later ones do, and the old name stays reserved for a while ([server.md](server.md#a-players-own-rename)). A rename is refused while a hunt is open, while a claim or an uploaded backup waits for the operator, and for a banned account.

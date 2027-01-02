@@ -90,7 +90,9 @@ static class LauncherServices
         services.AddSingleton<ILeaderboardsService>(sp => new ServerLeaderboardsService(ServerClient(server, TimeSpan.FromSeconds(30)), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerLeaderboardsService>>()));
         services.AddSingleton<IFriendsService>(sp => new ServerFriendsService(sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerFriendsService>>()));
         services.AddSingleton<IMessagesService>(sp => new ServerMessagesService(sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerMessagesService>>()));
-        services.AddSingleton<IProfileService>(sp => new ServerProfileService(sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ISessionService>(),
+        // the gallery zip has a client of its own (GalleryClient)
+        services.AddSingleton<IProfileService>(sp => new ServerProfileService(sp.GetRequiredService<HttpClient>(), GalleryClient(server),
+            sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ISessionService>(),
             new MockProfileService(sp.GetRequiredService<HostMode>().Mock, sp.GetRequiredService<IFriendsService>()), sp.GetRequiredService<ILogger<ServerProfileService>>(), sp.GetRequiredService<IFriendsService>()));
         services.AddSingleton<IWalletService>(sp => new ServerWalletService(sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<ServerCookie>(),
             new MockWalletService(sp.GetRequiredService<MockWalletState>(), sp.GetRequiredService<HostMode>().Mock), sp.GetRequiredService<ILogger<ServerWalletService>>()));
@@ -130,6 +132,9 @@ static class LauncherServices
         services.AddSingleton<IRestoreService>(sp => new ServerRestoreService(ServerClient(server, TimeSpan.FromMinutes(10)),
             sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerRestoreService>>()));
     }
+
+    /// <summary>The gallery zip's client: the server's answer can take much longer to start than the 5 s of the other calls (<see cref="ServerProfileService.ZipTimeout"/>).</summary>
+    internal static HttpClient GalleryClient(Uri server) => ServerClient(server, ServerProfileService.ZipTimeout);
 
     /// <summary>The store's client: it waits as long as the boards' (see <see cref="ServerClient"/>).</summary>
     internal static HttpClient StoreClient(Uri server) => ServerClient(server, TimeSpan.FromSeconds(30));

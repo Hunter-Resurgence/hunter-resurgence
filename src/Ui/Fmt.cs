@@ -52,6 +52,9 @@ public static class Fmt
         _ => l["Fmt.Bytes", bytes],
     };
 
+    /// <summary><see cref="Size"/> with no decimals from 1 MB to 1 GB, for an amount that keeps changing: 150 MB, 1.02 GB.</summary>
+    public static string SizeShort(this IStringLocalizer l, long bytes) => bytes is >= 1 << 20 and < 1 << 30 ? l["Fmt.Mb", bytes >> 20] : l.Size(bytes);
+
     /// <summary>A UTC time on the clock of <paramref name="zone"/> (null: UTC).</summary>
     public static DateTime Local(DateTime utc, TimeZoneInfo? zone) =>
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone ?? TimeZoneInfo.Utc);

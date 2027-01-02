@@ -1250,10 +1250,20 @@
   <data name="Prof.DogsEmpty" xml:space="preserve"><value>Tento lovec nemá žádné psy.</value></data>
   <data name="Prof.FriendsEmpty" xml:space="preserve"><value>Žádní přátelé k zobrazení.</value></data>
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Stáhnout galerii</value></data>
-  <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Připravuje se galerie ke stažení</value></data>
-  <data name="Prof.GalleryReady" xml:space="preserve"><value>Vaše galerie je připravena ke stažení!</value></data>
-  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Vaše galerie se ještě připravuje ke stažení, nebo je server zaneprázdněn. Zkuste to znovu za minutu.</value></data>
-  <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Nezavírejte prosím okno</value></data>
+  <data name="Prof.GalleryTitle" xml:space="preserve"><value>Vaše galerie</value></data>
+  <data name="Prof.GalleryAll" xml:space="preserve"><value>Všechny obrázky ({0}) v jednom souboru zip</value></data>
+  <data name="Prof.GalleryOne" xml:space="preserve"><value>1 obrázek v jednom souboru zip</value></data>
+  <data name="Prof.GalleryWait" xml:space="preserve"><value>Může to trvat několik minut. Nechte tuto stránku otevřenou.</value></data>
+  <data name="Prof.GalleryDownloading" xml:space="preserve"><value>Stahování galerie</value></data>
+  <data name="Prof.GallerySoFar" xml:space="preserve"><value>zatím {0}</value></data>
+  <data name="Prof.GallerySaved" xml:space="preserve"><value>Stahování dokončeno</value></data>
+  <data name="Prof.GalleryInDownloads" xml:space="preserve"><value>ve stažených souborech</value></data>
+  <data name="Prof.GalleryAgain" xml:space="preserve"><value>Stáhnout znovu</value></data>
+  <data name="Prof.GalleryFailed" xml:space="preserve"><value>Stahování se nezdařilo</value></data>
+  <data name="Prof.GalleryNotSaved" xml:space="preserve"><value>Nic se neuložilo.</value></data>
+  <data name="Prof.GalleryNotReady" xml:space="preserve"><value>Ještě to není připraveno</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Zkuste to znovu za několik minut.</value></data>
+  <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Připravuje se vaše galerie</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Opravdu chcete tento obrázek smazat? Tuto akci nelze vrátit zpět!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Úlovek hráče {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Bodovací list</value></data>
@@ -1720,7 +1730,7 @@
   <data name="Data.Why.Title" xml:space="preserve"><value>Proč se údaje uchovávají</value></data>
   <data name="Data.Why.Text" xml:space="preserve"><value>K provozu herního serveru a webu a k jejich zabezpečení. Nic se neprodává ani nepoužívá k reklamě.</value></data>
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Kdo nám pomáhá</value></data>
-  <data name="Data.Helpers.Text" xml:space="preserve"><value>Naši poskytovatelé hostingu, sítě, úložiště a sledování chyb. Steam vás přihlašuje. Discord dostává trofeje, které se tam zveřejňují, a upozornění zasílaná operátorovi. Pokud propojíte Discord, dostane také vaše lovecké jméno, HunterScore a role.</value></data>
+  <data name="Data.Helpers.Text" xml:space="preserve"><value>Naši poskytovatelé hostingu, sítě, úložiště a sledování chyb. Steam vás přihlašuje. Discord dostává trofeje, které se tam zveřejňují, a upozornění zasílaná operátorovi. Pokud propojíte Discord, dostane také vaše lovecké jméno, HunterScore a role. Pokud se našeho pomocného bota na Discordu zeptáte na své lovecké údaje, zveřejní je v kanálu, kde jste se zeptali.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Jak dlouho se uchovávají</value></data>
   <data name="Data.Keep.Text" xml:space="preserve"><value>Dokud je nesmažete; údaje o férové hře mají vlastní lhůtu (viz výše). IP adresy, údaje o přihlášení a údaje o chybách se mažou automaticky, nejpozději tři měsíce po posledním použití, pokud se neuchovávají z bezpečnostních důvodů (například zákaz). Upozornění maže operátor ručně. Pokud se odvoláte proti zákazu nebo uzamčení účtu, uchováme to, co napíšete, ještě 90 dní po uzavření odvolání. Že jste se odvolali, si pamatujeme, dokud zákaz nebo uzamčení trvá.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Prohlížeč se otevřel. Přihlaste se tam přes Steam.</value></data>
@@ -2058,7 +2068,10 @@ Vypnuto: launcher ji spustí přímo.</value></data>
   <data name="SteamInstall.NoSteam" xml:space="preserve"><value>Steam není nainstalován: stáhnout Steam</value></data>
   <data name="SteamInstall.Again" xml:space="preserve"><value>Zkontrolovat znovu</value></data>
   <data name="SteamInstall.Owned" xml:space="preserve"><value>Váš účet Steam hru má: nainstalujte ji přes Steam.</value></data>
-  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Váš účet Steam nemá licenci ke hře.</value></data>
+  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Hru potřebujete mít na svém účtu Steam. Pokud ji tam ještě nemáte, Steam vám ji už nemůže dát.</value></data>
+  <data name="SteamInstall.Downloading" xml:space="preserve"><value>Steam hru stále stahuje.</value></data>
+  <data name="SteamInstall.Unknown" xml:space="preserve"><value>Launcher nedokáže zjistit, jestli váš účet Steam hru má. Pokud ano, nainstalujte ji přes Steam.</value></data>
+  <data name="SteamInstall.Downloads" xml:space="preserve"><value>Zobrazit stahování ve Steamu</value></data>
   <data name="SteamInstall.Faq" xml:space="preserve"><value>Co mohu dělat?</value></data>
   <data name="Help.Faq.Steam.Title" xml:space="preserve"><value>Nemohu najít hru ve Steamu</value></data>
   <data name="Help.Faq.Steam.Text" xml:space="preserve"><value>Ve Steamu otevřete Účet → Licence a aktivace produktových klíčů a hru tam vyhledejte. Pokud tam je, použijte tlačítko „Nainstalovat přes Steam“ v launcheru nebo svou knihovnu Steamu. Pokud tam není, Steam vám ji už dát nemůže.</value></data>
