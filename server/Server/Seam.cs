@@ -49,7 +49,7 @@ public sealed class SeamBeat
     internal readonly byte[] Digest;
     internal readonly JsonObject Headers;
     internal readonly List<long?> Events = [];
-    internal string? Steam, Launch;
+    internal string? Steam, Launch, Part;
     internal long Created;
     internal (long Id, double Start)? Hunt;
 
@@ -78,7 +78,8 @@ public sealed class SeamBeat
     {
         if (con.Rows("SELECT steam_id64, created_ts FROM accounts WHERE id = ?", account).FirstOrDefault() is not { } row || row[0] is not string steam) return;
         (Steam, Created) = (steam, Convert.ToInt64(row[1]));
-        Launch = under is { WebSession: false } token ? con.Scalar("SELECT launch FROM tokens WHERE hash = ?", token.Hash) as string : null;
+        if (under is { WebSession: false } token && con.Rows("SELECT t.launch, p.part FROM tokens t LEFT JOIN start_parts p ON p.account_id = ?2 AND p.launch = t.launch WHERE t.hash = ?1", token.Hash, account).FirstOrDefault() is { } begun)
+            (Launch, Part) = (begun[0] as string, begun[1] as string);
         if (con.Rows("SELECT id, start_ts FROM expeditions WHERE account_id = $a ORDER BY id DESC LIMIT 1").FirstOrDefault() is { } hunt)
             Hunt = (Convert.ToInt64(hunt[0]), Convert.ToDouble(hunt[1]));
     }
@@ -294,11 +295,16 @@ public sealed partial class Seam : IHostedService
         var (player, life) = (refs.Player(beat.Steam), refs.Life(beat.Created));
         var run = beat.Launch is null ? null : refs.Run(beat.Launch);
         var hunt = beat.Hunt is var (id, start) ? refs.Hunt(id, start) : null;
-        queue.Add(player, life, run, hunt, beat.Events.Count == 0, NowMs(), at => Bytes(new JsonObject
+        queue.Add(player, life, run, hunt, beat.Events.Count == 0, NowMs(), at =>
         {
-            ["run"] = run, ["player"] = player, ["life"] = life, ["hunt"] = hunt, ["mode"] = Mode, ["at"] = at, ["headers"] = beat.Headers, ["digest"] = Convert.ToHexStringLower(beat.Digest),
-            ["events"] = new JsonArray([.. beat.Events.Select(e => (JsonNode?)e)]),
-        }), PerPlayer);
+            var entry = new JsonObject
+            {
+                ["run"] = run, ["player"] = player, ["life"] = life, ["hunt"] = hunt, ["mode"] = Mode, ["at"] = at, ["headers"] = beat.Headers, ["digest"] = Convert.ToHexStringLower(beat.Digest),
+                ["events"] = new JsonArray([.. beat.Events.Select(e => (JsonNode?)e)]),
+            };
+            if (beat.Part is { } part) entry["part"] = part;  // left out while the start has not said
+            return Bytes(entry);
+        }, PerPlayer);
     }
 
     /// <summary>One `sync` call, at most <paramref name="wait"/> with the turn: true when it succeeded and the next follows 100 ms later, because more entries wait or because more changes do and this page wrote

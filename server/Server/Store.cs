@@ -554,6 +554,12 @@ public sealed class Store
     // and written with its row, as a table of its own: an older server writes that one without naming its columns. Kept and moved as that table is.
     const string AddonReports = "CREATE TABLE IF NOT EXISTS addon_reports (account_id INTEGER NOT NULL, launch TEXT NOT NULL, content_version INTEGER NOT NULL, addons TEXT NOT NULL, PRIMARY KEY (account_id, launch)) WITHOUT ROWID";
 
+    // #2780, what a launch's report says of an optional part of the start (State.StartPart): one row per start that said it, with the last value, for `StartPartDays` days from the first (PurgeExpired), so longer than the launch's tokens.
+    // Shared, not in PlayerTables; every start and guarded by IF NOT EXISTS (`Version` unchanged: an older server ignores it). NO foreign key, like `present_hunts`; `DeleteAccount` drops the account's (a start drops those an older
+    // server's delete left), `Restorer.Adopt` moves them.
+    public const int StartPartDays = 30;
+    const string StartParts = "CREATE TABLE IF NOT EXISTS start_parts (account_id INTEGER NOT NULL, launch TEXT NOT NULL, part TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (account_id, launch)) WITHOUT ROWID";
+
     // #1729: `bundle_shares` is one row: `since`, when this server first started with the rule that a bundle's copies are tied to their share of the price in `purchases` (State.Charge). `admin backfill-bundle-shares` reads only the
     // payments before it, a later one wrote its own rows. Shared, not in PlayerTables.
     // `bundle_share_payments` is one row per payment (`wallet_log.n`) the back-fill tied, so a sale of one of its copies never reopens it. No foreign key (like `bug_bounty`): an older server after a rollback cannot know to move the rows when its restore gives an account another id, and a deferred key would fail its commit; this server deletes the rows with the account and drops the ones of an id no account has at start.
@@ -1281,6 +1287,8 @@ public sealed class Store
         con.Script(SpeciesReports);  // #2138, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         con.Script(HeartbeatMarks);  // #2375, the same
         con.Exec("DELETE FROM heartbeat_marks WHERE account_id NOT IN (SELECT id FROM accounts)");
+        con.Script(StartParts);  // #2780, the same
+        con.Exec("DELETE FROM start_parts WHERE account_id NOT IN (SELECT id FROM accounts)");
         con.Exec("INSERT OR IGNORE INTO schema_marks VALUES (2138, ?, 0)", Now());  // once: since when this database keeps the reports, a launch from before has none (State.LaunchPredatesReports)
         // #1458, every start and guarded by the column and by its own `ts IS NULL` (not by the version), like the steps above: `photos.ts`, the time the gallery is ordered by, is added and every picture without one gets it (State.FillPhotoTimes); a second start sets none
         if (State.FillPhotoTimes(con) is var (photoTimes, photoTimesImported) && photoTimes > 0)
@@ -1726,6 +1734,7 @@ public sealed class Store
         con.Exec("DELETE FROM daily_link_claims WHERE account_id = ?", id);
         con.Exec("DELETE FROM addon_reports WHERE account_id = ?", id);
         con.Exec("DELETE FROM species_reports WHERE account_id = ?", id);  // no foreign key (the table's comment)
+        con.Exec("DELETE FROM start_parts WHERE account_id = ?", id);  // the same
         con.Exec("DELETE FROM heartbeat_marks WHERE account_id = ?", id);  // no foreign key (the table's comment)
         Decisions.Delete(con, this, id, at ?? Now());  // no foreign key (the tables' comment); solo_players names no account and stays
         DropTrophyRowsOfGoneAccounts(con, id);  // no foreign key (the table's comment); the account is deleted below, its Discord posts by the feed's loop
@@ -2660,6 +2669,7 @@ public sealed class Store
         con.Exec("DELETE FROM tokens WHERE expires_ts <= ?", now);
         con.Exec("DELETE FROM species_reports WHERE NOT EXISTS (SELECT 1 FROM tokens t WHERE t.account_id = species_reports.account_id AND t.launch = species_reports.launch)");  // a report goes with its launch
         con.Exec("DELETE FROM addon_reports WHERE NOT EXISTS (SELECT 1 FROM tokens t WHERE t.account_id = addon_reports.account_id AND t.launch = addon_reports.launch)");
+        con.Exec("DELETE FROM start_parts WHERE ts <= ?", now - StartPartDays * 86400L);
         con.Exec("DELETE FROM web_sessions WHERE expires_ts <= ?", now);
         PurgeDeletions(now);
     }
