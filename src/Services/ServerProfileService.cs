@@ -12,7 +12,7 @@ namespace Resurgence.Services;
 public sealed class ServerProfileService(HttpClient http, HttpClient zips, ServerCookie cookie, ISessionService sessions, MockProfileService mock,
     ILogger<ServerProfileService> log, IFriendsService? friends = null) : IProfileService
 {
-    /// <summary>The timeout of the gallery zip's client. The server may wait 30 s for its turn to read a picture and a large gallery takes long to pack, so this is far longer
+    /// <summary>The timeout of the gallery zip's client. The server may wait 30 s for its turn to read a picture before it sends the first byte, so this is far longer
     /// than the 5 s of the other calls. It ends when the answer starts: reading the file is not in it (the page bounds that).</summary>
     public static readonly TimeSpan ZipTimeout = TimeSpan.FromMinutes(2);
     /// <summary>The profile tabs that have a server source (the keys of <c>HunterProfile</c>'s tabs, and <c>expedition</c>, <c>score</c> and <c>antler</c>
