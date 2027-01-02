@@ -236,6 +236,55 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.Equal([62L, 62, 62, 1014], Shown(Encoding.UTF8.GetBytes(Lodges(bearer).ToJsonString())));
     }
 
+    [Fact]
+    public void AReportsPartIsKeptWithItsStartForThirtyDaysAndAnyOtherValueChangesNothing()
+    {
+        string? Part(string launch)
+        {
+            using var con = state.Store.Open();
+            return con.Scalar("SELECT part FROM start_parts WHERE account_id = ?1 AND launch = ?2", ACC, launch) as string;
+        }
+        int Status(string form) => (int)Report(form)["status"]!;
+        void Age(string launch, int days)
+        {
+            using var con = state.Store.Open();
+            con.Exec("UPDATE start_parts SET ts = ts - ?1 WHERE launch = ?2", days * 86400L, launch);
+        }
+        var (first, second) = (Session(L1), Session(L2));
+
+        Assert.Equal(200, Status($"session={first}&ok=1"));  // a launcher without the field
+        Assert.Null(Part(L1));
+        Assert.Equal(200, Status($"session={first}&ok=1&part=started"));
+        Assert.Equal(200, Status($"session={second}&ok=0&part=2"));
+        Assert.Equal(("started", "2"), (Part(L1), Part(L2)));
+
+        foreach (var bad in new[] { "", "0", "1", "02", "%2B2", "-2", "%202", "2%20", "2%00", "1.5", "0x2", "4294967296", "00000000002", "%D9%A2", "Started", "other" })
+        {
+            Assert.Equal(200, Status($"session={first}&ok=1&part={bad}"));
+            Assert.Equal("started", Part(L1));
+        }
+        foreach (var value in new[] { "signature", "expired", "other_exe", "no_memory", "4294967295" })  // the last one stands
+        {
+            Assert.Equal(200, Status($"session={second}&ok=0&part={value}"));
+            Assert.Equal(value, Part(L2));
+        }
+        Assert.Equal(409, Status($"session={first}&ok=0&part=expired"));  // the species answer is refused as before; the part is no part of it
+        Assert.Equal("expired", Part(L1));
+        Report($"session={Session(L1, MATE)}&ok=1&part=started");  // another account's token
+        Assert.Equal("expired", Part(L1));
+
+        Age(L1, Store.StartPartDays - 1);
+        state.Store.PurgeExpired();
+        Assert.Equal("expired", Part(L1));
+        Age(L1, 1);
+        Assert.Equal(200, Status($"session={first}&ok=1&part=started"));  // saying it again adds no days
+        state.Store.PurgeExpired();
+        Assert.Equal((null, "4294967295"), (Part(L1), Part(L2)));
+
+        state.Store.DeleteAccount(ACC);
+        Assert.Null(Part(L2));
+    }
+
     /// <summary>The reply as text, the hunt's own number (each connect is of a new hunt) aside.</summary>
     static string Same(JsonNode reply)
     {
