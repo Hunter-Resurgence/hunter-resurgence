@@ -336,6 +336,7 @@ public static class Replay
         state.UnlimitedAmmo = (bool?)cfg["unlimited_ammo"] ?? false;
         state.UnlimitedFuel = (bool?)cfg["unlimited_fuel"] ?? false;
         state.RangeSession = (bool?)cfg["range_session"] ?? false;
+        state.StartPartMessage = (bool?)cfg["start_part_message"] ?? true;
         state.InventoryCapacity = cfg["default_inventory_capacity"] is { } capacity ? Py.L(capacity) : State.DefaultInventoryCapacity;
         state.AvatarUploads = (string?)cfg["avatar_uploads"];
         state.TrophyFeed = cfg["trophy_feed"] is JsonObject feed ? new((string)feed["webhook"]!, (int)feed["delay_minutes"]!, (int)feed["top"]!, (bool)feed["rare"]!) : null;

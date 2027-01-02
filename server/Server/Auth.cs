@@ -863,6 +863,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
             then?.Invoke(session!);
             var reply = hostContent is { } content ? new JsonObject { ["url"] = url, ["host_content"] = content } : new JsonObject { ["url"] = url };
             if (evening) reply["day_end"] = false;  // the launcher has the game's end of day moved past midnight
+            if (!state.StartPartMessage) reply["start_part_message"] = false;  // left out while on
             (launched.Body, launched.Id) = (reply, launch);
             return Json(200, reply);
         }

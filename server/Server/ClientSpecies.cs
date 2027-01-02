@@ -32,6 +32,9 @@ public sealed partial class State
         return ReportOf(account, launch) == ok && LaunchReport(account, launch) == game ? SpeciesReport.Taken : SpeciesReport.Exists;
     }
 
+    /// <summary>settings.json `start_part_message`: false, and the launch reply tells the launcher to show no message about an optional part of the start.</summary>
+    public bool StartPartMessage { get; set; } = true;
+
     /// <summary>The `part` of a launcher's report of a start as it is kept (docs/server/lodges.md#start-report): whether an optional part of the start ran, or the word or number that says why not. Null for a missing or any other value, which changes nothing.</summary>
     public static string? StartPart(string value) =>
         value is "started" or "signature" or "expired" or "other_exe" or "no_memory"
