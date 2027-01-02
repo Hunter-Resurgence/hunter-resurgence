@@ -6,10 +6,11 @@
     const held = new Map();    // a translation's <font> -> the texts it stands for, [node, its text]
     const fontOf = new Map();  // such a text -> its <font>
 
-    function release(font) {
+    /** Takes the translation away and shows its texts again, but not `changed`: the website has just written that one. */
+    function release(font, changed) {
         for (const [text, data] of held.get(font)) {
             fontOf.delete(text);
-            if (text.isConnected && text.data === '') text.data = data;
+            if (text !== changed) text.data = data;
         }
         held.delete(font);
         font.remove();
@@ -23,12 +24,12 @@
         font.before(text);
     }
 
-    new MutationObserver(records => {
+    const observer = new MutationObserver(records => {
         // only a translation that came in the same turn took the text's place: an older one beside a text that Blazor removes is another text's
         const fresh = new Set(records.flatMap(r => [...r.addedNodes]).filter(n => n.nodeName === 'FONT'));
         for (const r of records) {
             if (r.type === 'characterData') {
-                if (r.target.data !== '' && fontOf.has(r.target)) release(fontOf.get(r.target));
+                if (fontOf.has(r.target)) release(fontOf.get(r.target), r.target);
                 continue;
             }
             for (const node of r.removedNodes) {
@@ -43,5 +44,7 @@
                     for (const font of node.querySelectorAll('font')) if (held.has(font)) release(font);
             }
         }
-    }).observe(document.body, { childList: true, characterData: true, subtree: true });
+        observer.takeRecords();  // the changes made here are no change by the website
+    });
+    observer.observe(document.body, { childList: true, characterData: true, subtree: true });
 })();

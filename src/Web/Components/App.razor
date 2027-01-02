@@ -29,6 +29,7 @@
 </head>
 <body>
     <Routes Launcher="Mode.Launcher" Dev="Mode.Dev" Mock="@Mode.Mock" Cookie="@cookie" Login="@login" Host="@host" ClientIp="@clientIp" Browser="@browser" Zone="@zone" Agent="@agent" @rendermode="InteractiveServer" />
+    @* before Blazor's script: it must watch the page from Blazor's first text on *@
     <script src="@Assets["translated-text.js"]"></script>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
     @* the folds of a narrow window (the menu, MenuBar.razor, and the store's categories, StoreFrame.razor: details elements that open by themselves): Escape closes the one the focus is in, a chosen entry closes every open one, both leaving the focus on the button of the one used; any other link and the back button close them all; no circuit needed. The circuit's first render replaces the prerendered page: a fold opened before stays open (tested by .github/scripts/menu-fold.test.mjs) *@

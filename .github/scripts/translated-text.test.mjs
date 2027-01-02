@@ -35,7 +35,7 @@ function page() {
     querySelectorAll() { return this.childNodes.flatMap(n => [...(n.nodeName === 'FONT' ? [n] : []), ...n.querySelectorAll()]); }
   }
   const body = new Node('BODY');
-  vm.runInNewContext(code, { Node, document: { body }, MutationObserver: class { constructor(f) { report = f; } observe() { } } });
+  vm.runInNewContext(code, { Node, document: { body }, MutationObserver: class { constructor(f) { report = f; } observe() { } takeRecords() { const r = records; records = []; return r; } } });
   const turn = () => { for (let i = 0; records.length; i++) { assert.ok(i < 10, 'the script answers its own changes without end'); const r = records; records = []; report(r); } };
   const text = (parent, value) => parent.append(new Node('#text', value));
   const translate = (node, value) => { const font = new Node('FONT'); font.append(new Node('#text', value)); node.parentNode.insertBefore(font, node); node.remove(); turn(); return font; };
@@ -66,6 +66,23 @@ test('a text the website changes is shown in place of the old translation', () =
   translate(a, '1 caza');
   a.data = '2 hunts'; turn();
   assert.equal(paragraph.shown, '2 hunts');
+});
+
+test('a text the website empties takes its translation with it', () => {
+  const { paragraph, text, translate, turn } = page();
+  const a = text(paragraph, 'Saved'); turn();
+  translate(a, 'Guardado');
+  a.data = ''; turn();
+  assert.equal(paragraph.shown, '');
+});
+
+test('a part of the page that is removed and put back shows its own texts, not the translation', () => {
+  const { body, paragraph, text, translate, turn } = page();
+  const a = text(paragraph, 'Hello'); turn();
+  translate(a, 'Hola');
+  paragraph.remove(); turn();
+  body.append(paragraph); turn();
+  assert.equal(paragraph.shown, 'Hello');
 });
 
 test('taking the translation back shows the text again', () => {
