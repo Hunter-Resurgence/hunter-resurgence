@@ -815,6 +815,43 @@ public class PriceRefundTests : StateTestBase
     }
 
     [Fact]
+    public void TheCommandsPayOutOfAnOlderCutIsNeverPaidAgain()
+    {
+        Buy(9101);
+        Buy(9101, gms: true);
+        Age(12);
+        using (var con = state.Store.Open()) con.Script("DELETE FROM price_base; DELETE FROM price_cuts");
+        var (em, gm) = (Balance("em"), Balance("gm"));
+        Assert.Empty(Price((9101, 80, 1500)));  // the first start: record only
+        Assert.Equal((em, gm), (Balance("em"), Balance("gm")));
+        var at = (long)Py.Now() - 10 * Day;
+
+        state.PastPriceCut(at, [9101], apply: true, accounts: false);
+        (em, gm) = (em + 20, gm + 200);
+        Assert.Equal((em, gm), (Balance("em"), Balance("gm")));
+
+        void Again()
+        {
+            state.PastPriceCut(at, [9101], apply: true, accounts: false);
+            state.PastPriceCut(at + Day, [9101], apply: true, accounts: false);  // the cut's time typed otherwise
+            state.PriceRefundReport(apply: true, accounts: false);
+            Assert.Equal((em, gm), (Balance("em"), Balance("gm")));
+        }
+        Again();
+
+        state = New();  // the second start
+        Set((9101, 80, 1500));
+        Assert.Empty(Pass());
+        Again();
+
+        // a start that found the items file without the operator's prices, then with them again: a second cut over the same prices
+        state = New();
+        Assert.Empty(Pass());
+        Price((9101, 80, 1500));
+        Again();
+    }
+
+    [Fact]
     public void TheWatchLooksAtTheStartAndAfterAChangeOfTheSettings()
     {
         Buy(9101);
