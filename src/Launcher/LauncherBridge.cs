@@ -850,7 +850,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
             } while (game.ExitCode() is null && await Delay(step));
             LogMemory(game, true);
             // the next start offers to turn the renderer off; also for a player who ended the frozen game himself: the log of this start is read once more
-            if (prefs is not null && (cardLost || held.Renderer is { On: true } && dxvk is not null && dxvk.CardLost(g.ClientExe, held.Asked)))
+            if (prefs is { Dxvk: true } && (cardLost || held.Renderer is { On: true } && dxvk is not null && dxvk.CardLost(g.ClientExe, held.Asked)))
             {
                 prefs.CardLost = cardLost ? "closed" : "froze";
                 savePrefs?.Invoke();

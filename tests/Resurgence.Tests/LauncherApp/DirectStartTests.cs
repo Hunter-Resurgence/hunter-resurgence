@@ -430,6 +430,75 @@ public class DirectStartTests
         Assert.False(exit.DxvkOff);
     }
 
+    // the dump of a hung game is written first: the game is not ended under it
+    [Fact]
+    public async Task AGameWhoseHangRecordIsBeingWrittenIsClosedOnlyAfterwards()
+    {
+        using var pc = new Pc();
+        var dxvk = DxvkTests.Make(pc.Prefs, pc.Folder);
+        var record = new TaskCompletionSource();
+        var (looks, stoppedAt, ended) = (0, 0, false);
+        pc.Direct = () =>
+        {
+            LostCardLog(dxvk);
+            return new(new GameProcess(() => true, () => ended ? 1 : null)
+            {
+                Hung = () => { if (++looks == 20) record.SetResult(); return true; },
+                Record = record.Task,
+            });
+        };
+        var b = pc.Bridge(dxvk: dxvk, prefs: pc.Prefs, stopClient: (_, _) => { stoppedAt = looks; ended = true; return Task.FromResult(false); });
+        Assert.True(b.StartGame("srv://x").Ok);
+        Assert.Equal("cardlost", (await b.WhenGameExitsAsync())!.Cause);
+        Assert.True(stoppedAt >= 20, $"ended at look {stoppedAt}, while the record was being written");
+    }
+
+    // on the game's own renderer a lost-card line left in the log folder means nothing
+    [Fact]
+    public async Task AGameOnItsOwnRendererIsNeverClosedForALostCard()
+    {
+        using var pc = new Pc();
+        pc.Prefs.Dxvk = false;
+        var dxvk = DxvkTests.Make(pc.Prefs, pc.Folder);
+        var (stops, looks) = (0, 0);
+        pc.Direct = () =>
+        {
+            LostCardLog(dxvk);
+            return new(new GameProcess(() => true, () => ++looks > 40 ? 0 : null) { Hung = () => true });
+        };
+        var b = pc.Bridge(dxvk: dxvk, prefs: pc.Prefs, stopClient: (_, _) => { stops++; return Task.FromResult(false); });
+        Assert.True(b.StartGame("srv://x").Ok);
+        await b.WhenGameExitsAsync();
+        Assert.Equal((0, (string?)null), (stops, pc.Prefs.CardLost));
+    }
+
+    // the player (or the failed-start fallback) turning the renderer off answers an open offer: turning it on again asks nothing
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ARendererTurnedOffAndOnAgainAsksNothing(bool inSettings)
+    {
+        using var pc = new Pc();
+        pc.Prefs.CardLost = "froze";
+        if (inSettings)
+        {
+            var settings = new GameSettingsService(new Settings("1", "client.exe", "g.cfg", "o.bin"), pc.Prefs, pc.Folder, () => { });
+            var options = (await settings.ReadAsync()).Options;
+            await settings.SaveAsync(options with { Dxvk = false });
+        }
+        else DxvkTests.Make(pc.Prefs, pc.Folder).Fallback("exit 5");
+        pc.Prefs.Dxvk = true;
+        Assert.Null(pc.Bridge(prefs: pc.Prefs).RendererOffer());
+    }
+
+    static void LostCardLog(Dxvk dxvk)
+    {
+        Directory.CreateDirectory(dxvk.Logs);
+        var log = Path.Combine(dxvk.Logs, "client_d3d9.log");
+        File.WriteAllText(log, "err:   DxvkSubmissionQueue: Command submission failed: VK_ERROR_DEVICE_LOST\r\n");
+        File.SetLastWriteTimeUtc(log, new DateTime(2100, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

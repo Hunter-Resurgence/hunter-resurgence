@@ -351,7 +351,7 @@ public sealed class Dxvk(Prefs prefs, Action save, string source, string data, F
     {
         lock (gate)
         {
-            (prefs.Dxvk, prefs.DxvkFallback) = (false, reason);
+            (prefs.Dxvk, prefs.DxvkFallback, prefs.CardLost) = (false, reason, null); // nothing left to offer
             save();
             Remove();
             Last = new(false, $"off, fallback: {reason}");
