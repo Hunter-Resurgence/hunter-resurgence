@@ -173,9 +173,9 @@ public sealed partial class State
         if (con.Exec("UPDATE wallet SET amount = amount + ?1 WHERE account_id = $a AND currency = ?2 AND amount + ?1 >= 0", amount, currency) == 0)
             return null;
         var balance = Py.FromSql(con.Rows("SELECT amount FROM wallet WHERE account_id = $a AND currency = ?", currency)[0][0]);
-        con.Exec("INSERT INTO wallet_log (account_id, ts, currency, amount, after, summary, item_ids, base, bonus_event) VALUES ($a, ?, ?, ?, ?, ?, ?, ?, ?)",
+        con.Exec("INSERT INTO wallet_log (account_id, ts, currency, amount, after, summary, item_ids, base, bonus_event, bundle) VALUES ($a, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                  (long)Py.Now(), currency, Convert.ToDouble(amount), Py.D(balance), summary, Py.Dumps(new JsonArray([.. (itemIds ?? []).Select(i => (JsonNode?)i)])),
-                 baseAmount ?? Convert.ToDouble(amount), bonusEvent);
+                 baseAmount ?? Convert.ToDouble(amount), bonusEvent, summary == PAYMENT ? 0L : null);  // every payment says it names its bundle: 0, none (PriceRefunds.cs)
         return balance;
     }
 
@@ -3070,14 +3070,17 @@ public sealed partial class State
         var balance = AddCurrency(con, currency, -price, PAYMENT, ids);
         if (balance is null)
             return default;
+        var payment = (long)con.Scalar("SELECT last_insert_rowid()")!;
+        var shares = Shares(ids, currency, price);  // each copy is tied to what it cost (SellBack.cs): a bundle's price split over its items by their own prices
+        if (bundle is not null)  // which bundle it was and its shares: a lowered price of it is refunded by them (PriceRefunds.cs)
+            con.Exec("UPDATE wallet_log SET bundle = ?, shares = ? WHERE account_id = $a AND n = ?", Py.L(bundle["id"]), Py.Dumps(new JsonArray([.. shares.Select(x => (JsonNode?)x)])), payment);
         if (ids is [MissionResetItem])  // a service done at once: no copy is delivered (nothing to use, nothing to sell back)
             ResetMissions(con);
         else
         {
             var guids = Give(con, ids);
-            var shares = Shares(ids, currency, price);  // each copy is tied to what it cost (SellBack.cs): a bundle's price split over its items by their own prices
             for (var k = 0; k < guids.Length; k++)
-                PlayerRows.MarkBought(con, guids[k], ids[k], currency, shares[k], (long)Py.Now());
+                PlayerRows.MarkBought(con, guids[k], ids[k], currency, shares[k], (long)Py.Now(), payment);
         }
         con.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", Py.Dumps(new JsonObject { ["amount"] = C(balance), ["type"] = currency, ["update"] = 15 }));
         con.Commit();
@@ -3951,8 +3954,8 @@ public sealed partial class State
             var mine = rows.Select(r => new JsonObject
             {
                 ["account"] = account, ["guid"] = (long)r[0], ["item"] = (long)r[1], ["slot"] = (long)r[2], ["metadata"] = Py.FromSql(r[3]), ["units"] = (long)r[4],
-                ["purchase"] = con.Rows("SELECT item_id, currency, paid, ts, restored FROM purchases WHERE account_id = $a AND guid = ?", r[0]).FirstOrDefault() is { } p
-                    ? new JsonObject { ["item"] = (long)p[0], ["currency"] = (string)p[1], ["paid"] = (long)p[2], ["ts"] = (long)p[3], ["restored"] = (long)p[4] } : null,
+                ["purchase"] = con.Rows("SELECT item_id, currency, paid, ts, restored, payment FROM purchases WHERE account_id = $a AND guid = ?", r[0]).FirstOrDefault() is { } p
+                    ? new JsonObject { ["item"] = (long)p[0], ["currency"] = (string)p[1], ["paid"] = (long)p[2], ["ts"] = (long)p[3], ["restored"] = (long)p[4], ["payment"] = p[5] as long? } : null,
             }.ToJsonString()).ToList();
             if (apply)
             {
@@ -4002,8 +4005,8 @@ public sealed partial class State
                     continue;
                 con.Exec("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, ?, ?, ?, ?, ?)", guid, (long)o["item"]!, (long)o["slot"]!, (string?)o["metadata"], (long)o["units"]!);
                 if (o["purchase"] is JsonObject p)
-                    con.Exec("INSERT OR REPLACE INTO purchases (account_id, guid, item_id, currency, paid, ts, restored) VALUES ($a, ?, ?, ?, ?, ?, ?)",
-                             guid, (long)p["item"]!, (string)p["currency"]!, (long)p["paid"]!, (long)p["ts"]!, (long)p["restored"]!);
+                    con.Exec("INSERT OR REPLACE INTO purchases (account_id, guid, item_id, currency, paid, ts, restored, payment) VALUES ($a, ?, ?, ?, ?, ?, ?, ?)",
+                             guid, (long)p["item"]!, (string)p["currency"]!, (long)p["paid"]!, (long)p["ts"]!, (long)p["restored"]!, p["payment"] is { } n ? Py.L(n) : (long?)null);
             }
             if (apply)
                 con.Commit();

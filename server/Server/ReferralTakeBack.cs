@@ -99,6 +99,10 @@ public sealed partial class State
         return new(guid, item, currency, paid, lodge);
     }
 
+    /// <summary>When the account's wallet as it is now began: a restore that replaced it, or an operator's revoke, took the earlier money with it, so what an earlier payment gave back would be money from elsewhere.</summary>
+    static long WalletFrom(Db con) => Math.Max(RevokedAt(con),
+        (long)con.Scalar("SELECT COALESCE(MAX(ts), 0) FROM restore_audit WHERE account_id = $a AND report LIKE '%account: profile replaced%' AND report NOT LIKE '%not in the zip: wallet%'")!);
+
     /// <summary>`admin referral take-back` (docs/server.md#referrals), in one transaction: the named recruits' entries are cancelled (dropped, no longer counted, their own codes closed), the steps the recruiter does not reach
     /// without them come off the record, and what those paid is taken back: the reward items he still holds, then the money in his wallet, then, for what is still missing, what he bought since the first of those payments,
     /// newest first, at the price paid and never more than is missing. What he was told goes to his inbox. With <paramref name="keepRewards"/> the entries are cancelled the same, but he keeps what he was paid: nothing is taken,
@@ -180,8 +184,7 @@ public sealed partial class State
 
         var closed = records.SelectMany(r => r["walletRows"]!.AsArray().Select(n => (long)n!)).ToHashSet();
         var recordsFrom = RecordsFrom(con);
-        // a restore that replaced the wallet, or an operator's revoke, took the earlier money with it: what is there now is from elsewhere
-        var walletFrom = Math.Max(RevokedAt(con), (long)con.Scalar("SELECT COALESCE(MAX(ts), 0) FROM restore_audit WHERE account_id = $a AND report LIKE '%account: profile replaced%' AND report NOT LIKE '%not in the zip: wallet%'")!);
+        var walletFrom = WalletFrom(con);
 
         // per currency: what is owed, and the time and row of the first of those payments in it
         var owedMoney = new Dictionary<string, (long Amount, long Ts, long Row)>();
@@ -330,12 +333,12 @@ public sealed partial class State
         var lodgesBefore = LodgeRows(con);
         foreach (var c in taken)
         {
-            var row = con.Rows("SELECT i.slot, i.metadata, i.units, p.currency, p.paid, p.ts, p.restored FROM items i LEFT JOIN purchases p ON p.account_id = $a AND p.guid = i.guid AND p.item_id = i.item_id"
+            var row = con.Rows("SELECT i.slot, i.metadata, i.units, p.currency, p.paid, p.ts, p.restored, p.payment FROM items i LEFT JOIN purchases p ON p.account_id = $a AND p.guid = i.guid AND p.item_id = i.item_id"
                                + " WHERE i.account_id = $a AND i.guid = ?", c.Guid)[0];
             itemRows.Add((JsonNode)new JsonObject
             {
                 ["guid"] = c.Guid, ["item"] = c.Item, ["slot"] = (long)row[0], ["metadata"] = (string)row[1], ["units"] = Py.FromSql(row[2]),
-                ["purchase"] = row[3] is DBNull ? null : new JsonObject { ["currency"] = (string)row[3], ["paid"] = (long)row[4], ["ts"] = (long)row[5], ["restored"] = (long)row[6] },
+                ["purchase"] = row[3] is DBNull ? null : new JsonObject { ["currency"] = (string)row[3], ["paid"] = (long)row[4], ["ts"] = (long)row[5], ["restored"] = (long)row[6], ["payment"] = Py.FromSql(row[7]) },
             });
             con.Exec("DELETE FROM items WHERE account_id = $a AND guid = ?", c.Guid);
             con.Exec("DELETE FROM purchases WHERE account_id = $a AND guid = ?", c.Guid);

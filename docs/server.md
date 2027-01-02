@@ -10,7 +10,7 @@ For contributors and server operators. Tests: `server/Server.Tests` ([Tests](#te
 - **Hunting:** [scoring](#scoring-and-paying-a-harvest), [harvest checks](#harvest-checks), [multiplayer](#multiplayer), [hunterscore](#the-hunterscore), [leaderboards](#leaderboards-and-seasons), [statistics](#the-statistics), [achievements](#achievements).
 - **Things to do:** [seasonal events](#seasonal-events), [competitions](#competitions), [missions](#missions), [daily missions](#daily-missions), [challenges](#challenges), [mission and item texts](#mission-texts).
 - **Social and pictures:** [friends](#friends), [messages](#messages), [gallery](#gallery), [local trophy shots](#local-trophy-shots), [avatars](#avatars), [news](#news).
-- **Money and items:** [store](#the-store-catalogue), [sales](#store-sales), [bonuses](#harvest-gm-bonus), [selling back](#selling-back), [referrals](#referrals), [daily links](#daily-links), [donations](#donate), [Discord roles](#discord-linked-roles), [bug bounty](#bug-bounty).
+- **Money and items:** [store](#the-store-catalogue), [sales](#store-sales), [price refunds](#price-refunds), [bonuses](#harvest-gm-bonus), [selling back](#selling-back), [referrals](#referrals), [daily links](#daily-links), [donations](#donate), [Discord roles](#discord-linked-roles), [bug bounty](#bug-bounty).
 - **Moderation:** [problem reports](#problem-reports), [crash reports](#crash-reports), [IP bans](#ip-bans), [PC bans](#pc-bans), [operator holds](#operator-holds), [account locks](#account-locks), [anti-cheat service](#anti-cheat-service).
 
 ## Run it
@@ -780,6 +780,24 @@ The `store_items` block of `settings.json` sets an item's or a bundle's price an
 - **On the website and in the launcher** a purchase is refused when the price rose since the page showed it, or when the item is no longer sold; a sale of a copy is refused when its amount changed.
 - A restored copy sells by the catalogue's gm$ price or a lower one in the block, never a raised one. Presents and rewards for something owned already follow the item's new regular price, never a sale price.
 - A [random sale](#store-sales) picks from the catalogue as it is: its picks stay when a price changes. An item made buyable here is not picked, and one taken out may be picked and then shows no sale.
+
+## Price refunds
+
+When a **regular** price goes down (`store_items`, or a new `catalogue.json`), the server pays the difference back by itself to whoever bought the item or bundle in the 14 days before, in the currency paid, with an inbox message and a wallet line. A sale refunds nothing, and a later sale back pays by the reduced price.
+
+**Before you save a lower price, look at the dry run** of the copy that holds it. It writes nothing:
+
+```
+SERVER_SETTINGS=<the copy> admin price-refund
+```
+
+Per item and currency it says how many accounts get how much; `--accounts` adds the account numbers. A bundle's difference is paid by what the pieces still held cost when it was bought; of a bundle bought before this feature, only pieces that can still be told apart count. It also counts older purchases of part of a bundle, which get nothing. An account whose payment fails is named in the log and tried again; the others are paid.
+
+- **A price cut to less than half** (100 to 49, not to 50) is taken for a typing mistake: nothing is paid, and the log and `review_webhook` say so. Correct the price and the refund is gone. If the price is meant, `admin price-refund --apply` pays it, down to the price then in force. The price is charged to buyers from the moment you save it either way.
+- **A held-back cut that nobody starts stays unpaid**; you are alerted once. A later smaller cut pays by itself only its own step, from the price just before it; `--apply` pays the rest. No piece gets more than what was paid above the lowest price.
+- **A purchase made before a restore that replaced the wallet** is not refunded into the new one.
+- **A banned or locked account** gets nothing. After an unban or unlock, `admin price-refund --apply` pays it; a second run pays nothing twice.
+- A cut made **before the server first started with this feature** is not paid by itself. `admin price-refund --cut <time> --items <id,id>` shows what the 14 days before that time get, down from the catalogue's price to the one in force; `--apply` pays it once. It refuses an item whose price in force is not below the catalogue's.
 
 ## Store sales
 

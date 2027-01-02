@@ -18,7 +18,7 @@ public class InboxTextTests
             foreach (var (key, text) in texts)
             {
                 Assert.True(Marks(english[key]) == Marks(text) && text.Trim() == text && text.Length > 0, $"{language} {key}: {text}");
-                Assert.True(language == "en" || key == "bounty_instead" || text != english[key], $"{language} {key} is English");
+                Assert.True(language == "en" || key is "bounty_instead" or "price_refund_item" or "price_refund_next" || text != english[key], $"{language} {key} is English");  // the last two are punctuation
             }
             // the once-only marker of the big lodge notice is its fixed text
             Assert.False(texts["big_lodge"].StartsWith('{') || texts["big_lodge"].Contains('%') || texts["big_lodge"].Contains('_'), language);

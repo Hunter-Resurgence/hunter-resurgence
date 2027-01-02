@@ -92,8 +92,9 @@ public sealed partial class State
             if (OverOwnLimit(con, id, stacks) || AddCurrency(con, wallet, -(baitPrice = stacks * sale.Price), PAYMENT, [.. Enumerable.Repeat(id, stacks)]) is not { } charged)
                 return BUY_FAILED;
             (paid, balance) = (wallet, charged);
+            var payment = (long)con.Scalar("SELECT last_insert_rowid()")!;
             foreach (var guid in Give(con, Enumerable.Repeat(id, stacks)))  // a running hunt is told of the whole stack and can use all of it until its next connect
-                PlayerRows.MarkBought(con, guid, id, wallet, sale.Price, (long)Py.Now());
+                PlayerRows.MarkBought(con, guid, id, wallet, sale.Price, (long)Py.Now(), payment);
             stock = BaitStock(con, feeder);
         }
         if (paid is not null)

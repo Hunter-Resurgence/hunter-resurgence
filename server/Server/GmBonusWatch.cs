@@ -95,7 +95,7 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
             Apply("harvest_gm_bonus", "bonuses", cfg, n => { foreach (var line in state.LoadHarvestGmBonuses(n)) Log(line); }, ref applied);
             Apply("mission_reward_bonus", "mission bonuses", cfg, n => { foreach (var line in state.LoadMissionBonuses(n)) Log(line); }, ref appliedMissions);
             // before the sales and the rewards, which price what is in force
-            Apply("store_items", "store items", cfg, n => { foreach (var line in state.LoadStoreItems(n)) Log(line); }, ref appliedStoreItems,
+            Apply("store_items", "store items", cfg, n => { foreach (var line in state.LoadStoreItems(n)) Log(line); (pricesToLook, pricesRetryAt) = (true, 0); }, ref appliedStoreItems,
                 n => $"store_items: {(n?["items"] as JsonObject)?.Count ?? 0} items and {(n?["bundles"] as JsonObject)?.Count ?? 0} bundles set, read from {file}");
             Apply("store_sales", "sales", cfg, n => { foreach (var line in state.LoadStoreSales(n)) Log(line); }, ref appliedSales);
             Apply("stats_markers", "markers", cfg, state.LoadStatsMarkers, ref appliedMarkers);
@@ -196,6 +196,40 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
         }
     }
 
+    bool pricesToLook = true;  // at the start, and after each change of `store_items`
+    string? priceError;
+    long pricesRetryAt;  // after a failure: not at every look (Environment.TickCount64)
+    const long PriceRetryMs = 600_000;
+
+    /// <summary>After a look at the file: records each price that went down and pays what the recorded cuts owe (PriceRefunds.cs, docs/server.md#price-refunds). A failure is logged once and tried again after 10 minutes, or after the next change of `store_items`.</summary>
+    public void RefundPriceCuts()
+    {
+        if (!pricesToLook || Environment.TickCount64 < pricesRetryAt) return;
+        try
+        {
+            foreach (var line in state.RecordPriceCuts())
+            {
+                Log($"price refunds: {line}");
+                Alert?.Invoke(Alerts.Text("\U0001F4B0", "Price refunds wait for you", null, ("what", line)));
+            }
+            var failed = new List<long>();
+            foreach (var line in state.PayPriceCuts(failed)) Log(line.StartsWith("price refunds", StringComparison.Ordinal) ? line : $"price refunds: {line}");
+            (pricesToLook, priceError) = (failed.Count > 0, null);
+            if (failed.Count > 0) pricesRetryAt = Environment.TickCount64 + PriceRetryMs;
+        }
+        catch (Exception e)
+        {
+            var line = $"price refunds: not done, tried again in 10 minutes: {e.GetType().Name}: {e.Message}";
+            if (line != priceError)
+            {
+                Log(line);
+                ErrorReports.Capture(e, "price refunds");
+            }
+            priceError = line;
+            pricesRetryAt = Environment.TickCount64 + PriceRetryMs;
+        }
+    }
+
     public async Task Run(CancellationToken stop, TimeSpan? every = null)
     {
         using var timer = new PeriodicTimer(every ?? Every);
@@ -205,6 +239,7 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
             while (await timer.WaitForNextTickAsync(stop))
             {
                 Check();
+                RefundPriceCuts();
                 try { state.RecordSalePicks(); pickError = null; }  // a period of a random sale that starts is written down at the next look
                 catch (Exception e)
                 {
