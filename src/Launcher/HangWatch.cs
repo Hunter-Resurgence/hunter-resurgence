@@ -7,22 +7,20 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Resurgence.Launcher;
 
-/// <summary>How long a game's window has not responded, from what Windows says at each look: true once, when it is <paramref name="notResponding"/> in a row.</summary>
+/// <summary>How long a game's window has not responded, from what Windows says at each look: true at each look from the moment it has been <paramref name="notResponding"/> in a row.</summary>
 sealed class HangTimer(TimeSpan notResponding)
 {
     /// <summary>Looks further apart than this (the PC slept, the launcher stood still) say nothing about the time between them.</summary>
     static readonly TimeSpan Gap = TimeSpan.FromSeconds(5);
     TimeSpan? since, last;
-    bool done;
 
     public bool Look(bool hung, TimeSpan now)
     {
-        if (done) return false;
         if (now - last > Gap) since = null;
         last = now;
         if (!hung) { since = null; return false; }
         since ??= now - HangWatch.WindowsSaysAfter; // Windows had waited this long before it said so
-        return done = now - since >= notResponding;
+        return now - since >= notResponding;
     }
 }
 
@@ -35,7 +33,7 @@ sealed record HungHelper(int Id, string Kind, TimeSpan Cpu, int Threads);
 /// <summary>
 /// The hang record (docs/launcher.md#the-hang-record, #1836): while a game this launcher started runs, a look every second at whether its window responds (<c>IsHungAppWindow</c>, which asks Windows and sends the game nothing); after
 /// <see cref="NotResponding"/> in a row, once per game process, a line in <c>launcher.log</c> per thread of the game and per browser helper, and a small dump (<c>hr_dump.exe</c>: threads' stacks and the module list) next to the log,
-/// which the problem report of that run takes (<see cref="Diagnostics"/>). It only observes: the game is never ended or restarted. Windows only: under Wine nothing runs.
+/// which the problem report of that run takes (<see cref="Diagnostics"/>). The record itself only observes: the game is never ended by it (the launcher ends a hung game only after a lost graphics card, <see cref="Dxvk.CardLost"/>). Windows only: under Wine nothing runs.
 /// A long load that blocks the window uses up the game's one record, and a later real hang is not recorded.
 /// </summary>
 static class HangWatch
@@ -82,9 +80,12 @@ static class HangWatch
     /// <summary>Watches <paramref name="game"/>, just started from <paramref name="exe"/>, until it exits; returns it.</summary>
     public static GameProcess? Watch(GameProcess? game, string exe, ILogger? log)
     {
-        if (game is { Id: > 0 } && !Wine) _ = Start(game, Path.GetFileName(exe), LauncherProfile.Current.DataDir, Writer, NotResponding, log);
+        if (game is { Id: > 0 } && !Wine) game.Record = Start(game, Path.GetFileName(exe), LauncherProfile.Current.DataDir, Writer, NotResponding, log);
         return game;
     }
+
+    /// <summary>Whether Windows calls a visible window of <paramref name="pid"/> not responding; never under Wine.</summary>
+    internal static bool Hung(int pid) => pid > 0 && !Wine && HungWindowThread(pid) != 0;
 
     /// <summary>The set-up of <see cref="Watch"/>, done before it returns; the task is the watch.</summary>
     internal static Task Start(GameProcess game, string exe, string folder, string writer, TimeSpan notResponding, ILogger? log)

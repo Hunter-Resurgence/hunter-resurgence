@@ -1910,6 +1910,12 @@
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Onderdelen van het spel installeren</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Het spel sloot uit zichzelf af voordat de jacht begon.</value></data>
   <data name="Exit.DxvkOff" xml:space="preserve"><value>Het spel sloot tijdens het opstarten met de prestatie-renderer, dus die is voor deze pc uitgezet. Je kunt hem weer aanzetten in Spelinstellingen.</value></data>
+  <data name="Exit.CardLost" xml:space="preserve"><value>Je videokaart reageerde niet meer en het spel liep vast, dus de launcher heeft het gesloten.</value></data>
+  <data name="Exit.CardLostBorderless" xml:space="preserve"><value>Tip: kies in Spelinstellingen Randloos in plaats van volledig scherm.</value></data>
+  <data name="CardLost.Offer" xml:space="preserve"><value>De vorige keer reageerde je videokaart niet meer en heeft de launcher het vastgelopen spel gesloten. De prestatie-renderer uitzetten? Het spel gebruikt dan zijn eigen renderer. Je kunt hem weer aanzetten in Spelinstellingen.</value></data>
+  <data name="CardLost.OfferFroze" xml:space="preserve"><value>De vorige keer reageerde je videokaart niet meer en liep het spel vast. De prestatie-renderer uitzetten? Het spel gebruikt dan zijn eigen renderer. Je kunt hem weer aanzetten in Spelinstellingen.</value></data>
+  <data name="CardLost.TurnOff" xml:space="preserve"><value>Uitzetten</value></data>
+  <data name="CardLost.Keep" xml:space="preserve"><value>Aan laten staan</value></data>
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Stuur een probleemrapport, dan kunnen wij ernaar kijken.</value></data>
   <data name="Exit.ClockAhead" xml:space="preserve"><value>De klok van je pc loopt {0} voor: stel hem in op automatisch bijwerken.</value></data>
   <data name="Exit.ClockBehind" xml:space="preserve"><value>De klok van je pc loopt {0} achter: stel hem in op automatisch bijwerken.</value></data>

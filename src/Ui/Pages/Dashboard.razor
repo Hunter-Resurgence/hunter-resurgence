@@ -162,7 +162,7 @@
         starting = true;
         try
         {
-            if (!await Modal.SetUpFirst(GameSettings) || !await Modal.ModsFirst(Bridge) || !await Modal.LowDiskFirst(Bridge, L) || !await Modal.ClockFirst(Bridge, L) || !await Modal.MaintenanceFirst(Maintenance, L)) return;
+            if (!await Modal.SetUpFirst(GameSettings) || !await Modal.CardLostFirst(Bridge, L) || !await Modal.ModsFirst(Bridge) || !await Modal.LowDiskFirst(Bridge, L) || !await Modal.ClockFirst(Bridge, L) || !await Modal.MaintenanceFirst(Maintenance, L)) return;
             var r = await Servers.StartRangeAsync();
             // a visit to the range is no hunt: as after a tutorial, a normal exit opens nothing
             if (r.Ok) Modal.GameStarted(Bridge, tutorial: true); else Modal.StartFailed(r);

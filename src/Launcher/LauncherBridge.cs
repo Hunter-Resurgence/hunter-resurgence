@@ -41,6 +41,7 @@ namespace Resurgence.Launcher;
 /// <param name="dpiAware">Whether Windows treats the exe as DPI-aware (<see cref="DpiCompat.Aware"/>); false: a Borderless start does not use the frameless start patch hr_core applies (docs/hr-core.md). Null: it does.</param>
 /// <param name="legacyDue">After a session of a game this launcher started (its connection, how long it ran): whether the removal of the old connection setup runs now (<see cref="LegacyCleanup.Due"/>, <see cref="GameExit.LegacyCleanup"/>); null: never.</param>
 /// <param name="dxvk">The Vulkan renderer (docs/launcher.md#vulkan-renderer-dxvk, <see cref="Launcher.Dxvk"/>): decided and put in the game folder before each start; a game that closes while it starts on DXVK turns it off for this PC (<see cref="GameExit.DxvkOff"/>). Null: never.</param>
+/// <param name="lostCardAfter">How long the window of a game on DXVK whose log says the graphics card was lost (<see cref="Launcher.Dxvk.CardLost"/>) has not responded before the game is closed (cause <c>cardlost</c>); default <see cref="HangWatch.NotResponding"/>.</param>
 /// <param name="scanWithin">The hard limit of the process list read once the game has exited (verifying its leftover helpers); default <see cref="ScanWithin"/>.</param>
 /// <param name="blocksReadOnly">The same question for <see cref="RefuseStart"/>, which ends nothing (#1832): no error-reporting window or held game is cleaned up before the server has answered. Null: <paramref name="isRunning"/>.</param>
 /// <param name="owner">The game this launcher started (<see cref="GameOwner"/>): the only one it closes, ends, watches or brings forward; a game it did not start only blocks a start (<c>Launch.OtherGame</c>). Null: a bridge of its own.</param>
@@ -56,7 +57,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     DirectMode? direct = null, Func<ProcessStartInfo, string, GameLaunch, long, GameStart>? startDirect = null, TimeSpan? connectEvery = null, Func<string>? winHttp = null, TimeSpan? leftOverWithin = null, TimeSpan? noWindowWithin = null, TimeSpan? routerWithin = null, Func<long?>? availableMemory = null,
     string? movedFiles = null, TimeSpan? modsWithin = null, Func<string, bool>? blocks = null, Func<string, bool>? blocksReadOnly = null, TimeSpan? scanWithin = null, Prefs? prefs = null, Action? savePrefs = null, Func<string?, TimeSpan, bool>? legacyDue = null, Dxvk? dxvk = null, Func<string, bool>? dpiAware = null,
     GameOwner? owner = null, Func<SteamGameState>? steamGame = null, Func<IDisposable?>? startLock = null, Func<string, IReadOnlyList<ClientCopy>>? copies = null, Func<IReadOnlyList<ClientCopy>, TimeSpan, Task<bool>>? stopCopies = null, ContentPackages? content = null,
-    Func<int, int, Func<bool>, TimeSpan, bool, Task>? gamma = null, Func<int>? gammaRun = null, Action? missionsChanged = null, TimeSpan? contentNoticeAfter = null, Func<string?>? session = null, ClosedPart? closed = null) : ILauncherBridge
+    Func<int, int, Func<bool>, TimeSpan, bool, Task>? gamma = null, Func<int>? gammaRun = null, Action? missionsChanged = null, TimeSpan? contentNoticeAfter = null, Func<string?>? session = null, ClosedPart? closed = null, TimeSpan? lostCardAfter = null) : ILauncherBridge
 {
     readonly GameOwner owner = owner ?? new();
 
@@ -258,6 +259,17 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
 
     // #1342: what ModsAtPlay offered, kept for the answer: the files' key (names and sizes) and names
     (string Key, IReadOnlyList<string> Names)? offered;
+
+    public string? RendererOffer() => prefs is null ? rest.RendererOffer() : prefs is { Dxvk: true, CardLost: { } how } ? how == "closed" ? "CardLost.Offer" : "CardLost.OfferFroze" : null;
+
+    public void AnswerRendererOffer(bool off)
+    {
+        if (prefs is null) { rest.AnswerRendererOffer(off); return; }
+        prefs.CardLost = null;
+        if (off) prefs.Dxvk = false;
+        savePrefs?.Invoke();
+        log?.LogInformation("After a lost graphics card the player {Answer} the Performance renderer", off ? "turned off" : "kept");
+    }
 
     public ModFiles? ModsAtPlay()
     {
@@ -543,13 +555,14 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
             if (game is null) return Failed(failed ?? StartFailure(GameProcess.StartError));
             withSteam = false;
         }
+        // the graphics file of the start decides whether the run keeps the ramp (below) and is told as full screen
+        var windowed = settings is not null && appData is not null && GameFiles.StartsWindowed(settings, appData, withSteam);
         // the process of the last start is the one watched (a process the watch never took is let go)
         lock (watchGate) watch = null;
-        Interlocked.Exchange(ref started, game)?.Game.Dispose();
+        Interlocked.Exchange(ref started, game with { Fullscreen = settings is not null && appData is not null && !windowed })?.Game.Dispose();
         if (borderless) _ = Task.Run(() => KeepBorderless(game.Game));
         // the graphics file of the start decides whether the run keeps the ramp, not the saved choice: a Borderless file that could not be written, or a Windowed choice over a file that says fullscreen, runs in the game's exclusive mode,
         // where the run only watches for the game's end and then puts right what is outstanding (the monitor may be back)
-        var windowed = settings is not null && appData is not null && GameFiles.StartsWindowed(settings, appData, withSteam);
         if (gamma is not null) _ = Task.Run(() => gamma(run, game.Game.Id, () => Alive(game.Game), poll ?? TimeSpan.FromSeconds(1), windowed));
         // the mode is told only now, once the game has really started: a start that failed says nothing of Steam
         lastStartMode = withSteam ? "steam" : "nosteam";
@@ -802,6 +815,9 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         var (at, ran, mode, retried) = (held.At, held.Ran, held.Mode, held.Retried);
         var game = held.Game;
         var (window, windowless, stopTried) = (false, false, false);
+        // on DXVK: a window that stays not responding AND a log of this start that says the card is gone end the game, once; either alone never does
+        var hang = held.Renderer is { On: true } && dxvk is not null && stopClient is not null ? new HangTimer(lostCardAfter ?? HangWatch.NotResponding) : null;
+        var cardLost = false;
         var sinceMemory = Stopwatch.StartNew();
         var messages = missionsChanged is null || dir is null ? null : new GameLog.Messages(dir, held.Asked);
         try
@@ -828,6 +844,18 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
                     log?.LogInformation("The game without a window was ended");
                     break;
                 }
+                // not while the hang record is being written: its dump is of the game
+                if (hang is not null && hang.Look(game.WindowHung(), ran.Elapsed) && game.Record.IsCompleted && dxvk!.CardLost(g.ClientExe, held.Asked))
+                {
+                    hang = null;
+                    log?.LogWarning("The graphics card was lost (DXVK's log) and the game's window does not respond: the launcher closes the game");
+                    if (await stopClient!(game, TimeSpan.FromSeconds(3)) && game.ExitCode() is null)
+                        log?.LogWarning("The game could not be closed: Windows refused (access denied)");
+                    else
+                    {
+                        cardLost = true;
+                    }
+                }
                 if (messages?.Arrived() == true) missionsChanged!();
                 if (sinceMemory.Elapsed >= (memoryEvery ?? MemoryEvery))
                 {
@@ -837,6 +865,12 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
                 // the run ends when the process held has exited
             } while (game.ExitCode() is null && await Delay(step));
             LogMemory(game, true);
+            // the next start offers to turn the renderer off; also for a player who ended the frozen game himself: the log of this start is read once more
+            if (prefs is { Dxvk: true } && (cardLost || held.Renderer is { On: true } && dxvk is not null && dxvk.CardLost(g.ClientExe, held.Asked)))
+            {
+                prefs.CardLost = cardLost ? "closed" : "froze";
+                savePrefs?.Invoke();
+            }
             // the exit code and the run's time are taken before anything else: nothing below may move a 19 s exit past the early limit
             var (code, elapsed) = (game.ExitCode(), ran.Elapsed);
             // #1829: the game's handle is still open, so its id is nobody else's: its direct children are verified as its own now, the only ones Close the game may end later. A WMI query (its connecting is not covered by its own timeout):
@@ -861,8 +895,9 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
             log?.LogInformation("Game exited: code {Code}, {Seconds} s, window seen {Window}", code?.ToString() ?? "unknown", (int)elapsed.TotalSeconds, window);
             if (verdict is not null) log?.LogInformation("The direct session connected: {Connected} ({Evidence})", verdict.Text, verdict.Evidence);
             if (setup is not null) log?.LogInformation("The PC's WinHTTP setup: {Setup}", setup);
-            var early = !windowless && code is not null && elapsed < (earlyWithin ?? TimeSpan.FromSeconds(20));
-            var cause = windowless ? "nowindow" : code is { } exit ? early ? Cause(exit, retried) : OwnCause(exit) : null;
+            // a game closed for a lost card is explained by that alone: its exit code is the launcher's doing
+            var early = !windowless && !cardLost && code is not null && elapsed < (earlyWithin ?? TimeSpan.FromSeconds(20));
+            var cause = cardLost ? "cardlost" : windowless ? "nowindow" : code is { } exit ? early ? Cause(exit, retried) : OwnCause(exit) : null;
             string? file = null;
             var kind = default(RefusedFileKind);
             if (cause is "blocked" or "denied" or "runtime" or "dll") (cause, file, kind) = Look(g, cause);
@@ -875,16 +910,16 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
             }
             // the game closed while it looked for the router (#1217): the netlog is the evidence, so it wins over the clock and the display warning. Only the exits of a frozen window the player or Windows ended: 0 (closed), 1 (Task Manager's End task),
             // -805306369 (Windows ending the window that does not respond); a real crash keeps its crash advice, and a game the watch ended (no window) never is a router close
-            var router = !windowless && code is 0 or 1 or HungWindow && elapsed < (routerWithin ?? TimeSpan.FromSeconds(60)) && dir is not null && GameLog.InNetworkStartup(dir, at) == true;
+            var router = !windowless && !cardLost && code is 0 or 1 or HungWindow && elapsed < (routerWithin ?? TimeSpan.FromSeconds(60)) && dir is not null && GameLog.InNetworkStartup(dir, at) == true;
             // #1725: every read of the netlog is done: its file goes into logs\ (the run's own is too fresh now: the pass a minute later takes it)
             if (dir is not null) _ = GameLog.TidyLater(dir, log);
             var ahead = early && code == 0 && !router ? clock?.Ahead : null;
             // a direct session that did not connect, early or not: the player is told whether the server answers the launcher or not. A hunt the network ended (#1662) is told as a connect that timed out,
             // but only when the server answers the launcher: a server that hangs ends every hunt the same way. It is asked only after the game exited, so a server that hung and answers again by then still gives the network advice.
             // A connect time-out gets that advice without asking: the launcher goes through the same CDN, so a network that blocks it stops both, and a server that is down refuses or answers 5xx
-            var directOutcome = verdict?.Lost == true ? await direct!.ReachAsync() ? "timeout" : "offline"
+            var directOutcome = cardLost ? null : verdict?.Lost == true ? await direct!.ReachAsync() ? "timeout" : "offline"
                 : verdict?.Connected != false ? null : verdict.Cut ? "cut" : verdict.TimedOut ? "timeout" : await direct!.ReachAsync() ? "online" : "offline";
-            if (verdict?.Lost == true) log?.LogWarning("The hunt ended on the game's heartbeat failure ({Seconds} s): {Outcome}", (int)elapsed.TotalSeconds,
+            if (!cardLost && verdict?.Lost == true) log?.LogWarning("The hunt ended on the game's heartbeat failure ({Seconds} s): {Outcome}", (int)elapsed.TotalSeconds,
                 directOutcome == "timeout" ? "the server answers the launcher, the player is told to use a full-tunnel VPN or WARP" : "the server does not answer the launcher either");
             else if (directOutcome is not null) log?.LogWarning("The direct start could not connect (exit {Code}, {Seconds} s): {Outcome}", code, (int)elapsed.TotalSeconds, directOutcome switch
             {
@@ -899,12 +934,12 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
             var legacy = verdict?.Connected == true && legacyDue?.Invoke(held.Connection, elapsed) == true;
             // #1637: a game that closed (or never showed a window) within its start while it ran on DXVK: DXVK is turned off for this PC and the player is told once. Not an exit 0, the player's own close, nor one of the other causes (Steam, app control, a missing DLL, the connection)
             var dxvkOff = false;
-            if (held.Renderer is { On: true } && dxvk is not null && dir is not null && StartUpFailure(windowless, early, cause, code, router, closedByLauncher))
+            if (!cardLost && held.Renderer is { On: true } && dxvk is not null && dir is not null && StartUpFailure(windowless, early, cause, code, router, closedByLauncher))
             {
                 await Task.Run(() => dxvk.Fallback(windowless ? $"the game showed no window within {(int)elapsed.TotalSeconds} s and was ended" : $"the game closed {(int)elapsed.TotalSeconds} s after its start (exit code {(uint)code!.Value}, {cause})"));
                 dxvkOff = true;
             }
-            return new GameExit(code ?? 0, (int)elapsed.TotalSeconds, mode ?? "", early, cause, ahead, early && cause is "closed" or "crash" or "graphics" && ahead is null && !router ? warned : null, mods is null ? directOutcome : null, router, mods, legacy, dxvkOff, file, FileKind: kind);
+            return new GameExit(code ?? 0, (int)elapsed.TotalSeconds, mode ?? "", early, cause, ahead, early && cause is "closed" or "crash" or "graphics" && ahead is null && !router ? warned : null, mods is null ? directOutcome : null, router, mods, legacy, dxvkOff, file, FileKind: kind, Fullscreen: cardLost && held.Fullscreen);
         }
         finally { game.Dispose(); }
     }
@@ -1088,7 +1123,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     /// <param name="CrashRedirected">the crash reporter was off on the command line: whether the patch retargeted its call at the launcher's routine (written and read back; <see cref="GameRun.CrashRedirected"/>); null when it was not off</param>
     /// <param name="Connect">a direct start: the read of the game's connect result (<see cref="GameConnect"/>), which ends at the latest when the game exits</param>
     sealed record Started(GameProcess Game, string Mode, DateTimeOffset At, DateTimeOffset Asked, Stopwatch Ran, bool Retried = false, string? Connection = null, string? Patch = null, string Url = "", int Param = 0,
-        string? Preflight = null, Task<ConnectResult?>? Connect = null, bool? CrashRedirected = null, DxvkPlan? Renderer = null);
+        string? Preflight = null, Task<ConnectResult?>? Connect = null, bool? CrashRedirected = null, DxvkPlan? Renderer = null, bool Fullscreen = false);
 
     public bool WaitingForSteam => waitingForSteam;
     public string? LastStartMode => lastStartMode;

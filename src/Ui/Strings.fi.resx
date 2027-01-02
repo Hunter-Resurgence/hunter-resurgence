@@ -1910,6 +1910,12 @@
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Asenna pelin osat</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Peli sulkeutui itsestään ennen kuin metsästys alkoi.</value></data>
   <data name="Exit.DxvkOff" xml:space="preserve"><value>Peli sulkeutui käynnistyessään suorituskykyrenderöijällä, joten se poistettiin käytöstä tällä tietokoneella. Voit ottaa sen uudelleen käyttöön Pelin asetuksissa.</value></data>
+  <data name="Exit.CardLost" xml:space="preserve"><value>Näytönohjaimesi lakkasi vastaamasta ja peli jähmettyi, joten käynnistin sulki sen.</value></data>
+  <data name="Exit.CardLostBorderless" xml:space="preserve"><value>Vinkki: valitse Pelin asetuksissa kokonäytön sijaan Reunaton.</value></data>
+  <data name="CardLost.Offer" xml:space="preserve"><value>Viime kerralla näytönohjaimesi lakkasi vastaamasta ja käynnistin sulki jähmettyneen pelin. Poistetaanko suorituskykyrenderöijä käytöstä? Peli käyttää silloin omaa renderöijäänsä. Voit ottaa sen uudelleen käyttöön Pelin asetuksissa.</value></data>
+  <data name="CardLost.OfferFroze" xml:space="preserve"><value>Viime kerralla näytönohjaimesi lakkasi vastaamasta ja peli jähmettyi. Poistetaanko suorituskykyrenderöijä käytöstä? Peli käyttää silloin omaa renderöijäänsä. Voit ottaa sen uudelleen käyttöön Pelin asetuksissa.</value></data>
+  <data name="CardLost.TurnOff" xml:space="preserve"><value>Poista käytöstä</value></data>
+  <data name="CardLost.Keep" xml:space="preserve"><value>Pidä käytössä</value></data>
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Lähetä ongelmaraportti, niin voimme tutkia asiaa.</value></data>
   <data name="Exit.ClockAhead" xml:space="preserve"><value>Tietokoneesi kello on {0} edellä: aseta se päivittymään automaattisesti.</value></data>
   <data name="Exit.ClockBehind" xml:space="preserve"><value>Tietokoneesi kello on {0} jäljessä: aseta se päivittymään automaattisesti.</value></data>

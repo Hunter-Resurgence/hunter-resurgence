@@ -1910,6 +1910,12 @@
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Install the game's components</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>The game closed by itself before the hunt started.</value></data>
   <data name="Exit.DxvkOff" xml:space="preserve"><value>The game closed while starting with the Performance renderer, so it was turned off for this PC. You can turn it on again in Game settings.</value></data>
+  <data name="Exit.CardLost" xml:space="preserve"><value>Your graphics card stopped answering and the game froze, so the launcher closed it.</value></data>
+  <data name="Exit.CardLostBorderless" xml:space="preserve"><value>Tip: choose Borderless instead of Fullscreen in the Game settings.</value></data>
+  <data name="CardLost.Offer" xml:space="preserve"><value>Last time your graphics card stopped answering and the launcher closed the frozen game. Turn the Performance renderer off? The game then uses its own renderer. You can turn it on again in the Game settings.</value></data>
+  <data name="CardLost.OfferFroze" xml:space="preserve"><value>Last time your graphics card stopped answering and the game froze. Turn the Performance renderer off? The game then uses its own renderer. You can turn it on again in the Game settings.</value></data>
+  <data name="CardLost.TurnOff" xml:space="preserve"><value>Turn it off</value></data>
+  <data name="CardLost.Keep" xml:space="preserve"><value>Keep it on</value></data>
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Send a problem report so we can look.</value></data>
   <data name="Exit.ClockAhead" xml:space="preserve"><value>Your PC's clock is {0} ahead: set it to update automatically.</value></data>
   <data name="Exit.ClockBehind" xml:space="preserve"><value>Your PC's clock is {0} behind: set it to update automatically.</value></data>

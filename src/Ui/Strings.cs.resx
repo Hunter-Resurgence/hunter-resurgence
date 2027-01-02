@@ -1910,6 +1910,12 @@
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Nainstalovat součásti hry</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Hra se sama zavřela dříve, než lov začal.</value></data>
   <data name="Exit.DxvkOff" xml:space="preserve"><value>Hra se při startu s výkonným vykreslováním zavřela, proto bylo pro tento počítač vypnuto. Znovu ho můžete zapnout v Nastavení hry.</value></data>
+  <data name="Exit.CardLost" xml:space="preserve"><value>Vaše grafická karta přestala odpovídat a hra zamrzla, proto ji launcher zavřel.</value></data>
+  <data name="Exit.CardLostBorderless" xml:space="preserve"><value>Tip: v Nastavení hry zvolte místo celé obrazovky režim Bez okrajů.</value></data>
+  <data name="CardLost.Offer" xml:space="preserve"><value>Minule přestala vaše grafická karta odpovídat a launcher zavřel zamrzlou hru. Vypnout výkonné vykreslování? Hra pak použije vlastní vykreslování. Znovu ho můžete zapnout v Nastavení hry.</value></data>
+  <data name="CardLost.OfferFroze" xml:space="preserve"><value>Minule přestala vaše grafická karta odpovídat a hra zamrzla. Vypnout výkonné vykreslování? Hra pak použije vlastní vykreslování. Znovu ho můžete zapnout v Nastavení hry.</value></data>
+  <data name="CardLost.TurnOff" xml:space="preserve"><value>Vypnout</value></data>
+  <data name="CardLost.Keep" xml:space="preserve"><value>Nechat zapnuté</value></data>
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Odešlete hlášení o problému, abychom se na to mohli podívat.</value></data>
   <data name="Exit.ClockAhead" xml:space="preserve"><value>Hodiny vašeho počítače předcházejí o {0}: nastavte jim automatickou aktualizaci.</value></data>
   <data name="Exit.ClockBehind" xml:space="preserve"><value>Hodiny vašeho počítače se zpožďují o {0}: nastavte jim automatickou aktualizaci.</value></data>
