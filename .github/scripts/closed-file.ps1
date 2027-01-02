@@ -25,6 +25,10 @@ if ($LockOnly) { Write-Host "$Lock names version $($json.version)"; return }
 # a shallow checkout or a commit this repository does not have fails too
 git merge-base --is-ancestor $json.public_commit HEAD 2>$null
 if ($LASTEXITCODE -ne 0) { throw "public_commit $($json.public_commit) of $Lock is neither the commit being released nor an ancestor of it" }
+# the closed file's build compared its fixes with the ones here at public_commit: a later one was compared with nothing
+$changed = git diff --name-only $json.public_commit HEAD -- native/hr_core/src/patches
+if ($LASTEXITCODE -ne 0) { throw "the game's fixes cannot be compared with public_commit (git exit code $LASTEXITCODE)" }
+if ($changed) { throw "the game's fixes changed since public_commit $($json.public_commit) of ${Lock}: $($changed -join ', '). Build a new version of the closed file from a commit that has the change, and name it in the lock (docs/deploy.md, `"The closed file`")" }
 if (-not $env:HR_CLOSED_REPO -or -not $env:HR_CLOSED_KEY) { throw "$Lock names a file, but the secrets HR_CLOSED_REPO and HR_CLOSED_KEY of the environment signing are not both set" }
 
 if (Test-Path -LiteralPath $Folder) { throw "$Folder exists already" }

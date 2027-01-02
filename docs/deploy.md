@@ -1523,7 +1523,7 @@ A release can carry `hr_closed.dll` next to `hr_core.dll`, built from source in 
 
 **All three `null`** (only while `AWAKE` is empty)**:** the release packs no closed file, its log says so, `hr_core.dll` loads none, and with signing the release fails if the package or the installed launcher holds one. **All three set:** the release
 
-1. fails unless `public_commit` is the tagged commit or one of its ancestors,
+1. fails unless `public_commit` is the tagged commit or one of its ancestors, and when a file in `native/hr_core/src/patches/` changed since: the closed file's build checks that no two fixes use the same place, and it has not seen the change. Then build a new version from a commit that has it (**Update**, below). Pull requests and server releases don't ask this,
 2. fetches `<version>/hr_closed.dll` from the private repository's default branch and fails unless its SHA-256 is the lock's,
 3. packs it, signed like every other DLL; the signing comes before the build, so that the launcher holds the signed file's SHA-256 and can take the file again from its package when it goes missing on a player's PC, and the release fails unless the built launcher holds the SHA-256 of the file in the package,
 4. starts the packed file once (`hr_core_probe.exe closed`) and fails unless it answers `ran`: another interface version or build id, or a file that lacks a fix of `AWAKE`, stops here,
