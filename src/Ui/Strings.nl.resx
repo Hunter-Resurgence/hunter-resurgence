@@ -678,7 +678,7 @@
   <data name="Mis.Today" xml:space="preserve"><value>vandaag</value></data>
   <data name="Mis.Ended" xml:space="preserve"><value>geëindigd</value></data>
   <data name="Mis.NextIn" xml:space="preserve"><value>A new Daily Mission will be available in:</value></data>
-  <data name="Mis.EndsIn" xml:space="preserve"><value>Ends in:</value></data>
+  <data name="Mis.EndsIn" xml:space="preserve"><value>Eindigt over:</value></data>
   <data name="Mis.Tomorrow" xml:space="preserve"><value>morgen</value></data>
   <data name="Mis.Description" xml:space="preserve"><value>Beschrijving</value></data>
   <data name="Mis.Objectives" xml:space="preserve"><value>Doelen</value></data>
@@ -1556,7 +1556,7 @@
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Eenmaal gekocht kun je deze dienst rechtstreeks op de DM-pagina gebruiken:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Zo speel je op Hunter Resurgence</value></data>
   <data name="Download.Need.Title" xml:space="preserve"><value>Wat je nodig hebt</value></data>
-  <data name="Download.Need.Text" xml:space="preserve"><value>Een pc met Windows 10 of 11, Steam en je eigen exemplaar van het spel, geïnstalleerd vanuit je Steam-bibliotheek. De launcher van Hunter Resurgence verbindt jouw exemplaar met de communityserver.</value></data>
+  <data name="Download.Need.Text" xml:space="preserve"><value>Het spel moet in je Steam-account staan. Heb je het daar nog niet, dan kan Steam het je niet meer geven. Je hebt ook een pc met Windows 10 of 11 nodig. De launcher van Hunter Resurgence verbindt jouw exemplaar met de communityserver.</value></data>
   <data name="Download.Installed" xml:space="preserve"><value>Al geïnstalleerd? Start Hunter Resurgence via het Startmenu.</value></data>
   <data name="Download.Step1.Text" xml:space="preserve"><value>Download de Hunter Resurgence-launcher en start hem. Hij installeert alleen voor jouw gebruiker (zonder beheerdersvraag), maakt een snelkoppeling en werkt zichzelf bij.</value></data>
   <data name="Download.Restore.Title" xml:space="preserve"><value>Al eerder gespeeld? Haal je profiel terug</value></data>

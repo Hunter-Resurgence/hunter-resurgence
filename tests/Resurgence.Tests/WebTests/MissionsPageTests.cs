@@ -359,6 +359,15 @@ public sealed class DailyMissionsPageTests : UiContext
     }
 
     [Fact]
+    public void ANewStreakLongerThanTheBrokenOneDropsTheNoteAndKeepsTheCard()
+    {
+        var cut = OpenJson(live: true, Server(broken: true, cards: 2).Replace("\"resume_until\"", "\"streak_longer\": true, \"resume_until\""));
+
+        Assert.Empty(cut.FindAll(".streak-note"));
+        Assert.Equal("USE", cut.Find("#bottom-block-resume-streak").TextContent);
+    }
+
+    [Fact]
     public void ABrokenStreakWithNoCardOwnedOffersBuyBeforeTheFirstDay()
     {
         var cut = Open(live: true, broken: true, cards: 0);

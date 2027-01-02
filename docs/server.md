@@ -476,7 +476,7 @@ A community server gives each player one mission a day (facts file, `daily_missi
 
 <a id="streak-protection"></a>**Streak protection.** One missed date is free when no day was protected in the 14 days before. The protected day pays nothing and counts for no statistic.
 
-<a id="resume-streak"></a>**Resume Streak** (store item 1051) brings a broken streak back for 14 days from the day the new one starts, with the new one's days added; without one to bring back, nothing is used. Of two broken streaks the longer is kept.
+<a id="resume-streak"></a>**Resume Streak** (store item 1051) brings a broken streak back for 14 days from the day the new one starts, with the new one's days added; without one to bring back, nothing is used. Of two broken streaks the longer is kept. The daily missions page of the website and launcher says that a streak was broken only until the running one is longer (more days done than the broken one); the card stays.
 
 <a id="special-rewards"></a>**Special rewards** (`daily_missions.special_rewards`) pay items, trophies or em$ for the Hard missions of a streak, once above the best earlier streak.
 

@@ -1314,6 +1314,24 @@ public class DailyMissionTests : StateTestBase
     }
 
     [Fact]
+    public void TestTheWebsiteIsToldOnceTheNewStreakIsLongerThanTheBrokenOne()
+    {
+        BreakAfterThreeDays(0);  // 3 days done; the new streak starts on D5
+        bool Longer() => (bool)state.WebDaily(ME)!["streak_longer"]!;
+        Finish(5);
+        Finish(6);
+        Assert.False(Longer());  // 2 days: shorter
+        Finish(7);
+        Assert.False(Longer());  // 3: equal
+        On(D0.AddDays(8));
+        Assert.False(Longer());  // the 4th day is not done yet
+        Finish(8);
+        Assert.True(Longer());  // 4: longer
+        On(D0.AddDays(9));
+        Assert.True(Longer());
+    }
+
+    [Fact]
     public void TestAResumedStreakAdvancesAndBreaksLikeAnyOther()
     {
         BreakAfterThreeDays(2);

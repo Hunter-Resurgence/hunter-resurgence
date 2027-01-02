@@ -247,10 +247,11 @@ public sealed record ServerResume(int Id, string Name, int Owned);
 
 /// <summary>The daily missions page: <c>Today</c> is the number of today's day, <c>EndsIn</c> the seconds until the day ends;
 /// <c>Missions</c> are in the order of <c>Days</c>; <c>Resume</c> the Resume Streak card (null when the server's catalogue has none);
-/// <c>ProtectionFrom</c> the date (yyyy-MM-dd) the streak's protection is ready again, null while it is ready; <c>ResumeUntil</c> the last date (yyyy-MM-dd) a broken streak can be resumed, null without one.</summary>
+/// <c>ProtectionFrom</c> the date (yyyy-MM-dd) the streak's protection is ready again, null while it is ready; <c>ResumeUntil</c> the last date (yyyy-MM-dd) a broken streak can be resumed, null without one; <c>StreakLonger</c> that the running streak is already longer than the broken one (false from a server that does not send it).</summary>
 public sealed record ServerDaily(int Today, [property: System.Text.Json.Serialization.JsonPropertyName("ends_in")] int EndsIn, ServerDailyDay[] Days, ServerDailyMission[] Missions, ServerResume? Resume = null,
                                  [property: System.Text.Json.Serialization.JsonPropertyName("protection_from")] string? ProtectionFrom = null,
-                                 [property: System.Text.Json.Serialization.JsonPropertyName("resume_until")] string? ResumeUntil = null);
+                                 [property: System.Text.Json.Serialization.JsonPropertyName("resume_until")] string? ResumeUntil = null,
+                                 [property: System.Text.Json.Serialization.JsonPropertyName("streak_longer")] bool StreakLonger = false);
 
 public sealed record ServerMissions(ServerMission[] Missions, ServerMissionGroup[] Groups, int Completed,
     [property: System.Text.Json.Serialization.JsonPropertyName("auto_mission_activate")] bool Auto,
