@@ -357,7 +357,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
                 if (asked.GaveUp) return result;  // no try was made: nothing to count
                 if (asked.Answer == StartQuestion.Answer.StartAgain)
                 {
-                    answer = null;
+                    (answer, overdue) = (null, null);  // the player asked for this start: no minute of an earlier block ends it
                     continue;
                 }
                 if (result.Exit is not { ExitCode: GameExit.WindowsBlocked } exit) return result;

@@ -177,6 +177,34 @@ public class ServerServersServiceTests
         Assert.Single(fake.Seen, s => s.Path == ServerLaunchApi.Launch);
     }
 
+    // #2793: Start again, long after an earlier block, is the player's own start and is made
+    [Fact]
+    public async Task StartAgainAfterTheMinuteOfAnEarlierBlockStillStarts()
+    {
+        var fake = new Fake(Answer);
+        var clock = new Clock();
+        var tried = 0;
+        var bridge = new Bridge();
+        bridge.OnStart = _ => (bridge.Next, bridge.StartPart) = ++tried == 1 ? (Blocked, "started") : (Result.Success, tried == 2 ? "7" : "started");
+        List<bool> asked = [];
+        var question = new StartQuestion();
+        question.Changed += () =>
+        {
+            if (question.Open is not { } again) return;
+            asked.Add(again);
+            clock.Now += TimeSpan.FromSeconds(90);
+            question.Give(StartQuestion.Answer.StartAgain);
+        };
+        var service = Make(fake, bridge, question: question, retry: new StartRetry());
+        (service.Delay, service.Time) = (_ => Task.CompletedTask, clock);
+
+        var result = await service.StartTutorialAsync(1);
+
+        Assert.True(result.Ok);
+        Assert.Single(asked);
+        Assert.Equal(3, fake.Seen.Count(s => s.Path == ServerLaunchApi.Launch));
+    }
+
     // #2793: Start again is no try of its own for the limit, and "Play anyway" is not asked again
     [Fact]
     public async Task BlockedTriesAfterStartAgainAreFiveAndPlayAnywayIsKept()
