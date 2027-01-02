@@ -15,6 +15,8 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     public int? ExitCode() => exitCode();
     /// <summary>The process id; 0 when not known.</summary>
     public int Id { get; init; }
+    /// <summary>The handle the start gave, open until <see cref="Dispose"/>; 0: none. <see cref="HangWatch"/> watches the game through its own copy of it.</summary>
+    internal nint Handle { get; init; }
     /// <summary>The process's memory (<see cref="GameMemory"/>); null for a process without one (a test's). Still answers after the process has exited, until it is disposed.</summary>
     public Func<GameMemory?>? Memory { get; init; }
     /// <summary>Where the exe is loaded and a read-only view of the process's memory (the bytes, null when they cannot all be read): set only for a game started through the patches (<see cref="GameConnect"/>), so the known exe; null for any other.</summary>
@@ -170,7 +172,7 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
         try
         {
             if (Process.Start(info) is not { } p) return null;
-            return new(() => !p.HasExited && HasVisibleWindow((uint)p.Id), () => p.HasExited ? p.ExitCode : null, p.Dispose) { Id = p.Id, Memory = () => GameMemory.Read(p.Handle), Times = () => TimesOf(p.Handle) };
+            return new(() => !p.HasExited && HasVisibleWindow((uint)p.Id), () => p.HasExited ? p.ExitCode : null, p.Dispose) { Id = p.Id, Handle = p.Handle, Memory = () => GameMemory.Read(p.Handle), Times = () => TimesOf(p.Handle) };
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
