@@ -257,7 +257,7 @@ public class DirectStartTests
     [InlineData("while hr_core ran")]
     [InlineData("while the closed part ran")]
     [InlineData("right after the start")]
-    public void AGameWindowsBlockedFailsTheStartWithItsCode(string when)
+    public async Task AGameWindowsBlockedFailsTheStartWithItsCode(string when)
     {
         using var pc = new Pc();
         pc.Direct = () =>
@@ -271,6 +271,7 @@ public class DirectStartTests
         Assert.Equal((GameExit.WindowsBlocked, "blocked"), (result.Exit?.ExitCode, result.Exit?.Cause));
         Assert.Single(pc.Starts);
         Assert.Single(pc.History.Load());
+        Assert.Contains("\"trigger\": \"patch\"", await pc.SentReport());  // the player agreed: the dialog offers no button then
     }
 
     // #1466: the file Windows refuses to read and run is named in the dialog, a file of the game folder by its name there

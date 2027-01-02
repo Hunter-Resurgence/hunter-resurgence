@@ -573,6 +573,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
             log?.LogWarning("Windows blocked the game {Seconds} s after its start", (int)ran.TotalSeconds);
             history?.Add(new(game.At, ran, quit, false, mode, null, game.Connection, game.Patch, Preflight: preflight));
             game.Game.Dispose();
+            SendReport("patch", $"blocked {quit}"); // as for a start blocked while hr_core ran: the dialog counts on it where the player agreed
             exit = RefusedExit(g, quit.Value, ran, mode);
             return Failed("Launch.Failed");
         }
@@ -1258,7 +1259,8 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         finally { GameProcess.Frameless = GameProcess.LoadClosed = false; }
         // a start that is tried again (without Steam, without the closed part) keeps the last answer hr_core gave
         if (GameProcess.Part is { } ran) startPart = ran;
-        if (ended.Code != GameExit.WindowsBlocked) part?.Ended(GameProcess.Closed);
+        if (ended.Code == GameExit.WindowsBlocked) part?.Blocked();
+        else part?.Ended(GameProcess.Closed);
         // off: -nosentry in the arguments; redirected: the call that starts the reporter was retargeted at the launcher's routine as well
         var reporter = redirected ? "redirected" : "off";
         if (game is null) log?.LogWarning("The game did not start, mode {Mode}, connection {Connection} ({Why}), host patch {Patch}, crash reporter {Reporter}{Skipped}", mode, connection ?? "none", why, patch ?? "none", reporter, GameProcess.SkipNote ?? "");

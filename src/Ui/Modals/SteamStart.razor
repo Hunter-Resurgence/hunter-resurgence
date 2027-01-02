@@ -30,7 +30,7 @@
             <button type="button" class="btn btn-inverse" id="start-without-steam" @onclick="Bridge.StartWithoutSteam">@L["Launch.StartWithoutSteam"]</button>
         </div>
     }
-    else if (Retry.Active)
+    else if (Retry.Active && (Modal.Type is null || Modal.Type == under))
     {
         <div class="steam-start" id="start-retry" role="status">
             <span class="text">@L["Launch.Retrying"]</span>
@@ -48,12 +48,22 @@
 }
 
 @code {
+    // a blocked start's panel goes before any other dialog than the one the start was made from (the Start again question above all); a copy that appears later knows none
+    Type? under;
+    bool underKnown;
+
+    void TrackRetry()
+    {
+        if (!Retry.Active) (underKnown, under) = (false, null);
+        else if (!underKnown) (underKnown, under) = (true, Modal.Type);
+    }
+
     /// <summary>The copy inside the open dialog.</summary>
     [Parameter] public bool Inside { get; set; }
 
     static readonly TimeSpan NoteFor = TimeSpan.FromSeconds(30);
 
-    Action? changed, started;
+    Action? changed, started, retried;
     bool armed;           // the click listener and the timer of the note shown now are set
     int armedRun;         // the run and the text of that note: what a click or the timer dismisses, whatever has started since
     string? armedKey;
@@ -86,7 +96,9 @@
             changed();
         };
         Bridge.StartStateChanged += started;
-        Retry.Changed += changed;
+        underKnown = Retry.Active;
+        retried = () => { TrackRetry(); changed(); };
+        Retry.Changed += retried;
         Modal.Changed += changed;
         Modal.GameChanged += changed; // a run the launcher reports a moment after it recorded the start, on a page built again meanwhile
     }
@@ -116,7 +128,7 @@
     public async ValueTask DisposeAsync()
     {
         Bridge.StartStateChanged -= started;
-        Retry.Changed -= changed;
+        Retry.Changed -= retried;
         Modal.Changed -= changed;
         Modal.GameChanged -= changed;
         timer?.Cancel();

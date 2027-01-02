@@ -159,6 +159,70 @@ public class ServerServersServiceTests
         Assert.Single(fake.Seen, s => s.Path == ServerLaunchApi.Launch);
     }
 
+    // #2793: the minute holds also for a try that takes long to come to its start
+    [Fact]
+    public async Task ATryThatComesToItsStartAfterTheMinuteIsNotMade()
+    {
+        var fake = new Fake(Answer);
+        var clock = new Clock();
+        var prepared = 0;
+        var bridge = new Bridge { Next = Blocked, OnPrepare = () => clock.Now += TimeSpan.FromSeconds(++prepared > 1 ? 70 : 0) };
+        var service = Make(fake, bridge, retry: new StartRetry());
+        (service.Delay, service.Time) = (_ => Task.CompletedTask, clock);
+
+        var result = await service.StartTutorialAsync(1);
+
+        Assert.Equal(Blocked.Exit, result.Exit);
+        Assert.Equal(2, prepared);
+        Assert.Single(fake.Seen, s => s.Path == ServerLaunchApi.Launch);
+    }
+
+    // #2793: Start again is no try of its own for the limit, and "Play anyway" is not asked again
+    [Fact]
+    public async Task BlockedTriesAfterStartAgainAreFiveAndPlayAnywayIsKept()
+    {
+        var fake = new Fake(Answer);
+        List<bool> asked = [];
+        var service = Make(fake, new Bridge { StartPart = "7", Next = Blocked }, question: Answering(asked, StartQuestion.Answer.StartAgain, StartQuestion.Answer.PlayAnyway), retry: new StartRetry());
+        service.Delay = _ => Task.CompletedTask;
+
+        var result = await service.StartTutorialAsync(1);
+
+        Assert.Equal(GameExit.WindowsBlocked, result.Exit?.ExitCode);
+        Assert.Equal(6, fake.Seen.Count(s => s.Path == ServerLaunchApi.Launch));
+        Assert.Equal([false, true], asked);
+    }
+
+    [Theory]
+    [InlineData("the launcher closes")]
+    [InlineData("the player signs in as another")]
+    [InlineData("the player signs out")]
+    public async Task NoStartAfterAPauseInWhich(string what)
+    {
+        var fake = new Fake(Answer);
+        var cookie = new ServerCookie { Value = "secret", Host = "site.test" };
+        var retry = new StartRetry();
+        var service = Make(fake, new Bridge { Next = Blocked }, cookie: cookie, retry: retry);
+        service.Delay = _ =>
+        {
+            if (what == "the launcher closes") retry.Close();
+            else cookie.Value = what == "the player signs out" ? null : "another";
+            return Task.CompletedTask;
+        };
+
+        var result = await service.StartTutorialAsync(1).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        Assert.Equal(Result.Declined, result.Error);
+        Assert.Single(fake.Seen, s => s.Path == ServerLaunchApi.Launch);
+    }
+
+    sealed class Clock : TimeProvider
+    {
+        public TimeSpan Now;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => Now.Ticks;
+    }
+
     [Fact]
     public async Task CancelInThePauseGivesTheStartUp()
     {

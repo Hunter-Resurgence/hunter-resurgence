@@ -311,7 +311,7 @@
   <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Server nepotvrdil obsah tohoto lovu, proto se hra nespustila. Zkuste to znovu.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Spouští se Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Spustit bez Steamu</value></data>
-  <data name="Launch.Retrying" xml:space="preserve"><value>Windows hru stále kontroluje. Spouštěč to zkusí znovu.</value></data>
+  <data name="Launch.Retrying" xml:space="preserve"><value>Windows hru stále kontroluje. Launcher to zkusí znovu.</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Spuštěno bez Steamu: úspěchy Steamu jsou pro tuto relaci vypnuté.</value></data>
   <data name="Launch.RouterWait" xml:space="preserve"><value>Spuštění lovu může trvat až 30 sekund, než hra vyhledá váš router. Okno hry nemusí reagovat: prosím počkejte.</value></data>
   <data name="Servers.Title" xml:space="preserve"><value>VYHLEDAT HRU S OSTATNÍMI</value></data>

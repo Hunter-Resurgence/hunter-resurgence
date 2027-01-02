@@ -594,6 +594,23 @@ public class ClosedPartTests
     }
 
     [Fact]
+    public void AGameWindowsBlockedDoesNotUseUpTheOneMoreTry()  // #2793
+    {
+        using var dir = new TempDir("closed-");
+        var (prefs, now) = (new Prefs(), Noon);
+        var (part, _) = Installed(dir, prefs, Release, now: () => now);
+        using (var held = part.Open()) held!.Ended(new(ClosedState.Crashed));
+        var crashed = prefs.ClosedFailed;
+
+        now = Noon.AddDays(1);
+        using (var held = part.Open()) held!.Blocked();
+
+        Assert.Equal(crashed, prefs.ClosedFailed);
+        using var again = part.Open();
+        Assert.NotNull(again);
+    }
+
+    [Fact]
     public void TheOneMoreTryIsNotedBeforeTheGameRunsAndNotMadeWhenItCannotBe()
     {
         using var dir = new TempDir("closed-");

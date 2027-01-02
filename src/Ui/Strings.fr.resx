@@ -311,7 +311,7 @@
   <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Le serveur n’a pas confirmé le contenu de cette chasse, le jeu ne s’est donc pas lancé. Réessayez.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Lancement de Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Lancer sans Steam</value></data>
-  <data name="Launch.Retrying" xml:space="preserve"><value>Windows vérifie encore le jeu. Le lanceur réessaie.</value></data>
+  <data name="Launch.Retrying" xml:space="preserve"><value>Windows vérifie encore le jeu. Le launcher réessaie.</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Lancé sans Steam : les succès Steam sont désactivés pour cette session.</value></data>
   <data name="Launch.RouterWait" xml:space="preserve"><value>Démarrer une chasse peut prendre jusqu'à 30 secondes pendant que le jeu cherche votre routeur. Sa fenêtre peut ne pas répondre : patientez.</value></data>
   <data name="Servers.Title" xml:space="preserve"><value>TROUVER UNE PARTIE MULTIJOUEUR</value></data>

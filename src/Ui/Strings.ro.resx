@@ -311,7 +311,7 @@
   <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Serverul nu a confirmat conținutul acestei vânători, așa că jocul nu a pornit. Încercați din nou.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Se pornește Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Porniți fără Steam</value></data>
-  <data name="Launch.Retrying" xml:space="preserve"><value>Windows încă verifică jocul. Lansatorul încearcă din nou.</value></data>
+  <data name="Launch.Retrying" xml:space="preserve"><value>Windows încă verifică jocul. Launcherul încearcă din nou.</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Pornit fără Steam: realizările Steam sunt dezactivate în această sesiune.</value></data>
   <data name="Launch.RouterWait" xml:space="preserve"><value>Pornirea unei vânători poate dura până la 30 de secunde cât timp jocul vă caută routerul. Fereastra poate să nu răspundă: așteptați.</value></data>
   <data name="Servers.Title" xml:space="preserve"><value>GĂSIȚI UN JOC MULTIPLAYER</value></data>

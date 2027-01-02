@@ -20,6 +20,29 @@ public sealed class SteamStartTests : UiContext
     static Task<Task<T>> RunUntil<T>(MockLauncherBridge bridge, Func<T> run, Func<bool> reached, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(reached))] string? state = null) =>
         RunUntil(run, reached, h => bridge.StartStateChanged += h, h => bridge.StartStateChanged -= h, state);
 
+    // #2793: the panel of a blocked start goes before another dialog than the one the start was made from
+    [Fact]
+    public async Task ABlockedStartsPanelIsNotShownOverAnotherDialog()
+    {
+        Use(null);
+        var retry = Services.GetRequiredService<Resurgence.Services.StartRetry>();
+        var modal = Services.GetRequiredService<ModalService>();
+        await Renderer.Dispatcher.InvokeAsync(() => modal.Show<ReportModal>());
+        var cut = Render<SteamStart>(p => p.Add(s => s.Inside, true));
+        var pause = new TaskCompletionSource();
+        Task<bool> paused = null!;
+        await cut.InvokeAsync(() => { paused = retry.PauseAsync(pause.Task); });
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#start-retry")));
+
+        await cut.InvokeAsync(() => modal.Show<StartAgainDialog>());
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#start-retry")));
+        var later = Render<SteamStart>(p => p.Add(s => s.Inside, true));
+        Assert.Empty(later.FindAll("#start-retry"));
+
+        pause.SetResult();
+        Assert.True(await paused);
+    }
+
     [Fact]
     public async Task WhileWaitingForSteamTheButtonEndsTheWaitAndTheStartGoesOnWithoutSteam()
     {

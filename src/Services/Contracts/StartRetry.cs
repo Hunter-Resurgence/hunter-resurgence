@@ -21,6 +21,7 @@ public sealed class StartRetry
     /// <summary>Waits for <paramref name="pause"/>; false when the player cancelled.</summary>
     public async Task<bool> PauseAsync(Task pause)
     {
+        if (Closing) return false;
         var mine = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         (Active, cancel) = (true, mine);
         Changed?.Invoke();
@@ -31,6 +32,15 @@ public sealed class StartRetry
     }
 
     public void Cancel() => cancel?.TrySetResult();
+
+    /// <summary>The launcher is closing: no start is tried again any more.</summary>
+    public bool Closing { get; private set; }
+
+    public void Close()
+    {
+        Closing = true;
+        Cancel();
+    }
 
     /// <summary>The start has ended, however it ended.</summary>
     public void End()
