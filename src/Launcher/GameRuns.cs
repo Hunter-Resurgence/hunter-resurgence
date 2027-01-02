@@ -15,7 +15,7 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     public int? ExitCode() => exitCode();
     /// <summary>The process id; 0 when not known.</summary>
     public int Id { get; init; }
-    /// <summary>The handle the start gave, open until <see cref="Dispose"/>; 0: none. <see cref="HangWatch"/> takes its own copy of it for the dump's writer.</summary>
+    /// <summary>The handle the start gave, open until <see cref="Dispose"/>; 0: none. <see cref="HangWatch"/> watches the game through its own copy of it.</summary>
     internal nint Handle { get; init; }
     /// <summary>The process's memory (<see cref="GameMemory"/>); null for a process without one (a test's). Still answers after the process has exited, until it is disposed.</summary>
     public Func<GameMemory?>? Memory { get; init; }

@@ -48,7 +48,7 @@ static class HangWatch
     // a look costs about 0.2 ms
     static readonly TimeSpan Every = TimeSpan.FromSeconds(1);
 
-    /// <summary>How long the launcher waits for the dump's writer before it says so; the writer is never ended (one ended half way would leave the game's threads stopped).</summary>
+    /// <summary>How long the dump's writer may take; then it is ended, as the snapshot it holds keeps memory charged. The game's threads are not stopped for it.</summary>
     static readonly TimeSpan DumpWithin = TimeSpan.FromSeconds(60);
 
     /// <summary>The dump's writer: 32-bit like the game, next to the launcher's exe.</summary>
@@ -82,43 +82,55 @@ static class HangWatch
     /// <summary>Watches <paramref name="game"/>, just started from <paramref name="exe"/>, until it exits; returns it.</summary>
     public static GameProcess? Watch(GameProcess? game, string exe, ILogger? log)
     {
-        if (game is not { Id: > 0 }) return game;
-        var folder = LauncherProfile.Current.DataDir;
-        if (Wine) return game;
-        try
-        {
-            var process = Process.GetProcessById(game.Id);
-            _ = process.SafeHandle; // held from now on: the id stays this process's
-            var forDump = ForDump(game.Handle, log); // now, while the game's handle is surely open
-            _ = Task.Run(async () =>
-            {
-                using (process)
-                using (forDump)
-                    await RunAsync(process, Path.GetFileName(exe), folder, Writer, forDump, NotResponding, log);
-            });
-        }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception) { log?.LogWarning("The game's window is not watched for hangs: {Message}", e.Message); }
+        if (game is { Id: > 0 } && !Wine) _ = Start(game, Path.GetFileName(exe), LauncherProfile.Current.DataDir, Writer, NotResponding, log);
         return game;
     }
 
-    /// <summary>A copy of the handle the start gave, with only the rights the dump's writer needs; null: there is none, and the writer opens the process itself.
-    /// A handle from the start keeps its rights whatever the process allows to those who open it later.</summary>
-    internal static SafeProcessHandle? ForDump(nint start, ILogger? log)
+    /// <summary>The set-up of <see cref="Watch"/>, done before it returns; the task is the watch.</summary>
+    internal static Task Start(GameProcess game, string exe, string folder, string writer, TimeSpan notResponding, ILogger? log)
     {
-        if (start == 0) return null;
-        if (DuplicateHandle(-1, start, -1, out var copy, QueryInformation | VmRead | CreateProcess, false, 0)) return new(copy, ownsHandle: true);
-        log?.LogWarning("The game's handle could not be copied for the dump of a hung game: {Message}", Marshal.GetLastPInvokeErrorMessage());
+        var handle = HandleFor(game.Handle, game.Id, log); // now, while the start's handle is surely open
+        if (handle is null) return Task.CompletedTask;
+        try
+        {
+            var process = Process.GetProcessById(game.Id); // for its threads: nothing of it may open the process
+            return Task.Run(async () =>
+            {
+                using (process)
+                using (handle)
+                    await RunAsync(process, handle, exe, folder, writer, notResponding, log);
+            });
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception)
+        {
+            handle.Dispose();
+            log?.LogWarning("The game's window is not watched for hangs: {Message}", e.Message);
+            return Task.CompletedTask;
+        }
+    }
+
+    /// <summary>The watch's own handle of the game, with only the rights the watch and the dump's writer need: a copy of the one the start gave, which keeps its rights
+    /// whatever the process allows to those who open it later; the process is opened by its id only when there is none. Null: neither works, and the log says why.</summary>
+    internal static SafeProcessHandle? HandleFor(nint start, int pid, ILogger? log)
+    {
+        const uint rights = QueryInformation | VmRead | CreateProcess;
+        nint handle = 0;
+        if (start == 0) handle = OpenProcess(rights, false, pid);
+        else DuplicateHandle(-1, start, -1, out handle, rights, false, 0);
+        if (handle != 0) return new(handle, ownsHandle: true);
+        log?.LogWarning("The game's window is not watched for hangs: {Message}", Marshal.GetLastPInvokeErrorMessage());
         return null;
     }
 
-    /// <summary>The loop of <see cref="Watch"/>: returns when <paramref name="process"/> has exited or the one record is made. Never throws.</summary>
-    internal static async Task RunAsync(Process process, string exe, string folder, string writer, SafeProcessHandle? forDump, TimeSpan notResponding, ILogger? log)
+    /// <summary>The loop of <see cref="Watch"/>: returns when the game has exited or the one record is made. Never throws.</summary>
+    internal static async Task RunAsync(Process process, SafeProcessHandle handle, string exe, string folder, string writer, TimeSpan notResponding, ILogger? log)
     {
         try
         {
             var (timer, clock) = (new HangTimer(notResponding), Stopwatch.StartNew());
             Dictionary<int, TimeSpan>? atStart = null; // the threads' CPU times when the window was first seen hung
-            for (; !process.HasExited; await Task.Delay(Every))
+            // not Process.HasExited, which opens the process by its id
+            for (; GetExitCodeProcess(handle, out var code) && code == StillActive; await Task.Delay(Every))
             {
                 var window = HungWindowThread(process.Id);
                 var record = timer.Look(window != 0, clock.Elapsed);
@@ -126,19 +138,19 @@ static class HangWatch
                 else atStart ??= CpuTimes(process);
                 if (!record) continue;
                 log?.LogWarning("The game's window has not responded for {Seconds} s (process {Pid}): what it is doing follows", (int)notResponding.TotalSeconds, process.Id);
-                await RecordAsync(process, exe, folder, writer, forDump, window, atStart!, log);
+                await RecordAsync(process, handle, exe, folder, writer, window, atStart!, log);
                 return;
             }
         }
         catch (Exception e) { log?.LogWarning(e, "The record of the hung game failed"); } // observing must never take the launcher down
     }
 
-    static async Task RecordAsync(Process process, string exe, string folder, string writer, SafeProcessHandle? forDump, int window, Dictionary<int, TimeSpan> atStart, ILogger? log)
+    static async Task RecordAsync(Process process, SafeProcessHandle handle, string exe, string folder, string writer, int window, Dictionary<int, TimeSpan> atStart, ILogger? log)
     {
         // the threads first: the dump stops them
         foreach (var thread in Threads(process, window, atStart)) log?.LogInformation("{Line}", Line(thread));
         process.Refresh();
-        await DumpIfRoomAsync(GameMemory.AvailableCommit(), process.PrivateMemorySize64, process.Id, folder, writer, log, forDump);
+        await DumpIfRoomAsync(GameMemory.AvailableCommit(), process.PrivateMemorySize64, process.Id, folder, writer, log, handle);
         foreach (var helper in Helpers(process.Id, exe)) log?.LogInformation("{Line}", Line(helper));
     }
 
@@ -195,27 +207,36 @@ static class HangWatch
     /// (twice over while it is made), so <paramref name="freeCommit"/> has to be 2.5 times <paramref name="gamePrivate"/> and 1 GB more; else, or when it is not known, the log says so.</summary>
     internal static Task DumpIfRoomAsync(long? freeCommit, long gamePrivate, int pid, string folder, string writer, ILogger? log, SafeProcessHandle? handle = null)
     {
-        if (freeCommit >= gamePrivate * 5 / 2 + (1L << 30)) return DumpAsync(pid, folder, writer, log, handle);
-        log?.LogWarning("No memory record: too little free memory");
+        var needed = gamePrivate * 5 / 2 + (1L << 30);
+        if (freeCommit >= needed) return DumpAsync(pid, folder, writer, log, handle);
+        if (freeCommit is { } free) log?.LogWarning("No dump of the hung game: too little free memory ({Free} MB free to commit, {Needed} MB needed)", free >> 20, needed >> 20);
+        else log?.LogWarning("No dump of the hung game: Windows does not say how much memory is free");
         return Task.CompletedTask;
     }
 
-    /// <summary>Has <paramref name="writer"/> write the dump of <paramref name="pid"/> into <paramref name="folder"/>, through <paramref name="handle"/> (<see cref="ForDump"/>) when given, which the writer inherits; the log says how long it took and how big it is, or why there is none, and what the game noted about a file read that Windows refused, when its stacks hold that (#2616). The writer dumps a snapshot, so the game is held only while that is taken.</summary>
-    internal static async Task DumpAsync(int pid, string folder, string writer, ILogger? log, SafeProcessHandle? handle = null)
+    /// <summary>Has <paramref name="writer"/> write the dump of <paramref name="pid"/> into <paramref name="folder"/>, through <paramref name="handle"/> (<see cref="HandleFor"/>) when given, which is copied into the writer; the log says how long it took and how big it is, or why there is none, and what the game noted about a file read that Windows refused, when its stacks hold that (#2616). The writer dumps a snapshot, so the game is held only while that is taken; a writer that takes longer than <paramref name="within"/> is ended.</summary>
+    internal static async Task DumpAsync(int pid, string folder, string writer, ILogger? log, SafeProcessHandle? handle = null, TimeSpan? within = null)
     {
         var path = DumpPath(folder, pid);
         try
         {
             Directory.CreateDirectory(folder);
-            var info = new ProcessStartInfo(writer) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+            var info = new ProcessStartInfo(writer) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = handle is not null, RedirectStandardOutput = true, RedirectStandardError = true };
             info.ArgumentList.Add(pid.ToString(CultureInfo.InvariantCulture));
             info.ArgumentList.Add(path);
-            if (handle is not null) info.ArgumentList.Add(handle.DangerousGetHandle().ToString(CultureInfo.InvariantCulture));
-            using var p = StartWith(info, handle);
+            if (handle is not null) info.ArgumentList.Add("-");
+            using var p = Process.Start(info)!;
             var (output, error) = (p.StandardOutput.ReadToEndAsync(), p.StandardError.ReadToEndAsync());
-            using var wait = new CancellationTokenSource(DumpWithin);
+            if (handle is not null) Hand(handle, p);
+            var limit = within ?? DumpWithin;
+            using var wait = new CancellationTokenSource(limit);
             try { await p.WaitForExitAsync(wait.Token); }
-            catch (OperationCanceledException) { log?.LogWarning("The dump of the hung game is not written after {Seconds} s; its writer is left to finish", (int)DumpWithin.TotalSeconds); return; }
+            catch (OperationCanceledException)
+            {
+                p.Kill(entireProcessTree: true);
+                log?.LogWarning("No dump of the hung game: its writer was not done after {Seconds} s and was ended", (int)limit.TotalSeconds);
+                return;
+            }
             if (p.ExitCode == 0 && File.Exists(path))
             {
                 var lines = (await output).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
@@ -227,13 +248,14 @@ static class HangWatch
         catch (Exception e) when (e is Win32Exception or IOException or UnauthorizedAccessException or InvalidOperationException) { log?.LogWarning("No dump of the hung game: {Why}", e.Message); }
     }
 
-    /// <summary>Starts <paramref name="info"/>, which redirects its output and so inherits what is inheritable: <paramref name="handle"/> is that only for this start.</summary>
-    static Process StartWith(ProcessStartInfo info, SafeProcessHandle? handle)
+    /// <summary>Puts a copy of <paramref name="handle"/> into the running <paramref name="writer"/> and sends it the copy's number: no handle is ever inheritable,
+    /// so no other child of the launcher can get it.</summary>
+    static void Hand(SafeProcessHandle handle, Process writer)
     {
-        if (handle is null) return Process.Start(info)!;
-        if (!SetHandleInformation(handle, Inherit, Inherit)) throw new Win32Exception();
-        try { return Process.Start(info)!; }
-        finally { SetHandleInformation(handle, Inherit, 0); }
+        // closed also when the copy fails: the writer then stops waiting for the number
+        using var input = writer.StandardInput;
+        if (!DuplicateHandle(-1, handle, writer.SafeHandle, out var theirs, 0, false, SameAccess)) throw new Win32Exception();
+        input.WriteLine(theirs.ToString(CultureInfo.InvariantCulture));
     }
 
     /// <summary>The thread of a visible top-level window of <paramref name="pid"/> that Windows calls not responding; 0: none.</summary>
@@ -250,10 +272,12 @@ static class HangWatch
     }
 
     // CreateProcess: what a snapshot of the process needs besides reading it
-    const uint QueryInformation = 0x400, VmRead = 0x10, CreateProcess = 0x80, Inherit = 1;
+    const uint QueryInformation = 0x400, VmRead = 0x10, CreateProcess = 0x80, SameAccess = 2, StillActive = 259;
 
     [DllImport("kernel32.dll", SetLastError = true)] static extern bool DuplicateHandle(nint fromProcess, nint handle, nint toProcess, out nint copy, uint access, bool inherit, uint options);
-    [DllImport("kernel32.dll", SetLastError = true)] static extern bool SetHandleInformation(SafeProcessHandle handle, uint mask, uint flags);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool DuplicateHandle(nint fromProcess, SafeProcessHandle handle, SafeProcessHandle toProcess, out nint copy, uint access, bool inherit, uint options);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern nint OpenProcess(uint access, bool inherit, int pid);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetExitCodeProcess(SafeProcessHandle process, out uint code);
 
     delegate bool EnumWindowsProc(nint window, nint param);
 

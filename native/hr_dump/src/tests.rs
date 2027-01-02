@@ -1,6 +1,6 @@
 //! 32-bit, as the shipped exe: `cargo test -p hr_dump --target i686-pc-windows-msvc`.
 
-use super::clean::{Call, call_before, rebuild};
+use super::clean::{Call, call_before, fill_stacks, rebuild};
 use super::dump::{FLAGS, Target, write};
 use super::refused;
 use std::arch::asm;
@@ -294,10 +294,9 @@ fn nothing_of_the_process_but_its_trace_is_in_the_dump() {
         let path = dir.join("test.dmp");
         let full = (start == 0).then(|| {
             let target = Target::open(child.id()).unwrap();
-            (
-                target.raw(MiniDumpWithFullMemory).unwrap(),
-                target.raw(FLAGS).unwrap(),
-            )
+            let full = target.raw(MiniDumpWithFullMemory).unwrap().0;
+            let (stacks, snapshot) = target.raw(FLAGS).unwrap();
+            (full, stacks, snapshot)
         });
         let (written, files) =
             files_made_by(&dir, || write(&Target::open(child.id()).unwrap(), &path));
@@ -312,7 +311,10 @@ fn nothing_of_the_process_but_its_trace_is_in_the_dump() {
         assert!(made.is_empty() && !files.is_empty(), "{files:?}");
         let dump = std::fs::read(&path).unwrap();
         // the search does find the texts where they are
-        if let Some((full, stacks)) = full {
+        if let Some((full, stacks, snapshot)) = full {
+            // the process has ended by now: the snapshot still knows what of its stacks is code
+            let late = rebuild(&stacks, &mut |word| snapshot.is_return(word)).unwrap();
+            assert!(!kept_words(&late, known[0]).is_empty());
             assert!(found(&full, &salt).is_some());
             assert!(
                 found(&stacks, &salt).is_some(),
@@ -410,6 +412,32 @@ fn made_up(stack: &[u32], ebp: u32) -> Vec<u8> {
     let pdb = b"C:\\Users\\Zqxvj Wkpfy\\build/client.pdb";
     raw[2424..2424 + pdb.len()].copy_from_slice(pdb);
     raw
+}
+
+#[test]
+fn a_thread_listed_without_a_stack_gets_one_only_with_its_registers() {
+    const POINTER: u32 = (2 << 20) + 4;
+    let mut raw = made_up(&[0; 6], 0);
+    let mut put = |at: usize, value: u32| raw[at..at + 4].copy_from_slice(&value.to_le_bytes());
+    put(304 + 32, 0); // the first thread's stack is not listed; the second has none and its context is cut short
+    put(500 + 196, POINTER); // esp
+    let untouched = raw.clone();
+    let mut asked = Vec::new();
+    fill_stacks(&mut raw, &mut |esp| {
+        asked.push(esp);
+        Some((esp, vec![1, 2, 3, 4]))
+    });
+    assert_eq!(asked, [POINTER]);
+    assert_eq!(u32_at(&raw, 304 + 24), POINTER as usize);
+    assert_eq!(u32_at(&raw, 304 + 32), 4);
+    assert_eq!(u32_at(&raw, 304 + 36), untouched.len());
+    assert_eq!(raw[untouched.len()..], [1, 2, 3, 4]);
+    assert_eq!(raw[352..400], untouched[352..400]);
+
+    // no context at all: nothing is asked
+    let mut none = untouched.clone();
+    none[304 + 40..304 + 48].fill(0);
+    fill_stacks(&mut none, &mut |_| panic!("a stack without registers"));
 }
 
 #[test]

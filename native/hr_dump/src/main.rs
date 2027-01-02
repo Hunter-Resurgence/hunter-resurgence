@@ -1,6 +1,7 @@
-//! Writes the dump of a game whose window does not respond (the launcher's hang record, docs/launcher.md#the-hang-record): `hr_dump <pid> <file> [handle]`,
-//! where `handle` is an inherited handle of that process, with the right to query it, read its memory and snapshot it (without one the process is opened by its id);
-//! and prints the milliseconds the write took (the game's threads are stopped for part of that time), then, on a line of its own, what the
+//! Writes the dump of a game whose window does not respond (the launcher's hang record, docs/launcher.md#the-hang-record): `hr_dump <pid> <file> [-]`.
+//! With `-`, the starter has put a handle of that process into this one, with the right to query it, read its memory and snapshot it, and sends
+//! its number as a line on the standard input; without, the process is opened by its id;
+//! and prints the milliseconds the write took, then, on a line of its own, what the
 //! game itself noted about a file read that Windows refused, when its stacks hold that (`refused`).
 //! The file is not Windows' dump: it is built anew from it (`rebuild`), with only what a stack trace needs, so that nothing else can come along.
 //! 32-bit only, like the game: a dump a 64-bit process writes of it holds the stacks of the layer that runs it, not the game's own.
@@ -62,11 +63,17 @@ mod clean {
             Some((0..count).map(move |n| first + n * 48))
         })();
         for thread in threads.into_iter().flatten() {
-            // only one listed without a stack, and with its registers
+            // only one listed without a stack, and with its registers (as `rebuild` asks of them)
             if u32_at(raw, thread + 32) != Some(0) {
                 continue;
             }
-            let Some(esp) = u32_at(raw, thread + 44).and_then(|c| u32_at(raw, c as usize + ESP))
+            let (Some(size), Some(context)) = (u32_at(raw, thread + 40), u32_at(raw, thread + 44))
+            else {
+                continue;
+            };
+            let Some(esp) = part(raw, context as usize, (size as usize).min(CONTEXT))
+                .filter(|c| c.len() >= KEPT[KEPT.len() - 1].1)
+                .and_then(|c| u32_at(c, ESP))
             else {
                 continue;
             };
@@ -400,8 +407,9 @@ mod dump {
         1
     }
 
-    /// The process at one moment: its threads with their registers, and a copy-on-write copy of its memory. The process runs on.
-    struct Snapshot {
+    /// The process at one moment: its threads with their registers, and a copy-on-write copy of its memory. The process runs on, and may end:
+    /// what is asked of its memory is asked of the copy.
+    pub struct Snapshot {
         handle: HPSS,
         /// The copy of the memory, closed with the snapshot.
         memory: HANDLE,
@@ -484,9 +492,55 @@ mod dump {
             };
             (read != 0).then_some((start, bytes))
         }
+
+        /// Whether `address` lies in executable code of a loaded file.
+        fn is_code(&self, address: u32) -> bool {
+            // SAFETY: the structure is plain data, and the call writes at most its size.
+            let mut info: MEMORY_BASIC_INFORMATION = unsafe { std::mem::zeroed() };
+            let got = unsafe {
+                VirtualQueryEx(
+                    self.memory,
+                    address as usize as *const _,
+                    &mut info,
+                    size_of::<MEMORY_BASIC_INFORMATION>(),
+                )
+            };
+            got != 0
+                && info.Type == MEM_IMAGE
+                && info.Protect
+                    & (PAGE_EXECUTE
+                        | PAGE_EXECUTE_READ
+                        | PAGE_EXECUTE_READWRITE
+                        | PAGE_EXECUTE_WRITECOPY)
+                    != 0
+        }
+
+        /// A return address: in a loaded file's code, right after a call instruction (one with a fixed target must go to code too).
+        pub fn is_return(&self, address: u32) -> bool {
+            if !self.is_code(address) {
+                return false;
+            }
+            let mut before = [0u8; 7];
+            // SAFETY: reads into the buffer of the given size; a failed read leaves it unused.
+            let read = unsafe {
+                ReadProcessMemory(
+                    self.memory,
+                    address.wrapping_sub(7) as usize as *const _,
+                    before.as_mut_ptr().cast(),
+                    before.len(),
+                    std::ptr::null_mut(),
+                )
+            };
+            read != 0
+                && match clean::call_before(&before) {
+                    Some(Call::Indirect) => true,
+                    Some(Call::Relative(by)) => self.is_code(address.wrapping_add_signed(by)),
+                    None => false,
+                }
+        }
     }
 
-    /// A process opened for the dump and for reading its code.
+    /// A process opened for the dump.
     pub struct Target {
         handle: HANDLE,
         pid: u32,
@@ -500,8 +554,8 @@ mod dump {
     }
 
     impl Target {
-        /// A handle this process inherited from its starter; it is this one's to close.
-        pub fn inherited(pid: u32, handle: usize) -> io::Result<Self> {
+        /// A handle the starter put into this process; it is this one's to close.
+        pub fn given(pid: u32, handle: usize) -> io::Result<Self> {
             let handle = handle as HANDLE;
             // SAFETY: any value may be asked about; one that is no process handle gives 0.
             if pid == 0 || unsafe { GetProcessId(handle) } != pid {
@@ -527,7 +581,8 @@ mod dump {
 
         /// Windows' own dump, which holds the stacks as they are: handed over piece by piece into memory, so it is never in a file. It is made
         /// from a snapshot: given a process, Windows opens it again by its id, which a process may refuse to all but its starter.
-        pub fn raw(&self, flags: MINIDUMP_TYPE) -> io::Result<Vec<u8>> {
+        /// The snapshot comes along, to be asked what of the dump's words is code.
+        pub fn raw(&self, flags: MINIDUMP_TYPE) -> io::Result<(Vec<u8>, Snapshot)> {
             let snapshot = Snapshot::capture(self.handle)?;
             let mut raw = Vec::new();
             let callback = MINIDUMP_CALLBACK_INFORMATION {
@@ -550,65 +605,23 @@ mod dump {
                 return Err(io::Error::last_os_error());
             }
             clean::fill_stacks(&mut raw, &mut |esp| snapshot.stack(esp));
-            Ok(raw)
-        }
-
-        /// Whether `address` lies in executable code of a loaded file.
-        fn is_code(&self, address: u32) -> bool {
-            // SAFETY: the structure is plain data, and the call writes at most its size.
-            let mut info: MEMORY_BASIC_INFORMATION = unsafe { std::mem::zeroed() };
-            let got = unsafe {
-                VirtualQueryEx(
-                    self.handle,
-                    address as usize as *const _,
-                    &mut info,
-                    size_of::<MEMORY_BASIC_INFORMATION>(),
-                )
-            };
-            got != 0
-                && info.Type == MEM_IMAGE
-                && info.Protect
-                    & (PAGE_EXECUTE
-                        | PAGE_EXECUTE_READ
-                        | PAGE_EXECUTE_READWRITE
-                        | PAGE_EXECUTE_WRITECOPY)
-                    != 0
-        }
-
-        /// A return address: in a loaded file's code, right after a call instruction (one with a fixed target must go to code too).
-        fn is_return(&self, address: u32) -> bool {
-            if !self.is_code(address) {
-                return false;
-            }
-            let mut before = [0u8; 7];
-            // SAFETY: reads into the buffer of the given size; a failed read leaves it unused.
-            let read = unsafe {
-                ReadProcessMemory(
-                    self.handle,
-                    address.wrapping_sub(7) as usize as *const _,
-                    before.as_mut_ptr().cast(),
-                    before.len(),
-                    std::ptr::null_mut(),
-                )
-            };
-            read != 0
-                && match clean::call_before(&before) {
-                    Some(Call::Indirect) => true,
-                    Some(Call::Relative(by)) => self.is_code(address.wrapping_add_signed(by)),
-                    None => false,
-                }
+            Ok((raw, snapshot))
         }
     }
 
     /// The dump of `target` in `path`, which exists only when it is complete (written as `<path>.part` first).
     /// Returns the game's own sentence about a refused file read, if its stacks hold one.
     pub fn write(target: &Target, path: &Path) -> io::Result<Option<String>> {
-        let raw = target.raw(FLAGS)?;
+        let (raw, snapshot) = target.raw(FLAGS)?;
         let mut known = std::collections::HashMap::new();
         let clean = clean::rebuild(&raw, &mut |word| {
-            *known.entry(word).or_insert_with(|| target.is_return(word))
+            *known
+                .entry(word)
+                .or_insert_with(|| snapshot.is_return(word))
         })
         .ok_or(io::ErrorKind::InvalidData)?;
+        // the memory it holds goes back before the file is written
+        drop(snapshot);
         let part = path.with_extension("part");
         let done = std::fs::write(&part, clean).and_then(|()| std::fs::rename(&part, path));
         if done.is_err() {
@@ -627,17 +640,24 @@ fn main() -> std::process::ExitCode {
         args.next().and_then(|a| a.to_str()?.parse::<u32>().ok()),
         args.next(),
     ) else {
-        eprintln!("usage: hr_dump <pid> <file> [handle]");
+        eprintln!("usage: hr_dump <pid> <file> [-]");
         return ExitCode::from(2);
     };
-    let started = std::time::Instant::now();
     let target = match args.next() {
-        Some(handle) => match handle.to_str().and_then(|h| h.parse().ok()) {
-            Some(handle) => dump::Target::inherited(pid, handle),
-            None => Err(std::io::Error::other("the handle is not a number")),
-        },
+        Some(from) if from == "-" => {
+            let mut line = String::new();
+            std::io::stdin()
+                .read_line(&mut line)
+                .and_then(|_| {
+                    let sent = line.trim().parse();
+                    sent.map_err(|_| std::io::Error::other("no handle came"))
+                })
+                .and_then(|handle| dump::Target::given(pid, handle))
+        }
+        Some(_) => Err(std::io::Error::other("the third argument is not -")),
         None => dump::Target::open(pid),
     };
+    let started = std::time::Instant::now();
     match target.and_then(|target| dump::write(&target, path.as_ref())) {
         Ok(refused) => {
             println!("{}", started.elapsed().as_millis());
