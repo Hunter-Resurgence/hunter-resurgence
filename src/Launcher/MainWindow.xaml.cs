@@ -81,6 +81,14 @@ public partial class MainWindow : Window
         };
         Closing += (_, e) =>
         {
+            // a start waiting on its question (docs/launcher.md#start-again) is given up, as if Play had not been pressed; the window closes once its game is ended and the server told
+            if (services.GetRequiredService<StartQuestion>() is { Open: not null } question)
+            {
+                e.Cancel = true;
+                var cancelled = question.CancelAsync();
+                Dispatcher.InvokeAsync(async () => { await Task.WhenAny(cancelled, Task.Delay(TimeSpan.FromSeconds(5))); Close(); });
+                return;
+            }
             // closing with the game this launcher started running asks; a game it did not start (#1812) is nothing to close
             if (Asks(closing, clean.Cleaning, ending, () => GameOwner.Launcher.Running))
             {

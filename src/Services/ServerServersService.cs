@@ -10,7 +10,7 @@ namespace Resurgence.Services;
 /// <param name="http">Base address is the server, <c>UseCookies</c> off.</param>
 /// <param name="cookie">The catalogue is the same for everyone and is asked without the session cookie; the loadouts and a start carry it.</param>
 /// <param name="settings">The game's language (<see cref="IGameSettingsService.LanguageAsync"/>) goes with every start, as the form's <c>lang</c>.</param>
-public sealed class ServerServersService(HttpClient http, ServerCookie cookie, ServerCache<ServerLaunchCatalogue> cache, ILauncherBridge bridge, IGameSettingsService settings, IAddonsService addons, ILogger<ServerServersService> log) : IServersService
+public sealed class ServerServersService(HttpClient http, ServerCookie cookie, ServerCache<ServerLaunchCatalogue> cache, ILauncherBridge bridge, IGameSettingsService settings, IAddonsService addons, ILogger<ServerServersService> log, StartQuestion? question = null) : IServersService
 {
     const string Failed = "Launch.Failed";
 
@@ -166,14 +166,14 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
     }
 
     public Task<Result> StartSingleAsync(int reserve, int marker, int minutes, int loadout) =>
-        LaunchAsync([("reserve", $"{reserve}"), Start(marker), ("time", $"{minutes}"), ("loadout", $"{loadout}")], () => StartSingleAsync(reserve, marker, minutes, loadout));
+        LaunchAsync([("reserve", $"{reserve}"), Start(marker), ("time", $"{minutes}"), ("loadout", $"{loadout}")]);
 
-    public Task<Result> StartTutorialAsync(int id) => LaunchAsync([("tutorial", $"{id}")], () => StartTutorialAsync(id));
+    public Task<Result> StartTutorialAsync(int id) => LaunchAsync([("tutorial", $"{id}")]);
 
     /// <summary>From the catalogue, so it shows or goes within <see cref="ServerCache{T}.Lifetime"/> of the server's switch.</summary>
     public async Task<int?> RangeAsync() => (await LoadAsync()).Range?.Reserve;
 
-    public Task<Result> StartRangeAsync() => LaunchAsync([("range", "1")], StartRangeAsync);
+    public Task<Result> StartRangeAsync() => LaunchAsync([("range", "1")]);
 
     public Task<Result> CreateAsync(NewGame game, int reserve, int marker, int minutes, int loadout)
     {
@@ -182,7 +182,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         if (game.Language.Length > 0) form.Add(("language", game.Language));
         if (game.MinScore is { } min && game.MaxScore is { } max) form.AddRange([("hs_min", $"{min}"), ("hs_max", $"{max}")]);
         if (game.Password is { Length: > 0 } password) form.Add(("password", password));
-        return LaunchAsync([.. form], () => CreateAsync(game, reserve, marker, minutes, loadout));
+        return LaunchAsync([.. form]);
     }
 
     /// <summary>The game has its reserve and start time, so a join sends neither. A tent marker of a join map (a negative id, the negated guid) is a tent of the game's host: <c>host_tent</c> says so, and the server checks it.</summary>
@@ -193,7 +193,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         // species_content (a content folder with an archive: hr_core mounts it with the species fixes where they apply, docs/hr-core.md; a host whose game has the content's species lets only such a launcher join) and, with it, what the content step mounted are the last fields read: LaunchAsync's `late`
         if (password is { Length: > 0 }) form.Add(("password", password));
         joinSession = null;
-        var started = await LaunchAsync([.. form], () => JoinAsync(server, marker, password, loadout), url => joinSession = SessionOf(url), late: content => bridge.HasContentFolder ? [("species_content", "1"), .. content] : []);
+        var started = await LaunchAsync([.. form], url => joinSession = SessionOf(url), late: content => bridge.HasContentFolder ? [("species_content", "1"), .. content] : []);
         // the game is patched at its start, so only now is known whether it loads a lodge the host allows: the door page then shows this player the other players' lodges (#1311)
         if (started.Ok && bridge.JoinsLodges && joinSession is { } session) await ReportStartAsync(ServerLaunchApi.LodgeJoin, "lodge_join", session);
         return started;
@@ -250,11 +250,8 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         _ => [("content_version", $"{mounted.Version}"), ("addons", string.Join(',', mounted.Addons))],
     };
 
-    /// <summary>Starts in a row whose optional part did not run (<see cref="StartTrouble.Again"/>).</summary>
+    /// <summary>Starts in a row whose optional part did not run, since the launcher opened.</summary>
     int partFailures;
-
-    /// <summary>How long <see cref="StartTrouble.Restart"/> waits for the server to hear that the closed game's hunt ended; tests shorten it.</summary>
-    internal TimeSpan HuntEndWithin { get; set; } = TimeSpan.FromSeconds(10);
 
     /// <summary>The last <see cref="ReportStartResultAsync"/>; tests wait for it.</summary>
     internal Task StartReport { get; private set; } = Task.CompletedTask;
@@ -291,6 +288,18 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         try
         {
             if (await bridge.WhenGameExitsAsync() is null) return;
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
+        {
+            return;
+        }
+        await EndHuntAsync(userSession, session);
+    }
+
+    async Task EndHuntAsync(string userSession, string session)
+    {
+        try
+        {
             using var timeout = new CancellationTokenSource(ReportWithin);
             using var request = cookie.Request(HttpMethod.Post, ServerAccountApi.HuntEnd, userSession);
             request.Headers.Add("X-Requested-With", "XMLHttpRequest");
@@ -324,7 +333,28 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
     static string? Known(MarkerKind kind, string? variant) => MapMarker.Variants.TryGetValue(kind, out var known) && known.Contains(variant) ? variant : null;
 
     /// <param name="late">Fields that depend on the PC and are read as late as possible (a walk of the content folder, off the UI thread): after the refusal check, right before the request, so whatever a start prepares first (a download of the content) counts. It gets the fields that say what the content step mounted.</param>
-    async Task<Result> LaunchAsync((string, string)[] form, Func<Task<Result>> again, Action<string>? urlKnown = null, Func<(string, string)[], (string, string)[]>? late = null)
+    async Task<Result> LaunchAsync((string, string)[] form, Action<string>? urlKnown = null, Func<(string, string)[], (string, string)[]>? late = null)
+    {
+        // one start at a time: while one waits on its question, or starts again after it, a second Play gets no launch of its own, which would take over the first one's hunt
+        if (Interlocked.Exchange(ref launching, 1) == 1) return Result.Fail("Launch.AlreadyStarting");
+        try
+        {
+            while (true)
+            {
+                var asked = new Asked();
+                var result = await LaunchOnceAsync(form, asked, urlKnown, late);
+                if (asked.Answer != StartQuestion.Answer.StartAgain) return result;
+            }
+        }
+        finally { Volatile.Write(ref launching, 0); }
+    }
+
+    int launching;
+
+    /// <summary>What one launch's question was answered; null: not asked.</summary>
+    sealed class Asked { public StartQuestion.Answer? Answer; }
+
+    async Task<Result> LaunchOnceAsync((string, string)[] form, Asked asked, Action<string>? urlKnown, Func<(string, string)[], (string, string)[]>? late)
     {
         if (cookie.Value is not { } session) return Result.Fail(Failed);
         // a start the launcher refuses anyway (another game runs) leaves no trace on the server (#1832); a process list is slow, so off the UI thread
@@ -362,21 +392,28 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
                 var launchSession = SessionOf(launch.Url);
                 bool? species = null;  // what the species report said; the server keeps a launch's first answer
                 if (launchSession is not null) game = game with { SpeciesReport = ok => { species ??= ok; return SpeciesVerdictOf(ReportStartAsync(ServerLaunchApi.SpeciesContent, "species_content", launchSession, ok, ok ? content : []).GetAwaiter().GetResult(), ok, stops); } };
+                // asked once per launch: the bridge's own second try (without Steam) keeps the answer
+                if (question is not null && launch.StartPartMessage != false)
+                    game = game with { PartMissing = () => (asked.Answer ??= question.Ask(partFailures > 0)) == StartQuestion.Answer.PlayAnyway };
                 var started = await Task.Run(() => bridge.StartGame(game));
                 if (started.Ok && launchSession is not null) HuntEnd = EndHuntWhenGameExitsAsync(session, launchSession);
                 // every start reports, also a refused one: one whose optional part did or did not run, and a hunt with special animals that the missing or failed closed file ended
-                var part = bridge.TakeStartPart();
+                var part = started.Part;
                 var closed = bridge.TakeClosedReport();
                 (string, string)[] fields = launchSession is not null && (started.Ok || part is not null)
                     ? [("session", launchSession), ("ok", species == true ? "1" : "0"), .. species == true ? content : [], .. part is { Length: > 0 } ? new[] { ("part", part) } : []]
                     : [];
                 if (fields.Length > 0 || closed is not null) StartReport = ReportStartResultAsync(session, fields, closed);
-                if (!started.Ok) return started;
-                partFailures = part is null or "started" ? 0 : partFailures + 1;
-                if (partFailures == 0 || launch.StartPartMessage == false) return started;
-                var ended = HuntEnd;
-                // the closed game's hunt is over at the server before the next one is asked for
-                return started with { Trouble = new(partFailures > 1, async () => { await Task.WhenAny(ended, Task.Delay(HuntEndWithin)); return await again(); }) };
+                if (part is not (null or "started")) partFailures++;
+                else if (started.Ok) partFailures = 0;
+                if (asked.Answer == StartQuestion.Answer.Cancel)
+                {
+                    // as if Play had not been pressed: nothing stays open at the server
+                    if (launchSession is not null) await EndHuntAsync(session, launchSession);
+                    question!.Cancelled();
+                    return Result.Fail(Result.Declined);
+                }
+                return started;
             }
             log.LogWarning("The server refused {Path} ({Status})", ServerLaunchApi.Launch, (int)response.StatusCode);
             if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized) return Result.Fail(SignedOut);  // the server answers 401 only to a session it does not take any more

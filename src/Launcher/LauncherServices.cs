@@ -127,7 +127,7 @@ static class LauncherServices
         // the launch map: the server's reserves and starts, the player's loadouts; a start opens the hunt there and gives the game its launch URL
         services.AddSingleton<ServerCache<ServerLaunchCatalogue>>();
         services.AddSingleton<IServersService>(sp => new ServerServersService(sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<ServerCookie>(),
-            sp.GetRequiredService<ServerCache<ServerLaunchCatalogue>>(), sp.GetRequiredService<ILauncherBridge>(), sp.GetRequiredService<IGameSettingsService>(), sp.GetRequiredService<IAddonsService>(), sp.GetRequiredService<ILogger<ServerServersService>>()));
+            sp.GetRequiredService<ServerCache<ServerLaunchCatalogue>>(), sp.GetRequiredService<ILauncherBridge>(), sp.GetRequiredService<IGameSettingsService>(), sp.GetRequiredService<IAddonsService>(), sp.GetRequiredService<ILogger<ServerServersService>>(), sp.GetRequiredService<StartQuestion>()));
         // a player's backup upload takes longer than the 5 s of the other calls
         services.AddSingleton<IRestoreService>(sp => new ServerRestoreService(ServerClient(server, TimeSpan.FromMinutes(10)),
             sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerRestoreService>>()));

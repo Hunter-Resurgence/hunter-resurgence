@@ -746,6 +746,38 @@ public class HrCoreTests
     [InlineData("lodge_join\ta\t\n", null)] // none handed over
     public void TheStartSaysHowTheServersOptionalPartDid(string report, string? part) => Assert.Equal(part, Logged(report).Outcome.Part);
 
+    // the mapping hangs on hr_core's sentences: one that is reworded there must fail here, not silently lose the value
+    [Theory]
+    [InlineData("\"bad signature\"", "bad signature", "signature")]
+    [InlineData("\"expired\"", "expired", "expired")]
+    [InlineData("\"for another exe\"", "for another exe", "other_exe")]
+    [InlineData("\"the payload could not be mapped\"", "the payload could not be mapped", "no_memory")]
+    [InlineData("\"the payload did not start (code {code})\"", "the payload did not start (code 7)", "7")]
+    public void TheSentencesTheLauncherReadsAreTheOnesHrCoreWrites(string inSource, string why, string part)
+    {
+        Assert.Contains(inSource, File.ReadAllText(Repo.Path("native", "hr_core", "src", "payload.rs")), StringComparison.Ordinal);
+        Assert.Equal(part, HrCore.PartOf('n', why));
+    }
+
+    // #2781: asked only when the optional part did not run, before go; a "no" ends the game that never went on
+    [Theory]
+    [InlineData("payload\tn\texpired\n", false, 1)]
+    [InlineData("payload\tn\texpired\n", true, 1)]
+    [InlineData("payload\ta\t\n", false, 0)]
+    [InlineData("", false, 0)]
+    public void AGameWhosePartDidNotRunGoesOnOnlyIfTheAnswerSaysSo(string report, bool goesOn, int asks)
+    {
+        using var dir = new TempDir("hr-core-");
+        var game = Exe();
+        game.Init = Answer(HrCore.Status.Done, report);
+        var asked = 0;
+        var launch = new GameLaunch("game://x", PartMissing: () => { asked++; Assert.DoesNotContain(game.Writes, w => w.Address == game.Block + HrCore.GoAt); return goesOn; });
+        var outcome = HrCore.Start(game, new(HrCore.Flag.Direct, Canonical, Host, launch), new LogLines(), Dll(dir));
+        var ran = asks == 0 || goesOn;
+        Assert.Equal((asks, ran, ran ? null : HrCore.Declined, !ran), (asked, outcome.Resumed, outcome.Refused, game.Killed));
+        Assert.Equal(ran, game.Writes.Any(w => w.Address == game.Block + HrCore.GoAt));
+    }
+
     // a payload that finds the game changed ends the start with the text of a copy the launcher does not know, logged and recorded without blame and without a report; the start hands its launch and the server's time down
     [Fact]
     public void ATamperedDirectStartFailsAsAnUnknownCopyAndTheStartGetsTheLaunchAndTheServersTime()

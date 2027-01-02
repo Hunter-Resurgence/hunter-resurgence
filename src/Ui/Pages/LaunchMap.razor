@@ -322,7 +322,7 @@ else
             {
                 await GameSettings.SetLastStartAsync(sent);  // the day's hour the player picked, also on an event's reserve
                 loadout = 0;  // back to Last used equipment: the hunt's own changes are not replaced by the saved loadout (#1628)
-                Modal.GameStarted(Bridge, trouble: result.Trouble);
+                Modal.GameStarted(Bridge);
             }
             else Modal.StartFailed(result);
         }

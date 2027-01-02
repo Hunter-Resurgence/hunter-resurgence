@@ -1,29 +1,29 @@
 @inject ModalService Modal
 @inject ILauncherBridge Bridge
+@inject StartQuestion Question
 
-@* a game is loading while an optional part of its start did not run (docs/launcher.md#start-again): Start again closes it and starts the same game, Play anyway (and Escape) leaves it running.
+@* a start waits, the game not yet going on, because an optional part of it did not run (docs/launcher.md#start-again): Start again ends the waiting game and starts the same one, Play anyway (and Escape) lets it go on.
    With the PC's clock off that is said first, as it is before a start; from the second start in a row it says what usually helps and offers a report *@
 <AlertDialog Text="@(clock ?? L["StartPart.Text"].Value)" Answer="answer" YesLabel="@L["StartPart.Again"]" NoLabel="@L["StartPart.Anyway"]" Escapes="true">
     @if (clock is not null) { <p id="start-part">@L["StartPart.Text"]</p> }
-    @if (Trouble.Again)
+    @if (Again)
     {
         <p id="start-part-help">@L["StartPart.Help"]</p>
-        <button class="btn btn-inverse" id="start-part-report" @onclick="@(() => Modal.ReportThenAskStartAgain(Trouble, Tutorial))">@L["Report.Menu"]</button>
+        <button class="btn btn-inverse" id="start-part-report" @onclick="@Modal.ReportDuringQuestion">@L["Report.Menu"]</button>
     }
 </AlertDialog>
 
 @code {
-    [Parameter, EditorRequired] public StartTrouble Trouble { get; set; } = default!;
-    /// <summary>The start was a tutorial's or the range's (<see cref="ModalService.GameStarted(ILauncherBridge, bool, StartTrouble?)"/>).</summary>
-    [Parameter] public bool Tutorial { get; set; }
+    /// <summary>Not the first start in a row without the part.</summary>
+    [Parameter] public bool Again { get; set; }
 
-    readonly TaskCompletionSource<bool> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    readonly TaskCompletionSource<bool> answer = new();
     string? clock;
 
     protected override async Task OnInitializedAsync()
     {
         if (Bridge.ClockOff() is { } off)
             clock = L[off < TimeSpan.Zero ? "Clock.Behind" : "Clock.Ahead", L.HoursMinutes((int)Math.Round(off.Duration().TotalMinutes))].Value;
-        if (await answer.Task) await Modal.StartAgainAsync(Bridge, Trouble, Tutorial);
+        Question.Give(await answer.Task ? StartQuestion.Answer.StartAgain : StartQuestion.Answer.PlayAnyway);
     }
 }

@@ -57,7 +57,8 @@ public sealed class AlertDialogTests : UiContext
     public void TheStartAgainMessageSaysWhatItMust(string? mock, bool again)
     {
         Services.AddSingleton<Resurgence.Services.ILauncherBridge>(new Resurgence.Services.Mocks.MockLauncherBridge(Microsoft.Extensions.Logging.Abstractions.NullLogger<Resurgence.Services.Mocks.MockLauncherBridge>.Instance, mock));
-        var cut = Render<StartAgainDialog>(p => p.Add(d => d.Trouble, new Resurgence.Services.StartTrouble(again, () => Task.FromResult(Resurgence.Services.Result.Success))));
+        Services.AddSingleton(new Resurgence.Services.StartQuestion());
+        var cut = Render<StartAgainDialog>(p => p.Add(d => d.Again, again));
 
         var text = cut.Find("p").TextContent;
         Assert.Equal(mock is null, text.StartsWith("A part of the game's start did not run.", StringComparison.Ordinal));

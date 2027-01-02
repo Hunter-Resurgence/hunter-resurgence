@@ -169,7 +169,9 @@ The launcher keeps your last sign-in, says that it is retrying, offers **Try aga
 
 ## Start again
 
-When the optional piece the server hands a start did not run ([hr-core.md](hr-core.md#the-payload)), the launcher says so while the game loads, with **Start again** and **Play anyway** (Escape is Play anyway). Start again closes that game, waits until the server has heard that its hunt ended and starts the same hunt, tutorial, range visit or multiplayer game with the same choices; a game that cannot be closed is not started a second time. From the second start in a row without the piece the message also says what usually helps and offers a problem report. With the PC's clock more than 5 minutes off it says that first. The server switches the message off with `start_part_message: false` in its answer to a start.
+When the optional piece the server hands a start did not run ([hr-core.md](hr-core.md#the-payload)), the launcher asks before the game goes on, in its window, with **Start again** and **Play anyway** (Escape is Play anyway). Start again ends the waiting game and starts the same hunt, tutorial, range visit or multiplayer game with the same choices. Without an answer the game goes on after 60 seconds. Closing the launcher instead ends the waiting game and its hunt, as if Play had not been pressed. While a start is under way no other one begins.
+
+From the second start in a row without the piece the message also says what usually helps and offers a problem report. With the PC's clock more than 5 minutes off it says that first. The server switches the message off with `start_part_message: false` in its answer to a start.
 
 When the piece cannot be downloaded the start is refused with its own text. A launcher whose check of the server at its start got no answer measures the PC's clock by the answer to the start instead.
 

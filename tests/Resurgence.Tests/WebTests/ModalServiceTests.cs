@@ -6,39 +6,28 @@ namespace Resurgence.Tests.WebTests;
 
 public class ModalServiceTests
 {
-    // #2781: one dialog at a time, so the question comes back after the report, but not over the game's own exit dialog
+    // #2781: the question shows while a start waits on it, comes back after the report, and goes once it is answered
     [Fact]
-    public void AfterTheReportTheStartAgainQuestionComesBackWhileTheGameRuns()
+    public async Task TheStartsQuestionShowsWhileItWaits()
     {
-        var modal = new ModalService();
-        var exits = new TaskCompletionSource<GameExit?>();
-        modal.GameStarted(exits.Task);
-        var trouble = new StartTrouble(true, () => Task.FromResult(Result.Success));
+        var question = new StartQuestion();
+        var modal = new ModalService(question: question);
+        var shown = new TaskCompletionSource();
+        modal.Changed += () => { if (modal.Type == typeof(StartAgainDialog)) shown.TrySetResult(); };
+        var asking = Task.Run(() => question.Ask(true));
+        await shown.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(typeof(StartAgainDialog), new ModalService(question: question).Type); // a page built again
 
-        modal.ReportThenAskStartAgain(trouble, tutorial: false);
+        modal.ReportDuringQuestion();
         Assert.Equal(typeof(ReportModal), modal.Type);
         modal.Close();
         Assert.Equal(typeof(StartAgainDialog), modal.Type);
 
-        modal.ReportThenAskStartAgain(trouble, tutorial: false);
-        modal.Show<GameStartedModal>();
-        modal.Close();
+        question.Give(StartQuestion.Answer.StartAgain);
+        Assert.Equal(StartQuestion.Answer.StartAgain, await asking);
         Assert.Null(modal.Type);
     }
 
-    // #2781: Start again closes the game first and only then starts the same one; a game that will not close is not started a second time
-    [Theory]
-    [InlineData(null, true)]
-    [InlineData("close:denied", false)]
-    public async Task StartingAgainStartsOnlyOnceTheGameIsClosed(string? mock, bool restarts)
-    {
-        var bridge = new Resurgence.Services.Mocks.MockLauncherBridge(Microsoft.Extensions.Logging.Abstractions.NullLogger<Resurgence.Services.Mocks.MockLauncherBridge>.Instance, mock);
-        var modal = new ModalService();
-        var started = 0;
-        await modal.StartAgainAsync(bridge, new(false, () => { started++; return Task.FromResult(Result.Success); }), tutorial: false);
-        Assert.Equal(restarts ? 1 : 0, started);
-        Assert.Equal(restarts ? null : typeof(StartFailedDialog), modal.Type);
-    }
     // #1325: the launcher builds its page again when the page lost its drawing after a hunt, and the new page has a new ModalService: the exit dialog the hunt opened must still be there
     [Fact]
     public void APageBuiltAgainShowsTheExitDialogUntilItIsAnswered()

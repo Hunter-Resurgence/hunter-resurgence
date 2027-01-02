@@ -93,6 +93,7 @@ sealed class SuspendedProcess : ISuspendedGame
     public void Kill()
     {
         TerminateProcess(process, 1);
+        WaitForSingleObject(process, 5000); // gone before a next start looks for a running game
         CloseHandle(thread);
         CloseHandle(process);
     }
@@ -128,6 +129,7 @@ sealed class SuspendedProcess : ISuspendedGame
     [DllImport("kernel32.dll")] static extern bool FlushInstructionCache(nint process, nint address, nint size);
     [DllImport("kernel32.dll")] static extern uint ResumeThread(nint thread);
     [DllImport("kernel32.dll")] static extern bool TerminateProcess(nint process, uint code);
+    [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(nint handle, uint milliseconds);
     [DllImport("kernel32.dll")] static extern bool GetExitCodeProcess(nint process, out uint code);
     [DllImport("kernel32.dll")] static extern bool CloseHandle(nint handle);
 }

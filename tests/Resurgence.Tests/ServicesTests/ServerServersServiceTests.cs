@@ -62,11 +62,10 @@ public class ServerServersServiceTests
         public MountedContent? PrepareStart(IReadOnlyList<string> addons) { Order.Add("content"); Prepared.Add(addons); OnPrepare?.Invoke(); return Mounted; }
         public List<GameLaunch> Launches { get; } = [];
         public Action<GameLaunch>? OnStart;
-        public Result StartGame(GameLaunch launch) { Order.Add("start"); Started.Add(launch.Url); Launches.Add(launch); OnStart?.Invoke(launch); return Next; }
+        public Result StartGame(GameLaunch launch) { Order.Add("start"); Started.Add(launch.Url); Launches.Add(launch); OnStart?.Invoke(launch); return StartPart is not (null or "started") && launch.PartMissing?.Invoke() == false ? Result.Fail(Result.Declined) with { Part = StartPart } : Next with { Part = StartPart }; }
         public TaskCompletionSource<GameExit?> Exits { get; } = new();  // the game runs on until a test ends it
         public Task<GameExit?> WhenGameExitsAsync() => Exits.Task;
         public string? StartPart;
-        public string? TakeStartPart() => StartPart;
         public string? ClosedOutcome;
         public ClosedDayReport? TakeClosedReport() => ClosedOutcome is null ? null : new(ClosedOutcome, "a day");
         public List<bool> ClosedAnswers { get; } = [];
@@ -117,9 +116,9 @@ public class ServerServersServiceTests
         public Task<bool> SetAsync(string id, bool on) => Task.FromResult(true);
     }
 
-    static ServerServersService Make(Fake fake, Bridge bridge, string? session = "secret", IGameSettingsService? settings = null, ServerCookie? cookie = null, IAddonsService? addons = null) =>
+    static ServerServersService Make(Fake fake, Bridge bridge, string? session = "secret", IGameSettingsService? settings = null, ServerCookie? cookie = null, IAddonsService? addons = null, StartQuestion? question = null) =>
         new(new HttpClient(fake) { BaseAddress = new Uri("http://server.test:8080") }, cookie ?? new ServerCookie { Value = session, Host = "site.test" }, new ServerCache<ServerLaunchCatalogue>(), bridge,
-            settings ?? new Resurgence.Services.Mocks.MockGameSettingsService(NullLogger<Resurgence.Services.Mocks.MockGameSettingsService>.Instance), addons ?? new Switches(), NullLogger<ServerServersService>.Instance);
+            settings ?? new Resurgence.Services.Mocks.MockGameSettingsService(NullLogger<Resurgence.Services.Mocks.MockGameSettingsService>.Instance), addons ?? new Switches(), NullLogger<ServerServersService>.Instance, question);
 
     [Fact]
     public async Task TheReservesAndTheirStartsAreTheServers()
@@ -384,50 +383,83 @@ public class ServerServersServiceTests
         await service.StartReport;
     }
 
-    [Fact]
-    public async Task AStartWhoseOptionalPartDidNotRunSaysSoAndFromTheSecondInARowSaysItAgainUnlessTheServerSwitchesThatOff()  // #2781
+    /// <summary>A question that is answered as soon as it is asked; <paramref name="asked"/> gets whether it said a second time.</summary>
+    static StartQuestion Answering(List<bool> asked, params StartQuestion.Answer[] answers)
     {
-        var bridge = new Bridge();
-        var service = Make(new Fake(Answer), bridge);
-        async Task<StartTrouble?> Start(string? part)
+        var question = new StartQuestion();
+        question.Changed += () =>
         {
-            bridge.StartPart = part;
-            return (await service.StartTutorialAsync(1)).Trouble;
-        }
-
-        // nothing handed over, or it ran: no trouble
-        Assert.Null(await Start(null));
-        Assert.Null(await Start("started"));
-        // each reason, also one the report has no word for
-        Assert.False((await Start("expired"))!.Again);
-        Assert.True((await Start(""))!.Again);
-        Assert.Null(await Start("started"));
-        Assert.False((await Start("7"))!.Again);
-
-        var off = Make(new Fake(r => r.RequestUri!.AbsolutePath == ServerLaunchApi.Launch ? Json(HttpStatusCode.OK, Launched.Replace("}", """, "start_part_message": false}""")) : Answer(r)), new Bridge { StartPart = "7" });
-        Assert.Null((await off.StartTutorialAsync(1)).Trouble);
-        // a refused start has its own message
-        Assert.Null((await Make(new Fake(Answer), new Bridge { StartPart = "7", Next = Result.Fail("x") }).StartTutorialAsync(1)).Trouble);
+            if (question.Open is not { } again) return;
+            asked.Add(again);
+            question.Give(answers[Math.Min(asked.Count, answers.Length) - 1]);
+        };
+        return question;
     }
 
     [Fact]
-    public async Task StartingAgainTellsTheServerTheClosedHuntIsOverAndThenStartsTheSameGame()  // #2781
+    public async Task AStartWhoseOptionalPartDidNotRunAsksAndFromTheSecondInARowSaysSoUnlessTheServerSwitchesThatOff()  // #2781
+    {
+        var bridge = new Bridge();
+        List<bool> asked = [];
+        var service = Make(new Fake(Answer), bridge, question: Answering(asked, StartQuestion.Answer.PlayAnyway));
+        async Task Start(string? part)
+        {
+            bridge.StartPart = part;
+            Assert.True((await service.StartTutorialAsync(1)).Ok);
+        }
+
+        // nothing handed over, or it ran: nothing asked; each reason else, also one the report has no word for
+        await Start(null);
+        await Start("started");
+        await Start("expired");
+        await Start("");
+        await Start("started");
+        await Start("7");
+        Assert.Equal([false, true, false], asked);
+
+        var off = Make(new Fake(r => r.RequestUri!.AbsolutePath == ServerLaunchApi.Launch ? Json(HttpStatusCode.OK, Launched.Replace("}", """, "start_part_message": false}""")) : Answer(r)), new Bridge { StartPart = "7" }, question: Answering(asked, StartQuestion.Answer.StartAgain));
+        Assert.True((await off.StartTutorialAsync(1)).Ok);
+        Assert.Equal(3, asked.Count);
+    }
+
+    [Fact]
+    public async Task StartAgainStartsTheSameGameAnewAndClosingTheLauncherEndsItsHunt()  // #2781
     {
         var fake = new Fake(Answer);
-        var bridge = new Bridge { StartPart = "7" };
-        var service = Make(fake, bridge);
-        var trouble = (await service.JoinAsync(4000000002, 101, "letmein", 4)).Trouble!;
-        var join = fake.Seen[0].Body;
-        var restart = trouble.Restart();
-        Assert.False(restart.IsCompleted);  // the game that was closed has not been seen to end yet
-        fake.Seen.Clear();
-        bridge.Exits.SetResult(new(0, 20, "steam", false, null));
-        var again = await restart;
-        Assert.True(again.Ok);
-        Assert.True(again.Trouble!.Again);
-        var calls = fake.Seen.Select(s => s.Path).Where(p => p != ServerLaunchApi.SpeciesContent).ToList();
-        Assert.Equal([ServerAccountApi.HuntEnd, ServerLaunchApi.Launch], calls.Take(2));  // then the new game's own hunt ends: this bridge's game has ended
-        Assert.Equal(join, fake.Seen.First(s => s.Path == ServerLaunchApi.Launch).Body);
+        List<bool> asked = [];
+        var service = Make(fake, new Bridge { StartPart = "7" }, question: Answering(asked, StartQuestion.Answer.StartAgain, StartQuestion.Answer.PlayAnyway));
+        Assert.True((await service.JoinAsync(4000000002, 101, "letmein", 4)).Ok);
+        var launches = fake.Seen.Where(s => s.Path == ServerLaunchApi.Launch).Select(s => s.Body).ToList();
+        Assert.Equal(2, launches.Count);
+        Assert.Equal(launches[0], launches[1]);
+        Assert.Equal([false, true], asked);
+        Assert.DoesNotContain(fake.Seen, s => s.Path == ServerAccountApi.HuntEnd);
+
+        var closing = new Fake(Answer);
+        var question = new StartQuestion();
+        Task? cleared = null;
+        question.Changed += () => { if (question.Open is not null) cleared = question.CancelAsync(); };
+        var result = await Make(closing, new Bridge { StartPart = "7" }, question: question).StartTutorialAsync(1);
+        Assert.Equal(Result.Declined, result.Error);
+        Assert.True(cleared!.IsCompletedSuccessfully);
+        Assert.Single(closing.Seen, s => s.Path == ServerLaunchApi.Launch);
+        Assert.Single(closing.Seen, s => s.Path == ServerAccountApi.HuntEnd);
+    }
+
+    [Fact]
+    public async Task NoOtherStartBeginsWhileOneWaitsOnItsQuestion()  // #2781
+    {
+        var question = new StartQuestion();
+        var asked = new TaskCompletionSource();
+        question.Changed += () => { if (question.Open is not null) asked.TrySetResult(); };
+        var fake = new Fake(Answer);
+        var service = Make(fake, new Bridge { StartPart = "7" }, question: question);
+        var first = service.StartTutorialAsync(1);
+        await asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal("Launch.AlreadyStarting", (await service.StartRangeAsync()).Error);
+        question.Give(StartQuestion.Answer.PlayAnyway);
+        Assert.True((await first).Ok);
+        Assert.Single(fake.Seen, s => s.Path == ServerLaunchApi.Launch);
     }
 
     [Fact]

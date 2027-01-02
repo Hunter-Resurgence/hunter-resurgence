@@ -6,9 +6,48 @@ namespace Resurgence.Ui.Modals;
 /// <summary>The one open modal of the shell. Backdrop kinds: "page" (dark, for full-page modals) and "alert" (light, centred panel).</summary>
 /// <param name="game">The launcher's one <see cref="RunningGame"/>; without it (the website) a new one.</param>
 /// <param name="legacy">The removal of the old connection setup (<see cref="GameExit.LegacyCleanup"/>); without it (a test) none runs.</param>
-public sealed class ModalService(RunningGame? game = null, ILegacyCleanupService? legacy = null)
+public sealed class ModalService : IDisposable
 {
-    readonly RunningGame game = game ?? new();
+    readonly RunningGame game;
+    readonly ILegacyCleanupService? legacy;
+    readonly StartQuestion? question;
+
+    public ModalService(RunningGame? game = null, ILegacyCleanupService? legacy = null, StartQuestion? question = null)
+    {
+        (this.game, this.legacy, this.question) = (game ?? new(), legacy, question);
+        if (question is null) return;
+        question.Changed += ShowQuestion;
+        ShowQuestion(); // a page built again while a start waits shows it again
+    }
+
+    public void Dispose()
+    {
+        if (question is not null) question.Changed -= ShowQuestion;
+    }
+
+    /// <summary>Shows the question a start waits on (<see cref="StartQuestion"/>), and takes it away when it no longer waits.</summary>
+    void ShowQuestion()
+    {
+        if (question!.Open is not { } again)
+        {
+            if (Type == typeof(StartAgainDialog)) Close();
+        }
+        else if (Type != typeof(StartAgainDialog)) Show<StartAgainDialog>(new Dictionary<string, object?> { [nameof(StartAgainDialog.Again)] = again }, "alert");
+    }
+
+    /// <summary>The report button of <see cref="StartAgainDialog"/>: there is one dialog at a time, so the question comes back when the report dialog closes while it still waits.</summary>
+    public void ReportDuringQuestion()
+    {
+        Show<ReportModal>();
+        var report = Serial;
+        void Back()
+        {
+            if (Type is not null && Serial == report) return;
+            Changed -= Back;
+            if (Type is null) ShowQuestion();
+        }
+        Changed += Back;
+    }
     public Type? Type { get; private set; }
     public IDictionary<string, object?>? Parameters { get; private set; }
     public string Backdrop { get; private set; } = "page";
@@ -161,6 +200,7 @@ public sealed class ModalService(RunningGame? game = null, ILegacyCleanupService
     /// (<see cref="Result.Exit"/>, #1930) opens that cause's <see cref="GameExitDialog"/>.</summary>
     public void StartFailed(Result r)
     {
+        if (r.Error == Result.Declined) return;
         if (r.Exit is { } exit) Show<GameExitDialog>(new Dictionary<string, object?> { [nameof(GameExitDialog.Exit)] = exit }, "alert");
         else Show<StartFailedDialog>(new Dictionary<string, object?> { [nameof(StartFailedDialog.Error)] = r.Error ?? "Launch.Failed", [nameof(StartFailedDialog.Link)] = r.Link }, "alert");
     }
@@ -202,50 +242,7 @@ public sealed class ModalService(RunningGame? game = null, ILegacyCleanupService
     /// <summary>"Done hunting for now?" once the started game has closed (<see cref="ILauncherBridge.WhenGameExitsAsync"/>), whatever else is open then; none when the game never appeared.
     /// The old app opened it five seconds after the start: its texts then read like an error while the game loads, and players started it again.</summary>
     /// <param name="tutorial">A tutorial's start: watched for the failure dialogs, but a normal exit opens nothing, as before.</param>
-    /// <param name="trouble">The start's <see cref="Result.Trouble"/>: asks whether to start again (<see cref="StartAgainDialog"/>).</param>
-    public void GameStarted(ILauncherBridge bridge, bool tutorial = false, StartTrouble? trouble = null)
-    {
-        GameStarted(bridge.WhenGameExitsAsync(), tutorial);
-        if (trouble is not null) AskStartAgain(trouble, tutorial);
-    }
-
-    void AskStartAgain(StartTrouble trouble, bool tutorial) =>
-        Show<StartAgainDialog>(new Dictionary<string, object?> { [nameof(StartAgainDialog.Trouble)] = trouble, [nameof(StartAgainDialog.Tutorial)] = tutorial }, "alert");
-
-    /// <summary>The report button of <see cref="StartAgainDialog"/>: there is one dialog at a time, so the question comes back when the report dialog closes while the game still runs; another dialog in its place (the game's exit) ends that.</summary>
-    public void ReportThenAskStartAgain(StartTrouble trouble, bool tutorial)
-    {
-        Show<ReportModal>();
-        var report = Serial;
-        void Back()
-        {
-            if (Type is not null && Serial == report) return;
-            Changed -= Back;
-            if (Type is null && GameRunning) AskStartAgain(trouble, tutorial);
-        }
-        Changed += Back;
-    }
-
-    /// <summary>Closes the game that is loading and starts the same one again (<see cref="StartTrouble.Restart"/>): only once it is closed, so there are never two. The closed game's exit opens no dialog; a close or a start that fails is shown like a refused start.</summary>
-    public async Task StartAgainAsync(ILauncherBridge bridge, StartTrouble trouble, bool tutorial)
-    {
-        if (closingGame) return;
-        closingGame = gameClosedByPlayer = true;
-        try
-        {
-            var closed = await bridge.CloseGameAsync();
-            if (!closed.Ok)
-            {
-                gameClosedByPlayer = false;
-                StartFailed(closed);
-                return;
-            }
-            var again = await trouble.Restart();
-            if (again.Ok) GameStarted(bridge, tutorial, again.Trouble);
-            else StartFailed(again);
-        }
-        finally { closingGame = false; }
-    }
+    public void GameStarted(ILauncherBridge bridge, bool tutorial = false) => GameStarted(bridge.WhenGameExitsAsync(), tutorial);
 
     /// <summary>True from a start until its game has closed (the watch of the latest start has ended; <see cref="RunningGame"/>, which outlives this page).</summary>
     public bool GameRunning => game.Running;
