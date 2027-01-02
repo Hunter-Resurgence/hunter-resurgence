@@ -3,6 +3,7 @@
 // whatever its saved type), are gallery pictures; the game's other photos (its automatic screenshots, the avatar picture) are stored and never listed or linked, and every file name carries a token nobody can guess.
 // On the website's host a picture's link (its opaque display name) opens for anyone who has it, signed in or not (<see cref="WebPhoto"/>, #1573); the original file names are served to a signed-in player only.
 // The served `client.js` also holds `profile/gallery`, `profile/galleryDownload` and `profile/profileLayout` templates that no route renders: the game has no gallery screen.
+using System.Diagnostics;
 using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
@@ -272,8 +273,12 @@ public sealed partial class State
     /// <summary>Zips being sent at once: each holds its place until its file has left or the client is gone.</summary>
     public const int ZipsAtOnce = 4;
 
-    /// <summary>Pictures of one zip read ahead of the one being sent: a remote store answers each after a round trip.</summary>
+    /// <summary>Pictures of one zip asked from the store at once, the next one to send among them: a remote store answers each after a round trip.</summary>
     public const int ZipReadsAhead = 3;
+
+    /// <summary>A client that takes its zip slower than this is cut off, or it would hold one of the places for hours: after the grace time
+    /// the whole file so far counts, not each picture for itself (each would get the grace anew, and a crawling client would stay).</summary>
+    public (TimeSpan Grace, int BytesPerSecond) ZipPace { get; set; } = (TimeSpan.FromMinutes(1), 64 * 1024);
 
     readonly HashSet<long> zipping = [];  // the accounts with a zip that is not sent yet
 
@@ -292,16 +297,19 @@ public sealed partial class State
     }
 
     /// <summary>Writes the account's gallery to `into` as a zip of its pictures, one picture at a time: memory holds the one being sent and the
-    /// <see cref="ZipReadsAhead"/> behind it, whatever the gallery's size. Nothing is written before the first picture is read, so a store that fails
-    /// at once still answers with an error; a later failure throws and leaves the zip without its directory. `cancel`: the request is gone, no further picture is read.</summary>
-    public async Task WriteGalleryZip(long account, Stream into, CancellationToken cancel = default)
+    /// two read behind it (<see cref="ZipReadsAhead"/>), whatever the gallery's size. Nothing is written before the first picture is read, so a store that fails
+    /// at once still answers with an error; a later failure throws and leaves the zip without its directory.
+    /// False, and no directory either, when the zip is given up: `cancel` (the request is gone, or the server stops) or a client under <see cref="ZipPace"/>.
+    /// No further picture is read then, and it is no failure to report.</summary>
+    public async Task<bool> WriteGalleryZip(long account, Stream into, CancellationToken cancel = default)
     {
         PictureReads.TurnWait.Value = TimeSpan.FromSeconds(30);  // one refused picture fails the whole zip: it rather waits for a busy moment to pass
+        using var cut = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         using var rows = GalleryRows(account).GetEnumerator();
         var reads = new Queue<(string Name, double? Ts, Task<byte[]?> Bytes)>();
         void ReadAhead()
         {
-            while (reads.Count < ZipReadsAhead && !cancel.IsCancellationRequested && rows.MoveNext())
+            while (reads.Count < ZipReadsAhead && !cut.IsCancellationRequested && rows.MoveNext())
             {
                 var (owner, row, ts) = rows.Current;
                 var name = Path.GetFileName((string)row["url"]!);
@@ -309,14 +317,14 @@ public sealed partial class State
             }
         }
 
-        using var ready = new ZipOutbox();
+        using var ready = new ZipOutbox(ZipPace.Grace, ZipPace.BytesPerSecond);
         ZipArchive? zip = null;
         try
         {
             for (ReadAhead(); reads.TryDequeue(out var read); ReadAhead())
             {
                 var bytes = await read.Bytes;
-                cancel.ThrowIfCancellationRequested();
+                cut.Token.ThrowIfCancellationRequested();
                 if (bytes is null) continue;  // a picture that is not there is left out
                 zip ??= new ZipArchive(ready, ZipArchiveMode.Create, true);
                 var entry = zip.CreateEntry(read.Name, CompressionLevel.NoCompression);  // a JPEG does not compress
@@ -325,10 +333,15 @@ public sealed partial class State
                     entry.LastWriteTime = taken;
                 using (var stream = entry.Open())
                     stream.Write(bytes);
-                await ready.Send(into, cancel);
+                await ready.Send(into, cut);
             }
             (zip ?? new ZipArchive(ready, ZipArchiveMode.Create, true)).Dispose();  // the directory: only a whole zip has it
-            await ready.Send(into, cancel);
+            await ready.Send(into, cut);
+            return true;
+        }
+        catch (OperationCanceledException) when (cut.IsCancellationRequested)
+        {
+            return false;
         }
         finally
         {
@@ -338,13 +351,22 @@ public sealed partial class State
     }
 
     /// <summary>What <see cref="ZipArchive"/> has written and the client has not been sent. The archive writes synchronously, which a response refuses; it cannot seek, so sizes follow each entry.</summary>
-    sealed class ZipOutbox : Stream
+    sealed class ZipOutbox(TimeSpan grace, int bytesPerSecond) : Stream
     {
         readonly MemoryStream held = new();
+        long sent;
+        TimeSpan taken;  // what the client needed to take it in; the time the store needs is not held against it
 
-        public async Task Send(Stream into, CancellationToken cancel)
+        /// <summary>Sends what is held, cancelling `cut` when the client's time runs out: the grace time and, at the floor, the time of all it was sent, this included.</summary>
+        public async Task Send(Stream into, CancellationTokenSource cut)
         {
-            await into.WriteAsync(held.GetBuffer().AsMemory(0, (int)held.Length), cancel);
+            sent += held.Length;
+            var left = grace + TimeSpan.FromSeconds((double)sent / bytesPerSecond) - taken;
+            cut.CancelAfter(left > TimeSpan.Zero ? left : TimeSpan.Zero);
+            var from = Stopwatch.GetTimestamp();
+            await into.WriteAsync(held.GetBuffer().AsMemory(0, (int)held.Length), cut.Token);
+            taken += Stopwatch.GetElapsedTime(from);
+            cut.CancelAfter(Timeout.InfiniteTimeSpan);
             held.SetLength(0);
         }
 

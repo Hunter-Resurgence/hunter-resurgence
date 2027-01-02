@@ -71,6 +71,7 @@ public static class AccountApi
         var reports = app.Services.GetRequiredService<ProblemReports>();
         var discord = app.Services.GetService<LinkedRoles>();
         var site = $"https://{game.Web}";  // the avatar pictures are on the website's own host, like the gallery's
+        var stopping = app.Lifetime.ApplicationStopping;
         var group = app.MapGroup("/account").RequireHost(game.Web).WithGroupName("game").WithTags("Account (web_host, session cookie)");
 
         long? Account(HttpContext ctx) => SignIn.CookieOf(ctx.Request.Headers.Cookie.ToString(), SignIn.SessionCookie) is { } c ? state.Store.ResolveWebSession(c) : null;
@@ -380,18 +381,12 @@ public static class AccountApi
                 {
                     Streamed = async http =>
                     {
-                        // a client that takes less than this, or nothing, is cut off: it would hold one of the places for ever
+                        // Kestrel's own limit counts each write alone (WriteGalleryZip's counts the whole file): it watches the file's end, which leaves after the last write
                         if (http.Features.Get<IHttpMinResponseDataRateFeature>() is { } rate)
                             rate.MinDataRate = new MinDataRate(bytesPerSecond: 64 * 1024, gracePeriod: TimeSpan.FromMinutes(1));
-                        try
-                        {
-                            await state.WriteGalleryZip(account, http.Response.Body, http.RequestAborted);
-                        }
-                        catch when (http.Response.HasStarted)
-                        {
+                        using var ended = CancellationTokenSource.CreateLinkedTokenSource(http.RequestAborted, stopping);  // a server stop does not wait for a download
+                        if (!await state.WriteGalleryZip(account, http.Response.Body, ended.Token))
                             http.Abort();  // the client must not take what it has for the whole file
-                            throw;
-                        }
                     },
                 };
             })

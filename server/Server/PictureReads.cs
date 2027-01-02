@@ -38,7 +38,7 @@ public static class PictureReads
     /// <summary>Set for the length of a request a player waits for and that only shows pictures (ServerApp): its reads of the bucket are limited. Everything else leaves it false.</summary>
     public static readonly AsyncLocal<bool> PlayerWaits = new();
 
-    /// <summary>How long this request's reads wait for their turn, however many others wait, when not the usual second: the gallery's zip reads a picture at a time, and one refused read fails it whole.</summary>
+    /// <summary>How long this request's reads wait for their turn, however many others wait, when not the usual second: the gallery's zip has up to <see cref="State.ZipReadsAhead"/> reads under way, and one refused read fails it whole.</summary>
     public static readonly AsyncLocal<TimeSpan?> TurnWait = new();
 
     /// <summary>A read blocks its thread while the store answers, and up to a second while it waits for its turn: the pool is given that many threads at once, so the requests that need no picture are not queued behind them.</summary>
@@ -161,7 +161,7 @@ sealed class PictureReadGate(PhotoReadLimits limits, Func<long> ticks, Action<st
     }
 
     /// <summary>A waiting read blocks a pool thread, and the running ones need free threads as their bodies arrive: at most twice <see cref="PhotoReadLimits.AtOnce"/> wait, and a read beyond that is refused at once.
-    /// The gallery's zip (<see cref="PictureReads.TurnWait"/>) is not held to that and not counted: it is one thread a download, and a single refusal fails it whole.</summary>
+    /// The gallery's zip (<see cref="PictureReads.TurnWait"/>) is not held to that and not counted: it is at most <see cref="State.ZipReadsAhead"/> threads for each of <see cref="State.ZipsAtOnce"/> downloads, and a single refusal fails a zip whole.</summary>
     bool Turn()
     {
         if (slots.Wait(0)) return true;

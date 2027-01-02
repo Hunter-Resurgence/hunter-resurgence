@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Hosting;
 using Resurgence.Server;
 using static Resurgence.Server.Tests.Fixtures;
 
@@ -564,11 +565,11 @@ public class PictureReadLimitsServerTests : StateTestBase, IAsyncLifetime
         for (var i = 0; i < State.ZipReadsAhead + 2; i++) Photo();
         held.Holds = _ => true;
         using var gone = new CancellationTokenSource();
-        var zip = Task.Factory.StartNew(() => state.GalleryZip(Owner, gone.Token), ct, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        var zip = Task.Factory.StartNew(() => state.WriteGalleryZip(Owner, Stream.Null, gone.Token).GetAwaiter().GetResult(), ct, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         await held.WaitForAsync(State.ZipReadsAhead);
         await gone.CancelAsync();
         held.Release.Set();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => zip.WaitAsync(HeldBucket.Patience, ct));
+        Assert.False(await zip.WaitAsync(HeldBucket.Patience, ct));  // given up, and nothing thrown to report
 
         Assert.Equal(State.ZipReadsAhead, held.Asked);  // what was already asked for, and nothing after
     }
@@ -579,16 +580,69 @@ public class PictureReadLimitsServerTests : StateTestBase, IAsyncLifetime
         var ct = TestContext.Current.CancellationToken;
         await Start(PhotoReadLimits.Default);
         for (var i = 0; i < State.ZipReadsAhead + 2; i++) Photo();
-        var asked = 0;
-        bucket.Fault = _ => Interlocked.Increment(ref asked) > State.ZipReadsAhead ? FakeR2.Error(HttpStatusCode.ServiceUnavailable, "ServiceUnavailable") : null;
+        held.Holds = _ => held.Asked > State.ZipReadsAhead;
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, "http://web.test/account/gallery/zip");
-        request.Headers.Add("Cookie", "hr_session=" + state.Store.CreateWebSession(Owner, TimeSpan.FromDays(1)));
-        using var response = await server!.Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).WaitAsync(HeldBucket.Patience, ct);
+        using var response = await ZipUnderWay(ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);  // the first pictures are on their way
+        bucket.Fault = _ => FakeR2.Error(HttpStatusCode.ServiceUnavailable, "ServiceUnavailable");
+        held.Release.Set();  // only now does the store fail: a connection cut sooner could beat the headers
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);  // the first pictures were on their way
         await Assert.ThrowsAnyAsync<HttpRequestException>(() => response.Content.LoadIntoBufferAsync(ct).WaitAsync(HeldBucket.Patience, ct));
         await ZipPlaceFree(Owner);
+    }
+
+    [Fact]
+    public async Task AServerStopCutsAZipBeingSentAndReadsNoMorePictures()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await Start(PhotoReadLimits.Default);
+        var pictures = 3 * State.ZipReadsAhead;
+        for (var i = 0; i < pictures; i++) Photo();
+        held.Holds = _ => held.Asked > State.ZipReadsAhead;
+
+        using var response = await ZipUnderWay(ct);
+        server!.Service<IHostApplicationLifetime>().StopApplication();
+        held.Release.Set();
+
+        await Assert.ThrowsAnyAsync<HttpRequestException>(() => response.Content.LoadIntoBufferAsync(ct).WaitAsync(HeldBucket.Patience, ct));
+        await ZipPlaceFree(Owner);
+        Assert.True(held.Asked < pictures, $"{held.Asked} pictures were asked for");
+    }
+
+    [Fact]
+    public async Task AClientUnderTheFloorOverTheWholeZipIsCutOffThoughEachPictureAloneWasInTime()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        // a second of grace and 1 MiB/s: a picture of 64 KiB every 0.3 s is a fifth of that, and every one alone is well inside the grace
+        await Start(PhotoReadLimits.Default);
+        state.ZipPace = (TimeSpan.FromSeconds(1), 1 << 20);
+        for (var i = 0; i < 8; i++) bucket.Seed($"photos/{Owner}/{Photo().Split('/')[^1]}", new byte[64 << 10]);
+
+        var slow = new SlowClient(TimeSpan.FromMilliseconds(300));
+        Assert.False(await state.WriteGalleryZip(Owner, slow, ct).WaitAsync(HeldBucket.Patience, ct));
+        Assert.InRange(slow.Taken, 2, 6);  // cut after a few pictures, not at the first
+
+        Assert.True(await state.WriteGalleryZip(Owner, new SlowClient(TimeSpan.Zero), ct).WaitAsync(HeldBucket.Patience, ct));
+    }
+
+    /// <summary>A client that needs `each` to take one write in.</summary>
+    sealed class SlowClient(TimeSpan each) : MemoryStream
+    {
+        public int Taken { get; private set; }
+
+        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(each, cancellationToken);
+            Taken++;
+        }
+    }
+
+    /// <summary>The owner's zip, returned with its headers: the rest of the file is still to come.</summary>
+    async Task<HttpResponseMessage> ZipUnderWay(CancellationToken cancel)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "http://web.test/account/gallery/zip");
+        request.Headers.Add("Cookie", "hr_session=" + state.Store.CreateWebSession(Owner, TimeSpan.FromDays(1)));
+        return await server!.Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel).WaitAsync(HeldBucket.Patience, cancel);
     }
 
     [Fact]
