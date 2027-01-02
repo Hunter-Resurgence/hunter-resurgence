@@ -338,10 +338,9 @@ public sealed partial class State
                 var isBundle = named is not null || ids.Distinct().Skip(1).Any();
                 if (ids.Length == 0) return null;
                 var (n, ts, currency, amount) = ((long)r[0], (long)r[1], (string)r[2], -(long)Math.Round(Convert.ToDouble(r[3])));
-                // an older payment with one item, once or several times, may be a bundle (of which the rest was owned, or of that one item): it is the item's only when each piece cost what the item did
-                if (!isBundle && signed is null && Shop.Bundles.Any(b => Arr(b["items"]).Select(Py.L).Contains(ids[0]))
-                    && !(amount % ids.Length == 0 && ItemPriceThen(con, ids[0], currency, amount / ids.Length, ts)))
-                    return new Payment(n, ts, currency, amount, ids, ids.Length > 1 ? BundleOf(ids) : null, isBundle: true);
+                // an older payment with one item may be a bundle of which the rest was owned: it is the item's only when it cost what the item did
+                if (!isBundle && signed is null && ids.Length == 1 && Shop.Bundles.Any(b => Arr(b["items"]).Select(Py.L).Contains(ids[0])) && !ItemPriceThen(con, ids[0], currency, amount, ts))
+                    return new Payment(n, ts, currency, amount, ids, null, isBundle: true);
                 return new Payment(n, ts, currency, amount, ids, named ?? (isBundle ? BundleOf(ids) : null), isBundle)
                 { Split = r[6] is string split ? [.. ((JsonArray)JsonNode.Parse(split)!).Select(Py.L)] : null };
             })
