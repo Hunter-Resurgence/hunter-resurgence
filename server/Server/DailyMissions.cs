@@ -556,7 +556,7 @@ public sealed partial class State
                 {
                     ["id"] = d.Template.Id, ["title"] = title, ["description"] = title + ".", ["gender"] = d.Def.Objectives[0].Rule.Gender is null or 0 ? 0 : 1, ["species"] = entry["species"]?.DeepClone(),
                     ["image"] = null, ["update_message"] = "",
-                    ["reserves"] = namedReserves.Length > 0 ? string.Join(", ", namedReserves) : d.Def.Objectives[0].Rule.Species is { } sp ? facts.ReserveNames(sp) : "", ["objectives"] = objectives,
+                    ["reserves"] = namedReserves.Length > 0 ? string.Join(", ", namedReserves) : d.Def.Objectives[0].Rule is { Species: { } sp } first ? facts.ReserveNames(sp, first.Tests?.FirstOrDefault(t => t.Check == Check.Coat)?.Ids) : "", ["objectives"] = objectives,
                 };
                 entry["objectives"] = objectives;
             }
