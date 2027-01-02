@@ -67,6 +67,7 @@ public sealed class GameCheckTests : UiContext
     [InlineData("check:disk", "warn", "Low disk space on C: (600 MB left).", null)]
     [InlineData("check:display", "warn", "Full screen is set to 1366x768 60 Hz, which your screen does not offer: the game may close at start.", "Use my screen's mode")]
     [InlineData("check:virtual", "warn", "The game draws on Remote Display Adapter, which has no screen attached: make your real screen the main display, or disable that adapter in Device Manager.", null)]
+    [InlineData("check:compat", "warn", "The game's program file has compatibility settings switched on, which can stop the game from starting. Open the game's folder, right-click TheGame.exe, choose Properties, then Compatibility. Untick \"Run this program as an administrator\" and \"Run this program in compatibility mode for\", also under \"Change settings for all users\", and click OK.", "Open folder")]
     [InlineData("check:dlls", "warn", "Files that are not part of the game are in its folder: d3d9.dll. Graphics tools and mods placed there can stop the game from starting. Move them out of the folder and start again.", "Open folder")]
     [InlineData("folder:none", "block", "The game was not found.", "Choose folder…")]
     public void AProblemShowsItsTextItsLevelAndItsFix(string state, string level, string text, string? button)
@@ -154,8 +155,8 @@ public sealed class GameCheckTests : UiContext
         Assert.Equal(typeof(GameCheckModal), modal.Type);
 
         var all = Render<GameCheckModal>(p => p.Add(a => a.Results, (IReadOnlyList<InstallCheck>)modal.Parameters![nameof(GameCheckModal.Results)]!));
-        Assert.Equal(["game", "version", "files", "exe", "path", "steam", "windows", "disk", "display", "running", "dlls", "runtime", "content", "launcher"], all.FindAll("li").Select(li => li.GetAttribute("data-check")));
-        Assert.Equal(["OK", "Blocks the start", "OK", "OK", "Warning", "OK", "OK", "Warning", "OK", "OK", "OK", "OK", "OK", "OK"], all.FindAll("li .level").Select(l => l.TextContent));
+        Assert.Equal(["game", "version", "files", "exe", "compat", "path", "steam", "windows", "disk", "display", "running", "dlls", "runtime", "content", "launcher"], all.FindAll("li").Select(li => li.GetAttribute("data-check")));
+        Assert.Equal(["OK", "Blocks the start", "OK", "OK", "OK", "Warning", "OK", "OK", "Warning", "OK", "OK", "OK", "OK", "OK", "OK"], all.FindAll("li .level").Select(l => l.TextContent));
         Assert.Contains("Low disk space on C:", all.Find("li[data-check=disk] .text").TextContent);
         Assert.Empty(all.FindAll("li.ok .text"));
         Assert.Equal(["Open Steam", "Choose folder…"], all.FindAll("li .fix").Select(b => b.TextContent)); // the old game and the odd path

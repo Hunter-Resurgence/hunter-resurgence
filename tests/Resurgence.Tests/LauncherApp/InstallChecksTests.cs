@@ -14,7 +14,7 @@ public class InstallChecksTests
 {
     const long Gb = 1L << 30;
 
-    static readonly string[] Ids = ["game", "version", "files", "exe", "path", "steam", "windows", "disk", "display", "running", "dlls", "runtime", "content", "launcher"];
+    static readonly string[] Ids = ["game", "version", "files", "exe", "compat", "path", "steam", "windows", "disk", "display", "running", "dlls", "runtime", "content", "launcher"];
 
     /// <summary>A fictional install: the exe in a subfolder and the archive set under game\archives.</summary>
     static GameInstall Game(TempDir t, bool archives = true)
@@ -32,9 +32,9 @@ public class InstallChecksTests
 
     static InstallChecks Make(GameInstall? g, string? manifest = null, long? server = null, bool steam = true, bool running = false, Func<string, bool>? network = null,
         string[]? oneDrive = null, Func<string, long?>? free = null, string[]? events = null, Func<Task<long?>>? serverBuild = null, Func<bool>? steamSignedIn = null, bool? installed = null, IReadOnlyDictionary<string, (long, string)>? clean = null,
-        ScreenProbes? screen = null, Func<bool>? startWithSteam = null, Func<string, bool>? isRunning = null, string systemDrive = @"S:\", Func<bool>? contentUnreadable = null, DateTimeOffset? goodRunEnd = null, Func<bool>? partBroken = null, params string[] searched) =>
+        ScreenProbes? screen = null, Func<bool>? startWithSteam = null, Func<string, bool>? isRunning = null, string systemDrive = @"S:\", Func<bool>? contentUnreadable = null, DateTimeOffset? goodRunEnd = null, Func<bool>? partBroken = null, Func<string, IEnumerable<string>>? compat = null, params string[] searched) =>
         new(() => g, "1", serverBuild ?? (() => Task.FromResult(server)), steamSignedIn ?? (() => steam), isRunning ?? (_ => running), _ => manifest, network ?? (_ => false), () => oneDrive ?? [],
-            free ?? (_ => 10 * Gb), @"C:\fictional-temp", () => events ?? [], installed is { } i ? () => i : null, clean ?? new Dictionary<string, (long, string)>(), screen, startWithSteam, systemDrive, searched.Length > 0 ? searched : [@"S:\fictional-system"], contentUnreadable, () => goodRunEnd, partBroken);
+            free ?? (_ => 10 * Gb), @"C:\fictional-temp", () => events ?? [], installed is { } i ? () => i : null, clean ?? new Dictionary<string, (long, string)>(), screen, startWithSteam, systemDrive, searched.Length > 0 ? searched : [@"S:\fictional-system"], contentUnreadable, () => goodRunEnd, partBroken, compat);
 
     static readonly (int, int, int)[] Offered = [(1360, 768, 60), (1920, 1080, 60)];
     static readonly DisplayAdapter RealGpu = new("Fictional GPU", true, true, true);
@@ -47,6 +47,22 @@ public class InstallChecksTests
         var path = Path.Combine(t.Path, name);
         GameFiles.CreateGraphics(path, new() { Fullscreen = fullscreen, Width = w, Height = h, Hz = hz, Scene = 2, Texture = 1, Shadow = 3, Msaa = 1, Aniso = 2, Vsync = true });
         return path;
+    }
+
+    [Fact]
+    public async Task CompatibilitySettingsOnTheGamesExeWarnAndNeverBlock()
+    {
+        using var t = new TempDir("resurgence-test-");
+        var g = Game(t);
+        var asked = "";
+        var checks = Make(g, compat: exe => { asked = exe; return ["~ HIGHDPIAWARE RUNASADMIN", "$ WIN7RTM"]; });
+
+        var row = await Check(checks, "compat");
+
+        Assert.Equal(g.ClientExe, asked);
+        Assert.Equal(("warn", "Check.Compat.On", "open-folder"), (row.Level, row.Text, row.Fix));
+        Assert.Equal(["client.exe", "RUNASADMIN, WIN7RTM"], row.Args!.Values);
+        Assert.Equal("ok", (await Check(Make(g, compat: _ => ["~ HIGHDPIAWARE"]), "compat")).Level);
     }
 
     // #2092: the game's three runtime DLLs, beside the exe, in the system folder or in a folder of PATH; without a system folder to look into the check is ok

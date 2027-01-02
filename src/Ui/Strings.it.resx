@@ -1775,6 +1775,7 @@
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>Al gioco serve un componente che questo PC non ha: {0} (manca {1}).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Impossibile caricare i contenuti dell'evento: il tuo nome utente di Windows contiene lettere che il gioco non può leggere.</value></data>
   <data name="Check.Launcher.Part" xml:space="preserve"><value>Una parte del launcher manca o è bloccata (puoi continuare a giocare, ma mancano alcune correzioni): consenti la cartella del launcher nel tuo antivirus oppure reinstalla il launcher.</value></data>
+  <data name="Check.Compat.On" xml:space="preserve"><value>Per il file di programma del gioco sono attive impostazioni di compatibilità che possono impedire l'avvio del gioco. Apri la cartella del gioco, fai clic con il tasto destro su {0}, scegli Proprietà e poi la scheda Compatibilità. Togli la spunta da "Esegui questo programma come amministratore" e "Esegui il programma in modalità compatibilità per", anche in "Modifica impostazioni per tutti gli utenti", e fai clic su OK.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Apri Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Mostra tutto</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Controllo del gioco</value></data>
@@ -1792,6 +1793,7 @@
   <data name="Check.Name.display" xml:space="preserve"><value>Schermo</value></data>
   <data name="Check.Name.content" xml:space="preserve"><value>Contenuti dell'evento</value></data>
   <data name="Check.Name.launcher" xml:space="preserve"><value>File del launcher</value></data>
+  <data name="Check.Name.compat" xml:space="preserve"><value>Impostazioni di compatibilità</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Avviso</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Impedisce l'avvio</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Trovata una configurazione precedente</value></data>

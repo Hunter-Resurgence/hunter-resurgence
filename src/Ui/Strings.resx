@@ -1775,6 +1775,7 @@
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>The game needs a component this PC does not have: {0} ({1} is missing).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>The event's content could not be loaded: your Windows user name has letters the game cannot read.</value></data>
   <data name="Check.Launcher.Part" xml:space="preserve"><value>A part of the launcher is missing or blocked (you can still play, but some fixes are missing): allow the launcher's folder in your antivirus, or install the launcher again.</value></data>
+  <data name="Check.Compat.On" xml:space="preserve"><value>The game's program file has compatibility settings switched on, which can stop the game from starting. Open the game's folder, right-click {0}, choose Properties, then Compatibility. Untick "Run this program as an administrator" and "Run this program in compatibility mode for", also under "Change settings for all users", and click OK.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Open Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>See all</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Game check</value></data>
@@ -1792,6 +1793,7 @@
   <data name="Check.Name.display" xml:space="preserve"><value>Screen</value></data>
   <data name="Check.Name.content" xml:space="preserve"><value>Event content</value></data>
   <data name="Check.Name.launcher" xml:space="preserve"><value>Launcher files</value></data>
+  <data name="Check.Name.compat" xml:space="preserve"><value>Compatibility settings</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Warning</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Blocks the start</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Older setup found</value></data>

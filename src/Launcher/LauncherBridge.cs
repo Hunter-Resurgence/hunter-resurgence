@@ -136,7 +136,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     // off the caller's (the screen's) thread: it reads files
     public Task<SteamGameState> ReadSteamGameAsync() => steamGame is null ? rest.ReadSteamGameAsync() : Task.Run(steamGame);
     bool opened;
-    /// <summary>All fourteen checks; the game-running check only on the first call (the launcher's own start is what runs the game afterwards).</summary>
+    /// <summary>All fifteen checks; the game-running check only on the first call (the launcher's own start is what runs the game afterwards).</summary>
     public Task<IReadOnlyList<InstallCheck>> CheckInstallAsync()
     {
         if (checks is null) return rest.CheckInstallAsync();

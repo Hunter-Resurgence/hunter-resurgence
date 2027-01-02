@@ -304,7 +304,7 @@
   <data name="StartPart.Help" xml:space="preserve"><value>Most sem futott le. Általában segít, ha engedélyezi a launchert a víruskeresőben vagy a tűzfalban, és kikapcsolja a VPN-t – vagy bekapcsolja, ha ki volt kapcsolva.</value></data>
   <data name="StartPart.Again" xml:space="preserve"><value>Újraindítás</value></data>
   <data name="StartPart.Anyway" xml:space="preserve"><value>Játék mégis</value></data>
-  <data name="Launch.StartElevation" xml:space="preserve"><value>A játékot nem sikerült elindítani: a Windows rendszergazdai jogot követel hozzá. Nyisd meg a játék programfájljának Tulajdonságait, a Kompatibilitás fület, vedd ki a pipát a "Program futtatása rendszergazdaként" mellől (a "Beállítások módosítása minden felhasználóhoz" alatt is), majd indítsd újra.</value></data>
+  <data name="Launch.StartElevation" xml:space="preserve"><value>A játékot nem sikerült elindítani: a Windows rendszergazdai jogot követel hozzá. Nyisd meg a játék programfájljának Tulajdonságait, a Kompatibilitás fület, vedd ki a pipát az "A program futtatása rendszergazdaként" mellől (az "Az összes felhasználó beállításának módosítása" alatt is), majd indítsd újra.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Az indító nem tudta a játék ezen példányát a közösségi szerverhez csatlakoztatni, ezért nem indult el. Próbáld újra; ha továbbra sem megy, lehet, hogy egy biztonsági program blokkolja az indítót.</value></data>
   <data name="Launch.SpeciesFixes" xml:space="preserve"><value>A vadászat tartalmához szükséges játékjavításokat nem sikerült alkalmazni, ezért a játék nem indult el. Próbáld újra.</value></data>
   <data name="Launch.SpeciesPart" xml:space="preserve"><value>Ebben a vadászatban különleges állatok vannak, és az indítónak az a része, amely betölti őket, ezen a számítógépen nem működik. Más vadászatokhoz csatlakozhatsz. Engedélyezd az indító mappáját a víruskeresőben, vagy telepítsd újra az indítót.</value></data>
@@ -1775,6 +1775,7 @@
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>A játéknak olyan összetevőre van szüksége, amely ezen a gépen nincs meg: {0} (hiányzik: {1}).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Az esemény tartalmát nem sikerült betölteni: a Windows-felhasználóneved olyan betűket tartalmaz, amelyeket a játék nem tud elolvasni.</value></data>
   <data name="Check.Launcher.Part" xml:space="preserve"><value>Az indító egy része hiányzik vagy le van tiltva (továbbra is játszhatsz, de néhány javítás hiányzik): engedélyezd az indító mappáját a víruskeresőben, vagy telepítsd újra az indítót.</value></data>
+  <data name="Check.Compat.On" xml:space="preserve"><value>A játék programfájljánál olyan kompatibilitási beállítások vannak bekapcsolva, amelyek megakadályozhatják a játék indulását. Nyissa meg a játék mappáját, kattintson jobb gombbal a(z) {0} fájlra, válassza a Tulajdonságok, majd a Kompatibilitás lapot. Törölje a pipát az "A program futtatása rendszergazdaként" és a "Futtatás a következő kompatibilitási üzemmódban" elől, az "Az összes felhasználó beállításának módosítása" alatt is, majd kattintson az OK gombra.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Steam megnyitása</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Összes megtekintése</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Játékellenőrzés</value></data>
@@ -1792,6 +1793,7 @@
   <data name="Check.Name.display" xml:space="preserve"><value>Kijelző</value></data>
   <data name="Check.Name.content" xml:space="preserve"><value>Esemény tartalma</value></data>
   <data name="Check.Name.launcher" xml:space="preserve"><value>Az indító fájljai</value></data>
+  <data name="Check.Name.compat" xml:space="preserve"><value>Kompatibilitási beállítások</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Figyelmeztetés</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Megakadályozza az indítást</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Régebbi beállítás található</value></data>
