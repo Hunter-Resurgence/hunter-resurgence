@@ -589,7 +589,7 @@ public class ServerProfileServiceTests
         await zip.CopyToAsync(taken, TestContext.Current.CancellationToken);
         Assert.Equal([1, 2, 3], taken.ToArray());
         Assert.Equal("/account/gallery/zip", Assert.Single(fake.Seen).RequestUri!.AbsolutePath);
-        Assert.Equal(Result<Stream>.Fail("Mis.Failed"), await Make(new Fake(_ => Json(HttpStatusCode.Unauthorized, "{}"))).GalleryZipAsync("fox"));
+        Assert.Equal(Result<Stream>.Fail("Prof.GalleryFailed"), await Make(new Fake(_ => Json(HttpStatusCode.Unauthorized, "{}"))).GalleryZipAsync("fox"));
         var busy = Make(new Fake(_ => Json(HttpStatusCode.TooManyRequests, """{"status":"busy"}""")));
         Assert.Equal(Result<Stream>.Fail("Prof.GalleryBusy"), await busy.GalleryZipAsync("fox"));
         Assert.False(busy.ReadsPaused);  // a busy zip is not the server's read limit

@@ -232,10 +232,10 @@ public sealed class ServerProfileService(HttpClient http, HttpClient zips, Serve
         }
         return Result<TaxidermyDone>.Fail("Taxidermy.Failed");
     }
-    /// <summary><c>GET /account/gallery/zip</c> as the signed-in player: their own gallery as a zip. Fails with <c>Prof.GalleryBusy</c> when the server makes too many, else <c>Mis.Failed</c> (the handle is not asked: only the own gallery is downloaded).</summary>
+    /// <summary><c>GET /account/gallery/zip</c> as the signed-in player: their own gallery as a zip. Fails with <c>Prof.GalleryBusy</c> when the server makes too many, else <c>Prof.GalleryFailed</c> (the handle is not asked: only the own gallery is downloaded).</summary>
     public async Task<Result<Stream>> GalleryZipAsync(string handle)
     {
-        if (cookie.Value is null) return Result<Stream>.Fail("Mis.Failed");
+        if (cookie.Value is null) return Result<Stream>.Fail("Prof.GalleryFailed");
         try
         {
             using var request = cookie.Request(HttpMethod.Get, ServerAccountApi.GalleryZip);
@@ -250,7 +250,7 @@ public sealed class ServerProfileService(HttpClient http, HttpClient zips, Serve
         {
             log.LogWarning("The server did not answer {Path} ({Reason}): no gallery file", ServerAccountApi.GalleryZip, e.Message);
         }
-        return Result<Stream>.Fail("Mis.Failed");
+        return Result<Stream>.Fail("Prof.GalleryFailed");
     }
     /// <summary><c>GET /hunters/&lt;handle&gt;/trophies?page=n</c>: one page of 24. A failed answer is an empty page.</summary>
     public async Task<Page<Trophy>> TrophiesAsync(string handle, int page)

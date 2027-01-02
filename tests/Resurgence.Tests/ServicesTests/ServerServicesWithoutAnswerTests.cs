@@ -29,7 +29,7 @@ public class ServerServicesWithoutAnswerTests
 
         Assert.Equal(Result.Fail("Mis.Failed"), await profile.DeleteGalleryImageAsync(5));
         Assert.Equal(Result<TaxidermyDone>.Fail("Taxidermy.Failed"), await profile.TaxidermizeAsync(1107254527, "taxidermy", "ems"));
-        Assert.Equal(Result<Stream>.Fail("Mis.Failed"), await profile.GalleryZipAsync("Hunter01"));
+        Assert.Equal(Result<Stream>.Fail("Prof.GalleryFailed"), await profile.GalleryZipAsync("Hunter01"));
     }
 
     [Fact]

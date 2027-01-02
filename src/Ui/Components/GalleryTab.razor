@@ -6,7 +6,7 @@
 @if (Sub == "download" && Own)
 {
     <div class="empty">
-        <p>@(making ? L["Prof.GalleryGenerating"] : done ? L["Prof.GalleryReady"] : L["Prof.GalleryGenerating"] + " (" + progress + "%)")</p>
+        <p>@(making ? L["Prof.GalleryGenerating"] : failed is not null ? L[failed] : done ? L["Prof.GalleryReady"] : L["Prof.GalleryGenerating"] + " (" + progress + "%)")</p>
         @if (done) { <button class="btn btn-primary" disabled="@making" @onclick="Save">@L["Prof.DownloadGallery"]</button> }
         @if (making || !done) { <p class="small">@L["Prof.GalleryKeepOpen"]</p> }
     </div>
@@ -37,6 +37,7 @@ else if (photos is not null)
     Page<Photo>? photos;
     bool done, making;
     int progress;
+    string? failed; // why the last press brought no file: the headline says it until the next one
     // how long the browser has to take the file once the server starts to send it: until then the server keeps the file, and the account's place for one
     static readonly TimeSpan SendLimit = TimeSpan.FromMinutes(10);
 
@@ -52,7 +53,7 @@ else if (photos is not null)
             // only your own gallery can be downloaded: on anyone else's the page goes back to the gallery
             if (!Own) { Nav.NavigateTo($"/profile/{Handle}/gallery", replace: true); return; }
             // the progress is only shown: the file is made by the server when the button is pressed
-            done = false;
+            (done, failed) = (false, null);
             for (progress = 0; progress < 100; progress += 20) { StateHasChanged(); await Task.Delay(300); }
             done = true;
         }
@@ -101,23 +102,25 @@ else if (photos is not null)
     async Task Save()
     {
         if (making) return;  // a second press sent before the button was locked
-        making = true;
+        (making, failed) = (true, null);
         var name = $"{Handle}-gallery.zip";
         try
         {
             var zip = await Service.GalleryZipAsync(Handle);
-            if (!zip.Ok) { Modal.Alert(L[zip.Error!]); return; }
+            if (!zip.Ok) { Fail(zip.Error!); return; }
             using var file = new EndsOnErrorStream(zip.Value!);
             using var stream = new DotNetStreamReference(file);
             await JS.ShellAsync(async shell =>
             {
                 var url = await shell.InvokeAsync<string>("receive", SendLimit, stream);
-                if (file.Failed) Modal.Alert(L["Mis.Failed"]);
+                if (file.Failed) Fail("Prof.GalleryFailed");
                 await shell.InvokeVoidAsync("save", url, file.Failed ? null : name);
             });
         }
         // the browser took longer than SendLimit, or could not take the file
-        catch (Exception e) when (e is JSException or OperationCanceledException) { Modal.Alert(L["Mis.Failed"]); }
+        catch (Exception e) when (e is JSException or OperationCanceledException) { Fail("Prof.GalleryFailed"); }
         finally { making = false; }
     }
+
+    void Fail(string error) => Modal.Alert(L[failed = error]);
 }

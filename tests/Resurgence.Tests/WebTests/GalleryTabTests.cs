@@ -289,11 +289,11 @@ public sealed class GalleryTabTests : UiPageContext
         Assert.Equal(T("Prof.GalleryGenerating"), cut.Find("div.empty p").TextContent);
         Assert.Equal(T("Prof.GalleryKeepOpen"), cut.Find("p.small").TextContent);
         Click(cut, "div.empty button");  // a press that was on its way before the button was locked
-        made.SetResult(Result<Stream>.Fail("Mis.Failed"));
+        made.SetResult(Result<Stream>.Fail("Prof.GalleryFailed"));
 
         cut.WaitForAssertion(() => Assert.False(cut.Find("div.empty button").HasAttribute("disabled")), Wait);
-        Assert.Equal(T("Mis.Failed"), AlertText);
-        Assert.Equal(T("Prof.GalleryReady"), cut.Find("div.empty p").TextContent);
+        Assert.Equal(T("Prof.GalleryFailed"), AlertText);
+        Assert.Equal(T("Prof.GalleryFailed"), cut.Find("div.empty p").TextContent); // no longer "ready": there is no file
         Assert.Single(spy.Calls, c => c.StartsWith(nameof(IProfileService.GalleryZipAsync)));
     }
 
@@ -316,7 +316,8 @@ public sealed class GalleryTabTests : UiPageContext
         receive.SetResult("blob:part");
 
         cut.WaitForAssertion(() => Assert.Equal(["blob:part", null], shell.VerifyInvoke("save").Arguments), Wait);
-        Assert.Equal(T("Mis.Failed"), AlertText);
+        Assert.Equal(T("Prof.GalleryFailed"), AlertText);
+        Assert.Equal(T("Prof.GalleryFailed"), cut.Find("div.empty p").TextContent);
     }
 
     /// <summary>A file whose server drops the connection: every read fails.</summary>
@@ -334,12 +335,12 @@ public sealed class GalleryTabTests : UiPageContext
         var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true).Add(g => g.Sub, "download"));
         cut.WaitForElement("div.empty button", Wait);
         Click(cut, "div.empty button");
-        cut.WaitForAssertion(() => Assert.Equal(T("Mis.Failed"), AlertText), Wait);
+        cut.WaitForAssertion(() => Assert.Equal(T("Prof.GalleryFailed"), AlertText), Wait);
         cut.WaitForAssertion(() => Assert.False(cut.Find("div.empty button").HasAttribute("disabled")), Wait);
     }
 
     [Theory]
-    [InlineData("Mis.Failed")]
+    [InlineData("Prof.GalleryFailed")]
     [InlineData("Prof.GalleryBusy")]
     public void AZipThatFailsOpensItsAlertAndSavesNothing(string error)
     {
