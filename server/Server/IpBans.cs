@@ -267,10 +267,10 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
     /// <summary>The one owner of the mirror: the running server calls this once. A single task takes every piece of work in turn (the admin API's ban and unban, a timer's pass over the rows that wait, a forced one), so nothing else needs a lock; the command lines only write the rows
     /// (`rev` goes up with each write; `synced` is the one the last settle read) and never call Cloudflare. A pass runs every <paramref name="every"/> (default 5 seconds, like the reload of the bans); when it fails the next one nobody asked for waits <see cref="BackoffSeconds"/>.
     /// A lease row in the database that let any process take the work was tried: it raced at the lease's expiry and was given up.</summary>
-    public void StartLoop(CancellationToken stop, TimeSpan? every = null)
+    public Task StartLoop(CancellationToken stop, TimeSpan? every = null)
     {
         var channel = work = Channel.CreateUnbounded<Work>(new UnboundedChannelOptions { SingleReader = true });
-        _ = Task.Run(async () =>
+        return Task.Run(async () =>
         {
             using var timer = new PeriodicTimer(every ?? TimeSpan.FromSeconds(Reload));
             _ = Task.Run(async () =>

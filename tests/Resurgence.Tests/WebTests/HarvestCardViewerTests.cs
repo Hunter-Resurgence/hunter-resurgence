@@ -57,6 +57,40 @@ public sealed class HarvestCardViewerTests : UiPageContext
         Render<ShotCard>(p => p.Add(c => c.Hunter, hunter).Add(c => c.Kill, Kill).Add(c => c.Url, Link));
 
     [Fact]
+    public async Task TheReserveNamesTheShotsPlaceAsTheScoreSheetDoesWhenTheCardAsks()
+    {
+        var sheet = (await Mock().SheetAsync("Hunter01", "score", Kill))!;
+        string Reserve(HarvestCardSettings card, ScoreSheet of) => HarvestCardLines.Lines(Texts, of, "Hunter01", card, false, null, null).Single(l => l.Key == "reserve").Value;
+
+        Assert.Equal("Place A", Reserve(All, sheet));
+        Assert.Equal("Place A", Reserve(All with { ReservePosition = false }, sheet));
+        Assert.Equal(sheet.ShotLocation, Reserve(All with { ReservePosition = true }, sheet));
+        Assert.Equal("Place A", Reserve(All with { ReservePosition = true }, sheet with { ShotLocation = "Place A (, )" }));
+    }
+
+    [Fact]
+    public void ThePositionTickNeedsTheReserveAndTheDownloadCarriesThePlace()
+    {
+        var shell = JSInterop.SetupModule("./_content/Resurgence.Ui/shell.js");
+        shell.Mode = JSRuntimeMode.Loose;
+        var account = Services.GetRequiredService<IAccountService>();
+        var cut = Card();
+        cut.WaitForElement(".bar", Wait);
+        Click(cut, "button[aria-controls=card-editor]");
+        Assert.True(cut.Find(".editor .position input").HasAttribute("disabled"));  // the default card has no reserve
+        Assert.False(cut.Find(".editor .position input").HasAttribute("checked"));
+
+        Change(cut, ".editor .fields li:has(.position) input", true);  // the reserve joins the card
+        cut.WaitForAssertion(() => Assert.False(cut.Find(".editor .position input").HasAttribute("disabled")), Wait);
+        Change(cut, ".editor .position input", true);
+        cut.WaitForAssertion(() => Assert.True(account.HarvestCardAsync().Result.ReservePosition), Wait);
+
+        Click(cut, ".bar button:nth-of-type(2)");
+        var rows = (IEnumerable<CardLine>)shell.Invocations["downloadCard"].Single().Arguments[3]!;
+        Assert.Equal("Place A (1000, 2000)", rows.Single(l => l.Key == "reserve").Value);
+    }
+
+    [Fact]
     public void TheInfoSwitchIsOffUntilPressedAndTheCardIsReadableAsText()
     {
         AllFields();
@@ -102,6 +136,7 @@ public sealed class HarvestCardViewerTests : UiPageContext
 
         Click(cut, "button.next");
         cut.WaitForElement(".bar", Wait);
+        Assert.Empty(cut.FindAll("button.sheet"));  // only the gallery asks for it: the sheet page's own picture has none
         cut.Find("button[role=switch]").Click();
         Assert.Contains(T("Sheet.score_hunter").TrimEnd(':', ' ', '\u00A0') + ": Hunter02", cut.FindAll("ul.sr li").Select(li => li.TextContent));  // the kill's owner, not the photographer
 

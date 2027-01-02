@@ -60,6 +60,10 @@ public class ServerServersServiceTests
         public Result StartGame(GameLaunch launch) { Order.Add("start"); Started.Add(launch.Url); Launches.Add(launch); return Next; }
         public TaskCompletionSource<GameExit?> Exits { get; } = new();  // the game runs on until a test ends it
         public Task<GameExit?> WhenGameExitsAsync() => Exits.Task;
+        public string? ClosedOutcome;
+        public ClosedDayReport? TakeClosedReport() => ClosedOutcome is null ? null : new(ClosedOutcome, "a day");
+        public List<bool> ClosedAnswers { get; } = [];
+        public void ClosedReportAnswered(ClosedDayReport report, bool counted) => ClosedAnswers.Add(counted);
         public Result RunGameRuntimes() => Result.Success;
         public void ToggleDevTools() { }
         public void RestartLauncher() { }
@@ -287,6 +291,45 @@ public class ServerServersServiceTests
         Assert.DoesNotContain(refusedStart.Seen, s => s.Path == ServerAccountApi.HuntEnd);
     }
 
+    [Fact]
+    public async Task AStartTellsTheServerHowTheClosedPartDidAndOnlyAGoodAnswerCounts()
+    {
+        var fake = new Fake(Answer);
+        var told = new Bridge { ClosedOutcome = "failed" };
+        var service = Make(fake, told);
+        Assert.True((await service.JoinAsync(4000000002, 101, null, 4)).Ok);
+        await service.ClosedReport;
+        Assert.Equal([(HttpMethod.Post, "hr_session=secret", "closed=failed")], fake.Seen.Where(s => s.Path == ServerLaunchApi.SpeciesContent).Select(s => (s.Method, s.Cookie, s.Body)));
+        Assert.Equal([true], told.ClosedAnswers);
+
+        // no answer, or a bad one: the start stands, the report is not done
+        Func<HttpRequestMessage, HttpResponseMessage>[] bad = [_ => throw new HttpRequestException("down"), _ => Json(HttpStatusCode.ServiceUnavailable, "{}")];
+        foreach (var answer in bad)
+        {
+            var server = new Fake(r => r.RequestUri!.AbsolutePath == ServerLaunchApi.SpeciesContent ? answer(r) : Answer(r));
+            var bridge = new Bridge { ClosedOutcome = "ran" };
+            var unanswered = Make(server, bridge);
+            Assert.True((await unanswered.JoinAsync(4000000002, 101, null, 4)).Ok);
+            await unanswered.ClosedReport;
+            Assert.Single(server.Seen, s => s.Path == ServerLaunchApi.SpeciesContent);
+            Assert.Equal([false], bridge.ClosedAnswers);
+        }
+
+        // a refused start is counted too
+        var refused = new Fake(Answer);
+        var refusing = Make(refused, new Bridge { ClosedOutcome = "missing", Next = Result.Fail("Launch.SpeciesFixes") });
+        Assert.False((await refusing.JoinAsync(4000000002, 101, null, 4)).Ok);
+        await refusing.ClosedReport;
+        Assert.Equal("closed=missing", Assert.Single(refused.Seen, s => s.Path == ServerLaunchApi.SpeciesContent).Body);
+
+        // nothing to tell: no call
+        var quiet = new Fake(Answer);
+        var other = Make(quiet, new Bridge());
+        await other.JoinAsync(4000000002, 101, null, 4);
+        await other.ClosedReport;
+        Assert.DoesNotContain(quiet.Seen, s => s.Path == ServerLaunchApi.SpeciesContent);
+    }
+
     static string[] Posted(Fake fake) => [.. fake.Seen.Where(s => s.Path == ServerLaunchApi.LodgeJoin).Select(s => s.Body!)];
 
     [Fact]
@@ -496,7 +539,19 @@ public class ServerServersServiceTests
         Assert.Equal([(4, "My hunt"), (9, "Second")], (await Make(fake, new Bridge()).LoadoutsAsync()).Select(l => (l.Id, l.Name)));
         Assert.Equal(("hr_session=secret", ServerAccountApi.Loadouts), (fake.Seen.Single().Cookie, fake.Seen.Single().Path));
         Assert.Empty(await Make(new Fake(Answer), new Bridge(), session: null).LoadoutsAsync());  // signed out: none, and no request
-        Assert.Empty(await Make(new Fake(_ => Json(HttpStatusCode.Unauthorized, "{}")), new Bridge()).LoadoutsAsync());
+        Assert.Null(await Make(new Fake(_ => Json(HttpStatusCode.Unauthorized, "{}")), new Bridge()).LoadoutsAsync());  // no answer is not an empty list
+    }
+
+    [Fact]
+    public async Task ALoadoutWithoutItemsIsListedAndItsIdGoesToTheStart()
+    {
+        var fake = new Fake(r => r.RequestUri!.AbsolutePath == ServerAccountApi.Loadouts ? Json(HttpStatusCode.OK, """[{"id": 4, "name": "Bare", "items": []}]""") : Answer(r));
+        var service = Make(fake, new Bridge());
+
+        var only = Assert.Single((await service.LoadoutsAsync())!);
+        Assert.Equal(new Loadout(4, "Bare"), only);
+        Assert.True((await service.StartSingleAsync(2, 101, 480, only.Id)).Ok);
+        Assert.Contains("&loadout=4&", fake.Seen.Last().Body);
     }
 
     [Fact]

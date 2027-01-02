@@ -2,6 +2,8 @@ using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Resurgence.Server;
 using SkiaSharp;
 using static Resurgence.Server.Tests.Fixtures;
@@ -109,6 +111,40 @@ public class TrophyFeedTests : SeasonTestBase
     List<string> Deleted() => [.. hook.Sent.Where(s => s.Method == HttpMethod.Delete).Select(s => s.Url)];
 
     int PostCount() => hook.Sent.Count(s => s.Method == HttpMethod.Post);
+
+    // cut off between Discord's answer and the row that says so, the next start would post the shot a second time
+    [Fact]
+    public async Task TheStopWaitsForThePostUnderWay()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        Shot(20, 1);
+        clock += 16 * 60;
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var answer = new ManualResetEventSlim();
+        hook.Replies.Enqueue(() =>
+        {
+            asked.SetResult();
+            answer.Wait(TimeSpan.FromSeconds(90));
+            return Json(HttpStatusCode.OK, """{"id": "m1"}""");
+        });
+        server.Service<Loops>().Wait = TimeSpan.FromMinutes(1);  // the limit is not this test's: the post is held while the stop runs
+        state.TrophyLoopOff = false;  // the server's own loop posts at its next tick
+        try
+        {
+            await asked.Task.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+            var host = server.Service<IHost>();
+            var stop = Task.Run(() => host.StopAsync(TestContext.Current.CancellationToken), TestContext.Current.CancellationToken);  // the live server's stop; the test server's own waits longer
+            Assert.NotSame(stop, await Task.WhenAny(stop, Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken)));  // held by the post
+            answer.Set();
+            await stop;
+        }
+        finally
+        {
+            answer.Set();
+        }
+        Assert.Equal("posted", StateOf(Assert.Single(Posts())));
+    }
 
     [Theory]
     [InlineData("posted")]
@@ -537,6 +573,30 @@ public class TrophyFeedTests : SeasonTestBase
         Assert.Equal(200, reply.Status);
         Assert.Equal(reply.Body, picture);
         Assert.NotEqual(state.Photos.Read(20, file), picture);  // the card is on it
+    }
+
+    [Fact]
+    public async Task ThePostedCardNamesTheShotsPlaceWhenTheOwnersCardAsks()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        using (var con = state.Store.Open(20))
+            con.Exec("UPDATE kills SET harvest = json_set(harvest, '$.player_x', 1238, '$.player_z', 5678) WHERE account_id = $a AND kill_id = 1");
+        Assert.EndsWith("(1238, 5678)", (string)state.PublicSheet(20, 1)!["shotLocation"]!);
+        var card = HarvestCardSettings.Default with { Fields = ["reserve"] };
+        state.Store.SetHarvestCard(20, card with { ReservePosition = true });
+        var shot = Shot(20, 1);
+        await Drain();
+        var picture = Parts(Assert.Single(hook.Sent).Body).Picture;
+
+        async Task<byte[]> Shared()
+        {
+            var link = state.PublicGallery(20, 1, "https://web.test", 20)["rows"]!.AsArray().Single(r => (long)r!["id"]! == shot)!["cardShare"]!.ToString();
+            return (await state.CardPictureAsync(20, Path.GetFileName(link))).Body!;
+        }
+        Assert.Equal(await Shared(), picture);
+        state.Store.SetHarvestCard(20, card);
+        Assert.NotEqual(await Shared(), picture);  // without the tick the card says less
     }
 
     [Fact]

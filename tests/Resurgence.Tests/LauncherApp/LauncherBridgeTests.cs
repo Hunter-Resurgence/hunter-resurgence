@@ -466,6 +466,29 @@ public class LauncherBridgeTests
         finally { Directory.Delete(dir, true); }
     }
 
+    // #2426: the own game has its exit code but Windows has not finished ending it: it is waited for, not taken for another's game. Another's exiting game still refuses Play
+    [Theory]
+    [InlineData(41, true)]
+    [InlineData(77, false)]
+    public void AnOwnGameStillExitingIsWaitedForAndAnothersRefusesPlay(int id, bool own)
+    {
+        var gone = false;
+        var (b, started, _, _, running, processes, dir) = Running(leftOver: TimeSpan.FromSeconds(30),
+            copies: () => gone ? [] : [Copy(id, 1, helper: false) with { ExitCode = 1 }]);
+        try
+        {
+            running(false);
+            running(true);
+            processes([new(id, 0)]);
+            if (own) _ = Task.Delay(50).ContinueWith(_ => { gone = true; running(false); });
+
+            Assert.Equal(own ? null : "Launch.OtherGame", b.StartGame("srv://x").Error);
+
+            Assert.Equal(own ? 1 : 0, started.Count);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     // a process that was given the game's id after the game had exited started its children after that exit: they are not the launcher's, never ended, and Play is refused
     [Fact]
     public async Task ACopyOfAReusedProcessIdThatStartedAfterTheGameEndedIsNotTheLaunchersAndNeverEnded()

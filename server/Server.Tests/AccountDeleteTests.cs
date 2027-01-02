@@ -63,6 +63,36 @@ public class AccountDeleteTests : StateTestBase, IAsyncLifetime
         return (long)con.Scalar("SELECT COUNT(*) FROM account_deletions")!;
     }
 
+    // the server's stop waits for this task: ended with a step still under way, the step would be cut off in the database
+    [Fact]
+    public async Task TheLoopEndsOnlyAfterTheStepsUnderWay()
+    {
+        Order();
+        now += 86400;  // due
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release = new ManualResetEventSlim();
+        store.BeforeDeleteAccount = (_, _) =>
+        {
+            reached.TrySetResult();
+            release.Wait(TimeSpan.FromSeconds(90));
+        };
+        using var stop = new CancellationTokenSource();
+        var loop = Worker().RunAsync(stop.Token);
+        try
+        {
+            await reached.Task.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+            stop.Cancel();
+            Assert.NotSame(loop, await Task.WhenAny(loop, Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken)));
+        }
+        finally
+        {
+            stop.Cancel();
+            release.Set();
+        }
+        await loop;
+        Assert.Equal(0, Orders());
+    }
+
     [Fact]
     public async Task TheAnswerClosesTheAccountAndCallsNoPictureStore()
     {

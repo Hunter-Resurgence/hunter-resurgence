@@ -302,6 +302,7 @@
   <data name="Launch.StartElevation" xml:space="preserve"><value>A játékot nem sikerült elindítani: a Windows rendszergazdai jogot követel hozzá. Nyisd meg a játék programfájljának Tulajdonságait, a Kompatibilitás fület, vedd ki a pipát a "Program futtatása rendszergazdaként" mellől (a "Beállítások módosítása minden felhasználóhoz" alatt is), majd indítsd újra.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Az indító nem tudta a játék ezen példányát a közösségi szerverhez csatlakoztatni, ezért nem indult el. Próbáld újra; ha továbbra sem megy, lehet, hogy egy biztonsági program blokkolja az indítót.</value></data>
   <data name="Launch.SpeciesFixes" xml:space="preserve"><value>A vadászat tartalmához szükséges játékjavításokat nem sikerült alkalmazni, ezért a játék nem indult el. Próbáld újra.</value></data>
+  <data name="Launch.SpeciesPart" xml:space="preserve"><value>Ebben a vadászatban különleges állatok vannak, és az indítónak az a része, amely betölti őket, ezen a számítógépen nem működik. Más vadászatokhoz csatlakozhatsz. Engedélyezd az indító mappáját a víruskeresőben, vagy telepítsd újra az indítót.</value></data>
   <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>A szerver nem erősítette meg a vadászat tartalmát, ezért a játék nem indult el. Próbáld újra.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>A Steam indítása…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Indítás Steam nélkül</value></data>
@@ -1256,8 +1257,6 @@
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Biztosan törölni szeretnéd ezt a képet? A művelet nem vonható vissza!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Elejtette: {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Pontozólap</value></data>
-  <data name="Prof.GalleryPosition" xml:space="preserve"><value>Térképi pozíció: {0}, {1}</value></data>
-  <data name="Prof.GalleryShareDetails" xml:space="preserve"><value>Fotóim idejének és térképi helyének megmutatása másoknak</value></data>
   <data name="Prof.DogLvl" xml:space="preserve"><value>Szint:</value></data>
   <data name="Prof.DogSkills" xml:space="preserve"><value>Készségek</value></data>
   <data name="Prof.DogNoSkills" xml:space="preserve"><value>Ez a kutya még nem oldott fel egyetlen készséget sem.</value></data>
@@ -1565,6 +1564,7 @@
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Játékosútmutató: minden lépés és a gyakori problémák megoldása</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Az indító letöltése</value></data>
   <data name="Download.Newest" xml:space="preserve"><value>Az indító nem tudja frissíteni magát? Zárd be, és {0}telepítsd rá a legújabb verziót{1}.</value></data>
+  <data name="Download.Full" xml:space="preserve"><value>A telepítő nem tudja letölteni az indítót? {0}Töltsd le helyette a teljes telepítőt{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>{0}. lépés</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Semmit sem kell beállítani: az indító magától csatlakoztatja a játékot a közösségi szerverhez. Felajánlja, hogy átveszi a Steam Játék gombját, naponta legfeljebb egyszer, amíg el nem fogadod, vagy be nem jelölöd a „Ne kérdezz újra” négyzetet; válaszd ezt: „Steam bezárása és beállítás” (a Steam magától újraindul). A játék fájljai sosem változnak.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Nyomd meg az indítóban ezt: „Bejelentkezés Steammel”, és jelentkezz be a megnyíló böngészőben azzal a Steam-fiókkal, amellyel játszol. Válassz egy rezervátumot és egy kezdőpontot, majd nyomd meg a Játék indítása gombot. Első alkalommal a Windows tűzfal rákérdez a játékra: válaszd az Engedélyezés lehetőséget. Játék közben hagyd nyitva az indítót.</value></data>
@@ -1693,23 +1693,23 @@
   <data name="Data.Stored.Title" xml:space="preserve"><value>Mi van tárolva</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>A Steam-azonosítód, a vadászneved, a játékadataid (vadászatok, pontok, üzenetek, barátok), a képeid, az általad küldött mentés-zipek és hibajelentések, valamint a Discord-azonosítód, ha összekapcsolod. Továbbá kapcsolati adatok: az IP-címed, az országod, és a böngésző vagy számítógép, amellyel bejelentkezel.</value></data>
   <data name="Data.Stored.Others" xml:space="preserve"><value>A többi bejelentkezett vadász látja a nevedet, a vadászataidat, a pontjaidat és a képeidet. Az avatarodat és a linkkel megosztott képeidet bárki megnyithatja. A különleges trófeák megjelennek a Discord-szerverünkön; ezt a zsákmánykártyád beállításaiban kapcsolhatod ki. Többjátékos vadászatban a játékosok játékai láthatják egymás IP-címét.</value></data>
-  <data name="Data.Stored.Photos" xml:space="preserve"><value>Mások csak akkor látják egy galériabeli fotó idejét és térképi helyét, ha ezt a galériádban bekapcsolod. A zsákmánykártya és a pontozólap mindenkinek mutatja az elejtés dátumát, a pontozólap az időt és a helyet is.</value></data>
   <data name="Data.Stored.Report" xml:space="preserve"><value>A hibajelentés naplókat és a számítógéped adatait tartalmazza. Összeomlás után a játék memóriájának egy részét is tartalmazhatja, amelyben személyes adatok lehetnek, például a bejelentkezésed. Az automatikus jelentéseket a launcherben kapcsolhatod ki. A játék a saját összeomlási jelentéseit is elküldi nekünk. Az automatikus jelentések kapcsolója ezeket nem állítja le. A jelentéseket 30 nap után töröljük; amíg egy fiók ki van tiltva vagy megfigyelés alatt áll, tovább őrizzük őket.</value></data>
-  <data name="Data.Stored.Archive" xml:space="preserve"><value>Az eredeti játék nyilvános profiljainak archívumát is megőrizzük, hogy a játékosok igényelhessék a régi profiljukat.</value></data>
+  <data name="Data.Stored.FairPlay" xml:space="preserve"><value>Tisztességes játék: játék közben ellenőrizzük, hogy történik-e csalás. Ehhez a számítógépedről érkező műszaki adatokat kapunk a játékról, valamint a vele kapcsolatba lépő programokról és ablakokról. Ezeket csak a csalás felderítésére és az ellenőrzés javítására használjuk. Legfeljebb 90 napig őrizzük meg őket, korlátozás vagy megerősített csalás esetén tovább.</value></data>
+  <data name="Data.Stored.Archive" xml:space="preserve"><value>Az eredeti játék nyilvános profiljainak egy részéről is van másolatunk, hogy a játékosok igényelhessék a régi profiljukat.</value></data>
   <data name="Data.Stored.Cookies" xml:space="preserve"><value>A sütik tartanak bejelentkezve, és megjegyzik a beállításaidat. Nyomkövetésre egyet sem használunk.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Adataid törlése</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Jelentkezz be, nyisd meg a(z) Mentés visszaállítása oldalt, és használd a(z) Adataim törlése gombot.</value></data>
-  <data name="Data.Delete.Records" xml:space="preserve"><value>Néhány nyilvántartás megmarad: a Steam-azonosítód 24 órára, vagy végleg, ha valaha is beírtál meghívókódot; a neved nélküli jelölések, hogy egy jutalmat se fizessünk ki kétszer; a biztonsági nyilvántartások; a nevedet tartalmazó szervernaplók, legfeljebb 30 napig; és a Discordon lévő riasztások a neveddel és a Steam-azonosítóddal, amíg az üzemeltető nem törli őket. A más játékos állatáról készített képed annál a játékosnál marad, a neved nélkül. A kitiltott vagy megfigyelt fiók adatait bizonyítékként megőrizhetjük, kizárólag az üzemeltető számára. A biztonsági másolatokban és a tesztmásolatokban az adataid addig megvannak, amíg le nem cserélik vagy nem törlik őket.</value></data>
+  <data name="Data.Delete.Records" xml:space="preserve"><value>Néhány nyilvántartás megmarad: a Steam-azonosítód 24 órára, vagy végleg, ha valaha is beírtál meghívókódot; a neved nélküli jelölések, hogy egy jutalmat se fizessünk ki kétszer; a biztonsági nyilvántartások; a nevedet tartalmazó szervernaplók, legfeljebb 30 napig; és a Discordon lévő riasztások a neveddel és a Steam-azonosítóddal, amíg az üzemeltető nem törli őket. A más játékos állatáról készített képed annál a játékosnál marad, a neved nélkül. A kitiltott vagy megfigyelt fiók adatait bizonyítékként megőrizhetjük, kizárólag az üzemeltető számára. A megerősített csalási esetek és a korlátozások megmaradhatnak, a tisztességes játék neved nélküli jelölései pedig legfeljebb 180 napig maradnak meg. A biztonsági másolatokban és a tesztmásolatokban az adataid addig megvannak, amíg le nem cserélik vagy nem törlik őket.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Felhasználási feltételek</value></data>
   <data name="Terms.Intro" xml:space="preserve"><value>A Hunter Resurgence ingyenes, nem hivatalos rajongói projekt. Nincs kapcsolatban a játék kiadójával.</value></data>
   <data name="Terms.AsIs" xml:space="preserve"><value>A szolgáltatást úgy nyújtjuk, ahogy van: nincs garancia arra, hogy működik, elérhető marad vagy megőrzi az adataidat.</value></data>
   <data name="Terms.Change" xml:space="preserve"><value>A szolgáltatás, a fiókjai és ezek a feltételek bármikor megváltozhatnak vagy megszűnhetnek. Az oldalon látható dátum mutatja, mikor változtak utoljára a feltételek.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Viselkedési szabályok</value></data>
-  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Ne zaklass és ne sértegess más vadászokat, ne használd más fiókját, és ne engedd, hogy más használja a tiédet (ide tartozik a bejelentkezésed, a sütijeid vagy a tokenjeid megosztása is), ne igényelj olyan archivált profilt, és ne tölts fel olyan mentést, amely nem a tiéd, továbbá ne támadd meg és ne terheld túl a szolgáltatást.</value></data>
+  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Ne zaklass és ne sértegess más vadászokat, ne használd más fiókját, és ne engedd, hogy más használja a tiédet (ide tartozik a bejelentkezésed, a sütijeid vagy a tokenjeid megosztása is), ne igényelj olyan régi profilt, és ne tölts fel olyan mentést, amely nem a tiéd, továbbá ne támadd meg és ne terheld túl a szolgáltatást.</value></data>
   <data name="Terms.Cheats" xml:space="preserve"><value>Ne használj csalásokat, memóriaszerkesztést vagy módosított játékfájlokat. A saját launcherünk által végzett módosítások megengedettek.</value></data>
   <data name="Terms.Suspend" xml:space="preserve"><value>Az üzemeltető felfüggesztheti vagy kitilthatja az összes érintett fiókot, ha ezeket a szabályokat megszegik. Ha szerinted tévedés történt, írj nekünk a Discordon vagy a kapcsolattartási címre.</value></data>
   <data name="Terms.Trade" xml:space="preserve"><value>Ne adj el és ne vegyél fiókot vagy játékbeli pénzt.</value></data>
-  <data name="Terms.Abuse" xml:space="preserve"><value>Ne élj vissza a hibákkal vagy a meghívási jutalmakkal. Inkább jelentsd a hibákat.</value></data>
+  <data name="Terms.Abuse" xml:space="preserve"><value>Ne élj vissza a hibákkal vagy a meghívási jutalmakkal. Inkább jelentsd a hibákat. A csalás vagy a jutalmakkal való visszaélés kitiltáshoz és e jutalmak elvesztéséhez vezethet.</value></data>
   <data name="Terms.Offensive" xml:space="preserve"><value>Ne használj sértő neveket vagy képeket.</value></data>
   <data name="Terms.Money" xml:space="preserve"><value>Az em$ és a gm$ játékpénz. Nincs valós értékük, és nem fizethetők ki. Az adományért semmi nem jár.</value></data>
   <data name="Terms.Uploads" xml:space="preserve"><value>Az általad feltöltött nevek és képek a tieid maradnak. Megjeleníthetjük őket a weboldalon, a launcherben, a játékban és a Discord-szerverünkön.</value></data>
@@ -1722,7 +1722,7 @@
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Ki segít nekünk</value></data>
   <data name="Data.Helpers.Text" xml:space="preserve"><value>Tárhely-, hálózati, tárolási és hibakövető szolgáltatóink. A Steam jelentkeztet be. A Discord kapja az ott közzétett trófeákat és az üzemeltetőnek küldött riasztásokat. Ha összekapcsolod a Discordot, az megkapja a vadásznevedet, a HunterScore-odat és a szerepeidet is.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Meddig tároljuk</value></data>
-  <data name="Data.Keep.Text" xml:space="preserve"><value>Amíg nem törlöd őket. Az IP-címek, a bejelentkezési adatok és a hibaadatok automatikusan törlődnek, legkésőbb az utolsó használatuk után három hónappal, kivéve, ha biztonsági okból megőrizzük őket (például kitiltás). A riasztásokat az üzemeltető kézzel törli.</value></data>
+  <data name="Data.Keep.Text" xml:space="preserve"><value>Amíg nem törlöd őket; a tisztességes játék adataira külön határidő vonatkozik (lásd fent). Az IP-címek, a bejelentkezési adatok és a hibaadatok automatikusan törlődnek, legkésőbb az utolsó használatuk után három hónappal, kivéve, ha biztonsági okból megőrizzük őket (például kitiltás). A riasztásokat az üzemeltető kézzel törli. Ha fellebbezel egy kitiltás vagy a fiókod zárolása ellen, a fellebbezés lezárása után még 90 napig megőrizzük, amit írtál. Azt, hogy fellebbeztél, addig tartjuk nyilván, amíg a kitiltás vagy a zárolás tart.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>A böngésződ megnyílt. Jelentkezz be ott a Steammel.</value></data>
   <data name="Signin.LinkCopy" xml:space="preserve"><value>Nem nyílt meg a böngésző? Másold be ezt a címet a böngésződbe.</value></data>
   <data name="Signin.LinkNotOpened" xml:space="preserve"><value>A böngésződet nem sikerült megnyitni: másold be ezt a címet a böngésződbe.</value></data>
@@ -1746,6 +1746,7 @@
   <data name="Check.Steam.Fallback" xml:space="preserve"><value>A Steam nincs bejelentkezve: a játék Steam nélkül indul el.</value></data>
   <data name="Check.Steam.NotInstalled" xml:space="preserve"><value>A Steam nincs telepítve: a játék Steam nélkül indul el.</value></data>
   <data name="Check.Windows.Blocked" xml:space="preserve"><value>A Windows blokkolt egy játékfájlt ({0}): engedélyezd a Windows Biztonságban.</value></data>
+  <data name="Check.Windows.SmartApp" xml:space="preserve"><value>A Windows Intelligens alkalmazásvezérlés (Smart App Control) funkciója letiltotta a játék egyik fájlját ({0}): először telepítsd a Windows frissítéseit, indítsd újra a gépet, és próbáld újra. Biztosan csak a funkció kikapcsolása segít (Windows biztonság &gt; Alkalmazás- és böngészővezérlés &gt; Intelligens alkalmazásvezérlés (Smart App Control)), és lehet, hogy a Windows nem engedi egyszerűen visszakapcsolni. A kikapcsolása csökkenti a gép védelmét.</value></data>
   <data name="Check.Disk.Low" xml:space="preserve"><value>Kevés a szabad hely itt: {0} ({1} maradt).</value></data>
   <data name="Check.Disk.System" xml:space="preserve"><value>A Windows meghajtóján ({0}) csak {1} szabad hely maradt: a játék valószínűleg összeomlik indításkor. Szabadíts fel helyet: ürítsd ki a Letöltések mappát és a temp mappát, vagy futtasd a Lemezkarbantartót.</value></data>
   <data name="Check.Display.Mode" xml:space="preserve"><value>A teljes képernyő {0} módra van állítva, amelyet a képernyőd nem kínál: a játék induláskor bezárulhat.</value></data>
@@ -1757,6 +1758,7 @@
   <data name="Check.Running" xml:space="preserve"><value>A játék már fut: zárd be, majd innen indítsd el.</value></data>
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>A játéknak olyan összetevőre van szüksége, amely ezen a gépen nincs meg: {0} (hiányzik: {1}).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Az esemény tartalmát nem sikerült betölteni: a Windows-felhasználóneved olyan betűket tartalmaz, amelyeket a játék nem tud elolvasni.</value></data>
+  <data name="Check.Launcher.Part" xml:space="preserve"><value>Az indító egy része hiányzik vagy le van tiltva (továbbra is játszhatsz, de néhány javítás hiányzik): engedélyezd az indító mappáját a víruskeresőben, vagy telepítsd újra az indítót.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Steam megnyitása</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Összes megtekintése</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Játékellenőrzés</value></data>
@@ -1773,6 +1775,7 @@
   <data name="Check.Name.exe" xml:space="preserve"><value>A játék programfájlja</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Kijelző</value></data>
   <data name="Check.Name.content" xml:space="preserve"><value>Esemény tartalma</value></data>
+  <data name="Check.Name.launcher" xml:space="preserve"><value>Az indító fájljai</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Figyelmeztetés</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Megakadályozza az indítást</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Régebbi beállítás található</value></data>
@@ -2057,7 +2060,7 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="Help.Faq.Install.Title" xml:space="preserve"><value>A Windows „A Windows megvédte a számítógépét” üzenetet jelenít meg, amikor telepítem az indítót</value></data>
   <data name="Help.Faq.Old.Title" xml:space="preserve"><value>Játszottam már korábban: hogyan kapom vissza a régi profilomat?</value></data>
   <data name="Help.Faq.Old.Text" xml:space="preserve"><value>Jelentkezz be azzal a Steam-fiókkal, amellyel játszol. Az első bejelentkezéskor válaszd ezt: „{0}”; később: {2}, majd {1}, és válaszd ezt: „{3}”. Írd be a régi vadásznevedet, és keresd meg. Az igénylés visszahozza a tárgyakat, készségeket, eredményeket, trófeákat, házakat és statisztikákat, de a pénztárcádat nem. A régi mentett felszerelés-összeállítások és küldetések csak a saját mentési zipedből jönnek vissza; az itt teljesített küldetések megmaradnak. Fiókonként egy igénylés.</value></data>
-  <data name="Help.Faq.Old.Low" xml:space="preserve"><value>Az 500-nál nagyobb HunterScore-ú játékosokat találják meg a leggyakrabban. Az 500 alatti profil valószínűleg nincs az archívumban, ilyenkor új vadászként kezdesz. Ha még megvan a mentőeszközzel készített mentés zipje, töltsd fel ugyanott: egy operátor kézzel ellenőrzi.</value></data>
+  <data name="Help.Faq.Old.Low" xml:space="preserve"><value>Az 500-nál nagyobb HunterScore-ú játékosokat találják meg a leggyakrabban. Az 500 alatti profil valószínűleg nincs benne a másolatunkban, ilyenkor új vadászként kezdesz. Ha még megvan a mentőeszközzel készített mentés zipje, töltsd fel ugyanott: egy operátor kézzel ellenőrzi.</value></data>
   <data name="Help.Faq.Net.Title" xml:space="preserve"><value>A képek üresek maradnak, vagy a játék nem kapcsolódik</value></data>
   <data name="Help.Faq.Net.Text" xml:space="preserve"><value>Egyes internetszolgáltatóknál a szerver nagyobb válaszai nem érkeznek meg: az indító képek helyett üres, feliratos dobozokat mutat, vagy a játék fekete képernyőn ragad. Először indítsd újra az indítót. Ha ez nem segít, egy VPN, például a Cloudflare WARP, segített játékosoknak. Utána írd meg Discordon, melyik országban vagy és melyik szolgáltatónál, hogy utánajárhassunk.</value></data>
   <data name="Help.Faq.Logs.Title" xml:space="preserve"><value>Hol vannak a naplók?</value></data>
@@ -2106,6 +2109,8 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>Már beírtál egy kódot.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>A kód beírásának ideje lejárt.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Ez a kód nem használható.</value></data>
+  <data name="Referral.Error.closed" xml:space="preserve"><value>Ez a kód már nem használható.</value></data>
+  <data name="Referral.Stopped" xml:space="preserve"><value>A meghívókódod már nem használható, és a meghívásért nem kapsz jutalmat.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>A szerver nem válaszolt. Próbáld újra később.</value></data>
   <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Túl sok próbálkozás. Várj egy ideig, majd próbáld újra.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Trófeaház</value></data>
@@ -2483,6 +2488,7 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="Card.Fields" xml:space="preserve"><value>Mezők és sorrendjük</value></data>
   <data name="Card.Distance" xml:space="preserve"><value>Lövés távolsága</value></data>
   <data name="Card.Organs" xml:space="preserve"><value>Eltalált szervek</value></data>
+  <data name="Card.ReservePosition" xml:space="preserve"><value>pozícióval</value></data>
   <data name="Card.Up" xml:space="preserve"><value>Feljebb</value></data>
   <data name="Card.Down" xml:space="preserve"><value>Lejjebb</value></data>
   <data name="Card.Place" xml:space="preserve"><value>Elhelyezés</value></data>

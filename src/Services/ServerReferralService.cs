@@ -9,7 +9,7 @@ namespace Resurgence.Services;
 public sealed class ServerReferralService(HttpClient http, ServerCookie cookie, ILogger<ServerReferralService> log) : IReferralService
 {
     /// <summary>The reasons the server refuses a code with (409 <c>status</c>); each has a text <c>Referral.Error.&lt;reason&gt;</c>.</summary>
-    static readonly string[] Reasons = ["unknown", "own", "already", "expired", "banned"];
+    static readonly string[] Reasons = ["unknown", "own", "already", "expired", "banned", "closed"];
 
     sealed record Refusal(string? Status);
 

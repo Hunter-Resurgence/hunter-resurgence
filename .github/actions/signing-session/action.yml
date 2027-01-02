@@ -1,0 +1,33 @@
+name: signing-session
+# docs/deploy.md, "Code signing". The certificate's key stays in the certificate authority's cloud: this installs its desktop client and logs in, which puts the certificate in this runner's store for signtool.
+# The authority documents only a login by hand; the action uses its client's undocumented /autologin, which a new client version can break (take a newer action then).
+description: Opens the signing session of the maintainer's certificate and writes signtool's parameters to SIGN_PARAMS (for .github/scripts/sign-file.ps1 and src/Launcher/publish.cmd)
+inputs:
+  certificate-sha1:
+    description: The certificate's SHA-1 thumbprint (repository variable CERTUM_CERTIFICATE_SHA1)
+    required: true
+  username:
+    description: The secret CERTUM_USERNAME of the environment `signing`
+    required: true
+  otp-uri:
+    description: The secret CERTUM_OTP_URI of the environment `signing`
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: learn-more/certum-signing@598201647c9fb78c2336071955e3beda6a0b98c5 # v1.0.1
+      with:
+        stage: setup
+        otp-uri: ${{ inputs.otp-uri }}
+        username: ${{ inputs.username }}
+        certificate-sha1: ${{ inputs.certificate-sha1 }}
+    - shell: pwsh
+      env:
+        SHA1: ${{ inputs.certificate-sha1 }}
+      run: |
+        if ($env:SHA1 -notmatch '^[0-9A-Fa-f]{40}$') { throw "repository variable CERTUM_CERTIFICATE_SHA1 must be the certificate's 40 hex digit SHA-1 thumbprint" }
+        # the session step only warns when a secret is missing: what should be signed must not go out unsigned
+        if (-not (Test-Path "Cert:\CurrentUser\My\$env:SHA1")) { throw "the signing session is not open: the certificate is not in the store (secrets CERTUM_USERNAME and CERTUM_OTP_URI of the signing environment)" }
+        # the intermediate certificate goes into each signature (/ac), so a PC verifies the chain without fetching it
+        Invoke-WebRequest https://repository.certum.pl/ccsca2021.cer -OutFile "$env:RUNNER_TEMP\certum-intermediate.cer" -TimeoutSec 120
+        "SIGN_PARAMS=/sha1 $env:SHA1 /fd sha256 /tr http://time.certum.pl /td sha256 /ac $env:RUNNER_TEMP\certum-intermediate.cer" >> $env:GITHUB_ENV

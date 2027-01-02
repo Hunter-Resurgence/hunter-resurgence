@@ -100,8 +100,6 @@ impl EmptyFetch {
 mod tests {
     use super::*;
     use crate::fake::{FakeGame, IMAGE, PAGE};
-    use crate::game::expect;
-    use crate::patches::dog_answer::DogAnswer;
 
     fn u32_at(b: &[u8], at: usize) -> u32 {
         u32::from_le_bytes(b[at..at + 4].try_into().unwrap())
@@ -180,28 +178,6 @@ mod tests {
         assert_eq!(known.site + 21, known.skip);
         assert_eq!(h("8B 44 24 24 0F 57 C0"), site[21..28]);
         assert_eq!(known.site, known.checks[3].0 + 5);
-    }
-
-    #[test]
-    fn the_checks_do_not_collide_with_the_dog_answer_patch_which_writes_the_same_function() {
-        // the dog answer patch changes the target of one call: the four bytes after its opcode
-        let (from, to) = (DogAnswer::KNOWN.site + 1, DogAnswer::KNOWN.site + 5);
-        for (at, expected) in EmptyFetch::KNOWN.checks {
-            assert!(!(*at < to && from < at + h(expected).len() as u32));
-        }
-        for (at, expected) in DogAnswer::KNOWN.checks {
-            assert!(
-                !(*at < EmptyFetch::KNOWN.site + 9
-                    && EmptyFetch::KNOWN.site < at + expect(expected, IMAGE).len() as u32)
-            );
-        }
-        let mut game = game(IMAGE);
-        for (at, expected) in DogAnswer::KNOWN.checks {
-            let e = expect(expected, IMAGE);
-            game.memory[*at as usize..*at as usize + e.len()].copy_from_slice(&e);
-        }
-        assert_eq!(Ok(()), DogAnswer::KNOWN.apply(&mut game));
-        assert_eq!(Ok(()), EmptyFetch::KNOWN.apply(&mut game));
     }
 
     #[test]

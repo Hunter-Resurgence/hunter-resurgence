@@ -1,22 +1,9 @@
-use crate::game::{Game, Outcome, check_all, h};
+//! Where the content folder of the launcher is and what the game would find in it. The fix that mounts it is the closed part's (`closed::AWAKE`); the lookup is every start's
+//! (`file_buffering`, the closed part).
+
 use std::ffi::{OsStr, OsString};
 use std::fs::Metadata;
 use std::path::{Path, PathBuf};
-
-/// At its start the game mounts the archives of its own folder for downloaded content (after its other archive folders, so what they hold wins). That folder's path is built from the game's folder, which
-/// no start can change from outside. One instruction of the function that mounts them, the one that picks the folder to walk, is replaced by one that picks a path in a page of the game's memory
-/// (the content folder of the launcher, below the player's local application data), then goes on at the instruction after the replaced ones. The game's own folder for downloaded content is no longer walked.
-/// A page holds the path as the game's calls need it: the ANSI code page, absolute, no ending backslash, NUL-ended; the game never lets go of it. A folder that does not exist or holds no archive changes nothing.
-/// Every place is checked before anything is written; on any other exe or any other value nothing is written.
-/// The game's folder for update archives stays mounted, ranking below the content folder. The downloaded content folder is not mounted at that start; nothing of this project puts files there.
-#[derive(Debug, Clone, Copy)]
-pub struct ContentFolder {
-    /// Offset of the 7 bytes that pick the folder to walk.
-    pub site: u32,
-    /// Offset of the instruction that pushes the picked path; the new bytes jump there.
-    pub resume: u32,
-    pub checks: &'static [(u32, &'static str)],
-}
 
 /// The folder below `%LOCALAPPDATA%` where the launcher puts the files: next to its data folder's name (`hunter-resurgence`, the staging profile's `hunter-resurgence-staging`).
 pub fn folder(staging: bool) -> String {
@@ -29,65 +16,6 @@ pub fn folder(staging: bool) -> String {
 const MAX_PATH_BYTES: usize = 200;
 /// Every call the game makes with a path of the folder (`_findfirst64i32`, `fopen_s`, `CreateFileA`) takes at most 260 bytes with the ending NUL: the longest path is 259.
 const LONGEST: usize = 259;
-
-impl ContentFolder {
-    pub const KNOWN: Self = Self {
-        site: 6988757,
-        resume: 6988780,
-        checks: &[
-            // the call that gets the downloaded content folder's text, which is where the instruction to replace reads it from
-            (6988723, "E8 F8 F3 FF FF"),
-            // the instruction to replace, and what the game does with the path it picked: a size test that is skipped over, the other way to pick it, then the push that the new bytes jump to
-            (
-                6988757,
-                "8B 84 24 D4 00 00 00 39 AC 24 E8 00 00 00 73 07 8D 84 24 D4 00 00 00",
-            ),
-            // the push of the path, the callback for the walk and the call of the walk
-            (6988780, "50 8D 54 24 20 52 E8 19 29 00 00"),
-        ],
-    };
-
-    /// The 7 new bytes for a path at `page`: the register that held the pointer to the game's folder text gets the page, then a short jump to the push.
-    pub fn code(&self, page: u32) -> Vec<u8> {
-        let mut c = h("B8");
-        c.extend(page.to_le_bytes());
-        c.push(0xEB);
-        c.push((self.resume - (self.site + 7)) as u8);
-        c
-    }
-
-    /// Checks every place, then writes the path in a new page and last the 7 bytes; nothing is written unless every check passed. `folder` is the path as the game's calls need it (see `resolve`).
-    pub fn apply(&self, game: &mut impl Game, folder: &[u8]) -> Outcome {
-        if folder.is_empty() || folder.len() >= MAX_PATH_BYTES || folder.contains(&0) {
-            return Err("the folder's path is not usable".into());
-        }
-        let image = game.image();
-        if image == 0 {
-            return Err("the game's memory could not be read".into());
-        }
-        check_all(game, image, self.checks)?;
-        let mut text = folder.to_vec();
-        text.push(0);
-        let page = game.allocate(text.len(), false);
-        if page == 0 {
-            return Err("no memory could be allocated in the game".into());
-        }
-        // each write is read back: a path that did not land leaves the game's own folder in use, an instruction that did not land is reported
-        if !game.write(page, &text)
-            || game.read(page, text.len()).as_deref() != Some(text.as_slice())
-        {
-            return Err("the folder's path could not be written".into());
-        }
-        let (site, code) = (image.wrapping_add(self.site), self.code(page));
-        if game.write(site, &code)
-            && game.read(site, code.len()).as_deref() == Some(code.as_slice())
-        {
-            Ok(())
-        } else {
-            Err("the new instruction could not be written".into())
-        }
-    }
-}
 
 /// What the start does with the folder: `Ok(None)` when there is none worth mounting (no local application data, no folder, no archive in it), the path for `apply`, or why it cannot be used.
 pub type Folder = Result<Option<Vec<u8>>, String>;
@@ -359,10 +287,6 @@ fn short_name(_: &Path) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fake::{FakeGame, IMAGE, PAGE};
-    use crate::game::expect;
-
-    const KNOWN: ContentFolder = ContentFolder::KNOWN;
 
     /// `resolve` with the folder's own path given as the file system has it, so that the tests do not depend on the temp folder having an ASCII or short spelling; the real spelling has its own tests.
     fn verbatim(dir: &Path) -> Result<Vec<u8>, String> {
@@ -376,180 +300,6 @@ mod tests {
     fn walk(dir: &Path) -> Walk {
         scan(dir).unwrap()
     }
-    const IMAGE_SIZE: usize = 7_000_000;
-    const FOLDER_BYTES: &[u8] = b"C:\\Users\\player\\AppData\\Local\\hunter-resurgence\\content";
-
-    fn hex(b: &[u8]) -> String {
-        b.iter().map(|x| format!("{x:02X}")).collect()
-    }
-
-    fn game(image: u32) -> FakeGame {
-        let mut memory = vec![0; IMAGE_SIZE];
-        for (at, expected) in KNOWN.checks {
-            let e = expect(expected, image);
-            memory[*at as usize..*at as usize + e.len()].copy_from_slice(&e);
-        }
-        FakeGame::new(image, memory)
-    }
-
-    #[test]
-    fn the_new_bytes_are_the_expected_ones_for_any_page() {
-        for (page, bytes) in [
-            (305397760, "B800003412EB10"),
-            (67108864, "B800000004EB10"),
-            (2147287040, "B80000FD7FEB10"),
-            (65536, "B800000100EB10"),
-        ] {
-            assert_eq!(bytes.replace(' ', ""), hex(&KNOWN.code(page)));
-        }
-    }
-
-    #[test]
-    fn the_short_jump_lands_on_the_checked_push_and_the_bytes_replace_exactly_the_checked_instruction()
-     {
-        let code = KNOWN.code(PAGE);
-        assert_eq!(7, code.len());
-        // the jump is relative: the same at every image base
-        assert_eq!(KNOWN.resume, KNOWN.site + 7 + u32::from(code[6]));
-        // the 7 replaced bytes are the first of the checked place, and the push is where the checks have it
-        let (at, text) = KNOWN.checks[1];
-        assert_eq!(KNOWN.site, at);
-        assert_eq!(h("8B 84 24 D4 00 00 00"), h(text)[..7]);
-        assert_eq!(KNOWN.resume, KNOWN.checks[2].0);
-        assert_eq!(0x50, h(KNOWN.checks[2].1)[0]);
-        // the skipped instructions sit between the replaced ones and the push
-        assert_eq!(KNOWN.resume, at + h(text).len() as u32);
-    }
-
-    #[test]
-    fn the_path_is_written_first_into_a_page_and_the_new_bytes_last() {
-        for image in [IMAGE, 134217728] {
-            let mut game = game(image);
-            let before = game.memory.clone();
-            assert_eq!(Ok(()), KNOWN.apply(&mut game, FOLDER_BYTES));
-            assert_eq!(
-                vec![PAGE, image + KNOWN.site],
-                game.writes.iter().map(|w| w.0).collect::<Vec<_>>()
-            );
-            let mut text = FOLDER_BYTES.to_vec();
-            text.push(0);
-            assert_eq!(text, game.writes[0].1);
-            assert_eq!(text.len(), game.allocated);
-            assert!(!game.last_writable);
-            assert_eq!(KNOWN.code(PAGE), game.writes[1].1);
-            // nothing else of the image changed
-            let site = KNOWN.site as usize;
-            for (i, b) in before.iter().enumerate() {
-                if !(site..site + 7).contains(&i) {
-                    assert_eq!(*b, game.memory[i]);
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn any_other_value_in_any_of_the_checked_places_writes_nothing_at_all() {
-        for image in [IMAGE, 134217728] {
-            for n in 1..=KNOWN.checks.len() {
-                let (at, expected) = KNOWN.checks[n - 1];
-                let len = expect(expected, image).len();
-                for i in at as usize..at as usize + len {
-                    let mut game = game(image);
-                    game.memory[i] = game.memory[i].wrapping_add(1);
-                    assert_eq!(
-                        Err(format!("check {n} holds other values")),
-                        KNOWN.apply(&mut game, FOLDER_BYTES),
-                        "check {n} byte {}",
-                        i - at as usize
-                    );
-                    assert!(game.writes.is_empty());
-                    assert_eq!(0, game.allocated);
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn another_exe_an_unreadable_image_and_an_unusable_path_write_nothing() {
-        let mut other = FakeGame::new(IMAGE, vec![0; IMAGE_SIZE]);
-        assert_eq!(
-            Err("check 1 holds other values".into()),
-            KNOWN.apply(&mut other, FOLDER_BYTES)
-        );
-        let mut too_short = FakeGame::new(IMAGE, vec![0; 8192]);
-        assert_eq!(
-            Err("check 1 could not be read".into()),
-            KNOWN.apply(&mut too_short, FOLDER_BYTES)
-        );
-        let mut unknown_image = FakeGame::new(0, vec![0; 8192]);
-        assert_eq!(
-            Err("the game's memory could not be read".into()),
-            KNOWN.apply(&mut unknown_image, FOLDER_BYTES)
-        );
-        for path in [&b""[..], b"C:\\a\0b", &[b'a'; 200]] {
-            let mut g = game(IMAGE);
-            assert_eq!(
-                Err("the folder's path is not usable".into()),
-                KNOWN.apply(&mut g, path)
-            );
-            assert!(g.writes.is_empty());
-            assert_eq!(0, g.allocated);
-        }
-        for g in [&other, &too_short, &unknown_image] {
-            assert!(g.writes.is_empty());
-            assert_eq!(0, g.allocated);
-        }
-    }
-
-    #[test]
-    fn no_memory_and_a_failed_write_are_reported_and_leave_the_game_as_it_was() {
-        let site = IMAGE + KNOWN.site;
-        let mut no_page = game(IMAGE);
-        no_page.can_allocate = false;
-        let mut no_path = game(IMAGE);
-        no_path.writes_allowed = 0;
-        let mut no_code = game(IMAGE);
-        no_code.writes_allowed = 1;
-        for (game, why) in [
-            (&mut no_page, "no memory could be allocated in the game"),
-            (&mut no_path, "the folder's path could not be written"),
-            (&mut no_code, "the new instruction could not be written"),
-        ] {
-            let before = game.at(site, 7);
-            assert_eq!(Err(why.to_string()), KNOWN.apply(game, FOLDER_BYTES));
-            assert_eq!(before, game.at(site, 7));
-        }
-        // the path alone is harmless: only a page the game never reads
-        assert_eq!(
-            vec![PAGE],
-            no_code.writes.iter().map(|w| w.0).collect::<Vec<_>>()
-        );
-    }
-
-    #[test]
-    fn a_write_that_did_not_land_is_noticed_by_reading_it_back() {
-        let site = IMAGE + KNOWN.site;
-        // the path is lost: nothing is activated, the instruction is not written
-        let mut path_lost = game(IMAGE);
-        path_lost.lost = Some(0);
-        let before = path_lost.at(site, 7);
-        assert_eq!(
-            Err("the folder's path could not be written".into()),
-            KNOWN.apply(&mut path_lost, FOLDER_BYTES)
-        );
-        assert_eq!(before, path_lost.at(site, 7));
-        assert_eq!(1, path_lost.writes.len());
-        // the instruction is lost: not reported as applied, the game's own instruction stays
-        let mut code_lost = game(IMAGE);
-        code_lost.lost = Some(1);
-        let before = code_lost.at(site, 7);
-        assert_eq!(
-            Err("the new instruction could not be written".into()),
-            KNOWN.apply(&mut code_lost, FOLDER_BYTES)
-        );
-        assert_eq!(before, code_lost.at(site, 7));
-    }
-
     /// A base folder below the system's temp folder, removed at the end, holding the profile's empty content folder.
     struct Dir(PathBuf);
 

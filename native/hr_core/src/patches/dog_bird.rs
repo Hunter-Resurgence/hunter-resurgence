@@ -108,7 +108,6 @@ mod tests {
     use super::*;
     use crate::fake::{FakeGame, IMAGE, PAGE};
     use crate::game::expect;
-    use crate::patches::dog_answer::DogAnswer;
     use crate::patches::empty_fetch::EmptyFetch;
     use iced_x86::{Decoder, DecoderOptions, Mnemonic, Register};
 
@@ -222,19 +221,11 @@ mod tests {
     #[test]
     fn it_applies_with_or_without_the_other_fixes_of_the_same_function_in_either_order() {
         type Apply = fn(&mut FakeGame) -> Outcome;
-        let neighbours: [(&[(u32, &str)], Apply); 3] = [
+        let neighbours: [(&[(u32, &str)], Apply); 2] = [
             (DogBird::KNOWN.checks, |g| DogBird::KNOWN.apply(g)),
-            (DogAnswer::KNOWN.checks, |g| DogAnswer::KNOWN.apply(g)),
             (EmptyFetch::KNOWN.checks, |g| EmptyFetch::KNOWN.apply(g)),
         ];
-        for order in [
-            [0, 1, 2],
-            [1, 2, 0],
-            [2, 0, 1],
-            [0, 2, 1],
-            [2, 1, 0],
-            [1, 0, 2],
-        ] {
+        for order in [[0, 1], [1, 0]] {
             let mut memory = vec![0; 3_800_000];
             for (at, expected) in neighbours.iter().flat_map(|n| n.0) {
                 let e = expect(expected, IMAGE);

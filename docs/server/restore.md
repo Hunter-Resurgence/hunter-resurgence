@@ -35,7 +35,9 @@ For accounts restored before the server read these: it sets the species, score a
 
 A restore (an import, an approved upload or an [archive claim](../server.md#archive-claims)) replaces the account's items. These are kept:
 
-- **What was bought here** (launcher, website or game) is put back next to the restored items. Stacks keep their own units. A copy that would break the item's [ownership limit](../server.md#ownership-limits) is dropped. It is refunded only when the restore keeps the account's wallet: a zip that brings its own wallet replaces the money too. Ammunition, licenses and fuel have no limit here.
+- **A backup made here** (its hunt list names a hunt the account played here) does not add again a copy it holds (the same copy number and item): the account's copy stays, with its units and data, where the backup has it. So it doubles nothing, and one from before a purchase, grant or reward keeps what came since. Any other zip, also a backup made before the first hunt here, proves nothing: what was bought or got here is put beside its copies.
+- **Saved loadouts.** The zip's replace the account's. For each loadout item that comes back beside the zip's, one of the account's loadouts the zip lacks comes back too, filled ones before empty ones, then the newest.
+- **What was bought here** (launcher, website or game) is put back next to the restored items, under its number where no restored item has it. Stacks keep their own units. A copy that would break the item's [ownership limit](../server.md#ownership-limits) is dropped. It is refunded only when the restore keeps the account's wallet: a zip that brings its own wallet replaces the money too. Ammunition, licenses and fuel have no limit here.
 - **Lodges.** The restored lodges and their trophies always win. Each restored lodge of a type stands in for one of yours of that type, so yours is dropped then, or when the item's limit is full. Trophies of a lodge that is dropped stay in the trophy list.
 - <a id="got-here"></a>**Items got here without a purchase** (event rewards, presents, referrals, bug bounty, daily links, admin grants) are put back too, with no refund for one over a limit. Ammunition, licenses, fuel and other used-up items come back only as far as records say they were given. The start kit's copies are taken off once, so a second restore doubles nothing.
 - **Skills** end with the higher of the account's and the restored experience (the zip's is capped at the game's top level).
@@ -58,7 +60,7 @@ Order:
 1. Deploy, and let the new server start once: the repair covers only restores made before that first start. Do it soon: a later restore can hide one owed item without a line in the list.
 2. Run the list and read it. It can list an item that you already gave back or took back by hand. A line's `restored` count shows copies marked as a restore's; one may be an item you gave back by hand and marked with `admin mark-restored`.
 3. Stop the server, run [`backup`](../deploy.md#backups), then run with `--apply --undo <new file>` (an existing file is refused). Stop the server for `--restore <undo file> --apply` too.
-4. Keep the undo file. `--restore` is the only way back, and the items the repair could not decide (`undecided`) are recorded only there. It takes back only what is still as the repair wrote it.
+4. Keep the undo file. `--restore` is the only way back, and the items the repair could not decide (`undecided`) are recorded only there. It takes back only what is still as the repair wrote it. A loadout item it takes back after a later restore leaves its loadout.
 
 Not given back, only counted: a copy over the limit, a lodge of a type the account has, consumables, paid services and bundles. Not recoverable at all: skills and trophies (skills from a [backup](../deploy.md#backups) by hand, or estimated with [`admin restore-skills`](../server.md#restore-skills)), an item with no record, and rewards an older own-backup restore removed with their records.
 
@@ -76,13 +78,14 @@ A signed-in player uploads a zip on the website or in the launcher. **Nothing is
 ## Review
 
 ```
-dotnet run --project server/Server -c Release -- review list | approve <id> [--keep-handle] [--account <account id>] | reject <id> [--account <account id>] [reason]
+dotnet run --project server/Server -c Release -- review list | approve <id> [--keep-handle] [--take-back-seen] [--account <account id>] | reject <id> [--account <account id>] [reason]
 ```
 
 Beside a running server the command runs inside it. `list` shows the kept zips, the refused zips (`r<account id>-<8 hex>`), and the other things waiting ([archive claims](../server.md#archive-claims), renames, holds, locks, banned sign-ins). `--account` makes the command change nothing if the zip is another account's.
 
 - **Whether the Steam id matches is information, not proof**: anyone holding a zip can edit it. Only our backup tool writes a Steam id, so a zip of another tool always shows "does not match".
 - **Approve** replaces the profile as an import does. There is no database copy: the kept zip in `restores/<account id>/` is the way back, so do not delete it. An account that has not played takes the zip's user id; one that has played keeps its own ([ADR 0009](../adr/0009-restore-a-zip-onto-an-account-that-has-played.md)). The account takes the zip's name if it may; `--keep-handle` keeps its own. A refused approve leaves the zip with the reason as its note.
+- A `take-back:` note under a row means referral rewards were [taken back](../server.md#referrals) from that account; it lists what was taken and what this zip holds of it, and `approve` (also `import backup`) is refused until you add `--take-back-seen`. Only a backup made between the first of those payments and the take-back can bring rewards back: refuse such a one and ask the player for a newer one. A backup from before that (every backup from the official servers) cannot, and is approved as usual. Known limit: the take-back record goes with the account, so a zip restored into a new account shows no note.
 - A public save that belongs to the account's own archive claim is merged instead: approving it only adds what the claim lacked.
 - **Reject** deletes the zip (a refused one too). For a waiting zip or claim, the reason you type is shown to the player as typed, untranslated: write it for them. For a refused zip or a rename it is not used.
 
@@ -124,6 +127,7 @@ If a picture cannot be deleted first (the picture store is down), the account st
 | Steam id and time of the delete | 24 hours, so a new account cannot claim at once |
 | Ban record | Steam id, time, reason and lift time, also after the lift, so a delete does not undo a ban |
 | A banned account's addresses | while the ban lasts, under a number that is no account |
+| A banned PC's device key ([PC bans](../server.md#pc-bans)) | while the ban lasts, without the accounts that used it |
 | Hold and lock records | Steam id, time, reason and notes, until you lift them |
 | Referral record | the Steam id and time of everyone who entered an invitation code, for good |
 | Competition prizes paid | old account number, kill, value and prize, so nothing is paid twice |

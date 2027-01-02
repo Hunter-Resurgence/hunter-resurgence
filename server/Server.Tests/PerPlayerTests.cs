@@ -350,7 +350,7 @@ public class PerPlayerTests : StateTestBase, IAsyncLifetime
         Eq("false", await Api(Replay.GALLERY_DELETE, tokenB, "photo_id=nope"));
         Eq("[3]", Ids((await Api(Replay.GALLERY_LIST, tokenB, "limit=1"))["photos"]!));
         Assert.Null(KillPhoto());  // the trophy shot is gone: the screenshot is no kill's picture
-        Assert.True(state.DeletePhoto(8, 2));  // an owner may still delete a photo the galleries do not list
+        Assert.True(state.DeletePhoto(8, 2));  // without `request`, a photo of any type is deleted
     }
 
     [Fact]

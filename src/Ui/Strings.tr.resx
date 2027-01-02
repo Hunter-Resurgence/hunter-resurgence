@@ -302,6 +302,7 @@
   <data name="Launch.StartElevation" xml:space="preserve"><value>Oyun başlatılamadı: Windows bunun için yönetici hakları istiyor. Oyunun program dosyasının Özellikler penceresini, Uyumluluk sekmesini açın, "Bu programı yönetici olarak çalıştır" seçeneğinin işaretini kaldırın (ayrıca "Tüm kullanıcılar için ayarları değiştir" altında) ve yeniden başlatın.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Launcher oyunun bu kopyasını topluluk sunucusuna bağlayamadı, bu yüzden oyun başlamadı. Tekrar deneyin; yine olmazsa bir güvenlik programı launcher'ı engelliyor olabilir.</value></data>
   <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Bu avın içeriği için gereken oyun düzeltmeleri uygulanamadı, bu yüzden oyun başlamadı. Tekrar deneyin.</value></data>
+  <data name="Launch.SpeciesPart" xml:space="preserve"><value>Bu avda özel hayvanlar var ve başlatıcının onları yükleyen parçası bu bilgisayarda çalışmıyor. Diğer avlara katılabilirsiniz. Antivirüs programınızda başlatıcı klasörüne izin verin veya başlatıcıyı yeniden yükleyin.</value></data>
   <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Sunucu bu avın içeriğini onaylamadı, bu yüzden oyun başlatılmadı. Tekrar deneyin.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Steam başlatılıyor…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Steam olmadan başlat</value></data>
@@ -1256,8 +1257,6 @@
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Bu görseli silmek istediğinizden emin misiniz? Bu işlem geri alınamaz!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Avlayan: {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Skor kartı</value></data>
-  <data name="Prof.GalleryPosition" xml:space="preserve"><value>Harita konumu: {0}, {1}</value></data>
-  <data name="Prof.GalleryShareDetails" xml:space="preserve"><value>Fotoğraflarımın zamanını ve harita konumunu başkalarına göster</value></data>
   <data name="Prof.DogLvl" xml:space="preserve"><value>Sev.:</value></data>
   <data name="Prof.DogSkills" xml:space="preserve"><value>Beceriler</value></data>
   <data name="Prof.DogNoSkills" xml:space="preserve"><value>Bu köpek henüz hiçbir beceri açmadı.</value></data>
@@ -1565,6 +1564,7 @@
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Oyuncu rehberi: her adım ve sık görülen sorunların çözümleri</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Başlatıcıyı indir</value></data>
   <data name="Download.Newest" xml:space="preserve"><value>Başlatıcı kendini güncelleyemiyor mu? Kapatın ve {0}en yeni sürümü üzerine kurun{1}.</value></data>
+  <data name="Download.Full" xml:space="preserve"><value>Yükleyici başlatıcıyı indiremiyor mu? {0}Bunun yerine tam yükleyiciyi indirin{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Adım {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Ayarlanacak bir şey yok: başlatıcı oyunu topluluk sunucusuna kendisi bağlar. Steam'in Oyna düğmesini devralmayı önerir, en fazla günde bir kez, siz kabul edene ya da “Bir daha sorma” kutusunu işaretleyene kadar: “Steam'i kapat ve ayarla” seçeneğini seçin (Steam kendiliğinden yeniden başlar). Oyunun dosyaları asla değiştirilmez.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Başlatıcıda “Steam ile oturum aç” düğmesine basın ve açılan tarayıcıda oynadığınız Steam hesabıyla giriş yapın. Bir av alanı ve başlangıç noktası seçin, sonra Oyunu Başlat'a basın. İlk seferde Windows Güvenlik Duvarı oyunu sorar: İzin ver'i seçin. Oynarken başlatıcıyı açık tutun.</value></data>
@@ -1693,23 +1693,23 @@
   <data name="Data.Stored.Title" xml:space="preserve"><value>Neler saklanır</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Steam id'niz, avcı adınız, oyun verileriniz (avlar, puanlar, mesajlar, arkadaşlar), görselleriniz, gönderdiğiniz yedek zip'leri ve sorun raporları ile bağlarsanız Discord kimliğiniz. Ayrıca bağlantı verileri: IP adresiniz, ülkeniz ve oturum açtığınız tarayıcı veya bilgisayar.</value></data>
   <data name="Data.Stored.Others" xml:space="preserve"><value>Oturum açmış diğer avcılar adınızı, avlarınızı, puanlarınızı ve görsellerinizi görebilir. Avatarınızı ve bağlantıyla paylaştığınız görselleri herkes açabilir. Özel trofeler Discord sunucumuzda paylaşılır; bunu av kartı ayarlarınızdan kapatabilirsiniz. Çok oyunculu bir avda oyuncuların oyunları birbirlerinin IP adreslerini görebilir.</value></data>
-  <data name="Data.Stored.Photos" xml:space="preserve"><value>Başkaları bir galeri fotoğrafının zamanını ve harita konumunu yalnızca bunu galerinizde açarsanız görür. Av kartı ve skor kartı avın tarihini herkese gösterir; skor kartı saati ve yeri de gösterir.</value></data>
   <data name="Data.Stored.Report" xml:space="preserve"><value>Sorun raporu, günlükleri ve bilgisayarınızla ilgili ayrıntıları içerir. Bir çökmeden sonra oyunun belleğinin bir bölümünü de içerebilir; bunda oturum açma bilginiz gibi özel veriler bulunabilir. Otomatik raporları başlatıcıdan kapatabilirsiniz. Oyun bize kendi çökme raporlarını da gönderir. Otomatik raporların anahtarı bunları durdurmaz. Raporlar 30 gün sonra silinir; bir hesap yasaklı ya da izlemedeyken daha uzun saklanır.</value></data>
-  <data name="Data.Stored.Archive" xml:space="preserve"><value>Oyuncular eski profillerini sahiplenebilsin diye orijinal oyunun herkese açık profillerinin bir arşivini de saklıyoruz.</value></data>
+  <data name="Data.Stored.FairPlay" xml:space="preserve"><value>Adil oyun: siz oynarken hile yapılıp yapılmadığını denetleriz. Bunun için bilgisayarınızdan oyun ve onunla etkileşen programlar ve pencereler hakkında teknik veriler alırız. Bunları yalnızca hileyi bulmak ve denetimi düzeltmek için kullanırız. En fazla 90 gün, kısıtlamalarda ve doğrulanmış hilede ise daha uzun süre saklanır.</value></data>
+  <data name="Data.Stored.Archive" xml:space="preserve"><value>Oyuncular eski profillerini sahiplenebilsin diye orijinal oyunun herkese açık profillerinin kısmi bir kopyasını da bulunduruyoruz.</value></data>
   <data name="Data.Stored.Cookies" xml:space="preserve"><value>Çerezler oturumunuzu açık tutar ve ayarlarınızı hatırlar. Hiçbirini takip için kullanmıyoruz.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Verilerinizi silme</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Oturum açın, “Yedeği geri yükle” sayfasını açın ve “Verilerimi sil” düğmesini kullanın.</value></data>
-  <data name="Data.Delete.Records" xml:space="preserve"><value>Bazı kayıtlar kalır: Steam id'niz 24 saat, ya da bir davet kodu girdiyseniz kalıcı olarak; hiçbir ödül iki kez verilmesin diye adınız olmadan tutulan işaretler; güvenlik kayıtları; adınızı içeren sunucu günlükleri, en fazla 30 gün boyunca; ve operatör silene kadar Discord'daki, adınızı ve Steam id'nizi içeren uyarılar. Başka bir oyuncunun hayvanından çektiğiniz görsel, adınız olmadan o oyuncuda kalır. Yasaklı ya da izlenen bir hesabın verileri, yalnızca operatör için delil olarak saklanabilir. Yedekler ve test kopyaları, yenileriyle değiştirilene veya silinene kadar verilerinizi içermeye devam eder.</value></data>
+  <data name="Data.Delete.Records" xml:space="preserve"><value>Bazı kayıtlar kalır: Steam id'niz 24 saat, ya da bir davet kodu girdiyseniz kalıcı olarak; hiçbir ödül iki kez verilmesin diye adınız olmadan tutulan işaretler; güvenlik kayıtları; adınızı içeren sunucu günlükleri, en fazla 30 gün boyunca; ve operatör silene kadar Discord'daki, adınızı ve Steam id'nizi içeren uyarılar. Başka bir oyuncunun hayvanından çektiğiniz görsel, adınız olmadan o oyuncuda kalır. Yasaklı ya da izlenen bir hesabın verileri, yalnızca operatör için delil olarak saklanabilir. Doğrulanmış hile vakaları ve kısıtlamalar kalabilir; adınız olmadan tutulan adil oyun işaretleri ise en fazla 180 gün kalır. Yedekler ve test kopyaları, yenileriyle değiştirilene veya silinene kadar verilerinizi içermeye devam eder.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Kullanım Koşulları</value></data>
   <data name="Terms.Intro" xml:space="preserve"><value>Hunter Resurgence ücretsiz, resmî olmayan bir hayran projesidir. Oyunun yayıncısıyla bağlantısı yoktur.</value></data>
   <data name="Terms.AsIs" xml:space="preserve"><value>Hizmet olduğu gibi sunulur; çalışacağı, erişilebilir kalacağı veya verilerinizi saklayacağı garanti edilmez.</value></data>
   <data name="Terms.Change" xml:space="preserve"><value>Hizmet, hesapları ve bu koşullar her an değişebilir veya sona erebilir. Bu sayfadaki tarih, en son ne zaman değiştiklerini gösterir.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Davranış kuralları</value></data>
-  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Diğer avcılara taciz veya hakaret etmeyin, başkasının hesabını kullanmayın ve kendi hesabınızı başkasının kullanmasına izin vermeyin (buna oturum açma bilgilerinizi, çerezlerinizi veya belirteçlerinizi paylaşmak da dahildir), size ait olmayan arşivlenmiş bir profili talep etmeyin veya size ait olmayan bir yedek yüklemeyin, hizmete saldırmayın veya onu aşırı yüklemeyin.</value></data>
+  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Diğer avcılara taciz veya hakaret etmeyin, başkasının hesabını kullanmayın ve kendi hesabınızı başkasının kullanmasına izin vermeyin (buna oturum açma bilgilerinizi, çerezlerinizi veya belirteçlerinizi paylaşmak da dahildir), size ait olmayan eski bir profili talep etmeyin veya size ait olmayan bir yedek yüklemeyin, hizmete saldırmayın veya onu aşırı yüklemeyin.</value></data>
   <data name="Terms.Cheats" xml:space="preserve"><value>Hile, bellek düzenleme veya değiştirilmiş oyun dosyaları kullanmayın. Kendi başlatıcımızın yaptığı değişikliklere izin verilir.</value></data>
   <data name="Terms.Suspend" xml:space="preserve"><value>Operatör, bu kurallar ihlal edildiğinde ilgili tüm hesapları askıya alabilir veya yasaklayabilir. Bunun bir hata olduğunu düşünüyorsanız Discord'dan ya da iletişim adresinden bize yazın.</value></data>
   <data name="Terms.Trade" xml:space="preserve"><value>Hesap veya oyun içi para satmayın ya da satın almayın.</value></data>
-  <data name="Terms.Abuse" xml:space="preserve"><value>Hataları veya davet ödüllerini kötüye kullanmayın. Bunun yerine hataları bildirin.</value></data>
+  <data name="Terms.Abuse" xml:space="preserve"><value>Hataları veya davet ödüllerini kötüye kullanmayın. Bunun yerine hataları bildirin. Hile yapmak veya ödülleri kötüye kullanmak yasaklanmaya ve bu ödüllerin kaybına yol açabilir.</value></data>
   <data name="Terms.Offensive" xml:space="preserve"><value>Rahatsız edici adlar veya görseller kullanmayın.</value></data>
   <data name="Terms.Money" xml:space="preserve"><value>Em$ ve gm$ oyun parasıdır. Gerçek bir değerleri yoktur ve nakde çevrilemezler. Bağışla hiçbir şey satın alınmaz.</value></data>
   <data name="Terms.Uploads" xml:space="preserve"><value>Yüklediğiniz adlar ve görseller size ait kalır. Onları web sitesinde, başlatıcıda, oyunda ve Discord sunucumuzda gösterebiliriz.</value></data>
@@ -1722,7 +1722,7 @@
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Bize kim yardım ediyor</value></data>
   <data name="Data.Helpers.Text" xml:space="preserve"><value>Barındırma, ağ, depolama ve hata izleme sağlayıcılarımız. Oturumunuzu Steam açar. Discord, orada paylaşılan trofeleri ve operatöre gönderilen uyarıları alır. Discord'u bağlarsanız avcı adınızı, HunterScore'unuzu ve rollerinizi de alır.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Ne kadar süre saklanır</value></data>
-  <data name="Data.Keep.Text" xml:space="preserve"><value>Siz silene kadar. IP adresleri, oturum açma verileri ve hata verileri, güvenlik için saklanmadıkça (örneğin bir yasak), son kullanımlarından en geç üç ay sonra otomatik olarak silinir. Uyarıları operatör elle siler.</value></data>
+  <data name="Data.Keep.Text" xml:space="preserve"><value>Siz silene kadar; adil oyun verilerinin kendi süresi vardır (yukarıya bakın). IP adresleri, oturum açma verileri ve hata verileri, güvenlik için saklanmadıkça (örneğin bir yasak), son kullanımlarından en geç üç ay sonra otomatik olarak silinir. Uyarıları operatör elle siler. Bir yasağa veya kilitli bir hesaba itiraz ederseniz, yazdıklarınızı itiraz kapatıldıktan sonra 90 gün daha saklarız. Yasak veya kilit sürdüğü sürece, itiraz ettiğiniz bilgisini saklarız.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Tarayıcınız açık. Orada Steam ile oturum açın.</value></data>
   <data name="Signin.LinkCopy" xml:space="preserve"><value>Tarayıcı açılmadı mı? Bu adresi tarayıcınıza kopyalayın.</value></data>
   <data name="Signin.LinkNotOpened" xml:space="preserve"><value>Tarayıcınız açılamadı: bu adresi tarayıcınıza kopyalayın.</value></data>
@@ -1746,6 +1746,7 @@
   <data name="Check.Steam.Fallback" xml:space="preserve"><value>Steam'de oturum açık değil: oyun Steam olmadan başlatılacak.</value></data>
   <data name="Check.Steam.NotInstalled" xml:space="preserve"><value>Steam yüklü değil: oyun Steam olmadan başlatılacak.</value></data>
   <data name="Check.Windows.Blocked" xml:space="preserve"><value>Windows bir oyun dosyasını engelledi ({0}): Windows Güvenliği'nde izin verin.</value></data>
+  <data name="Check.Windows.SmartApp" xml:space="preserve"><value>Windows'taki Akıllı Uygulama Denetimi (Smart App Control) bir oyun dosyasını engelledi ({0}): önce Windows güncelleştirmelerini yükleyin, bilgisayarı yeniden başlatıp tekrar deneyin. Kesin olarak yalnızca bu özelliği kapatmak işe yarar (Windows Güvenliği &gt; Uygulama ve tarayıcı denetimi &gt; Akıllı Uygulama Denetimi (Smart App Control)); Windows onu kolayca yeniden açmanıza izin vermeyebilir. Kapatmak bilgisayarın korumasını azaltır.</value></data>
   <data name="Check.Disk.Low" xml:space="preserve"><value>{0} sürücüsünde disk alanı az ({1} kaldı).</value></data>
   <data name="Check.Disk.System" xml:space="preserve"><value>Windows'un çalıştığı {0} sürücüsünde yalnızca {1} kaldı: oyun büyük olasılıkla başlangıçta çöker. Yer açın: İndirilenler klasörünü ve temp klasörünü boşaltın ya da Disk Temizleme'yi çalıştırın.</value></data>
   <data name="Check.Display.Mode" xml:space="preserve"><value>Tam ekran {0} olarak ayarlı, ekranınız bunu sunmuyor: oyun başlarken kapanabilir.</value></data>
@@ -1757,6 +1758,7 @@
   <data name="Check.Running" xml:space="preserve"><value>Oyun zaten çalışıyor: kapatın, sonra buradan başlatın.</value></data>
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>Oyunun bu bilgisayarda bulunmayan bir bileşene ihtiyacı var: {0} ({1} eksik).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Etkinlik içeriği yüklenemedi: Windows kullanıcı adınızda oyunun okuyamadığı harfler var.</value></data>
+  <data name="Check.Launcher.Part" xml:space="preserve"><value>Başlatıcının bir parçası eksik veya engellenmiş (oynamaya devam edebilirsiniz, ancak bazı düzeltmeler eksik): antivirüs programınızda başlatıcı klasörüne izin verin veya başlatıcıyı yeniden yükleyin.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Steam'i aç</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Tümünü gör</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Oyun denetimi</value></data>
@@ -1773,6 +1775,7 @@
   <data name="Check.Name.exe" xml:space="preserve"><value>Oyunun program dosyası</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Ekran</value></data>
   <data name="Check.Name.content" xml:space="preserve"><value>Etkinlik içeriği</value></data>
+  <data name="Check.Name.launcher" xml:space="preserve"><value>Başlatıcı dosyaları</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Uyarı</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Başlatmayı engeller</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Eski bir kurulum bulundu</value></data>
@@ -2057,7 +2060,7 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Help.Faq.Install.Title" xml:space="preserve"><value>Başlatıcıyı kurarken Windows “Windows bilgisayarınızı korudu” diyor</value></data>
   <data name="Help.Faq.Old.Title" xml:space="preserve"><value>Daha önce oynadım: eski profilimi nasıl geri alırım?</value></data>
   <data name="Help.Faq.Old.Text" xml:space="preserve"><value>Oyunu oynadığınız Steam hesabıyla giriş yapın. İlk girişte “{0}” seçeneğini seçin; sonra {2}, ardından {1} bölümünü açıp “{3}” seçeneğini seçin. Eski avcı adınızı yazın ve arayın. Bir talep eşyaları, becerileri, başarımları, kupaları, kulübeleri ve istatistikleri geri getirir, ama cüzdanınızı getirmez. Eski kayıtlı ekipman setleri ve görevler yalnızca kendi yedek zip'inizden gelir; burada yaptığınız görevler kalır. Hesap başına bir talep.</value></data>
-  <data name="Help.Faq.Old.Low" xml:space="preserve"><value>500'ün üzerinde HunterScore'u olan oyuncular en çok bulunanlardır. 500'ün altındaki bir profil büyük olasılıkla arşivde yoktur ve o zaman yeni bir avcı olarak başlarsınız. Yedekleme aracıyla alınmış bir yedek zip'iniz hâlâ varsa aynı yerden yükleyin: bir operatör elle kontrol eder.</value></data>
+  <data name="Help.Faq.Old.Low" xml:space="preserve"><value>500'ün üzerinde HunterScore'u olan oyuncular en çok bulunanlardır. 500'ün altındaki bir profil büyük olasılıkla kopyamızda yoktur ve o zaman yeni bir avcı olarak başlarsınız. Yedekleme aracıyla alınmış bir yedek zip'iniz hâlâ varsa aynı yerden yükleyin: bir operatör elle kontrol eder.</value></data>
   <data name="Help.Faq.Net.Title" xml:space="preserve"><value>Resimler boş kalıyor ya da oyun bağlanmıyor</value></data>
   <data name="Help.Faq.Net.Text" xml:space="preserve"><value>Bazı internet sağlayıcılarında sunucunun büyük yanıtları ulaşmıyor: başlatıcı resimler yerine boş etiketli kutular gösteriyor ya da oyun siyah ekranda kalıyor. Önce başlatıcıyı yeniden başlatın. Olmazsa Cloudflare WARP gibi bir VPN oyunculara yardımcı oldu. Sonra Discord'da hangi ülkede ve hangi sağlayıcıda olduğunuzu yazın, biz de inceleyelim.</value></data>
   <data name="Help.Faq.Logs.Title" xml:space="preserve"><value>Günlükler nerede?</value></data>
@@ -2106,6 +2109,8 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>Zaten bir kod girdiniz.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Kod girme süresi doldu.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Bu kod kullanılamaz.</value></data>
+  <data name="Referral.Error.closed" xml:space="preserve"><value>Bu kod artık kullanılamaz.</value></data>
+  <data name="Referral.Stopped" xml:space="preserve"><value>Davet kodunuz artık kullanılamaz ve davet için ödül alamazsınız.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Sunucu yanıt vermedi. Daha sonra tekrar deneyin.</value></data>
   <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Çok fazla deneme yapıldı. Biraz bekleyip tekrar deneyin.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Ganimet Kulübesi</value></data>
@@ -2483,6 +2488,7 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Card.Fields" xml:space="preserve"><value>Alanlar ve sıraları</value></data>
   <data name="Card.Distance" xml:space="preserve"><value>Atış mesafesi</value></data>
   <data name="Card.Organs" xml:space="preserve"><value>Vurulan organlar</value></data>
+  <data name="Card.ReservePosition" xml:space="preserve"><value>konumla</value></data>
   <data name="Card.Up" xml:space="preserve"><value>Yukarı taşı</value></data>
   <data name="Card.Down" xml:space="preserve"><value>Aşağı taşı</value></data>
   <data name="Card.Place" xml:space="preserve"><value>Yerleşim</value></data>

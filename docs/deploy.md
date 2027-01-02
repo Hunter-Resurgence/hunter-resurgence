@@ -191,7 +191,11 @@ A pushed tag is never moved or reused: after a failure take the next number.
 
 ### Code scan before a tag
 
-**No deploy and no launcher release without a successful code scan of exactly the tagged commit.** A newer push to `main` cancels the older scan, so the commit may have none. Before pushing a `server-*` or `v*` tag:
+**No deploy and no launcher release without a successful code scan of exactly the tagged commit.** A newer push to `main` cancels the older scan, so the commit may have none.
+
+The `deploy` run checks this itself before it builds anything, and a run it refuses says why and what to type. It refuses when a language of [`codeql.yml`](../.github/workflows/codeql.yml) has no successful scan of the commit, or when the commit has a finding that is not dismissed, of any severity, even one that a later commit fixed. Dismiss a false positive with a reason on the repository's Security page. A fork needs code scanning on (free for a public repository). `rollout.sh rollback` on the VPS asks for no scan.
+
+The launcher's release checks nothing: before pushing a `v*` tag, and to spare a `server-*` tag a refused run:
 
 ```
 sha=$(git rev-parse server-X.Y.Z^{commit})
@@ -199,9 +203,18 @@ gh api --paginate "repos/{owner}/{repo}/code-scanning/analyses?ref=refs/heads/ma
   --jq ".[] | select(.commit_sha == \"$sha\" and .error == \"\") | \"\(.category) \(.results_count)\"" | sort -u
 ```
 
-It must print six lines, each with the number of findings in that commit: `/language:actions`, `/language:c-cpp`, `/language:csharp`, `/language:javascript-typescript`, `/language:python` and `/language:rust`. When a number is not 0, look at the findings before tagging: the repository's Security page shows the state of `main`, where a later commit may have fixed them already.
+It must print one line for each language of `codeql.yml`'s matrix, each with the number of findings in that commit. When a number is not 0, look at the findings before tagging: the repository's Security page shows the state of `main`, where a later commit may have fixed them already.
 
 When a line is missing, scan that commit by hand, and ask again when the run is green: `gh workflow run codeql.yml --ref main -f sha=$sha`. The results of an older commit then count as the newest of `main` and can reopen or close alerts there, so scan the newest commit afterwards: `gh workflow run codeql.yml --ref main`.
+
+**An urgent fix that cannot wait** (the maintainer decides): set the repository variable `DEPLOY_SCAN_OVERRIDE` to the full sha of that one commit, then push the tag, or re-run the refused run's failed job. If it is refused again, push the next tag number on the same commit.
+
+```
+gh variable set DEPLOY_SCAN_OVERRIDE --body $sha
+gh variable delete DEPLOY_SCAN_OVERRIDE    # after the deploy
+```
+
+Anyone with write access to the repository can set it, as anyone who may push a `server-*` tag. The run's page then warns that the scan was not checked. Every other commit is still checked, so a value left behind skips nothing else.
 
 ### Warn the players
 
@@ -217,7 +230,7 @@ It prints `announced: <time> UTC (in <n> min)`. Players in a hunt get an in-game
 
 ### Watch the run
 
-The `deploy` run checks the tag, that its commit is on `main` and that `ci` of that commit passed (it waits up to 30 minutes for a running one); then it builds the images, copies `compose.yml`, `Caddyfile`, `rollout.sh` and `rollback-level` to the VPS and rolls out ([`rollout.sh`](../deploy/rollout.sh)). `is not on main`: merge first. `ci of <sha> on main is ..., not a success`: nothing was deployed; run the failed `ci` again (`gh run rerun <run id> --failed`) or fix it, then run the deploy again or tag the new commit.
+The `deploy` run checks the tag, that its commit is on `main`, that `ci` of that commit passed (it waits up to 30 minutes for a running one) and its [code scan](#code-scan-before-a-tag) (up to 10 minutes for a running one); then it builds the images, copies `compose.yml`, `Caddyfile`, `rollout.sh` and `rollback-level` to the VPS and rolls out ([`rollout.sh`](../deploy/rollout.sh)). `is not on main`: merge first. `ci of <sha> on main is ..., not a success`: nothing was deployed; run the failed `ci` again (`gh run rerun <run id> --failed`) or fix it, then run the deploy again or tag the new commit.
 
 While the server is replaced, the game and the website are unanswered. A start **normally takes about 20 s**, longer after a database change. Caddy holds requests for up to 50 s, so players see a slow reply; after that they get a 502. The roll-out counts as good when, **within 300 s**, every container runs, the website, the server and `play.<domain>` answer, and `/news` and `/stats/online` each answer 200 within 1 s, three times in a row (`web_host` in the server's `settings.json` must be `SITE_DOMAIN`). At worst it ends after about 25 minutes plus the download, which gets 5 minutes. A release whose first start needs longer (a long database change: measure it on a copy of the live data) must raise `bound` in `rollout.sh` and `start_period` of `server` in `compose.yml` to the same number before the tag, and `timeout-minutes` of `Roll out` in `deploy.yml` when both starts and the download can pass 30 minutes.
 
@@ -336,6 +349,11 @@ This comparison counts, also where the script says `none recorded, only with the
 
 | Going back to before | Do |
 |---|---|
+| the release with `admin ban-device` | Only when a PC was banned. The bans of its accounts stay, but the older server does not refuse the PC: a new account can sign in on it. The PC bans are kept in the database and count again after the roll-forward: then run the preview again for accounts made in between. |
+| the release with `admin referral take-back` (#2678) | Only when `--apply` was run. The older server does not pay back what was taken, and pays a taken step again only when enough other recruits reach it; but it accepts the codes of cancelled accounts and pays those accounts as recruiters. After the roll-forward, `admin referral list` shows such recruits under them: take those back the same way. It also leaves `referral_takebacks` rows behind when it adopts or deletes an account: check them for such accounts |
+| the release with the key file check (#2667) | Only when the anti-cheat service is or was on. The older server does not check `state.db.jwtkey`: with a missing or different file it deletes the stored anti-cheat decisions when it starts. If this release's server refused to start over that file, put the right one back **before** an older server starts. The automatic way back starts the older server too, so check **before** you deploy this release that the file is in place |
+| the release with the small installer (#2630) | When `SETUP_RELEASE` names an `installer-` tag: **first** put a launcher release's tag into the repository variable and into `~/web/.env`, or the older page's Download button leads to no file. After an automatic way back, do it then and run `docker compose up -d web` in `~/web` |
+| the release with the harvest card's "with position" tick (#2655) | Run the card command below before the older server starts, or right after an automatic way back. The older server cannot read a card with the tick on: it shows the default card, and a player who saves it loses their own. The command keeps the cards and turns the tick off |
 | the release with daily 2107 by clue or spot (#2601) | **When you upload its [mission texts](server.md#mission-texts),** keep the previous `<lang>.mt.json` files and put them back **before** the older server starts (after an automatic way back, put them back and restart the server): it asks for a spot only |
 | server-1.113.0 (the easier Christmas dailies, #2561) | **When you upload its [mission texts](server.md#mission-texts),** keep the previous `<lang>.mt.json` files. Put those back **before** the older server starts, or players in other languages read the new targets while it judges the old ones; after an automatic way back, put them back and restart the server. An account without the event's content that has daily 2128 or 2133 open keeps it until the UTC day ends, and an open spot step asks for a coat its game does not show |
 | server-1.112.0 | **Before:** list the accounts whose deletion is still ordered (command below). The older server deletes none of them; the roll-forward goes on with it. Meanwhile approve no backup of such an account, and neither `admin ban` and `admin unban` nor `admin revoke --delete` it. Broken daily streaks that could be continued are kept, but not offered. `store_items` does not count: the catalogue's prices apply, and withdrawn items are sold |
@@ -354,6 +372,12 @@ This comparison counts, also where the script says `none recorded, only with the
 | server-1.93.0 | **First** take `visible_from` out of `competitions`, and every `pickup` rule out of `mission_rules.json`. Flagged harvests come back onto the boards and stay there after the roll-forward: open an issue to have them filled again. A restore of an account with a flagged harvest fails with `FOREIGN KEY constraint failed` (below) |
 | server-1.92.0 | Harvests made meanwhile are missing from the competitions after the roll-forward: **no `admin competition-prizes`** until they are filled again; open an issue for that. A restore of an account with a voided competition result fails the same way: delete its rows of `competition_voids` too, and void again after the roll-forward |
 
+The cards with the tick:
+
+```
+docker run --rm --user 1654 -v web_serverdata:/data python:3.12-alpine python -c "import sqlite3; c = sqlite3.connect('/data/state.db'); print(c.execute('UPDATE accounts SET harvest_card = json_remove(harvest_card, ?) WHERE json_extract(harvest_card, ?) IS NOT NULL', ('$.reservePosition',) * 2).rowcount); c.commit(); c.close()"
+```
+
 The ordered deletions:
 
 ```
@@ -370,7 +394,7 @@ docker compose up -d
 
 ### By a new tag
 
-**It checks no rollback level: compare the levels first.** A new, higher tag on an older commit of `main` deploys it like any other ([Deploys](#deploys): scan, warn, push): `git tag -a server-X.Y.Z <older sha> -m "Roll back to server-<old>"`, then `git push origin server-X.Y.Z`. That commit brings its own `compose.yml`, `Caddyfile` and `rollout.sh`. Check that the run really rolled out: `SERVER_TAG` in `~/web/.env` is the older sha.
+**It checks no rollback level: compare the levels first.** A new, higher tag on an older commit of `main` deploys it like any other ([Deploys](#deploys): scan, warn, push): `git tag -a server-X.Y.Z <older sha> -m "Roll back to server-<old>"`, then `git push origin server-X.Y.Z`. That commit brings its own `compose.yml`, `Caddyfile` and `rollout.sh`, and its own deploy run: one that [checks the code scan](#code-scan-before-a-tag) also refuses for a finding fixed since, so an urgent rollback to such a commit needs the override. Check that the run really rolled out: `SERVER_TAG` in `~/web/.env` is the older sha.
 
 A commit up to server-1.112.0 brings a `rollout.sh` without `rollback` and without the lock: start nothing by hand while its run works, and delete the `SERVER_LEVEL` line of `~/web/.env` afterwards.
 
@@ -556,6 +580,7 @@ Edit `~/server/settings.json`; all take effect within 5 s unless marked.
 | A trophy feed post or webhook | [Trophy feed](#trophy-feed) |
 | A bad event or content package | [Withdraw](#withdraw-content) |
 | One account | `admin hold-account`, `admin lock-account`, `admin ban` ([below](#admin-commands-on-the-vps)) |
+| One PC, with every account that used its launcher | `admin ban-device` ([PC bans](#pc-bans)) |
 
 ### Admin commands on the VPS
 
@@ -566,12 +591,25 @@ A command says the database is behind: with the server **stopped**, `docker comp
 #### Safe on the running server
 
 - Every dry run (the command without `--apply`) and the lists and reports.
-- Changes of one account or row: `item`, `em`, `gm`, `ban`, `unban`, `message`, `maintenance`, `news`, `rescore --account <id> --apply`, `mark-restored ... --apply`, `carcasses --apply`, `shot-names --apply`, `avatars --from-game --apply`, `card-copies`. Take a [backup](#backups) before one that changes player data.
+- Changes of one account or row: `item`, `em`, `gm`, `ban`, `unban`, `ban-device`, `unban-device`, `message`, `maintenance`, `news`, `rescore --account <id> --apply`, `mark-restored ... --apply`, `carcasses --apply`, `shot-names --apply`, `avatars --from-game --apply`, `card-copies`. Take a [backup](#backups) before one that changes player data.
 - `coverage` (without `admin`), `mission-weapons` and `weapon-families` use a scratch folder.
 
 `claim`, `import`, `review ... approve`, `review reject`, `review shots ... reject`, `admin avatars`, `admin avatar reset` and `admin revoke --apply` write or delete pictures: they need the [admin listener](#admin-listener) and `exec`, not `run`.
 
 **Never on the live database:** `admin boards-check` migrates and writes the file it is given; give it a copy of `state.db` outside `/data`.
+
+#### PC bans
+
+Beside the running server. Preview first, and apply with the check code it prints:
+
+```
+docker compose exec -T server dotnet server.dll admin ban-device <account> "<reason>"
+docker compose exec -T server dotnet server.dll admin ban-device <account> "<reason>" --apply --expect <check code>
+docker compose exec -T server dotnet server.dll admin ban-device --list
+docker compose exec -T server dotnet server.dll admin unban-device <key>
+```
+
+On a shared PC (a family's, an internet cafe's) the ban takes every account that used the same Windows user's launcher: read the whole list, and narrow it with `--only-key` when it holds more than you mean. The PCs reached only through others stay free unless you add `--with-linked`. What the ban does: [server.md](server.md#pc-bans).
 
 #### With the server stopped
 
@@ -817,8 +855,43 @@ Optional and **off**: the server is complete without it ([anti-cheat.md](server/
 - **Do not set `attestation` to `observe` or `enforce` on a server with players** until the delete dialog and the "Your data" page say, in every language, what is sent and kept and how it is deleted.
 - The first start in `enforce`, and a start that leaves it, rebuilds the boards before serving (about a minute on live data): plan it as downtime.
 - **Rotating the shared secret:** service file: old and new; server file: new then old, restart; service: new only; server: remove the old line, restart. While the server's file is missing or too short, no edit of `settings.json` is applied.
-- **Never replace `state.db.jwtkey` while decisions are stored**, and back it up with the database: with another key every stored player is taken as deleted at the next start, which drops decisions and lifts limits.
+- **Never replace `state.db.jwtkey` once the service has been on**, and back it up with the database. While the database names players by hashes made with it (solo-only limits, brought harvests and the decisions about them), the server refuses to start with another key, or none, also when the mode is `off` again. It drops nothing: put the right file back and start it again. When that is not possible: [The server refuses to start over its key file](#the-server-refuses-to-start-over-its-key-file).
 
+### The server refuses to start over its key file
+
+The log says `anti-cheat decisions are stored that … does not match`. **Don't go back to an older server:** one without this check deletes the stored decisions when it starts. Look for your own copy of `state.db.jwtkey` first (the backups don't hold it). Copy it into `~/server/`, then:
+
+```sh
+cd ~/web && docker compose stop server server-backup
+chmod 644 ~/server/state.db.jwtkey
+docker compose run --rm --no-deps --entrypoint sh server-backup -c 'cp /srv/state.db.jwtkey /data/ && chmod 600 /data/state.db.jwtkey'
+rm ~/server/state.db.jwtkey
+docker compose up -d
+```
+
+**The file is lost for good, no copy anywhere.** Lost with it: solo-only limits, the decisions kept for later brought harvests, the times of deleted accounts, and which player and hunt a brought harvest came from. Everything stored with an account stays, also what was decided before: a shadowed hunt stays shadowed and a left-out brought harvest stays left out, and neither the service nor `admin restore-brought` can change that any more. As with any lost key file, every player signs in again, the photos' addresses and the Discord links are lost, and a reward of a deleted account could be paid twice.
+
+```sh
+cd ~/web && docker compose stop server server-backup
+docker run --rm --user 1654 -v web_serverdata:/data -v web_serverbackups:/backups python:3.12-alpine python -c "import os, sqlite3; k = '/data/state.db.jwtkey'; c = sqlite3.connect('/data/state.db'); c.execute('VACUUM INTO ?', ('/backups/state-before-key.db',)); c.executescript('BEGIN; DELETE FROM solo_players; DELETE FROM brought_decisions; DELETE FROM decision_deletions; UPDATE brought_harvests SET player = NULL, hunt = NULL; COMMIT'); c.close(); os.path.exists(k) and os.replace(k, k + '.wrong')"
+docker compose up -d
+```
+
+It first copies the database to `/backups/state-before-key.db` (this needs the database's size in free space; when the file exists already, it stops there and changes nothing) and puts a wrong or empty key file aside as `state.db.jwtkey.wrong`; the server then makes a new one. Copy the new file off the host. Once the server runs well, delete both files, the copy holds players' data: `docker compose exec -T server-backup rm -f /backups/state-before-key.db /data/state.db.jwtkey.wrong`.
+
+**The file in place is the right one and the server still refuses.** Only when you are sure, and with the file there before you run it: with a wrong file the stored decisions are deleted and the limits no longer apply. Keep a copy of the database first ([Backups](#backups)). Stored values of players who had an account, but have none under this file, count as those of deleted accounts from then on. The server replaces the value with the file's fingerprint at that start.
+
+```sh
+cd ~/web && docker compose stop server server-backup
+docker run --rm --user 1654 -v web_serverdata:/data python:3.12-alpine python -c "import sqlite3; c = sqlite3.connect('/data/state.db'); c.execute('INSERT OR REPLACE INTO decision_key VALUES (1, \'accept\')'); c.commit(); c.close()"
+docker compose up -d
+```
+
+**The server starts and logs `nothing tells whether … made them`.** This can happen once, at the first start with this check. If the key file was never replaced, do nothing. If it was, put the right one back as above, and before `docker compose up -d` run:
+
+```sh
+docker run --rm --user 1654 -v web_serverdata:/data python:3.12-alpine python -c "import sqlite3; c = sqlite3.connect('/data/state.db'); c.execute('DELETE FROM decision_key'); c.commit(); c.close()"
+```
 
 ## Picture storage (R2)
 
@@ -1083,7 +1156,7 @@ Same rates as [the pictures' bucket](#cost-of-the-bucket). With about 8 days of 
 
 ### Disaster recovery on a new VPS from R2
 
-A backup holds `state.db` and nothing else: up to a day of progress is lost, more when uploads had failed. **Keep these off the VPS, now and after each change:** `~/server/settings.json` (the one thing the bucket cannot give back), `state.db.jwtkey` (`docker compose cp server:/data/state.db.jwtkey ./state.db.jwtkey`, into the password manager, then delete the file), both bucket keys, `~/server/data-files/`, `images/`, `mirror/`, `geoip.mmdb`, `avatar-uploads/`, `~/web/.env`, `compose.override.yml`, `sites/`, `missions-audit.sh` and its crontab line. Of `/data`: `spawn.json` and `named_animals.json` (the server writes them), `content/` (republish otherwise), `news/`, `mission-texts/`, `item-texts/`, `page-texts/`, `archive/archive.db`, `evidence/`, `restores/`. Without `state.db.jwtkey` every player signs in again, links Discord again, a reward can be paid twice and stored picture links and anti-cheat decisions no longer match; without `named_animals.json` a stored harvest can count for another animal.
+A backup holds `state.db` and nothing else: up to a day of progress is lost, more when uploads had failed. If the anti-cheat service is or was on, the server may refuse to start without the `state.db.jwtkey` of that database ([what to do then](#the-server-refuses-to-start-over-its-key-file)). **Keep these off the VPS, now and after each change:** `~/server/settings.json` (the one thing the bucket cannot give back), `state.db.jwtkey` (`docker compose cp server:/data/state.db.jwtkey ./state.db.jwtkey`, into the password manager, then delete the file), both bucket keys, `~/server/data-files/`, `images/`, `mirror/`, `geoip.mmdb`, `avatar-uploads/`, `~/web/.env`, `compose.override.yml`, `sites/`, `missions-audit.sh` and its crontab line. Of `/data`: `spawn.json` and `named_animals.json` (the server writes them), `content/` (republish otherwise), `news/`, `mission-texts/`, `item-texts/`, `page-texts/`, `archive/archive.db`, `evidence/`, `restores/`. Without `state.db.jwtkey` every player signs in again, links Discord again, a reward can be paid twice and stored picture links no longer match; without `named_animals.json` a stored harvest can count for another animal.
 
 **Start no service before step 7.** A server on an empty database deletes our Cloudflare rules, hands out account ids the restore reuses, and its backup job sends an empty copy to the bucket, which is then the newest.
 
@@ -1184,7 +1257,7 @@ The script is [`deploy/missions-audit.sh`](../deploy/missions-audit.sh). A deplo
 
 A private copy of the stack on the production VPS, to try a commit on a scrubbed copy of the live data before a `server-X.Y.Z` tag: it covers Cloudflare, Caddy, the direct host, multiplayer, a real launcher and a data migration, which CI does not. Nobody but the operator can reach it, and **stage only commits you trust**: their code runs on the players' data. It runs as compose project `staging` in `~/staging/` (volume `staging_serverdata`, network `staging-edge` `172.30.20.0/24`, hosts `staging.<domain>` and `play-staging.<domain>`); nothing of production changes except that Caddy joins that network. No backups, no `natpt` of its own, no error tracking ([what the server refuses](server.md#staging)).
 
-**What the copy holds:** `state.db` of production's newest backup, with these emptied: website sessions, launcher tokens, device keys, stored and banned addresses, crash reports, read counts, private messages with their reports and blocks, the anti-cheat decision tables and what they leave out of the boards, the chat conversations kept with restored profiles; the Discord tokens and the address, network, country and anti-cheat mark of hunts are cleared. **Accounts, handles, Steam and Discord ids, inventories, wallets, hunts and moderation records stay**: it is real player data. It lives at most 7 days after the date of its backup (less one hour), and the hourly wipe removes it then; staging's log lines (accounts and handles) stay up to the journal's 30 days. No pictures are copied (profile pages show none).
+**What the copy holds:** `state.db` of production's newest backup, with these emptied: website sessions, launcher tokens, device keys, stored and banned addresses, crash reports, read counts, private messages with their reports and blocks, the anti-cheat decision tables (with the key file's fingerprint) and what they leave out of the boards, the chat conversations kept with restored profiles; the Discord tokens and the address, network, country and anti-cheat mark of hunts are cleared. **Accounts, handles, Steam and Discord ids, inventories, wallets, hunts and moderation records stay**: it is real player data. It lives at most 7 days after the date of its backup (less one hour), and the hourly wipe removes it then; staging's log lines (accounts and handles) stay up to the journal's 30 days. No pictures are copied (profile pages show none).
 
 ### Use it
 
@@ -1359,13 +1432,62 @@ In the browser's network tab a WebSocket to `/_blazor` (101) stays open while yo
 
 ## Discord threads at release
 
-A workflow tells the Discord threads that a fix or idea reached players, after a successful `release` (launcher side) and a successful `deploy` (server side). Closing an issue changes nothing on Discord.
+A workflow answers on Discord when a fix or idea reached players, after a successful `release` (launcher side) and a successful `deploy` (server side). Closing an issue changes nothing on Discord.
 
-**Your step:** put the thread's link (`https://discord.com/channels/<guild id>/<thread id>`) in the body of the pull request or of the issue it closes, in the forum `bug-reports` or `ideas`. Only bodies of the owner, a member or a collaborator count. The files the pull request changes decide the side: `server/`, `src/Web/`, `src/Shared/`, `deploy/` are the server; `src/Launcher/`, `tools/backup/` the launcher; `src/Ui/`, `src/Services/`, `src/Restore/` both; anything else (also `native/`) is skipped: for a change only there, answer and tag by hand. The thread is resolved and archived when every side is out; `Won't fix` and `Not planned` are set by hand. A prerelease resolves nothing.
+**Your step:** put the Discord link of the post or message in the body of the pull request, or of the issue it closes. Only bodies opened by a maintainer count (the list `MAINTAINERS` in `.github/scripts/discord-release-threads.mjs`); comments are not read. A pull request that only says "part of" an issue does not close it: write the link into the pull request's own body.
 
-Once: the repository secrets `DISCORD_BOT_TOKEN` and `DISCORD_GUILD_ID` (without them the run ends with a notice); the bot needs view, read history, send messages in posts and manage threads on both forums, whose names (`bug-reports`, `ideas`) and status tags (`Open`, `In progress`, `Resolved`, `Won't fix`; `Idea`, `Planned`, `Done`, `Not planned`) must stay.
+### Prepared replies
 
-To run it again or catch up: Actions → discord-release-threads → Run workflow with the `vX.Y.Z` or `server-X.Y.Z` tag, optionally `from`. It does not post a reply the thread already holds (it reads the newest 100 messages). The run fails on an API error or a mistyped tag, not on a skipped link. With one run working and one waiting, a third cancels the waiting one: run it by hand.
+Without one, a post in `bug-reports` or `ideas` gets a fixed sentence and every other link gets nothing. To say something else, or to answer a message in another channel or a post that is already `Resolved` or `Done`, write under the first line of the issue or pull request (only a text you have approved; drafts stay out):
+
+```
+Discord reply: https://discord.com/channels/<server>/<post>
+> The text the player will read.
+>
+> A second paragraph.
+
+Discord reply (stays open): https://discord.com/channels/<server>/<channel>/<message>
+> Can you try again and tell us?
+```
+
+- The text starts on the line right under `Discord reply:`, every line with `>`; an empty line inside it is a lone `>`; an empty line ends it. Blank space at the start and end of the text is dropped.
+- One block per link, at most 2000 characters. For a message outside a forum, copy the message's own link; a link to a thread there is refused.
+- One text per link: different ones (in an issue and its pull request, or in two issues for one post) are not posted and the run fails. Take one block out or make them the same, then run the workflow again.
+- `(stays open)`: the player still has to confirm, so the post keeps its tags and is not archived by the bot, also when Discord had archived it before. A locked post stays locked.
+- A block written wrongly: nothing from that issue or pull request is posted and the run fails.
+- The bot replies to the message and notifies its author only, whatever the text mentions. For a post link that is the post's first message; if it was deleted, the text is posted in the post and nobody is notified. An author who left the server is not notified either.
+- A post with a prepared reply gets no fixed sentence. A post already `Resolved` or `Done` keeps its tag. An archived or locked post is left archived or locked, except an archived one that gets a `(stays open)` reply.
+
+### What is posted when
+
+The files the pull request changes decide. Server: `server/`, `src/Web/`, `src/Shared/`, `deploy/`. Launcher: `src/Launcher/`, `native/`, `tools/backup/`. Shared pages, both: `src/Ui/`, `src/Services/`, `src/Restore/`. Anything else: nothing. A line `Ships with: launcher` in the pull request's body counts it as launcher only (for shared pages the website does not show).
+
+| Changed | After the deploy | After the release |
+|---|---|---|
+| server or website only | "✅ Fixed, it's live now. Nothing to install." | nothing |
+| launcher only | nothing | "✅ Fixed in the launcher (vX.Y.Z). It updates itself the next time you open it." |
+| launcher and server | "✅ Fixed. It comes with the next launcher version." | "✅ Fixed in the launcher (vX.Y.Z). …" |
+| shared pages | "✅ Fixed. It's on the website now, and in the launcher with its next version." | "✅ Fixed in the launcher (vX.Y.Z). …" |
+
+`ideas` says "Done" for "Fixed". If the launcher part is already released at the deploy, the first sentence is posted. A sentence a post already holds is not posted again before the next launcher release. A prepared reply is posted once, when every side is out; only then is the post tagged and archived. `Won't fix` and `Not planned` are set by hand. A prerelease posts nothing.
+
+### Before a release
+
+On your PC, in an up-to-date checkout, with `gh` signed in (it only reads GitHub and needs no Discord token):
+
+```
+node .github/scripts/discord-release-threads.mjs check launcher     # or: check server, check v0.83.0..v0.84.0
+```
+
+For every change not out yet it lists the links without a prepared reply, the replies in full, malformed blocks, pull requests that close no issue, open issues and issues whose first line would miss the [bug bounty](server.md#bug-bounty). Its output holds Discord links: do not paste it in public. With `DISCORD_GUILD_ID` set it also flags links to another server.
+
+### After the run
+
+The log ends with a summary: one line per link or post (answered, resolved, left open, skipped and why, failed), by issue or pull request. A deleted post or message is a warning. So is a prepared reply that was never posted and no longer counts as waiting (send it by hand if it is still due), and a link or reply block in a body whose author is not in `MAINTAINERS`. The run fails when a player could not be answered (a permission, a rate limit, a Discord or GitHub error, a malformed block); the others are still answered.
+
+To run it again or catch up: Actions → discord-release-threads → Run workflow with the `vX.Y.Z` or `server-X.Y.Z` tag, optionally `from`. It posts nothing that its earlier messages there already say. A text you changed after it was posted is not sent again: the run says so, and you correct the message by hand. A new text for a later change is posted. With one run working and one waiting, a third cancels the waiting one: run it by hand.
+
+Once: the repository secrets `DISCORD_BOT_TOKEN` and `DISCORD_GUILD_ID` (without them the run ends with a notice). The bot needs, on both forums and on every channel a reply goes to, view, read history and send messages (also in threads and posts), plus manage threads for tags and archived or locked posts. Both forums, `bug-reports` and `ideas` (an emoji before the name is fine), and their status tags (`Open`, `In progress`, `Resolved`, `Won't fix`; `Idea`, `Planned`, `Done`, `Not planned`) must stay: without one of the forums the run fails and posts nothing.
 
 ## Code signing
 
@@ -1377,14 +1499,46 @@ The `release` workflow signs the Setup and every exe and DLL it ships with the m
 | Secret of the environment `signing` | `CERTUM_USERNAME` | the SimplySign account |
 | Secret of the environment `signing` | `CERTUM_OTP_URI` | the whole `otpauth://totp/...` text of the activation QR code |
 
-Once: the environment `signing` accepts only `v*` tags and has no required reviewer, so **write access to the repository stays with the maintainer** (whoever pushes such a tag can read the secrets). A login can only be tried with the real account.
+Once: the environment `signing` accepts only `v*` and `installer-*` tags and has no required reviewer, so **write access to the repository stays with the maintainer** (whoever pushes such a tag can read the secrets). A login can only be tried with the real account.
 
-- **Renew** under the same name before the certificate expires (same publisher for SmartScreen), then set the new thumbprint; the secrets stay. Make a release, then move [the pinned Setup](#the-pinned-setup) to a release signed with it.
+- **Renew** under the same name before the certificate expires (same publisher for SmartScreen), then set the new thumbprint; the secrets stay. Make a release, then move [the pinned Setup](#the-pinned-setup) to a release signed with it, or run [the small installer](#the-small-installer) once to see that it accepts the new release.
 - **A leaked secret:** have the authority reset the account's second factor and store the new `CERTUM_OTP_URI`; ask for revocation if something unexplained was signed.
 
 ## The payload key
 
 `hr_core.dll` accepts a signed payload ([hr-core.md](hr-core.md#the-payload)) by two repository **variables** (Settings → Secrets and variables → Actions); the private key is never on GitHub. `HR_CORE_PAYLOAD_KEY`: the Ed25519 public key, 64 hex digits. `HR_CORE_MIN_PAYLOAD`: the lowest version accepted (0 to 4294967295; unset: 0); raising it makes the next release refuse older ones, so serve the newer payload first. Then make a launcher release. Without the key the game starts with the fixes alone and the launcher logs `The server named a payload, but hr_core.dll accepts none: the game starts without it`. A value that does not parse fails the release's build.
+
+## The closed file
+
+A release can carry `hr_closed.dll` next to `hr_core.dll`, built from source in a private repository. A build without it (a pull request, `ci`, your PC) is complete and needs no key; its game starts without the [fixes that are in that file](hr-core.md#the-closed-part). A fork that publishes its own releases sets the three values below to `null` and also empties `AWAKE` in `native/hr_core/src/closed.rs`; its launcher then has those fixes nowhere.
+
+`native/hr_closed.lock.json` says which file the next release packs:
+
+| Key | Value |
+|---|---|
+| `version` | the build id: new with every build of the closed file, compiled into it and into `hr_core.dll` (1 to 32 letters, digits, `.`, `_`, `-`; the first a letter or digit). While `AWAKE` in `native/hr_core/src/closed.rs` names fixes it is a number, at least `FIRST_WITH_AWAKE` there: the first file that holds them all |
+| `sha256` | SHA-256 of the file, unsigned |
+| `public_commit` | full SHA of the commit of this repository that the file was built from |
+
+**All three `null`** (only while `AWAKE` is empty)**:** the release packs no closed file, its log says so, `hr_core.dll` loads none, and with signing the release fails if the package or the installed launcher holds one. **All three set:** the release
+
+1. fails unless `public_commit` is the tagged commit or one of its ancestors,
+2. fetches `<version>/hr_closed.dll` from the private repository's default branch and fails unless its SHA-256 is the lock's,
+3. packs it, signed like every other DLL; the signing comes before the build, so that the launcher holds the signed file's SHA-256 and can take the file again from its package when it goes missing on a player's PC, and the release fails unless the built launcher holds the SHA-256 of the file in the package,
+4. starts the packed file once (`hr_core_probe.exe closed`) and fails unless it answers `ran`: another interface version or build id, or a file that lacks a fix of `AWAKE`, stops here,
+5. with signing, verifies its signature in the package and in the installed folder.
+
+Once, two secrets of the environment `signing`. Both are secrets, not variables: the log of a public repository shows variables.
+
+| Name | Value |
+|---|---|
+| `HR_CLOSED_REPO` | the SSH address (`git@github.com:...`) of the private repository that holds the finished files, as plain files (no Git LFS), beside their source |
+| `HR_CLOSED_KEY` | the private half of a read-only deploy key of that repository |
+
+- **Update:** build the closed file from a commit on `main` under a new version, commit it as `<version>/hr_closed.dll` to the private repository (keep the older ones: an old lock must stay releasable), change the three values by pull request, then release as usual. When that pull request also moves fixes, build from its first commit: the file is checked against that commit's `AWAKE`. After the squash merge a second pull request sets `public_commit` to the merged commit (its `native/` must differ from the one built from only in the lock), and the tag comes after that. A new interface version in `hr_core` needs a new build first.
+- **Go back:** put the earlier lock back and release. A lock that is empty or older than `FIRST_WITH_AWAKE` only together with putting those fixes back into `hr_core` and out of `AWAKE`, or `ci` and the release fail (`cargo check -p hr_core --features lock-check`): reverting the pull request that moved them does both (first the one that set `public_commit` after it, if there was one).
+- **A leaked key:** replace the deploy key. It could not change anything, but it could read the whole repository, the source included.
+- **On your PC:** `publish.cmd` packs the file named by the environment variable `HR_CLOSED_DLL` (full path), signed as a copy when `SIGN_PARAMS` is set. Without it there is none. `hr_core.dll` loads it only when the lock of your checkout names its build id.
 
 ## The content packages
 
@@ -1476,7 +1630,7 @@ No output, or only `own-texts: warning:` lines, accepts it; any other line is a 
 
 ## The pinned Setup
 
-The download page's button links the Setup of one **pinned** release, so that players share one file and SmartScreen can learn it. The repository variable `SETUP_RELEASE` holds its tag (unset or empty: the latest release); every deploy writes it, a value that is no tag stops the deploy. Launchers update themselves anyway, so a player normally never runs a second Setup. For a launcher that can't, the page has, only while a release is pinned, a second, smaller line under the button that links the latest release's Setup, to install over it.
+The download page's button links the Setup of one **pinned** release, so that players share one file and SmartScreen can learn it. The repository variable `SETUP_RELEASE` holds its tag (unset or empty: the latest release; `installer-X.Y.Z`: [the small installer](#the-small-installer)); every deploy writes it, a value that is no tag stops the deploy. Launchers update themselves anyway, so a player normally never runs a second Setup. For a launcher that can't, the page has, only while a release is pinned, a second, smaller line under the button that links the latest release's Setup, to install over it.
 
 To go back to the latest release, delete the variable and deploy. **Set or move it** (after a signed release: `Get-AuthenticodeSignature` says `Valid`, its notes say signed): set the variable, then deploy (to move only the pin, tag the commit that already runs; it may restart the server, so treat it as a normal deploy). Move it when the certificate is renewed, or the pinned launcher can no longer update. Every other Setup link points at the Download page; `grep -rn "releases/latest" README.md docs server src` should show only README's release badge and this line. Never delete the pinned release or its Setup (404, and the deploy does not check). A rollback to a commit from before the pin drops it until the next deploy.
 
@@ -1490,9 +1644,32 @@ To go back to the latest release, delete the variable and deploy. **Set or move 
 
 Once, at least three weeks after the first signed release: check SmartScreen with Edge on a PC that never ran the Setup (#1609).
 
+## The small installer
+
+`HunterResurgence-Installer.exe` ([`native/installer`](../native/installer)) downloads the Setup of the latest release, checks that we signed it and starts it. It has its own tags and releases, so the file players download stays the same over many launcher versions, and they always get the newest launcher.
+
+**Once:**
+
+- Settings → Environments → `signing` → Deployment branches and tags: add the tag rule `installer-*`.
+- Settings → Rules: a tag ruleset for `installer-*` like the one for `v*` (no deletion, no update).
+
+**Test** it before every version: the workflow `installer-test` (Actions, **Run workflow**; also on every pull request that changes the program) uses it as a player would on throwaway PCs: Windows Server 2022 and 2025, and virtual machines with Windows Server 2019 (the build of the oldest supported Windows 10) and Windows 10. Each run's summary is a table of what was measured; the pictures are in its artifacts. A row `not tested` says why. What needs the signed file is the comparison below.
+
+**Publish** only when the program itself changed: `git tag -a installer-1.0.0 -m "What changed"` on a commit of `main` whose `ci` passed, then `git push origin installer-1.0.0`. The workflow `installer` builds and signs it, checks that it accepts the latest release's Setup and publishes it as a pre-release. Never mark that release Latest: the launchers' updates and the small installer itself follow that mark.
+
+**Compare it with the normal Setup before the first switch**, both downloaded from their releases:
+
+1. VirusTotal: the results are in the notes of both releases.
+2. The Windows warning: download each with Edge on a PC that never ran it, and open it.
+3. The install: a clean Windows user or virtual machine, never a real install. The launcher must show the newest version without an update.
+
+**Give it out:** only when the running website already knows it (`server-` tag with #2630), so that an automatic way back leads to a page that does too. Set `SETUP_RELEASE` to its tag, then deploy. The download page then has a second line with the normal Setup. **Go back:** set `SETUP_RELEASE` to a launcher release's tag (or delete it), then deploy.
+
+**The certificate:** it accepts a Setup signed under the same publisher name by the same certificate authority as itself, so a renewed certificate needs no new version. When the name or the authority changes, go back to the normal Setup first, make the launcher release, then publish a new version of the small installer.
+
 ## VirusTotal scan
 
-A workflow after `release` uploads the Setup, the launcher exe, its update stub and `hr_dump.exe` and appends a `## VirusTotal` section (engines that flagged, report links) to the release notes. It never touches the published files. Once: the repository secret `VIRUSTOTAL_API_KEY`. To scan an already published release, run the workflow `virustotal` with the tag; a release with that section is skipped, so remove the section first to scan again. A missing file or a failed upload leaves a notice and the other results.
+A workflow after `release` and `installer` uploads the Setup, the launcher exe, its update stub and `hr_dump.exe`, or the small installer, and appends a `## VirusTotal` section (engines that flagged, report links) to the release notes. It never touches the published files. Once: the repository secret `VIRUSTOTAL_API_KEY`. To scan an already published release, run the workflow `virustotal` with the tag; a release with that section is skipped, so remove the section first to scan again. A missing file or a failed upload leaves a notice and the other results.
 
 **A flag by one or two reputation or machine-learning engines** on a new file is usually false. Report it to each vendor with the file name, SHA-256, release link and "the source is public":
 

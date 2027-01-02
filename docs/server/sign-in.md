@@ -72,7 +72,7 @@ admin signout <account | handle | Steam id>
 
 For each session the server keeps what the rules need: what kind it is, a short label of the browser or launcher (such as `Firefox 133 · Windows`), the browser's family, operating system and whether it is a phone, its first language, when it was made and last used, and the device key's thumbprint and kind. No full User-Agent and nothing a script collects is kept with the session. For each account it keeps counts of the reads of the last 14 days and the thumbprints of the device keys it used.
 
-A session's data goes with the session (a sign-out, or an hourly cleanup after 30 days without use) or with the account. Read counts go after 14 days and a device key 90 days after its last use, both at the latest with the account. While an account is [locked](../server.md#account-locks), its read counts and device keys stay.
+A session's data goes with the session (a sign-out, or an hourly cleanup after 30 days without use) or with the account. Read counts go after 14 days and a device key 90 days after its last use, both at the latest with the account. While an account is [locked](../server.md#account-locks), its read counts and device keys stay. A banned key ([PC bans](../server.md#pc-bans)) stays while its ban lasts, and with it, at the latest with the account, which accounts used it.
 
 A request to delete data reaches less than that: a session alert keeps the handle, the IP address with its country and network, and the browser in the operator's review channel, and backups keep the session data until they are replaced or deleted ([backups](../deploy.md#backups)). The alert channel's lines about an account on hold ([Operator holds](../server.md#operator-holds)) stay there too, until the operator deletes them: its sign-ins, game starts and profile lookups with the IP address, and its hunts. When a banned account, or one the operator holds to watch for abuse, is deleted, the operator also keeps an evidence archive with what is left of these rows, without the session cookie's hash, for the operator only ([What a delete keeps](restore.md#what-a-delete-keeps)). None of these goes when the player ends the session or deletes the account.
 
@@ -82,7 +82,7 @@ The launcher keeps one key for each Windows user that cannot be exported (in the
 
 - A launcher that signed in without a key is bound when it first proves one. A session of the website is never bound.
 - A session whose key was lost (a new PC, a reset TPM) takes a new one at most once in 30 days, with an alert; a second try in that time is refused and alerted, and that launcher goes on without proof.
-- Only rule E ends a session. `session_bind: off` switches device keys off altogether.
+- Of the rules, only rule E ends a session. `session_bind: off` switches binding off. A key the operator banned ([PC bans](../server.md#pc-bans)) is refused at the sign-in and, while binding is on, at the device proof, which ends the session that showed it.
 - A launcher older than the first one with a device key never sends a proof. The server counts it for neither side of rule E, so going back to an old launcher does not end the session. The first such version is set in the source.
 
 Source: [`SessionGuard.cs`](../../server/Server/SessionGuard.cs) (the rules), [`DeviceKeys.cs`](../../server/Server/DeviceKeys.cs), [`ServerApp.cs`](../../server/Server/ServerApp.cs) (where they run), [`Store.cs`](../../server/Server/Store.cs) (sessions and tokens).

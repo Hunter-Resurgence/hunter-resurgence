@@ -302,6 +302,7 @@
   <data name="Launch.StartElevation" xml:space="preserve"><value>Igre ni bilo mogoče zagnati: Windows zanjo zahteva skrbniške pravice. Odpri Lastnosti programske datoteke igre, zavihek Združljivost, odkljukaj "Zaženi ta program kot skrbnik" (tudi pod "Spremeni nastavitve za vse uporabnike") in znova zaženi.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Launcher te kopije igre ni mogel povezati s strežnikom skupnosti, zato se ni zagnala. Poskusi znova; če še vedno ne uspe, launcher morda blokira varnostni program.</value></data>
   <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Popravkov igre za vsebino tega lova ni bilo mogoče uporabiti, zato se igra ni zagnala. Poskusi znova.</value></data>
+  <data name="Launch.SpeciesPart" xml:space="preserve"><value>V tem lovu so posebne živali, del zaganjalnika, ki jih naloži, pa na tem računalniku ne deluje. Drugim lovom se lahko pridružiš. V protivirusnem programu dovoli mapo zaganjalnika ali zaganjalnik znova namesti.</value></data>
   <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Strežnik ni potrdil vsebine tega lova, zato se igra ni zagnala. Poskusi znova.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Zagon Steama …</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Zaženi brez Steama</value></data>
@@ -1256,8 +1257,6 @@
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Ali res želiš izbrisati to sliko? Tega dejanja ni mogoče razveljaviti!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Uplenil {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Točkovna lista</value></data>
-  <data name="Prof.GalleryPosition" xml:space="preserve"><value>Položaj na zemljevidu: {0}, {1}</value></data>
-  <data name="Prof.GalleryShareDetails" xml:space="preserve"><value>Drugim pokaži čas in položaj na zemljevidu mojih fotografij</value></data>
   <data name="Prof.DogLvl" xml:space="preserve"><value>Raven:</value></data>
   <data name="Prof.DogSkills" xml:space="preserve"><value>Spretnosti</value></data>
   <data name="Prof.DogNoSkills" xml:space="preserve"><value>Ta pes še ni odklenil nobene spretnosti.</value></data>
@@ -1565,6 +1564,7 @@
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Vodnik za igralce: vsak korak in rešitve pogostih težav</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Prenesi zaganjalnik</value></data>
   <data name="Download.Newest" xml:space="preserve"><value>Se zaganjalnik ne more posodobiti sam? Zapri ga in {0}čezenj namesti najnovejšo različico{1}.</value></data>
+  <data name="Download.Full" xml:space="preserve"><value>Namestitveni program ne more prenesti zaganjalnika? {0}Prenesite celoten namestitveni program{1}.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Korak {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Nič ni treba nastavljati: zaganjalnik sam poveže igro s strežnikom skupnosti. Ponudi, da prevzame gumb Igraj v Steamu, največ enkrat na dan, dokler ne sprejmeš ali ne označiš „Ne vprašaj več“: izberi „Zapri Steam in nastavi“ (Steam se sam znova zažene). Datoteke igre se nikoli ne spremenijo.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>V zaganjalniku pritisni „Prijava s Steamom“ in se v brskalniku, ki se odpre, prijavi z računom Steam, s katerim igraš. Izberi lovišče in začetno točko ter pritisni Zaženi igro. Prvič požarni zid Windows vpraša o igri: izberi Dovoli. Med igranjem pusti zaganjalnik odprt.</value></data>
@@ -1693,23 +1693,23 @@
   <data name="Data.Stored.Title" xml:space="preserve"><value>Kaj je shranjeno</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Tvoj Steam id, tvoje lovsko ime, podatki igre (lovi, točke, sporočila, prijatelji), tvoje slike, zip-i varnostnih kopij in poročila o težavah, ki jih pošlješ, ter tvoj Discord id, če ga povežeš. Tudi podatki o povezavi: tvoj IP-naslov, tvoja država in brskalnik ali računalnik, s katerim se prijaviš.</value></data>
   <data name="Data.Stored.Others" xml:space="preserve"><value>Drugi prijavljeni lovci vidijo tvoje ime, love, točke in slike. Tvoj avatar in slike, ki jih deliš s povezavo, lahko odpre kdor koli. Posebne trofeje se objavijo na našem strežniku Discord; to lahko izklopiš v nastavitvah svoje kartice ulova. V večigralskem lovu lahko igre igralcev vidijo naslove IP druga druge.</value></data>
-  <data name="Data.Stored.Photos" xml:space="preserve"><value>Drugi vidijo čas in položaj na zemljevidu fotografije v galeriji samo, če to vklopiš v svoji galeriji. Kartica ulova in točkovna lista vsem pokažeta datum uplena, točkovna lista tudi čas in mesto.</value></data>
   <data name="Data.Stored.Report" xml:space="preserve"><value>Poročilo o težavi vsebuje dnevnike in podatke o tvojem računalniku. Po sesutju lahko vsebuje tudi del pomnilnika igre, v katerem so lahko zasebni podatki, na primer tvoja prijava. Samodejna poročila lahko izklopiš v zaganjalniku. Igra nam pošilja tudi lastna poročila o sesutju. Stikalo za samodejna poročila jih ne ustavi. Poročila se izbrišejo po 30 dneh; dokler je račun blokiran ali pod nadzorom, se hranijo dlje.</value></data>
-  <data name="Data.Stored.Archive" xml:space="preserve"><value>Hranimo tudi arhiv javnih profilov iz izvirne igre, da lahko igralci prevzamejo svoj stari profil.</value></data>
+  <data name="Data.Stored.FairPlay" xml:space="preserve"><value>Poštena igra: medtem ko igraš, preverjamo, ali kdo goljufa. Za to s tvojega računalnika prejemamo tehnične podatke o igri ter o programih in oknih, ki so z njo v interakciji. Uporabljamo jih samo za odkrivanje goljufanja in za popravljanje preverjanja. Hranimo jih največ 90 dni, ob potrjenem goljufanju in ob omejitvah pa dlje.</value></data>
+  <data name="Data.Stored.Archive" xml:space="preserve"><value>Imamo tudi delno kopijo javnih profilov iz izvirne igre, da lahko igralci prevzamejo svoj stari profil.</value></data>
   <data name="Data.Stored.Cookies" xml:space="preserve"><value>Piškotki te ohranjajo prijavljenega in si zapomnijo tvoje nastavitve. Nobenega ne uporabljamo za sledenje.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Brisanje tvojih podatkov</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Prijavi se, odpri Obnovitev varnostne kopije in uporabi Izbriši moje podatke.</value></data>
-  <data name="Data.Delete.Records" xml:space="preserve"><value>Nekateri zapisi ostanejo: tvoj Steam id za 24 ur ali za vedno, če si kdaj vnesel kodo za priporočilo; oznake brez tvojega imena, da se nobena nagrada ne izplača dvakrat; varnostni zapisi; dnevniki strežnika s tvojim imenom, največ 30 dni; in opozorila na Discordu s tvojim imenom in Steam id, dokler jih operater ne izbriše. Slika živali drugega igralca, ki si jo posnel, ostane pri tem igralcu, brez tvojega imena. Podatki blokiranega ali nadzorovanega računa se lahko hranijo kot dokaz, samo za operaterja. Varnostne in preskusne kopije še vsebujejo tvoje podatke, dokler jih ne nadomestijo ali izbrišejo.</value></data>
+  <data name="Data.Delete.Records" xml:space="preserve"><value>Nekateri zapisi ostanejo: tvoj Steam id za 24 ur ali za vedno, če si kdaj vnesel kodo za priporočilo; oznake brez tvojega imena, da se nobena nagrada ne izplača dvakrat; varnostni zapisi; dnevniki strežnika s tvojim imenom, največ 30 dni; in opozorila na Discordu s tvojim imenom in Steam id, dokler jih operater ne izbriše. Slika živali drugega igralca, ki si jo posnel, ostane pri tem igralcu, brez tvojega imena. Podatki blokiranega ali nadzorovanega računa se lahko hranijo kot dokaz, samo za operaterja. Omejitve in potrjeni primeri goljufanja lahko ostanejo, oznake poštene igre brez tvojega imena pa ostanejo največ 180 dni. Varnostne in preskusne kopije še vsebujejo tvoje podatke, dokler jih ne nadomestijo ali izbrišejo.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Pogoji uporabe</value></data>
   <data name="Terms.Intro" xml:space="preserve"><value>Hunter Resurgence je brezplačen, neuradni projekt oboževalcev. Ni povezan z založnikom igre.</value></data>
   <data name="Terms.AsIs" xml:space="preserve"><value>Storitev je ponujena takšna, kot je, brez jamstva, da deluje, ostaja na voljo ali hrani tvoje podatke.</value></data>
   <data name="Terms.Change" xml:space="preserve"><value>Storitev, njeni računi in ti pogoji se lahko kadar koli spremenijo ali prenehajo. Datum na tej strani pokaže, kdaj so bili nazadnje spremenjeni.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Pravila vedenja</value></data>
-  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Ne nadleguj in ne žali drugih lovcev, ne uporabljaj računa druge osebe in ne dovoli, da kdo drug uporablja tvojega (to vključuje deljenje svoje prijave, piškotkov ali žetonov), ne zahtevaj tujega arhiviranega profila in ne nalagaj tuje varnostne kopije, ter ne napadaj in ne preobremenjuj storitve.</value></data>
+  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Ne nadleguj in ne žali drugih lovcev, ne uporabljaj računa druge osebe in ne dovoli, da kdo drug uporablja tvojega (to vključuje deljenje svoje prijave, piškotkov ali žetonov), ne zahtevaj tujega starega profila in ne nalagaj tuje varnostne kopije, ter ne napadaj in ne preobremenjuj storitve.</value></data>
   <data name="Terms.Cheats" xml:space="preserve"><value>Ne uporabljaj goljufij, urejanja pomnilnika ali spremenjenih datotek igre. Spremembe, ki jih naredi naš lastni zaganjalnik, so dovoljene.</value></data>
   <data name="Terms.Suspend" xml:space="preserve"><value>Operater lahko začasno onemogoči ali blokira vse vpletene račune, če so ta pravila kršena. Če meniš, da je šlo za napako, nam piši na Discord ali na kontaktni naslov.</value></data>
   <data name="Terms.Trade" xml:space="preserve"><value>Ne prodajaj in ne kupuj računov ali denarja v igri.</value></data>
-  <data name="Terms.Abuse" xml:space="preserve"><value>Ne zlorabljaj napak ali nagrad za priporočila. Napake raje prijavi.</value></data>
+  <data name="Terms.Abuse" xml:space="preserve"><value>Ne zlorabljaj napak ali nagrad za priporočila. Napake raje prijavi. Goljufanje ali zloraba nagrad lahko privede do blokade in izgube teh nagrad.</value></data>
   <data name="Terms.Offensive" xml:space="preserve"><value>Ne uporabljaj žaljivih imen ali slik.</value></data>
   <data name="Terms.Money" xml:space="preserve"><value>Em$ in gm$ sta igralni denar. Nimata nobene prave vrednosti in ju ni mogoče izplačati. Z donacijo ne kupiš ničesar.</value></data>
   <data name="Terms.Uploads" xml:space="preserve"><value>Imena in slike, ki jih naložiš, ostanejo tvoje. Lahko jih prikažemo na spletni strani, v zaganjalniku, v igri in na našem strežniku Discord.</value></data>
@@ -1722,7 +1722,7 @@
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Kdo nam pomaga</value></data>
   <data name="Data.Helpers.Text" xml:space="preserve"><value>Naši ponudniki gostovanja, omrežja, shrambe in sledenja napak. Steam te prijavi. Discord prejme trofeje, objavljene tam, in opozorila, poslana operaterju. Če povežeš Discord, ta prejme tudi tvoje lovsko ime, HunterScore in vloge.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Kako dolgo se hranijo</value></data>
-  <data name="Data.Keep.Text" xml:space="preserve"><value>Dokler jih ne izbrišeš. IP-naslovi, podatki o prijavi in podatki o napakah se izbrišejo samodejno, najkasneje tri mesece po zadnji uporabi, razen če se hranijo zaradi varnosti (na primer blokada). Opozorila operater briše ročno.</value></data>
+  <data name="Data.Keep.Text" xml:space="preserve"><value>Dokler jih ne izbrišeš; za podatke o pošteni igri velja poseben rok (glej zgoraj). IP-naslovi, podatki o prijavi in podatki o napakah se izbrišejo samodejno, najkasneje tri mesece po zadnji uporabi, razen če se hranijo zaradi varnosti (na primer blokada). Opozorila operater briše ročno. Če se pritožiš zoper blokado ali zaklenjen račun, hranimo, kar napišeš, še 90 dni po zaključku pritožbe. Dokler blokada ali zaklep traja, hranimo podatek, da si se pritožil.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Brskalnik je odprt. Tam se prijavi s Steamom.</value></data>
   <data name="Signin.LinkCopy" xml:space="preserve"><value>Se brskalnik ni odprl? Kopiraj ta naslov v svoj brskalnik.</value></data>
   <data name="Signin.LinkNotOpened" xml:space="preserve"><value>Brskalnika ni bilo mogoče odpreti: kopiraj ta naslov v svoj brskalnik.</value></data>
@@ -1746,6 +1746,7 @@
   <data name="Check.Steam.Fallback" xml:space="preserve"><value>Steam ni prijavljen: igra se bo zagnala brez Steama.</value></data>
   <data name="Check.Steam.NotInstalled" xml:space="preserve"><value>Steam ni nameščen: igra se bo zagnala brez Steama.</value></data>
   <data name="Check.Windows.Blocked" xml:space="preserve"><value>Windows je blokiral datoteko igre ({0}): dovoli jo v Varnosti sistema Windows.</value></data>
+  <data name="Check.Windows.SmartApp" xml:space="preserve"><value>Pametni nadzor aplikacij (Smart App Control) v sistemu Windows je blokiral datoteko igre ({0}): najprej namestite posodobitve za Windows, znova zaženite računalnik in poskusite znova. Zagotovo pomaga samo izklop te funkcije (Varnost sistema Windows &gt; Nadzor aplikacij in brskalnika &gt; Pametni nadzor aplikacij (Smart App Control)), Windows pa je morda ne bo pustil preprosto znova vklopiti. Izklop zmanjša zaščito računalnika.</value></data>
   <data name="Check.Disk.Low" xml:space="preserve"><value>Malo prostora na disku {0} (ostaja {1}).</value></data>
   <data name="Check.Disk.System" xml:space="preserve"><value>Na disku {0}, s katerega teče Windows, je ostalo le še {1}: igra se bo ob zagonu verjetno zrušila. Sprosti prostor: izprazni mapo Prenosi in začasno mapo ali zaženi Čiščenje diska.</value></data>
   <data name="Check.Display.Mode" xml:space="preserve"><value>Celozaslonski način je nastavljen na {0}, ki ga tvoj zaslon ne ponuja: igra se lahko ob zagonu zapre.</value></data>
@@ -1757,6 +1758,7 @@
   <data name="Check.Running" xml:space="preserve"><value>Igra že teče: zapri jo in jo nato zaženi od tukaj.</value></data>
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>Igra potrebuje komponento, ki je ta računalnik nima: {0} (manjka {1}).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Vsebine dogodka ni bilo mogoče naložiti: tvoje uporabniško ime v sistemu Windows vsebuje črke, ki jih igra ne more prebrati.</value></data>
+  <data name="Check.Launcher.Part" xml:space="preserve"><value>Del zaganjalnika manjka ali je blokiran (še vedno lahko igraš, vendar nekateri popravki manjkajo): v protivirusnem programu dovoli mapo zaganjalnika ali zaganjalnik znova namesti.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Odpri Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Prikaži vse</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Preverjanje igre</value></data>
@@ -1773,6 +1775,7 @@
   <data name="Check.Name.exe" xml:space="preserve"><value>Programska datoteka igre</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Zaslon</value></data>
   <data name="Check.Name.content" xml:space="preserve"><value>Vsebina dogodka</value></data>
+  <data name="Check.Name.launcher" xml:space="preserve"><value>Datoteke zaganjalnika</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Opozorilo</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Prepreči zagon</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Najdena starejša nastavitev</value></data>
@@ -2057,7 +2060,7 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="Help.Faq.Install.Title" xml:space="preserve"><value>Windows pokaže »Windows je zaščitil vaš računalnik«, ko namestim zaganjalnik</value></data>
   <data name="Help.Faq.Old.Title" xml:space="preserve"><value>Že prej sem igral: kako dobim nazaj star profil?</value></data>
   <data name="Help.Faq.Old.Text" xml:space="preserve"><value>Prijavi se z računom Steam, s katerim igraš. Ob prvi prijavi izberi »{0}«; pozneje odpri {2}, nato {1} in izberi »{3}«. Vnesi svoje staro ime lovca in ga poišči. Zahtevek vrne predmete, spretnosti, dosežke, trofeje, koče in statistiko, ne pa denarnice. Stari shranjeni kompleti opreme in stare misije se vrnejo samo iz tvojega zipa z varnostno kopijo; misije, opravljene tukaj, ostanejo. En zahtevek na račun.</value></data>
-  <data name="Help.Faq.Old.Low" xml:space="preserve"><value>Igralce z več kot 500 HunterScore najpogosteje najdemo. Profila pod 500 verjetno ni v arhivu, in takrat začneš kot nov lovec. Če imaš še zip varnostne kopije, narejen z orodjem za varnostno kopiranje, ga naloži na istem mestu: operater ga preveri ročno.</value></data>
+  <data name="Help.Faq.Old.Low" xml:space="preserve"><value>Igralce z več kot 500 HunterScore najpogosteje najdemo. Profila pod 500 verjetno ni v naši kopiji starih profilov, in takrat začneš kot nov lovec. Če imaš še zip varnostne kopije, narejen z orodjem za varnostno kopiranje, ga naloži na istem mestu: operater ga preveri ročno.</value></data>
   <data name="Help.Faq.Net.Title" xml:space="preserve"><value>Slike ostanejo prazne ali pa se igra ne poveže</value></data>
   <data name="Help.Faq.Net.Text" xml:space="preserve"><value>Pri nekaterih ponudnikih interneta večji odgovori strežnika ne pridejo do tebe: zaganjalnik namesto slik pokaže prazna označena polja ali pa igra obstane na črnem zaslonu. Najprej znova zaženi zaganjalnik. Če ne pomaga, je igralcem pomagal VPN, kot je Cloudflare WARP. Nato nam na Discordu povej, iz katere države si in kdo je tvoj ponudnik, da lahko stvar raziščemo.</value></data>
   <data name="Help.Faq.Logs.Title" xml:space="preserve"><value>Kje so dnevniki?</value></data>
@@ -2106,6 +2109,8 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>Kodo si že vnesel.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Čas za vnos kode je potekel.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Te kode ni mogoče uporabiti.</value></data>
+  <data name="Referral.Error.closed" xml:space="preserve"><value>Te kode ni več mogoče uporabiti.</value></data>
+  <data name="Referral.Stopped" xml:space="preserve"><value>Tvoje kode za priporočilo ni več mogoče uporabiti in za vabljenje ne dobiš nagrad.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Strežnik ni odgovoril. Poskusi znova pozneje.</value></data>
   <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Preveč poskusov. Počakaj nekaj časa in poskusi znova.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Lovska koča s trofejami</value></data>
@@ -2483,6 +2488,7 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="Card.Fields" xml:space="preserve"><value>Polja in njihov vrstni red</value></data>
   <data name="Card.Distance" xml:space="preserve"><value>Razdalja strela</value></data>
   <data name="Card.Organs" xml:space="preserve"><value>Zadeti organi</value></data>
+  <data name="Card.ReservePosition" xml:space="preserve"><value>s položajem</value></data>
   <data name="Card.Up" xml:space="preserve"><value>Premakni navzgor</value></data>
   <data name="Card.Down" xml:space="preserve"><value>Premakni navzdol</value></data>
   <data name="Card.Place" xml:space="preserve"><value>Postavitev</value></data>

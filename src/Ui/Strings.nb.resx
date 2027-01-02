@@ -302,6 +302,7 @@
   <data name="Launch.StartElevation" xml:space="preserve"><value>Spillet kunne ikke startes: Windows krever administratorrettigheter for det. Åpne Egenskaper for spillets programfil, fanen Kompatibilitet, fjern avmerkingen for "Kjør dette programmet som administrator" (også under "Endre innstillinger for alle brukere"), og start på nytt.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Launcheren kunne ikke koble denne kopien av spillet til fellesskapsserveren, så den startet ikke. Prøv igjen; hvis det fortsetter å feile, kan et sikkerhetsprogram blokkere launcheren.</value></data>
   <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Spillrettingene for innholdet i denne jakten kunne ikke brukes, så spillet startet ikke. Prøv igjen.</value></data>
+  <data name="Launch.SpeciesPart" xml:space="preserve"><value>Denne jakten har spesielle dyr, og delen av starteren som laster dem inn, virker ikke på denne PC-en. Du kan bli med på andre jakter. Tillat mappen til starteren i antivirusprogrammet, eller installer starteren på nytt.</value></data>
   <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Serveren bekreftet ikke innholdet i denne jakten, så spillet ble ikke startet. Prøv igjen.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Starter Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Start uten Steam</value></data>
@@ -1256,8 +1257,6 @@
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Er du sikker på at du vil slette dette bildet? Dette kan ikke angres!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Felt av {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Poengark</value></data>
-  <data name="Prof.GalleryPosition" xml:space="preserve"><value>Posisjon på kartet: {0}, {1}</value></data>
-  <data name="Prof.GalleryShareDetails" xml:space="preserve"><value>Vis andre tidspunkt og posisjon på kartet for bildene mine</value></data>
   <data name="Prof.DogLvl" xml:space="preserve"><value>Nivå:</value></data>
   <data name="Prof.DogSkills" xml:space="preserve"><value>Ferdigheter</value></data>
   <data name="Prof.DogNoSkills" xml:space="preserve"><value>Denne hunden har ikke låst opp noen ferdigheter ennå.</value></data>
@@ -1565,6 +1564,7 @@
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Spillerguide: hvert steg og løsninger på vanlige problemer</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Last ned launcheren</value></data>
   <data name="Download.Newest" xml:space="preserve"><value>Klarer ikke launcheren å oppdatere seg selv? Lukk den og {0}installer den nyeste versjonen over den{1}.</value></data>
+  <data name="Download.Full" xml:space="preserve"><value>Klarer ikke installasjonsprogrammet å laste ned launcheren? {0}Last ned det fullstendige installasjonsprogrammet{1} i stedet.</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Trinn {0}</value></data>
   <data name="Download.Step2.Text" xml:space="preserve"><value>Ingenting trenger å settes opp: launcheren kobler selv spillet til fellesskapsserveren. Den tilbyr å overta Spill-knappen i Steam, høyst én gang om dagen, til du godtar eller krysser av for «Ikke spør igjen»: velg «Lukk Steam og sett det» (Steam starter igjen av seg selv). Spillets filer endres aldri.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Trykk «Logg inn med Steam» i launcheren, og logg inn i nettleseren som åpnes, med Steam-kontoen du spiller med. Velg et reservat og et startpunkt, og trykk Start spillet. Første gang spør Windows-brannmuren om spillet: velg Tillat. Hold launcheren åpen mens du spiller.</value></data>
@@ -1693,23 +1693,23 @@
   <data name="Data.Stored.Title" xml:space="preserve"><value>Hva som lagres</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Steam-ID-en din, jegernavnet ditt, spilldataene dine (jakter, poeng, meldinger, venner), bildene dine, sikkerhetskopi-zipene og problemrapportene du sender, og Discord-ID-en din hvis du knytter den til. Også tilkoblingsdata: IP-adressen din, landet ditt og nettleseren eller PC-en du logger inn med.</value></data>
   <data name="Data.Stored.Others" xml:space="preserve"><value>Andre innloggede jegere kan se navnet ditt, jaktene, poengene og bildene dine. Hvem som helst kan åpne avataren din og bildene du deler med en lenke. Spesielle trofeer legges ut på Discord-serveren vår; du kan slå dette av i innstillingene for fellingskortet ditt. I en flerspillerjakt kan spillene til spillerne se hverandres IP-adresser.</value></data>
-  <data name="Data.Stored.Photos" xml:space="preserve"><value>Andre ser tidspunkt og posisjon på kartet for et galleribilde bare hvis du slår det på i galleriet ditt. Fellingskortet og poengarket viser alle datoen for det felte dyret, poengarket også tidspunkt og sted.</value></data>
   <data name="Data.Stored.Report" xml:space="preserve"><value>En problemrapport inneholder logger og opplysninger om PC-en din. Etter en krasj kan den også inneholde en del av spillets minne, som kan ha private data, for eksempel innloggingen din. Du kan slå av automatiske rapporter i launcheren. Spillet sender oss også sine egne krasjrapporter. Bryteren for automatiske rapporter stopper ikke disse. Rapporter slettes etter 30 dager; så lenge en konto er utestengt eller overvåket, beholdes de lenger.</value></data>
-  <data name="Data.Stored.Archive" xml:space="preserve"><value>Vi har også et arkiv med offentlige profiler fra originalspillet, slik at spillere kan overta den gamle.</value></data>
+  <data name="Data.Stored.FairPlay" xml:space="preserve"><value>Fair play: Mens du spiller, sjekker vi om det jukses. Til det mottar vi tekniske data fra PC-en din om spillet og om programmer og vinduer som samhandler med det. Vi bruker dem bare til å finne juks og til å rette feil i sjekken. De beholdes i opptil 90 dager, eller lenger ved bekreftet juks og ved begrensninger.</value></data>
+  <data name="Data.Stored.Archive" xml:space="preserve"><value>Vi har også en delvis kopi av de offentlige profilene fra originalspillet, slik at spillere kan overta den gamle profilen sin.</value></data>
   <data name="Data.Stored.Cookies" xml:space="preserve"><value>Informasjonskapsler holder deg innlogget og husker innstillingene dine. Vi bruker ingen til sporing.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Sletting av dataene dine</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Logg inn, åpne Gjenopprett sikkerhetskopien din og bruk Slett dataene mine.</value></data>
-  <data name="Data.Delete.Records" xml:space="preserve"><value>Noen poster blir værende: Steam-ID-en din i 24 timer, eller for alltid hvis du noen gang har skrevet inn en henvisningskode; merker uten navnet ditt, slik at ingen belønning utbetales to ganger; sikkerhetsposter; serverlogger med navnet ditt, i opptil 30 dager; og varsler på Discord med navnet og Steam-ID-en din, til operatøren sletter dem. Et bilde du har tatt av en annen spillers dyr, blir hos den spilleren, uten navnet ditt. Data fra en utestengt eller overvåket konto kan beholdes som bevis, kun for operatøren. Sikkerhetskopier og testkopier inneholder fortsatt dataene dine til de blir erstattet eller slettet.</value></data>
+  <data name="Data.Delete.Records" xml:space="preserve"><value>Noen poster blir værende: Steam-ID-en din i 24 timer, eller for alltid hvis du noen gang har skrevet inn en henvisningskode; merker uten navnet ditt, slik at ingen belønning utbetales to ganger; sikkerhetsposter; serverlogger med navnet ditt, i opptil 30 dager; og varsler på Discord med navnet og Steam-ID-en din, til operatøren sletter dem. Et bilde du har tatt av en annen spillers dyr, blir hos den spilleren, uten navnet ditt. Data fra en utestengt eller overvåket konto kan beholdes som bevis, kun for operatøren. Bekreftede juksesaker og begrensninger kan bli værende, og fair play-merker uten navnet ditt blir værende i opptil 180 dager. Sikkerhetskopier og testkopier inneholder fortsatt dataene dine til de blir erstattet eller slettet.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Bruksvilkår</value></data>
   <data name="Terms.Intro" xml:space="preserve"><value>Hunter Resurgence er et gratis, uoffisielt fanprosjekt. Det er ikke tilknyttet utgiveren av spillet.</value></data>
   <data name="Terms.AsIs" xml:space="preserve"><value>Tjenesten leveres som den er, uten garanti for at den fungerer, forblir tilgjengelig eller beholder dataene dine.</value></data>
   <data name="Terms.Change" xml:space="preserve"><value>Tjenesten, kontoene og disse vilkårene kan når som helst endres eller opphøre. Datoen på denne siden viser når de sist ble endret.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Oppførselsregler</value></data>
-  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Ikke trakasser eller fornærm andre jegere, ikke bruk en annen persons konto og ikke la andre bruke din (dette gjelder også deling av innloggingen, informasjonskapslene eller tokenene dine), ikke krev en arkivert profil eller last opp en sikkerhetskopi som ikke er din, og ikke angrip eller overbelast tjenesten.</value></data>
+  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Ikke trakasser eller fornærm andre jegere, ikke bruk en annen persons konto og ikke la andre bruke din (dette gjelder også deling av innloggingen, informasjonskapslene eller tokenene dine), ikke krev en annen persons gamle profil eller last opp en annen persons sikkerhetskopi, og ikke angrip eller overbelast tjenesten.</value></data>
   <data name="Terms.Cheats" xml:space="preserve"><value>Ikke bruk juks, minneredigering eller endrede spillfiler. Det vår egen launcher endrer, er tillatt.</value></data>
   <data name="Terms.Suspend" xml:space="preserve"><value>Operatøren kan suspendere eller utestenge alle involverte kontoer når disse reglene brytes. Hvis du mener dette var en feil, skriv til oss på Discord eller til kontaktadressen.</value></data>
   <data name="Terms.Trade" xml:space="preserve"><value>Ikke selg eller kjøp kontoer eller penger i spillet.</value></data>
-  <data name="Terms.Abuse" xml:space="preserve"><value>Ikke misbruk feil eller henvisningsbelønninger. Meld heller fra om feil.</value></data>
+  <data name="Terms.Abuse" xml:space="preserve"><value>Ikke misbruk feil eller henvisningsbelønninger. Meld heller fra om feil. Juks eller misbruk av belønninger kan føre til utestengelse og tap av disse belønningene.</value></data>
   <data name="Terms.Offensive" xml:space="preserve"><value>Ikke bruk støtende navn eller bilder.</value></data>
   <data name="Terms.Money" xml:space="preserve"><value>Em$ og gm$ er lekepenger. De har ingen reell verdi og kan ikke utbetales. En donasjon kjøper ingenting.</value></data>
   <data name="Terms.Uploads" xml:space="preserve"><value>Navn og bilder du laster opp, er fortsatt dine. Vi kan vise dem på nettstedet, i launcheren, i spillet og på Discord-serveren vår.</value></data>
@@ -1722,7 +1722,7 @@
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Hvem hjelper oss</value></data>
   <data name="Data.Helpers.Text" xml:space="preserve"><value>Leverandørene våre av hosting, nettverk, lagring og feilsporing. Steam logger deg inn. Discord mottar trofeene som legges ut der, og varslene som sendes til operatøren. Hvis du knytter til Discord, får det også jegernavnet ditt, HunterScore-en din og rollene dine.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Hvor lenge de lagres</value></data>
-  <data name="Data.Keep.Text" xml:space="preserve"><value>Til du sletter dem. IP-adresser, innloggingsdata og feildata slettes automatisk, senest tre måneder etter siste bruk, med mindre de beholdes av sikkerhetshensyn (for eksempel en utestengelse). Operatøren sletter varsler for hånd.</value></data>
+  <data name="Data.Keep.Text" xml:space="preserve"><value>Til du sletter dem; fair play-data har sin egen frist (se ovenfor). IP-adresser, innloggingsdata og feildata slettes automatisk, senest tre måneder etter siste bruk, med mindre de beholdes av sikkerhetshensyn (for eksempel en utestengelse). Operatøren sletter varsler for hånd. Hvis du klager på en utestengelse eller en låst konto, beholder vi det du skriver, til 90 dager etter at klagen er avsluttet. Vi husker at du har klaget så lenge utestengelsen eller låsingen varer.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Nettleseren din er åpen. Logg inn med Steam der.</value></data>
   <data name="Signin.LinkCopy" xml:space="preserve"><value>Åpnet ikke nettleseren? Kopier denne adressen inn i nettleseren din.</value></data>
   <data name="Signin.LinkNotOpened" xml:space="preserve"><value>Nettleseren din kunne ikke åpnes: kopier denne adressen inn i nettleseren din.</value></data>
@@ -1746,6 +1746,7 @@
   <data name="Check.Steam.Fallback" xml:space="preserve"><value>Steam er ikke logget inn: spillet starter uten Steam.</value></data>
   <data name="Check.Steam.NotInstalled" xml:space="preserve"><value>Steam er ikke installert: spillet starter uten Steam.</value></data>
   <data name="Check.Windows.Blocked" xml:space="preserve"><value>Windows blokkerte en spillfil ({0}): tillat den i Windows-sikkerhet.</value></data>
+  <data name="Check.Windows.SmartApp" xml:space="preserve"><value>Smart appkontroll (Smart App Control) i Windows blokkerte en spillfil ({0}): installer først Windows-oppdateringer, start PC-en på nytt og prøv igjen. Bare det å slå den av hjelper helt sikkert (Windows-sikkerhet &gt; App- og nettleserkontroll &gt; Smart appkontroll (Smart App Control)), og Windows lar deg kanskje ikke så lett slå den på igjen. Å slå den av svekker beskyttelsen.</value></data>
   <data name="Check.Disk.Low" xml:space="preserve"><value>Lite diskplass på {0} ({1} igjen).</value></data>
   <data name="Check.Disk.System" xml:space="preserve"><value>Det er bare {1} igjen på {0}, stasjonen Windows kjører fra: spillet krasjer sannsynligvis ved start. Frigjør plass: tøm Nedlastinger-mappen og temp-mappen, eller kjør Diskopprydding.</value></data>
   <data name="Check.Display.Mode" xml:space="preserve"><value>Fullskjerm er satt til {0}, som skjermen din ikke støtter: spillet kan lukkes ved start.</value></data>
@@ -1757,6 +1758,7 @@
   <data name="Check.Running" xml:space="preserve"><value>Spillet kjører allerede: lukk det, og start det så herfra.</value></data>
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>Spillet trenger en komponent som denne PC-en ikke har: {0} ({1} mangler).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Innholdet til arrangementet kunne ikke lastes inn: Windows-brukernavnet ditt har bokstaver spillet ikke kan lese.</value></data>
+  <data name="Check.Launcher.Part" xml:space="preserve"><value>En del av starteren mangler eller er blokkert (du kan fortsatt spille, men noen feilrettinger mangler): tillat mappen til starteren i antivirusprogrammet, eller installer starteren på nytt.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Åpne Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Se alle</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Spillsjekk</value></data>
@@ -1773,6 +1775,7 @@
   <data name="Check.Name.exe" xml:space="preserve"><value>Spillets programfil</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Skjerm</value></data>
   <data name="Check.Name.content" xml:space="preserve"><value>Arrangementsinnhold</value></data>
+  <data name="Check.Name.launcher" xml:space="preserve"><value>Starterens filer</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Advarsel</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Hindrer start</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Eldre oppsett funnet</value></data>
@@ -2057,7 +2060,7 @@ Av: starteren starter det direkte.</value></data>
   <data name="Help.Faq.Install.Title" xml:space="preserve"><value>Windows sier «Windows beskyttet PC-en din» når jeg installerer starteren</value></data>
   <data name="Help.Faq.Old.Title" xml:space="preserve"><value>Jeg har spilt før: hvordan får jeg tilbake den gamle profilen min?</value></data>
   <data name="Help.Faq.Old.Text" xml:space="preserve"><value>Logg inn med Steam-kontoen du spiller med. Velg «{0}» ved første innlogging; senere åpner du {2}, deretter {1}, og velger «{3}». Skriv inn det gamle jegernavnet ditt og slå det opp. Et krav gir tilbake gjenstander, ferdigheter, prestasjoner, trofeer, hytter og statistikk, men ikke lommeboken din. Gamle lagrede utstyrssett og oppdrag kommer bare fra din egen zip-fil med sikkerhetskopi; oppdrag du har gjort her, blir. Ett krav per konto.</value></data>
-  <data name="Help.Faq.Old.Low" xml:space="preserve"><value>Spillere med over 500 HunterScore blir oftest funnet. En profil under 500 finnes sannsynligvis ikke i arkivet, og da starter du som ny jeger. Har du fortsatt en backup-zip laget med sikkerhetskopiverktøyet, last den opp samme sted: en operatør sjekker den for hånd.</value></data>
+  <data name="Help.Faq.Old.Low" xml:space="preserve"><value>Spillere med over 500 HunterScore blir oftest funnet. En profil under 500 finnes sannsynligvis ikke i kopien vår av de gamle profilene, og da starter du som ny jeger. Har du fortsatt en backup-zip laget med sikkerhetskopiverktøyet, last den opp samme sted: en operatør sjekker den for hånd.</value></data>
   <data name="Help.Faq.Net.Title" xml:space="preserve"><value>Bilder forblir tomme, eller spillet får ikke kontakt</value></data>
   <data name="Help.Faq.Net.Text" xml:space="preserve"><value>Hos noen internettleverandører kommer ikke de større svarene fra serveren frem: starteren viser tomme bokser med tekst i stedet for bilder, eller spillet blir stående på en svart skjerm. Start starteren på nytt først. Hjelper ikke det, har en VPN som Cloudflare WARP hjulpet spillere. Fortell oss så på Discord hvilket land og hvilken leverandør du har, så vi kan undersøke det.</value></data>
   <data name="Help.Faq.Logs.Title" xml:space="preserve"><value>Hvor er loggene?</value></data>
@@ -2106,6 +2109,8 @@ Av: starteren starter det direkte.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>Du har allerede skrevet inn en kode.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Tiden for å skrive inn en kode er ute.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Denne koden kan ikke brukes.</value></data>
+  <data name="Referral.Error.closed" xml:space="preserve"><value>Denne koden kan ikke lenger brukes.</value></data>
+  <data name="Referral.Stopped" xml:space="preserve"><value>Henvisningskoden din kan ikke lenger brukes, og du får ingen belønninger for å verve.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Serveren svarte ikke. Prøv igjen senere.</value></data>
   <data name="Referral.Error.rate_limited" xml:space="preserve"><value>For mange forsøk. Vent en stund og prøv igjen.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Trofèhytte</value></data>
@@ -2483,6 +2488,7 @@ Av: starteren starter det direkte.</value></data>
   <data name="Card.Fields" xml:space="preserve"><value>Felt og rekkefølgen deres</value></data>
   <data name="Card.Distance" xml:space="preserve"><value>Skuddavstand</value></data>
   <data name="Card.Organs" xml:space="preserve"><value>Rammede organer</value></data>
+  <data name="Card.ReservePosition" xml:space="preserve"><value>med posisjon</value></data>
   <data name="Card.Up" xml:space="preserve"><value>Flytt opp</value></data>
   <data name="Card.Down" xml:space="preserve"><value>Flytt ned</value></data>
   <data name="Card.Place" xml:space="preserve"><value>Plassering</value></data>

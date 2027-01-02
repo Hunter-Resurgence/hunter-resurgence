@@ -543,6 +543,7 @@ public sealed partial class State
                 var title = Texts.Text(lang, $"d{d.Template.Id}.title", d.Template.Title);
                 var objectives = Py.Dumps(new JsonArray([.. d.Def.Objectives.Select(o => (JsonNode?)DailyObjective(o, finished.Contains(o.Id), Texts.Text(lang, $"d{d.Template.Id}.o{o.Id}", o.Title)))]), compact: true);
                 var animal = d.Def.Objectives[0].Rule.Species is { } id ? species.GetValueOrDefault(id) : null;
+                var namedReserves = d.Def.Objectives.SelectMany(o => (o.Rule.Tests ?? []).Where(t => t.Check == Check.Reserve).SelectMany(t => t.Ids!)).Distinct().Select(id => reserves.GetValueOrDefault(id)).Where(n => !string.IsNullOrEmpty(n)).ToArray();
                 var name = d.Template.GiverName ?? string.Join(' ', d.Template.GiverAlias.Split('_').Select(w => w[..1] + w[1..].ToLowerInvariant()));
                 entry["date"] = s["date"]!.DeepClone();
                 entry["species"] = animal is null ? null : Py.Str(animal["define"]);
@@ -554,7 +555,8 @@ public sealed partial class State
                 entry["mission"] = new JsonObject
                 {
                     ["id"] = d.Template.Id, ["title"] = title, ["description"] = title + ".", ["gender"] = d.Def.Objectives[0].Rule.Gender is null or 0 ? 0 : 1, ["species"] = entry["species"]?.DeepClone(),
-                    ["image"] = null, ["update_message"] = "", ["reserves"] = d.Def.Objectives[0].Rule.Species is { } sp ? facts.ReserveNames(sp) : "", ["objectives"] = objectives,
+                    ["image"] = null, ["update_message"] = "",
+                    ["reserves"] = namedReserves.Length > 0 ? string.Join(", ", namedReserves) : d.Def.Objectives[0].Rule.Species is { } sp ? facts.ReserveNames(sp) : "", ["objectives"] = objectives,
                 };
                 entry["objectives"] = objectives;
             }

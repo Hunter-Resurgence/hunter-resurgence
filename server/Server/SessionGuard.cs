@@ -480,6 +480,12 @@ public sealed class SessionGuard(Store store, Func<long> now)
         }
     }
 
+    /// <summary>Makes <see cref="Once"/> answer true for <paramref name="key"/> again.</summary>
+    internal void Forget(string key)
+    {
+        lock (gate) once.Remove(key);
+    }
+
     bool Seen(string key)
     {
         lock (gate) return once.TryGetValue(key, out var until) && now() < until;
@@ -508,9 +514,9 @@ public sealed class SessionGuard(Store store, Func<long> now)
     }
 
     /// <summary>One alert about the account on the review channel (if <see cref="Allow"/> lets it pass): the title with its emoji, the account, the evidence and the command that shows the rest.</summary>
-    public void Raise(long account, string emoji, string title, long? created = null, Evidence? e = null, (string, object?)[]? fields = null)
+    public bool Raise(long account, string emoji, string title, long? created = null, Evidence? e = null, (string, object?)[]? fields = null)
     {
-        if (!Allow(account)) return;
+        if (!Allow(account)) return false;
         var rows = new List<(string, object?)> { ("handle", Alerts.Handle(store.HandleOf(account) ?? "")), ("account", account) };
         rows.AddRange(fields ?? []);
         if (e is not null)
@@ -522,5 +528,6 @@ public sealed class SessionGuard(Store store, Func<long> now)
         }
         if (created is { } c) rows.Add(("session age", TimeSpan.FromSeconds(Math.Max(0, now() - c)) is var age ? $"{(int)age.TotalDays} d {age.Hours} h" : null));
         Post?.Invoke(Alerts.Text(emoji, title, $"review diagnostics {account}", [.. rows]));
+        return true;
     }
 }

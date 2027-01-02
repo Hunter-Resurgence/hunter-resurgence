@@ -75,19 +75,10 @@ public sealed class MockProfileService(string? mock = null, IFriendsService? fri
     readonly List<Photo> own = mock == "profile:photos" ? [.. Photos()] : [];
 
     static IEnumerable<Photo> Photos() => Enumerable.Range(0, 30).Select(i => new Photo(5000000 + i, i switch { 1 => "Mule Deer (Typical)", 2 => "Mule Deer (Non-Typical)", _ => Names.Species[i * 3 % Names.Species.Length].Name }, i == 3 ? 0 : 10.5 + i * 1.25, $"https://example.test/gallery/{5000000 + i}.jpg",
-        Kill: i is 1 or 4 ? 1107254527 : null, Hunter: i == 1 ? "Hunter02" : null, Imported: i == 3 ? new ImportedPhoto("Test Reserve", "2026-11-29 21:11") : null,
-        CardShare: i is 0 or 2 ? $"https://example.test/gallery/card-{5000000 + i}.jpg" : null,
-        Taken: i is 0 or 1 or 4 ? new DateTime(2026, 12, 1, 14, 3, 0, DateTimeKind.Utc) : null, X: i is 1 or 4 ? 1234 + i : null, Y: i is 1 or 4 ? 5678 : null));
+        Kill: i == 1 ? 1107254527 : null, Hunter: i == 1 ? "Hunter02" : null, Imported: i == 3 ? new ImportedPhoto("Test Reserve", "2026-11-29 21:11") : null,
+        CardShare: i is 0 or 2 ? $"https://example.test/gallery/card-{5000000 + i}.jpg" : null));
 
-    bool detailsShared;
-
-    public Task<Result> SetPhotoDetailsAsync(bool shared)
-    {
-        detailsShared = shared;
-        return Task.FromResult(Result.Success);
-    }
-
-    public Task<Page<Photo>> GalleryAsync(string handle, int page) => Task.FromResult(Slice<Photo>(handle == Own ? [.. own.Select(p => p.Hunter is null ? p with { DetailsShared = detailsShared } : p)] : [.. Photos()], page, 24));
+    public Task<Page<Photo>> GalleryAsync(string handle, int page) => Task.FromResult(Slice<Photo>(handle == Own ? own : [.. Photos()], page, 24));
 
     public Task<Result> DeleteGalleryImageAsync(long id) => Task.FromResult(own.RemoveAll(p => p.Id == id) > 0 ? Result.Success : Result.Fail("Mis.Failed"));
 

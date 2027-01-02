@@ -15,7 +15,7 @@ public sealed class YourDataTests : UiPageContext
         Assert.Equal(items.Select(i => T($"Data.{i}.Title")), cut.FindAll("h3").Select(h => h.TextContent));
         string[] paragraphs =
         [
-            "Data.Intro", "Data.Stored.Text", "Data.Stored.Others", "Data.Stored.Photos", "Data.Stored.Report", "Data.Stored.Archive", "Data.Stored.Cookies",
+            "Data.Intro", "Data.Stored.Text", "Data.Stored.Others", "Data.Stored.Report", "Data.Stored.FairPlay", "Data.Stored.Archive", "Data.Stored.Cookies",
             "Data.Why.Text", "Data.Helpers.Text", "Data.Keep.Text", "Data.Delete.Text", "Data.Delete.Records", "Data.Who.Text",
         ];
         Assert.Equal(paragraphs.Select(k => T(k)), cut.FindAll("p:not(.note)").Select(p => p.TextContent));
