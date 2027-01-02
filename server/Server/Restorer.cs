@@ -64,7 +64,9 @@ public static class Restorer
             : null;
         if (note is not null)  // a warning of the report, so the stored audit row has it too
             read = read with { Report = read.Report with { Warnings = [.. read.Report.Warnings, note] } };
-        return Apply(state, zipPath, sha, read, id, id, handle, exists, backupDatabase: true, dataDir, null, pictureLinks: links);
+        // another user id's zip: no `restored_ids` row, so what a later ban needs to know is kept here (Holds.HoldForBan)
+        Action<Db>? keep = uid == id ? null : con => con.Exec("INSERT OR REPLACE INTO imported_ids (user_id, account_id, ts) VALUES (?, ?, ?)", uid, id, Store.Now());
+        return Apply(state, zipPath, sha, read, id, id, handle, exists, backupDatabase: true, dataDir, keep, pictureLinks: links);
     }
 
     static string FreeName(State state, long uid)
