@@ -566,9 +566,24 @@ public sealed class Facts
     public IEnumerable<(long Id, string Name, long[] Species)> ReserveSpecies =>
         Arr("reserves").OrderBy(r => Py.L(r!["id"])).Select(r => (Py.L(r!["id"]), (string?)r["name"] ?? "", (r["species"] as JsonArray ?? []).Select(Py.L).ToArray()));
 
-    /// <summary>The names of the reserves (in id order, joined by ", ") whose `species` holds the species id.</summary>
-    public string ReserveNames(long species) => string.Join(", ", Arr("reserves").Where(r => (r!["species"] as JsonArray ?? []).Any(s => Py.L(s) == species))
-        .OrderBy(r => Py.L(r!["id"])).Select(r => (string)r!["name"]!));
+    /// <summary>The names of the reserves (in id order, joined by ", ") whose `species` holds the species id; with `coats`, only those where an animal of one of them can be met.</summary>
+    public string ReserveNames(long species, IReadOnlyCollection<long>? coats = null)
+    {
+        var only = coats is null ? null : CoatReserves(species, coats);
+        return string.Join(", ", Arr("reserves").Where(r => (r!["species"] as JsonArray ?? []).Any(s => Py.L(s) == species) && only?.Contains(Py.L(r!["id"])) != false)
+            .OrderBy(r => Py.L(r!["id"])).Select(r => (string)r!["name"]!));
+    }
+
+    /// <summary>The reserves (web ids: an event's are the game's, one less) on which the events place an animal of the species in one of `coats`; null (every reserve of the species) when one of them is not a coat the content adds, or no
+    /// event names where it is.</summary>
+    HashSet<long>? CoatReserves(long species, IReadOnlyCollection<long> coats)
+    {
+        if (!coats.All(c => ContentCoats.ContainsKey((species, c)))) return null;
+        HashSet<long> on = [.. Obj("events").SelectMany(e => e.Value!["animals"] as JsonArray ?? [])
+            .Where(a => a!["coat"] is { } coat && coats.Contains(Py.L(coat)) && Folded(Py.L(a["species"])) == species)
+            .SelectMany(a => a!["reserves"] as JsonArray ?? []).Select(r => Py.L(r) + 1)];
+        return on.Count > 0 ? on : null;
+    }
 
     /// <summary>{texture id: name} of the kill page.</summary>
     public Dictionary<long, string> Textures => Obj("textures").ToDictionary(kv => long.Parse(kv.Key), kv => (string)kv.Value!);

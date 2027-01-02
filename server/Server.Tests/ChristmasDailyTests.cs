@@ -107,6 +107,15 @@ public class ChristmasDailyTests : MissionTestBase
     [InlineData(Hemmeldal, 0, false)]
     public void TestFrostedMooseTakesARimeMooseOnAnyMap(int reserve, int coat, bool met) => Assert.Equal(met, Meets(2130, reserve, Spotted(Moose, coat: coat)));
 
+    [Theory]
+    [InlineData(2130, "Hemmeldal, Whiterime Ridge")]  // moose also live on Redfeather Falls, where no event moose is placed
+    [InlineData(2134, "Hirschfelden, Hemmeldal, Val-des-Bois, Bushrangers Run")]  // the Christmas coats are on every red fox reserve
+    public void TestTheReservesLineOfACoatMissionNamesOnlyReservesWithTheCoat(long template, string reserves)
+    {
+        Start(FactsWith(template));
+        Assert.Equal(reserves, (string)Today()["mission"]!["reserves"]!);
+    }
+
     [Fact]
     public void TestTheFoxInTheHatTakesAnyChristmasFoxBetweenTheCallAndTheHarvest()
     {
