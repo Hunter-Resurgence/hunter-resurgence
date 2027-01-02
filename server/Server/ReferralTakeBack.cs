@@ -333,12 +333,12 @@ public sealed partial class State
         var lodgesBefore = LodgeRows(con);
         foreach (var c in taken)
         {
-            var row = con.Rows("SELECT i.slot, i.metadata, i.units, p.currency, p.paid, p.ts, p.restored FROM items i LEFT JOIN purchases p ON p.account_id = $a AND p.guid = i.guid AND p.item_id = i.item_id"
+            var row = con.Rows("SELECT i.slot, i.metadata, i.units, p.currency, p.paid, p.ts, p.restored, p.payment FROM items i LEFT JOIN purchases p ON p.account_id = $a AND p.guid = i.guid AND p.item_id = i.item_id"
                                + " WHERE i.account_id = $a AND i.guid = ?", c.Guid)[0];
             itemRows.Add((JsonNode)new JsonObject
             {
                 ["guid"] = c.Guid, ["item"] = c.Item, ["slot"] = (long)row[0], ["metadata"] = (string)row[1], ["units"] = Py.FromSql(row[2]),
-                ["purchase"] = row[3] is DBNull ? null : new JsonObject { ["currency"] = (string)row[3], ["paid"] = (long)row[4], ["ts"] = (long)row[5], ["restored"] = (long)row[6] },
+                ["purchase"] = row[3] is DBNull ? null : new JsonObject { ["currency"] = (string)row[3], ["paid"] = (long)row[4], ["ts"] = (long)row[5], ["restored"] = (long)row[6], ["payment"] = Py.FromSql(row[7]) },
             });
             con.Exec("DELETE FROM items WHERE account_id = $a AND guid = ?", c.Guid);
             con.Exec("DELETE FROM purchases WHERE account_id = $a AND guid = ?", c.Guid);

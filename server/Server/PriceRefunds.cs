@@ -338,9 +338,10 @@ public sealed partial class State
                 var isBundle = named is not null || ids.Distinct().Skip(1).Any();
                 if (ids.Length == 0) return null;
                 var (n, ts, currency, amount) = ((long)r[0], (long)r[1], (string)r[2], -(long)Math.Round(Convert.ToDouble(r[3])));
-                // an older payment with one item may be a bundle of which the rest was owned: it is the item's only when it cost what the item did
-                if (!isBundle && signed is null && ids.Length == 1 && Shop.Bundles.Any(b => Arr(b["items"]).Select(Py.L).Contains(ids[0])) && !ItemPriceThen(con, ids[0], currency, amount, ts))
-                    return new Payment(n, ts, currency, amount, ids, null, isBundle: true);
+                // an older payment with one item, once or several times, may be a bundle (of which the rest was owned, or of that one item): it is the item's only when each piece cost what the item did
+                if (!isBundle && signed is null && Shop.Bundles.Any(b => Arr(b["items"]).Select(Py.L).Contains(ids[0]))
+                    && !(amount % ids.Length == 0 && ItemPriceThen(con, ids[0], currency, amount / ids.Length, ts)))
+                    return new Payment(n, ts, currency, amount, ids, ids.Length > 1 ? BundleOf(ids) : null, isBundle: true);
                 return new Payment(n, ts, currency, amount, ids, named ?? (isBundle ? BundleOf(ids) : null), isBundle)
                 { Split = r[6] is string split ? [.. ((JsonArray)JsonNode.Parse(split)!).Select(Py.L)] : null };
             })
@@ -377,12 +378,17 @@ public sealed partial class State
         foreach (var p in payments)
             if (p.IsBundle)  // an older bundle payment has no shares stored: only those of the copies still held can be told
                 p.Split ??= [.. p.Copies.Select(c => c?.Paid ?? -1)];  // -1: not known
-        // a row that gives a piece back or takes it off names the item, not the payment: it takes a piece of the newest payment before it
-        // a restore's refund: one at that price first
-        foreach (var r in con.Rows("SELECT ts, currency, amount, item_ids FROM wallet_log WHERE account_id = $a AND ts > ? AND summary LIKE ? ORDER BY n", after, REFUNDED + "%"))
+        // a row that gives a piece back or takes it off lists the item. A restore's refund and a sale name its payment too (`refund`)
+        // a restore's refund without it (an older server's): one at that price first, then the newest before it
+        foreach (var r in con.Rows("SELECT ts, currency, amount, item_ids, refund FROM wallet_log WHERE account_id = $a AND ts > ? AND summary LIKE ? ORDER BY refund IS NULL, n", after, REFUNDED + "%"))
             foreach (var item in ((JsonArray)JsonNode.Parse((string)r[3])!).Select(Py.L))
-                payments.Where(p => p.Ts <= (long)r[0] && p.Currency == (string)r[1] && p.Ids.Count(i => i == item) > p.Gone.Count(i => i == item))
-                    .OrderByDescending(p => p.Net == (long)Math.Round(Convert.ToDouble(r[2]))).ThenByDescending(p => p.Ts).FirstOrDefault()?.Gone.Add(item);
+            {
+                if (r[4] is string named)
+                    byNumber.GetValueOrDefault(Py.L(((JsonArray)JsonNode.Parse(named)!)[0]![0]))?.Gone.Add(item);
+                else
+                    payments.Where(p => p.Ts <= (long)r[0] && p.Currency == (string)r[1] && p.Ids.Count(i => i == item) > p.Gone.Count(i => i == item))
+                        .OrderByDescending(p => p.Net == (long)Math.Round(Convert.ToDouble(r[2]))).ThenByDescending(p => p.Ts).FirstOrDefault()?.Gone.Add(item);
+            }
         // a sale or a take-back: only a piece that is not held any more. A take-back's row lists its items once, whatever they were paid in. A sale's row names its payment (`refund`); first those, then the rest
         foreach (var r in con.Rows("SELECT n, ts, currency, summary, item_ids, amount, refund FROM wallet_log WHERE account_id = $a AND ts > ? AND (summary LIKE ? OR summary = ?) ORDER BY refund IS NULL, n",
                                    after, SOLD + "%", TakenBackSummary))

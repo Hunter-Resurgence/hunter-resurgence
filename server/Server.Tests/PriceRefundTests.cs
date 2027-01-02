@@ -24,7 +24,7 @@ public class PriceRefundTests : StateTestBase
         (big["units"], big["variationname"]) = (O("""{"count": 100}"""), "100 Pack");
         (ammo["units"], ammo["type"], ammo["cat"], ammo["client_type"]) = (O("""{"count": 20}"""), 3, 3, 3);
         app["items"] = new JsonArray(Item(9101, "Test Rifle", 100, 1700), Item(9102, "Test Scope", 50, 850), small, big, ammo, Item(9106, "Test Odd", 100, 1001));
-        app["bundles"] = JsonNode.Parse("""[{"id": 9131, "name": "Test Pack", "price": 130.0, "items": [9101, 9102]}, {"id": 9133, "name": "Test Big Pack", "price": 200.0, "items": [9101, 9102, 9106]}, {"id": 9134, "name": "Test Gift Pack", "price": 130.0, "items": [9101, 9102, 9107]}]""");
+        app["bundles"] = JsonNode.Parse("""[{"id": 9131, "name": "Test Pack", "price": 130.0, "items": [9101, 9102]}, {"id": 9133, "name": "Test Big Pack", "price": 200.0, "items": [9101, 9102, 9106]}, {"id": 9134, "name": "Test Gift Pack", "price": 130.0, "items": [9101, 9102, 9107]}, {"id": 9135, "name": "Test Scope Pair", "price": 60.0, "items": [9102, 9102]}]""");
         (app["items"] as JsonArray)!.Add((JsonNode)Item((int)State.ResumeItem, "Test Card", 100, 1700));
         (app["items"] as JsonArray)!.Add((JsonNode)Item(9107, "Test Gift", 0, 0));
         return app;
@@ -479,6 +479,44 @@ public class PriceRefundTests : StateTestBase
 
         Assert.Equal(em + (itemsOwn ? 40 : 0), Balance("em"));
         Assert.Equal(!itemsOwn, said[0].Contains("1 older bundle payment(s) cannot be told", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AnOlderPaymentOfABundleOfOneItemTwiceIsTheBundlesNotTheItems()
+    {
+        Buy(9102, count: 2);
+        using (var con = state.Store.Open(ME))
+        {
+            con.Exec("UPDATE wallet_log SET amount = -60, bundle = NULL WHERE account_id = $a AND summary = ?", State.PAYMENT);
+            con.Exec("UPDATE purchases SET paid = 30, payment = NULL WHERE account_id = $a");
+        }
+        var em = Balance("em");
+
+        Price((9102, 25, 850));
+        Assert.Equal(em, Balance("em"));
+
+        state.LoadStoreItems(O("""{"items": {"9102": {"em": 25, "gm": 850}}, "bundles": {"9135": {"em": 40}}}"""));
+        Pass();
+        Assert.Equal(em + 20, Balance("em"));
+    }
+
+    [Fact]
+    public void ARestoresRefundTakesThePieceOfThePaymentItNames()
+    {
+        Buy(9103);
+        Age(20);
+        Buy(9103);
+        using (var con = state.Store.Open(ME))
+        {
+            var older = (long)con.Scalar("SELECT MIN(n) FROM wallet_log WHERE account_id = $a AND summary = ?", State.PAYMENT)!;
+            State.AddCurrency(con, "em", 300, State.REFUNDED + "Test Camp", [9103]);
+            con.Exec("UPDATE wallet_log SET refund = ? WHERE account_id = $a AND n = last_insert_rowid()", $"[[{older}]]");
+        }
+        var em = Balance("em");
+
+        Price((9103, 230, 5100));
+
+        Assert.Equal(em + 70, Balance("em"));  // the newer piece is still held
     }
 
     [Fact]

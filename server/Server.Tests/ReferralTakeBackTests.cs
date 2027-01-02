@@ -149,6 +149,12 @@ public partial class ReferralTests
         Assert.Contains(report, l => l.StartsWith("  let go: 1 x Test Loose: he also bought it", StringComparison.Ordinal));
         Assert.Contains(report, l => l.StartsWith("  let go: 1 x Test Refill", StringComparison.Ordinal));
         Assert.EndsWith("400 gm$, 1 x Test Hidden, Test Consumable (bought for 10 em$) and Test Loose (bought for 5 em$).", Notices(a)[^1]);
+        // the record keeps which payment bought a copy, for putting it back by hand
+        using var con = state.Store.Open(a);
+        var rows = JsonNode.Parse((string)con.Scalar("SELECT record FROM referral_takebacks WHERE account_id = $a")!)!["items"]!.AsArray();
+        var bought = rows.Select(x => x!["purchase"]).OfType<JsonObject>().ToList();
+        Assert.NotEmpty(bought);
+        Assert.All(bought, p => Assert.Equal(1L, con.Scalar("SELECT COUNT(*) FROM wallet_log WHERE account_id = $a AND n = ? AND ts <= ?", (long)p["payment"]!, (long)p["ts"]!)));
     }
 
     /// <summary>He had money before the first reward, spent the reward, and earned nothing: what is left is the money he had all along. A purchase in the same second as the payment counts as before it.</summary>

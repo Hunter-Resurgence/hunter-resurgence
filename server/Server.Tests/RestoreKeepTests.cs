@@ -223,6 +223,9 @@ public partial class RestoreKeepTests : StateTestBase
         using var con = state.Store.Open(ME);
         Assert.Equal(["em|100|[6101]", "gm|300|[6104]"], con.Rows("SELECT currency, amount, item_ids FROM wallet_log WHERE account_id = $a AND summary LIKE ? ORDER BY n", State.REFUNDED + "%")
             .Select(r => $"{r[0]}|{r[1]}|{r[2]}"));
+        // each refund names the payment it gives back
+        Assert.Equal(0L, con.Scalar("SELECT COUNT(*) FROM wallet_log r WHERE r.account_id = $a AND r.summary LIKE ? AND NOT EXISTS (SELECT 1 FROM wallet_log p WHERE p.account_id = $a "
+                                    + "AND p.summary = ? AND p.item_ids = r.item_ids AND r.refund = '[[' || p.n || ']]')", State.REFUNDED + "%", State.PAYMENT));
     }
 
     [Fact]
@@ -382,6 +385,9 @@ public partial class RestoreKeepTests : StateTestBase
         Assert.Equal((0, 0, 0, 1), (Owned(6106).Length, Owned(6103).Length, Owned(6109).Length, Owned(744).Length));  // the service's copy was never lost here: not given twice
         Assert.Equal(wallet, state.Wallet(ME)!.ToJsonString());  // no refund, and no gm$ taken back
         Assert.Equal($"{Owned(6101).Single()} em 100 0, {Owned(6102).Single()} gm 170 0", Marks(Owned(6101).Single(), Owned(6102).Single()));  // bought here again: they sell back, and a restore keeps them
+        using (var con = state.Store.Open(ME))  // and each names its payment
+            Assert.Equal(2L, con.Scalar("SELECT COUNT(*) FROM purchases b JOIN wallet_log p ON p.account_id = $a AND p.n = b.payment AND p.item_ids = '[' || b.item_id || ']' "
+                                        + "WHERE b.account_id = $a AND b.guid IN (?, ?)", Owned(6101).Single(), Owned(6102).Single()));
         var (offer, _, why) = state.WebSell(ME, Owned(6102).Single());
         Assert.Equal(("gm", 68L, ""), (offer?.Currency, offer?.Refund, why));
 

@@ -262,7 +262,11 @@ public sealed partial class State
                     if (c.Currency is not null) dropped++;
                     if (!c.Swapped) held.Left.Add(c.ItemId);
                     if (refund && c is { Currency: { } money, Paid: > 0 } && AddCurrency(con, money, c.Paid, REFUNDED + ItemName(c.ItemId), [c.ItemId]) is not null)
+                    {
                         (em, gm) = money == "em" ? (em + c.Paid, gm) : (em, gm + c.Paid);
+                        if (c.Payment is { } of)  // the row names the payment it gives money back of, as a sale's does (PriceRefunds.cs)
+                            con.Exec("UPDATE wallet_log SET refund = ? WHERE account_id = $a AND n = last_insert_rowid()", Py.Dumps(new JsonArray(new JsonArray(of))));
+                    }
                     continue;
                 }
                 var guid = c.Guid > 0 && taken.Add(c.Guid) ? c.Guid : next++;  // under the same number a later backup holding it is the same copy
@@ -549,7 +553,7 @@ public sealed partial class State
                     var guids = r.Given.Count > 0 ? Give(con, Enumerable.Repeat(r.Item, r.Given.Count)) : [];
                     for (var k = 0; k < r.Given.Count; k++)
                     {
-                        PlayerRows.MarkBought(con, guids[k], r.Item, r.Given[k].Currency, r.Given[k].Paid, r.Given[k].Ts);
+                        PlayerRows.MarkBought(con, guids[k], r.Item, r.Given[k].Currency, r.Given[k].Paid, r.Given[k].Ts, r.Given[k].Payment);
                         paid[guids[k]] = r.Given[k].Payment;
                     }
                     foreach (var p in r.Given.Concat(r.OverLimit).GroupBy(x => x.Payment))
