@@ -311,6 +311,7 @@
   <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>A szerver nem erősítette meg a vadászat tartalmát, ezért a játék nem indult el. Próbáld újra.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>A Steam indítása…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Indítás Steam nélkül</value></data>
+  <data name="Launch.Retrying" xml:space="preserve"><value>A Windows még ellenőrzi a játékot. Az indító újra próbálkozik.</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Steam nélkül elindítva: a Steam-teljesítmények ki vannak kapcsolva ebben a munkamenetben.</value></data>
   <data name="Launch.RouterWait" xml:space="preserve"><value>A vadászat indítása akár 30 másodpercig is tarthat, amíg a játék megkeresi az útválasztót. Az ablak nem biztos, hogy válaszol: várj, kérlek.</value></data>
   <data name="Servers.Title" xml:space="preserve"><value>TÖBBJÁTÉKOS MÓD KERESÉSE</value></data>
@@ -1902,6 +1903,7 @@
   <data name="Exit.Title" xml:space="preserve"><value>A játék azonnal bezárult</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>A játékot nem sikerült elindítani, sem Steammel, sem anélkül.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>A Windows letiltotta a játékot.</value></data>
+  <data name="Exit.BlockedTried" xml:space="preserve"><value>A Windows több próbálkozás után sem engedte futni a játék egyik fájlját. A Windows az ilyen fájlokat online ellenőrzi, és ugyanazt a fájlt később engedélyezheti: várj néhány percet, majd indítsd újra. Ha így marad, telepítsd a Windows frissítéseit, indítsd újra a gépet, indítsd el újra a játékot, és küldj hibajelentést.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>A Smart App Control vagy a Windows más alkalmazásvezérlési szabálya nem engedte futni a játék egyik fájlját. A Windows az ilyen fájlokat online ellenőrzi, és ugyanazt a fájlt később engedélyezheti, ezért próbáld újra egy kis idő múlva. A Windows biztonság, Alkalmazás- és böngészővezérlés megmutatja, hogy a Smart App Control be van-e kapcsolva. Egyetlen programra nincs benne kivétel: csak a teljes gépre való kikapcsolása oldja fel, ami csökkenti a gép védelmét.</value></data>
   <data name="Exit.BlockedChanged" xml:space="preserve"><value>Először ellenőrizd a játék fájljait a Steamben: ezek megváltoztak, és a Windows talán az egyiket blokkolja: {0}</value></data>
   <data name="Exit.Denied" xml:space="preserve"><value>A Windows vagy egy biztonsági program magát a játékot utasította el (hozzáférés megtagadva).</value></data>

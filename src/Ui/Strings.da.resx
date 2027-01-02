@@ -311,6 +311,7 @@
   <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Serveren bekræftede ikke denne jagts indhold, så spillet blev ikke startet. Prøv igen.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Starter Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Start uden Steam</value></data>
+  <data name="Launch.Retrying" xml:space="preserve"><value>Windows kontrollerer stadig spillet. Launcheren prøver igen.</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Startet uden Steam: Steam-præstationer er slået fra i denne session.</value></data>
   <data name="Launch.RouterWait" xml:space="preserve"><value>Det kan tage op til 30 sekunder at starte en jagt, mens spillet leder efter din router. Vinduet svarer måske ikke: vent venligst.</value></data>
   <data name="Servers.Title" xml:space="preserve"><value>FIND ET MULTIPLAYER-SPIL</value></data>
@@ -1902,6 +1903,7 @@
   <data name="Exit.Title" xml:space="preserve"><value>Spillet lukkede med det samme</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Spillet kunne ikke starte, hverken med eller uden Steam.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows blokerede spillet.</value></data>
+  <data name="Exit.BlockedTried" xml:space="preserve"><value>Windows lod ikke en af spillets filer køre, heller ikke efter flere forsøg. Windows kontrollerer sådanne filer online og kan tillade den samme fil senere: vent nogle minutter, og start igen. Hvis det fortsætter, så installer Windows-opdateringer, genstart pc'en, start igen, og send en problemrapport.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control eller en anden appkontrolregel i Windows tillod ikke, at en af spillets filer kørte. Windows kontrollerer sådanne filer online og kan tillade den samme fil senere, så prøv igen om lidt. Windows-sikkerhed, App- og browserkontrol, viser, om Smart App Control er slået til. Der er ingen undtagelse for et enkelt program: kun hvis det slås fra for hele pc'en, ophæves det, og det mindsker pc'ens beskyttelse.</value></data>
   <data name="Exit.BlockedChanged" xml:space="preserve"><value>Bekræft først spillets filer i Steam: disse er blevet ændret, og Windows blokerer måske en af dem: {0}</value></data>
   <data name="Exit.Denied" xml:space="preserve"><value>Windows eller et sikkerhedsprogram afviste selve spillet (adgang nægtet).</value></data>

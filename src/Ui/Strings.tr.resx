@@ -311,6 +311,7 @@
   <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Sunucu bu avın içeriğini onaylamadı, bu yüzden oyun başlatılmadı. Tekrar deneyin.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Steam başlatılıyor…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Steam olmadan başlat</value></data>
+  <data name="Launch.Retrying" xml:space="preserve"><value>Windows oyunu hâlâ denetliyor. Başlatıcı yeniden deniyor.</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Steam olmadan başlatıldı: Steam başarımları bu oturumda kapalı.</value></data>
   <data name="Launch.RouterWait" xml:space="preserve"><value>Oyun yönlendiricinizi ararken bir avı başlatmak 30 saniyeye kadar sürebilir. Pencere yanıt vermeyebilir: lütfen bekleyin.</value></data>
   <data name="Servers.Title" xml:space="preserve"><value>ÇOK OYUNCULU OYUN BUL</value></data>
@@ -1902,6 +1903,7 @@
   <data name="Exit.Title" xml:space="preserve"><value>Oyun hemen kapandı</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Oyun Steam ile de Steam olmadan da başlatılamadı.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows oyunu engelledi.</value></data>
+  <data name="Exit.BlockedTried" xml:space="preserve"><value>Windows, birkaç denemeden sonra da oyunun bir dosyasının çalışmasına izin vermedi. Windows bu tür dosyaları çevrimiçi denetler ve aynı dosyaya daha sonra izin verebilir: birkaç dakika bekleyip yeniden başlatın. Sorun sürerse Windows güncelleştirmelerini yükleyin, bilgisayarı yeniden başlatın, yeniden başlatmayı deneyin ve bir sorun raporu gönderin.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control veya Windows'un başka bir uygulama denetimi kuralı, oyunun bir dosyasının çalışmasına izin vermedi. Windows bu tür dosyaları çevrimiçi denetler ve aynı dosyaya daha sonra izin verebilir; bu yüzden bir süre sonra yeniden deneyin. Windows Güvenliği'ndeki Uygulama ve tarayıcı denetimi, Smart App Control'ün açık olup olmadığını gösterir. Tek bir program için istisnası yoktur: engel yalnızca tüm bilgisayar için kapatılarak kalkar ve bu, bilgisayarın korumasını azaltır.</value></data>
   <data name="Exit.BlockedChanged" xml:space="preserve"><value>Önce Steam'de oyun dosyalarını doğrulayın: bunlar değiştirilmiş ve Windows bunlardan birini engelliyor olabilir: {0}</value></data>
   <data name="Exit.Denied" xml:space="preserve"><value>Windows veya bir güvenlik programı oyunun kendisini reddetti (erişim engellendi).</value></data>

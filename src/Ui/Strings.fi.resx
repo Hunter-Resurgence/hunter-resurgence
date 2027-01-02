@@ -311,6 +311,7 @@
   <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Palvelin ei vahvistanut tämän metsästyksen sisältöä, joten peliä ei käynnistetty. Yritä uudelleen.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Käynnistetään Steamia…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Käynnistä ilman Steamia</value></data>
+  <data name="Launch.Retrying" xml:space="preserve"><value>Windows tarkistaa peliä yhä. Käynnistin yrittää uudelleen.</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Käynnistetty ilman Steamia: Steam-saavutukset ovat pois päältä tässä istunnossa.</value></data>
   <data name="Launch.RouterWait" xml:space="preserve"><value>Metsästyksen aloittaminen voi kestää jopa 30 sekuntia, kun peli etsii reititintäsi. Ikkuna ei välttämättä vastaa: odota.</value></data>
   <data name="Servers.Title" xml:space="preserve"><value>ETSI MONINPELI</value></data>
@@ -1902,6 +1903,7 @@
   <data name="Exit.Title" xml:space="preserve"><value>Peli sulkeutui heti</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Peliä ei voitu käynnistää, ei Steamin kanssa eikä ilman sitä.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows esti pelin.</value></data>
+  <data name="Exit.BlockedTried" xml:space="preserve"><value>Windows ei päästänyt pelin tiedostoa käynnistymään useankaan yrityksen jälkeen. Windows tarkistaa tällaiset tiedostot verkossa ja voi sallia saman tiedoston myöhemmin: odota muutama minuutti ja käynnistä uudelleen. Jos ongelma jatkuu, asenna Windows-päivitykset, käynnistä tietokone uudelleen, käynnistä peli ja lähetä ongelmaraportti.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control tai jokin muu Windowsin sovellustenhallinnan sääntö ei sallinut pelin tiedoston suorittamista. Windows tarkistaa tällaiset tiedostot verkossa ja voi sallia saman tiedoston myöhemmin, joten yritä hetken kuluttua uudelleen. Windows-suojaus, Sovellusten ja selaimen hallinta, näyttää, onko Smart App Control käytössä. Siinä ei ole poikkeusta yksittäiselle ohjelmalle: esto poistuu vain kytkemällä se pois koko tietokoneelta, mikä heikentää tietokoneen suojausta.</value></data>
   <data name="Exit.BlockedChanged" xml:space="preserve"><value>Tarkista ensin pelin tiedostot Steamissä: näitä on muutettu, ja Windows saattaa estää jonkin niistä: {0}</value></data>
   <data name="Exit.Denied" xml:space="preserve"><value>Windows tai tietoturvaohjelma esti itse pelin (käyttö estetty).</value></data>

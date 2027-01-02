@@ -311,6 +311,7 @@
   <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Сервер не подтвердил содержимое этой охоты, поэтому игра не запустилась. Попробуйте ещё раз.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Запуск Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Запустить без Steam</value></data>
+  <data name="Launch.Retrying" xml:space="preserve"><value>Windows всё ещё проверяет игру. Лаунчер попробует ещё раз.</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Запущено без Steam: достижения Steam в этом сеансе отключены.</value></data>
   <data name="Launch.RouterWait" xml:space="preserve"><value>Начало охоты может занять до 30 секунд, пока игра ищет ваш роутер. Окно может не отвечать: подождите.</value></data>
   <data name="Servers.Title" xml:space="preserve"><value>НАЙТИ МНОГОПОЛЬЗОВАТЕЛЬСКУЮ ИГРУ</value></data>
@@ -1902,6 +1903,7 @@
   <data name="Exit.Title" xml:space="preserve"><value>Игра сразу закрылась</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Игру не удалось запустить ни через Steam, ни без него.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows заблокировала игру.</value></data>
+  <data name="Exit.BlockedTried" xml:space="preserve"><value>Windows не дала запустить файл игры даже после нескольких попыток. Windows проверяет такие файлы в интернете и может позже разрешить тот же файл: подождите несколько минут и запустите снова. Если это не проходит, установите обновления Windows, перезагрузите компьютер, запустите игру снова и отправьте отчёт о проблеме.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control или другое правило управления приложениями Windows не дало запуститься одному из файлов игры. Windows проверяет такие файлы в интернете и может позже разрешить тот же файл, поэтому попробуйте ещё раз через некоторое время. Безопасность Windows, «Управление приложениями и браузером», показывает, включён ли Smart App Control. Исключения для одной программы в нём нет: блокировка снимается только его отключением для всего компьютера, а это снижает защиту компьютера.</value></data>
   <data name="Exit.BlockedChanged" xml:space="preserve"><value>Сначала проверьте файлы игры в Steam: эти были изменены, и, возможно, Windows блокирует один из них: {0}</value></data>
   <data name="Exit.Denied" xml:space="preserve"><value>Windows или программа защиты не пустила саму игру (отказано в доступе).</value></data>

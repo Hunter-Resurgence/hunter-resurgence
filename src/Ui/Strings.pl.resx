@@ -311,6 +311,7 @@
   <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Serwer nie potwierdził zawartości tego polowania, więc gra się nie uruchomiła. Spróbuj ponownie.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Uruchamianie Steama…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Uruchom bez Steama</value></data>
+  <data name="Launch.Retrying" xml:space="preserve"><value>Windows wciąż sprawdza grę. Launcher próbuje ponownie.</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Uruchomiono bez Steama: osiągnięcia Steam są wyłączone w tej sesji.</value></data>
   <data name="Launch.RouterWait" xml:space="preserve"><value>Rozpoczęcie polowania może potrwać do 30 sekund, gdy gra szuka twojego routera. Okno może nie odpowiadać: poczekaj.</value></data>
   <data name="Servers.Title" xml:space="preserve"><value>ZNAJDŹ GRĘ WIELOOSOBOWĄ</value></data>
@@ -1902,6 +1903,7 @@
   <data name="Exit.Title" xml:space="preserve"><value>Gra zamknęła się od razu</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Nie udało się uruchomić gry, ani ze Steamem, ani bez niego.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>System Windows zablokował grę.</value></data>
+  <data name="Exit.BlockedTried" xml:space="preserve"><value>Windows nie pozwolił uruchomić pliku gry także po kilku próbach. Windows sprawdza takie pliki online i może później zezwolić na ten sam plik: poczekaj kilka minut i uruchom ponownie. Jeśli to się powtarza, zainstaluj aktualizacje Windows, uruchom ponownie komputer, uruchom grę i wyślij zgłoszenie problemu.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control lub inna reguła kontroli aplikacji systemu Windows nie pozwoliła uruchomić pliku gry. Windows sprawdza takie pliki online i może później zezwolić na ten sam plik, więc spróbuj ponownie po chwili. Zabezpieczenia Windows, Kontrola aplikacji i przeglądarki, pokazują, czy Smart App Control jest włączony. Nie ma w nim wyjątku dla jednego programu: blokadę znosi tylko wyłączenie go dla całego komputera, a to obniża ochronę komputera.</value></data>
   <data name="Exit.BlockedChanged" xml:space="preserve"><value>Najpierw zweryfikuj pliki gry w Steamie: te zostały zmienione i Windows może blokować jeden z nich: {0}</value></data>
   <data name="Exit.Denied" xml:space="preserve"><value>Windows lub program zabezpieczający odrzucił samą grę (odmowa dostępu).</value></data>

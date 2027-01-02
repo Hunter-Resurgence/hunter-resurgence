@@ -501,7 +501,8 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
             var why = plan?.Why ?? "this launcher has no direct connection";
             var game = Launch(g, launch, param, steam, plan?.Host, why, true, out var refused, out var tampered, out var ended);
             // the closed part crashed or hung the game, which was ended before its own code ran: once more without it, with the same launch answer
-            if (GameProcess.Closed is { State: HrCore.ClosedState.Crashed or HrCore.ClosedState.Hung })
+            // a game Windows blocked says nothing of the closed part, and the whole start is tried again
+            if (GameProcess.Closed is { State: HrCore.ClosedState.Crashed or HrCore.ClosedState.Hung } && ended.Code != GameExit.WindowsBlocked)
             {
                 history?.Add(new(DateTimeOffset.Now - ended.Ran, ended.Ran, ended.Code, false, steam ? "steam" : "nosteam", null, plan?.Host is null ? null : "direct", plan?.Host is null ? null : "applied", Preflight: preflight));
                 log?.LogInformation("The game starts again without the closed fixes part");
@@ -551,8 +552,9 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         }
         var game = Go(withSteam);
         if (game is null) return Failed(failed ?? StartFailure(GameProcess.StartError));
+        var quit = QuitEarly(game.Game, out var shown);
         // the client quit at once because Steam is not there: once more without Steam, and never again
-        if (withSteam && QuitEarly(game.Game) == SteamMissing)
+        if (withSteam && quit == SteamMissing)
         {
             log?.LogInformation("The game quit with {Code} after {Seconds} s when started with Steam; starting it again without Steam", SteamMissing, (int)game.Ran.Elapsed.TotalSeconds);
             game.Game.Dispose();
@@ -560,12 +562,26 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
             game = Go(false) is { } retry ? retry with { Retried = true } : null;
             if (game is null) return Failed(failed ?? StartFailure(GameProcess.StartError));
             withSteam = false;
+            quit = QuitEarly(game.Game, out shown);
+        }
+        // Windows can also block a file right after the game has gone on: that start failed too, and is tried again as one blocked while hr_core ran
+        // (a game that has shown a window had started: its end is the watch's to tell)
+        if (quit == GameExit.WindowsBlocked && !shown && !game.Game.WindowVisible())
+        {
+            var ran = game.Ran.Elapsed;
+            var mode = withSteam ? "steam" : "nosteam";
+            log?.LogWarning("Windows blocked the game {Seconds} s after its start", (int)ran.TotalSeconds);
+            history?.Add(new(game.At, ran, quit, false, mode, null, game.Connection, game.Patch, Preflight: preflight));
+            game.Game.Dispose();
+            SendReport("patch", $"blocked {quit}"); // as for a start blocked while hr_core ran: the dialog counts on it where the player agreed
+            exit = RefusedExit(g, quit.Value, ran, mode);
+            return Failed("Launch.Failed");
         }
         // the graphics file of the start decides whether the run keeps the ramp (below) and is told as full screen
         var windowed = settings is not null && appData is not null && GameFiles.StartsWindowed(settings, appData, withSteam);
         // the process of the last start is the one watched (a process the watch never took is let go)
         lock (watchGate) watch = null;
-        Interlocked.Exchange(ref started, game with { Fullscreen = settings is not null && appData is not null && !windowed })?.Game.Dispose();
+        Interlocked.Exchange(ref started, game with { Fullscreen = settings is not null && appData is not null && !windowed, WindowShown = shown })?.Game.Dispose();
         if (borderless) _ = Task.Run(() => KeepBorderless(game.Game));
         // the graphics file of the start decides whether the run keeps the ramp, not the saved choice: a Borderless file that could not be written, or a Windowed choice over a file that says fullscreen, runs in the game's exclusive mode,
         // where the run only watches for the game's end and then puts right what is outstanding (the monitor may be back)
@@ -830,7 +846,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         {
             do
             {
-                if (!window && game.WindowVisible())
+                if (!window && (held.WindowShown || game.WindowVisible()))
                 {
                     window = true;
                     log?.LogInformation("The game's first window showed {Seconds:0.0} s after its start", ran.Elapsed.TotalSeconds);
@@ -1129,7 +1145,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     /// <param name="CrashRedirected">the crash reporter was off on the command line: whether the patch retargeted its call at the launcher's routine (written and read back; <see cref="GameRun.CrashRedirected"/>); null when it was not off</param>
     /// <param name="Connect">a direct start: the read of the game's connect result (<see cref="GameConnect"/>), which ends at the latest when the game exits</param>
     sealed record Started(GameProcess Game, string Mode, DateTimeOffset At, DateTimeOffset Asked, Stopwatch Ran, bool Retried = false, string? Connection = null, string? Patch = null, string Url = "", int Param = 0,
-        string? Preflight = null, Task<ConnectResult?>? Connect = null, bool? CrashRedirected = null, DxvkPlan? Renderer = null, bool Fullscreen = false);
+        string? Preflight = null, Task<ConnectResult?>? Connect = null, bool? CrashRedirected = null, DxvkPlan? Renderer = null, bool Fullscreen = false, bool WindowShown = false);
 
     public bool WaitingForSteam => waitingForSteam;
     public string? LastStartMode => lastStartMode;
@@ -1139,7 +1155,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     /// <summary>The exit code of a client that quit with Steam missing.</summary>
     internal const int SteamMissing = 16010;
     // as the signed exit codes of Process: 3236495362 (blocked by Windows app control), 3221225781 (DLL not found) and 3221225785 (STATUS_ENTRYPOINT_NOT_FOUND)
-    internal const int Blocked = unchecked((int)3236495362u), DllNotFound = unchecked((int)3221225781u), EntryPointNotFound = unchecked((int)3221225785u);
+    internal const int Blocked = GameExit.WindowsBlocked, DllNotFound = unchecked((int)3221225781u), EntryPointNotFound = unchecked((int)3221225785u);
     /// <summary>STATUS_INVALID_IMAGE_FORMAT (3221225595: a DLL of the wrong bitness, as a broken or 64-bit runtime) as Process's signed exit code.</summary>
     internal const int BadImage = unchecked((int)3221225595u);
     internal const int InvalidImage = unchecked((int)3221225775u); // not a valid image at all, as a DLL of zeros (#2192)
@@ -1243,7 +1259,8 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         finally { GameProcess.Frameless = GameProcess.LoadClosed = false; }
         // a start that is tried again (without Steam, without the closed part) keeps the last answer hr_core gave
         if (GameProcess.Part is { } ran) startPart = ran;
-        part?.Ended(GameProcess.Closed);
+        if (ended.Code == GameExit.WindowsBlocked) part?.Blocked();
+        else part?.Ended(GameProcess.Closed);
         // off: -nosentry in the arguments; redirected: the call that starts the reporter was retargeted at the launcher's routine as well
         var reporter = redirected ? "redirected" : "off";
         if (game is null) log?.LogWarning("The game did not start, mode {Mode}, connection {Connection} ({Why}), host patch {Patch}, crash reporter {Reporter}{Skipped}", mode, connection ?? "none", why, patch ?? "none", reporter, GameProcess.SkipNote ?? "");
@@ -1271,13 +1288,18 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     }
 
     /// <summary>Watches a client started with Steam for <c>quitWithin</c> (5 s) or until its window shows: its exit code when it quit, else null. With <c>/steam</c> the client quits (16010) before it opens a window when Steam does not come up, so a window or the time passed proves it did not refuse.</summary>
-    int? QuitEarly(GameProcess game)
+    int? QuitEarly(GameProcess game, out bool shown)
     {
+        shown = false;
         var step = poll ?? TimeSpan.FromSeconds(1);
         for (var waited = Stopwatch.StartNew(); waited.Elapsed < (quitWithin ?? TimeSpan.FromSeconds(5));)
         {
             if (game.ExitCode() is { } code) return code;
-            if (game.WindowVisible()) return null;
+            if (game.WindowVisible())
+            {
+                shown = true;
+                return null;
+            }
             Thread.Sleep(step);
         }
         return game.ExitCode();

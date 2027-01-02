@@ -311,6 +311,7 @@
   <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Server nepotvrdil obsah tohoto lovu, proto se hra nespustila. Zkuste to znovu.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Spouští se Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Spustit bez Steamu</value></data>
+  <data name="Launch.Retrying" xml:space="preserve"><value>Windows hru stále kontroluje. Launcher to zkusí znovu.</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Spuštěno bez Steamu: úspěchy Steamu jsou pro tuto relaci vypnuté.</value></data>
   <data name="Launch.RouterWait" xml:space="preserve"><value>Spuštění lovu může trvat až 30 sekund, než hra vyhledá váš router. Okno hry nemusí reagovat: prosím počkejte.</value></data>
   <data name="Servers.Title" xml:space="preserve"><value>VYHLEDAT HRU S OSTATNÍMI</value></data>
@@ -1902,6 +1903,7 @@
   <data name="Exit.Title" xml:space="preserve"><value>Hra se hned zavřela</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Hru se nepodařilo spustit, ani se Steamem, ani bez něj.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows hru zablokoval.</value></data>
+  <data name="Exit.BlockedTried" xml:space="preserve"><value>Windows nedovolil spustit soubor hry ani po několika pokusech. Takové soubory Windows kontroluje online a tentýž soubor může později povolit: počkejte několik minut a spusťte hru znovu. Pokud to trvá, nainstalujte aktualizace Windows, restartujte počítač, spusťte hru znovu a pošlete hlášení problému.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control nebo jiné pravidlo řízení aplikací ve Windows nepovolilo spustit některý soubor hry. Windows takové soubory ověřuje online a tentýž soubor může později povolit, zkuste to proto za chvíli znovu. Zda je Smart App Control zapnutý, ukazuje Zabezpečení Windows, Řízení aplikací a prohlížečů. Výjimku pro jeden program nemá: zrušit ho lze jen vypnutím pro celý počítač, a to snižuje ochranu počítače.</value></data>
   <data name="Exit.BlockedChanged" xml:space="preserve"><value>Nejdřív ověřte soubory hry ve Steamu: tyto byly změněny a Windows možná některý z nich blokuje: {0}</value></data>
   <data name="Exit.Denied" xml:space="preserve"><value>Windows nebo bezpečnostní program odmítl samotnou hru (přístup odepřen).</value></data>

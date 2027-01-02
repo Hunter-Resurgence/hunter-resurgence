@@ -10,7 +10,7 @@ namespace Resurgence.Services;
 /// <param name="http">Base address is the server, <c>UseCookies</c> off.</param>
 /// <param name="cookie">The catalogue is the same for everyone and is asked without the session cookie; the loadouts and a start carry it.</param>
 /// <param name="settings">The game's language (<see cref="IGameSettingsService.LanguageAsync"/>) goes with every start, as the form's <c>lang</c>.</param>
-public sealed class ServerServersService(HttpClient http, ServerCookie cookie, ServerCache<ServerLaunchCatalogue> cache, ILauncherBridge bridge, IGameSettingsService settings, IAddonsService addons, ILogger<ServerServersService> log, StartQuestion? question = null) : IServersService
+public sealed class ServerServersService(HttpClient http, ServerCookie cookie, ServerCache<ServerLaunchCatalogue> cache, ILauncherBridge bridge, IGameSettingsService settings, IAddonsService addons, ILogger<ServerServersService> log, StartQuestion? question = null, StartRetry? retry = null) : IServersService
 {
     const string Failed = "Launch.Failed";
 
@@ -339,20 +339,59 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         if (Interlocked.Exchange(ref launching, 1) == 1) return Result.Fail("Launch.AlreadyStarting");
         try
         {
+            // a start Windows blocked is tried again by itself: the tries are counted over the whole start, Start again included
+            var blocked = 0;
+            long? since = null;
+            StartQuestion.Answer? answer = null;
+            Result? overdue = null;  // the last block, as the start ends when its next try comes too late
+            var account = cookie.Value;  // who pressed Play
             while (true)
             {
-                var asked = new Asked();
+                var asked = new Asked { Answer = answer };
+                if (overdue is not null)
+                {
+                    var (first, gaveUp) = (since!.Value, overdue);
+                    asked.GiveUp = () => retry!.Closing ? Result.Fail(Result.Declined) : Time.GetElapsedTime(first) > RetryWithin ? gaveUp : null;
+                }
                 var result = await LaunchOnceAsync(form, asked, urlKnown, late);
-                if (asked.Answer != StartQuestion.Answer.StartAgain) return result;
+                if (asked.GaveUp) return result;  // no try was made: nothing to count
+                if (asked.Answer == StartQuestion.Answer.StartAgain)
+                {
+                    (answer, overdue) = (null, null);  // the player asked for this start: no minute of an earlier block ends it
+                    continue;
+                }
+                if (result.Exit is not { ExitCode: GameExit.WindowsBlocked } exit) return result;
+                since ??= Time.GetTimestamp();
+                if (retry is null || ++blocked >= StartRetry.Tries || Time.GetElapsedTime(since.Value) + RetryPauses[blocked - 1] > RetryWithin)
+                    return result with { Exit = exit with { TriedAgain = blocked > 1 } };
+                log.LogInformation("Windows blocked the start, try {Next} of {Tries} in {Seconds} s", blocked + 1, StartRetry.Tries, (int)RetryPauses[blocked - 1].TotalSeconds);
+                answer = asked.Answer;  // "Play anyway" is not asked again
+                // also given up: a player who signed out or in as another in the pause
+                if (!await retry.PauseAsync(Delay(RetryPauses[blocked - 1])) || cookie.Value != account) return Result.Fail(Result.Declined);
+                overdue = result with { Exit = exit with { TriedAgain = blocked > 1 } };
             }
         }
-        finally { Volatile.Write(ref launching, 0); }
+        finally
+        {
+            retry?.End();
+            Volatile.Write(ref launching, 0);
+        }
     }
+
+    static readonly TimeSpan[] RetryPauses = [TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(6), TimeSpan.FromSeconds(12), TimeSpan.FromSeconds(20)];
+    /// <summary>No further try starts later than this after the first block.</summary>
+    static readonly TimeSpan RetryWithin = TimeSpan.FromSeconds(60);
 
     int launching;
 
     /// <summary>What one launch's question was answered; null: not asked.</summary>
-    sealed class Asked { public StartQuestion.Answer? Answer; }
+    sealed class Asked
+    {
+        public StartQuestion.Answer? Answer;
+        /// <summary>Asked of a try after a block when it has come to its start: what the start ends with when the try is not to be made; null: make it.</summary>
+        public Func<Result?>? GiveUp;
+        public bool GaveUp;
+    }
 
     async Task<Result> LaunchOnceAsync((string, string)[] form, Asked asked, Action<string>? urlKnown, Func<(string, string)[], (string, string)[]>? late)
     {
@@ -366,6 +405,11 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         // what the download took long enough for: a game that started meanwhile or a lost start lock refuses again, before the server opens a hunt that the launcher would then refuse; and a player who signed out and in again is another player: this Play is the old session's
         if (await Task.Run(bridge.RefuseStart) is { } refusedNow) return refusedNow;
         if (cookie.Value != session) return Result.Fail(Failed);
+        if (asked.GiveUp?.Invoke() is { } end)
+        {
+            asked.GaveUp = true;
+            return end;
+        }
         // one set for the join and the report: what was mounted, whatever the switches are by then
         var content = ContentFields(mounted);
         if (late is not null) form = [.. form, .. await Task.Run(() => late(content))];
@@ -407,7 +451,8 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
                 if (part is not (null or "started")) partFailures++;
                 else if (started.Ok) partFailures = 0;
                 // the launcher ended this game itself, so its hunt is ended at once: the next start may fail and then nothing else would
-                if (asked.Answer is StartQuestion.Answer.StartAgain or StartQuestion.Answer.Cancel && launchSession is not null) await EndHuntAsync(session, launchSession);
+                // so is the hunt of a game Windows blocked: the next try has a launch and a hunt of its own
+                if ((asked.Answer is StartQuestion.Answer.StartAgain or StartQuestion.Answer.Cancel || started.Exit is { ExitCode: GameExit.WindowsBlocked }) && launchSession is not null) await EndHuntAsync(session, launchSession);
                 if (asked.Answer == StartQuestion.Answer.Cancel)
                 {
                     question!.Cancelled();
@@ -434,6 +479,9 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
 
     /// <summary>Waits between payload attempts; tests replace it so they do not sleep.</summary>
     internal Func<TimeSpan, Task> Delay { get; set; } = Task.Delay;
+
+    /// <summary>The clock of the minute in which a blocked start is tried again.</summary>
+    internal TimeProvider Time { get; set; } = TimeProvider.System;
 
     static readonly TimeSpan[] PayloadWaits = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)];
 

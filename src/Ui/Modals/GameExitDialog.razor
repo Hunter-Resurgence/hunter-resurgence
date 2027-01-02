@@ -24,7 +24,11 @@
             case var _ when Exit.Direct == "offline": // nothing this PC can do while the server does not answer
                 break;
             case "blocked" when Exit.File is null:
-                <button class="btn btn-primary" id="exit-security" @onclick="@(() => Bridge.OpenExternal("windowsdefender://appbrowser"))">@L["Exit.OpenSecurity"]</button>
+                @* after the launcher's own tries the message has nothing to do there *@
+                @if (!Exit.TriedAgain)
+                {
+                    <button class="btn btn-primary" id="exit-security" @onclick="@(() => Bridge.OpenExternal("windowsdefender://appbrowser"))">@L["Exit.OpenSecurity"]</button>
+                }
                 break;
             case "denied" when Exit.File is null: // #1466: nothing found: the steps above
                 <button class="btn btn-primary" id="exit-security" @onclick="@(() => Bridge.OpenExternal("windowsdefender://appbrowser"))">@L["Exit.OpenSecurity"]</button>
@@ -45,7 +49,7 @@
                 break;
             case "blocked": // a changed game DLL: its verify first
                 <button class="btn btn-primary" id="exit-verify" @onclick="@(() => Bridge.OpenExternal("steam://validate/{steam_app_id}"))">@L["Exit.Verify"]</button>
-                <button class="btn" id="exit-security" @onclick="@(() => Bridge.OpenExternal("windowsdefender://appbrowser"))">@L["Exit.OpenSecurity"]</button>
+                @if (!Exit.TriedAgain) { <button class="btn" id="exit-security" @onclick="@(() => Bridge.OpenExternal("windowsdefender://appbrowser"))">@L["Exit.OpenSecurity"]</button> }
                 break;
             case "dll" or "denied":
                 <button class="btn btn-primary" id="exit-verify" @onclick="@(() => Bridge.OpenExternal("steam://validate/{steam_app_id}"))">@L["Exit.Verify"]</button>
@@ -94,7 +98,7 @@
     string? how => Exit.Direct switch { "online" => L["Exit.NoConnect"].Value, "cut" => L["Exit.DirectCut"].Value, "timeout" => L["Exit.DirectTimeout"].Value, "offline" => L["Signin.LinkFailed"].Value, _ => null }
         ?? (Exit.Display is not null || Exit.Router ? null : Exit.Cause switch
     {
-        "blocked" => (Exit.File is { } changed ? L["Exit.BlockedChanged", changed].Value + "\n\n" : "") + L["Exit.BlockedHow"].Value,
+        "blocked" => (Exit.File is { } changed ? L["Exit.BlockedChanged", changed].Value + "\n\n" : "") + L[Exit.TriedAgain ? "Exit.BlockedTried" : "Exit.BlockedHow"].Value,
         "denied" => L[Exit.File is null ? "Exit.DeniedSteps" : Exit.FileKind switch { RefusedFileKind.Outside => "Exit.DeniedSystem", RefusedFileKind.Mod => "Exit.DeniedMod", _ => "Exit.DeniedGame" }].Value,
         "closed" when Exit.ClockAhead is { } off => L[off > TimeSpan.Zero ? "Exit.ClockAhead" : "Exit.ClockBehind", Difference(off.Duration())].Value,
         "closed" => L["Exit.ClosedReport"].Value,

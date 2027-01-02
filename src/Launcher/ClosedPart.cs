@@ -116,13 +116,16 @@ public sealed class ClosedPart(Prefs prefs, Func<bool> save, string version, ILo
                 }
                 else
                 {
-                    var retry = false;
+                    ClosedFailure? before = null;  // what was remembered when this start is the one more try
                     // the one more try after a crash or a hang is noted before the game runs, so that a start that never says how it went is not followed by another one; not noted, it is not made
                     if (Remembered(sha) is { } tried && AfterCrash(tried))
                     {
                         prefs.ClosedFailed = tried with { Day = Today, Crashed = Now() };
-                        retry = save();
-                        if (retry) log?.LogInformation("The game's closed fixes part is tried again after a crash or hang");
+                        if (save())
+                        {
+                            before = tried;
+                            log?.LogInformation("The game's closed fixes part is tried again after a crash or hang");
+                        }
                         else
                         {
                             prefs.ClosedFailed = tried;
@@ -130,7 +133,7 @@ public sealed class ClosedPart(Prefs prefs, Func<bool> save, string version, ILo
                             return null;
                         }
                     }
-                    held = new(this, stream, sha, retry);
+                    held = new(this, stream, sha, before);
                 }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Tell(new(ClosedState.LoadFailed, e.Message)); }
@@ -313,14 +316,27 @@ public sealed class ClosedPart(Prefs prefs, Func<bool> save, string version, ILo
         save();
     }
 
+    void Restore(ClosedFailure failure)
+    {
+        prefs.ClosedFailed = failure;
+        save();
+    }
+
     /// <summary>The checked file of one start, open for reading only until the start is over.</summary>
-    public sealed class Held(ClosedPart part, FileStream file, string sha256, bool retry) : IDisposable
+    public sealed class Held(ClosedPart part, FileStream file, string sha256, ClosedFailure? before) : IDisposable
     {
         /// <summary>How hr_core's load went; null: the start says nothing about it.</summary>
         public void Ended(ClosedOutcome? outcome)
         {
             if (outcome is null) return;
-            lock (part.gate) part.Keep(outcome, sha256, retry);
+            lock (part.gate) part.Keep(outcome, sha256, before is not null);
+        }
+
+        /// <summary>Windows blocked the game: the start says nothing of the file, and the one more try this start was is still to come.</summary>
+        public void Blocked()
+        {
+            if (before is null) return;
+            lock (part.gate) part.Restore(before);
         }
 
         public void Dispose() => file.Dispose();

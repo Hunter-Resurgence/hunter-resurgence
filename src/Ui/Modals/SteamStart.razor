@@ -1,10 +1,11 @@
 @implements IAsyncDisposable
 @inject ILauncherBridge Bridge
+@inject StartRetry Retry
 @inject ModalService Modal
 @inject IJSRuntime JS
 
 @* the start's Steam state (docs/website.md#starting-without-steam): a panel floating in the middle of the window, the page behind stays usable. While the launcher closes a game ("Closing the previous game…" while a start waits for
-   a game still shutting down, "Closing the game…" after Close the game; ILauncherBridge.ClosingGame): that text. While the launcher downloads the content packages before a start ("Downloading game content… (12 / 85 MB)"; ILauncherBridge.ContentDownload): that line, with the button that ends the download so that the start goes on with the content that is there; "Checking game content…" with the same button while such a step takes a while before there is anything to count. While it waits for Steam: "Starting Steam…" with the button that skips the wait. After a start without Steam: that line, and with every started game a second one: starting a hunt can take up to 30 seconds while the game looks for the router (#1217). The panel goes at the next click anywhere or after 30 seconds.
+   a game still shutting down, "Closing the game…" after Close the game; ILauncherBridge.ClosingGame): that text. While the launcher downloads the content packages before a start ("Downloading game content… (12 / 85 MB)"; ILauncherBridge.ContentDownload): that line, with the button that ends the download so that the start goes on with the content that is there; "Checking game content…" with the same button while such a step takes a while before there is anything to count. While the launcher tries again a start Windows blocked (StartRetry): that line with Cancel. While it waits for Steam: "Starting Steam…" with the button that skips the wait. After a start without Steam: that line, and with every started game a second one: starting a hunt can take up to 30 seconds while the game looks for the router (#1217). The panel goes at the next click anywhere or after 30 seconds.
    One copy for the page, one inside the dialog while a dialog is open (the join map starts the game while it is open, and an open modal makes the page behind it inert). *@
 @if (Inside == (Modal.Type is not null))
 {
@@ -29,6 +30,14 @@
             <button type="button" class="btn btn-inverse" id="start-without-steam" @onclick="Bridge.StartWithoutSteam">@L["Launch.StartWithoutSteam"]</button>
         </div>
     }
+    else if (Retry.Active && (Modal.Type is null || Modal.Type == under))
+    {
+        <div class="steam-start" id="start-retry" role="status">
+            <span class="text">@L["Launch.Retrying"]</span>
+            @* the game of a try that runs is not stopped: Cancel waits for the next pause *@
+            <button type="button" class="btn btn-inverse" id="cancel-retry" disabled="@(!Retry.CanCancel)" @onclick="Retry.Cancel">@L["Dialog.Cancel"]</button>
+        </div>
+    }
     else if (NoteShown)
     {
         <div class="steam-start" id="no-steam-note" role="status">
@@ -39,12 +48,22 @@
 }
 
 @code {
+    // a blocked start's panel goes before any other dialog than the one the start was made from (the Start again question above all); a copy that appears later knows none
+    Type? under;
+    bool underKnown;
+
+    void TrackRetry()
+    {
+        if (!Retry.Active) (underKnown, under) = (false, null);
+        else if (!underKnown) (underKnown, under) = (true, Modal.Type);
+    }
+
     /// <summary>The copy inside the open dialog.</summary>
     [Parameter] public bool Inside { get; set; }
 
     static readonly TimeSpan NoteFor = TimeSpan.FromSeconds(30);
 
-    Action? changed, started;
+    Action? changed, started, retried;
     bool armed;           // the click listener and the timer of the note shown now are set
     int armedRun;         // the run and the text of that note: what a click or the timer dismisses, whatever has started since
     string? armedKey;
@@ -77,13 +96,16 @@
             changed();
         };
         Bridge.StartStateChanged += started;
+        underKnown = Retry.Active;
+        retried = () => { TrackRetry(); changed(); };
+        Retry.Changed += retried;
         Modal.Changed += changed;
         Modal.GameChanged += changed; // a run the launcher reports a moment after it recorded the start, on a page built again meanwhile
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!(NoteShown && !Bridge.WaitingForSteam && Bridge.ClosingGame is null && Inside == (Modal.Type is not null))) { armed = false; return; }
+        if (!(NoteShown && !Retry.Active && !Bridge.WaitingForSteam && Bridge.ClosingGame is null && Inside == (Modal.Type is not null))) { armed = false; return; }
         if (armed && armedRun == Modal.Run) return; // a start the page reports a moment after the launcher recorded it is a new run: its panel is armed again
         (armed, armedRun, armedKey) = (true, Modal.Run, NoteKey);
         timer?.Cancel();
@@ -106,6 +128,7 @@
     public async ValueTask DisposeAsync()
     {
         Bridge.StartStateChanged -= started;
+        Retry.Changed -= retried;
         Modal.Changed -= changed;
         Modal.GameChanged -= changed;
         timer?.Cancel();

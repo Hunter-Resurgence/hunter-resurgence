@@ -311,6 +311,7 @@
   <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Serverul nu a confirmat conținutul acestei vânători, așa că jocul nu a pornit. Încercați din nou.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Se pornește Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Porniți fără Steam</value></data>
+  <data name="Launch.Retrying" xml:space="preserve"><value>Windows încă verifică jocul. Launcherul încearcă din nou.</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Pornit fără Steam: realizările Steam sunt dezactivate în această sesiune.</value></data>
   <data name="Launch.RouterWait" xml:space="preserve"><value>Pornirea unei vânători poate dura până la 30 de secunde cât timp jocul vă caută routerul. Fereastra poate să nu răspundă: așteptați.</value></data>
   <data name="Servers.Title" xml:space="preserve"><value>GĂSIȚI UN JOC MULTIPLAYER</value></data>
@@ -1902,6 +1903,7 @@
   <data name="Exit.Title" xml:space="preserve"><value>Jocul s-a închis imediat</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Jocul nu a putut porni, nici cu Steam, nici fără.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows a blocat jocul.</value></data>
+  <data name="Exit.BlockedTried" xml:space="preserve"><value>Windows nu a lăsat un fișier al jocului să ruleze nici după mai multe încercări. Windows verifică astfel de fișiere online și poate permite mai târziu același fișier: așteptați câteva minute, apoi porniți din nou. Dacă problema rămâne, instalați actualizările Windows, reporniți PC-ul, porniți din nou și trimiteți un raport de problemă.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control sau altă regulă de control al aplicațiilor din Windows nu a lăsat un fișier al jocului să ruleze. Windows verifică online astfel de fișiere și poate permite mai târziu același fișier, așa că încercați din nou peste puțin timp. Securitate Windows, Control aplicații și browser, arată dacă Smart App Control este pornit. Nu are excepții pentru un singur program: blocarea se ridică doar oprindu-l pentru tot PC-ul, ceea ce scade protecția PC-ului.</value></data>
   <data name="Exit.BlockedChanged" xml:space="preserve"><value>Verificați mai întâi fișierele jocului în Steam: acestea au fost modificate și poate Windows blochează unul dintre ele: {0}</value></data>
   <data name="Exit.Denied" xml:space="preserve"><value>Windows sau un program de securitate a refuzat chiar jocul (acces refuzat).</value></data>

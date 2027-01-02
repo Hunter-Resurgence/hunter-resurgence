@@ -311,6 +311,7 @@
   <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Le serveur n’a pas confirmé le contenu de cette chasse, le jeu ne s’est donc pas lancé. Réessayez.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Lancement de Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Lancer sans Steam</value></data>
+  <data name="Launch.Retrying" xml:space="preserve"><value>Windows vérifie encore le jeu. Le launcher réessaie.</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Lancé sans Steam : les succès Steam sont désactivés pour cette session.</value></data>
   <data name="Launch.RouterWait" xml:space="preserve"><value>Démarrer une chasse peut prendre jusqu'à 30 secondes pendant que le jeu cherche votre routeur. Sa fenêtre peut ne pas répondre : patientez.</value></data>
   <data name="Servers.Title" xml:space="preserve"><value>TROUVER UNE PARTIE MULTIJOUEUR</value></data>
@@ -1902,6 +1903,7 @@
   <data name="Exit.Title" xml:space="preserve"><value>Le jeu s'est fermé aussitôt</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Le jeu n'a pas pu démarrer, ni avec Steam ni sans Steam.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows a bloqué le jeu.</value></data>
+  <data name="Exit.BlockedTried" xml:space="preserve"><value>Windows n'a pas laissé s'exécuter un fichier du jeu, même après plusieurs essais. Windows vérifie ces fichiers en ligne et peut autoriser le même fichier plus tard : attendez quelques minutes, puis relancez. Si cela persiste, installez les mises à jour de Windows, redémarrez le PC, relancez et envoyez un rapport de problème.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control ou une autre règle de contrôle des applications de Windows n'a pas laissé s'exécuter un fichier du jeu. Windows vérifie ces fichiers en ligne et peut autoriser le même fichier plus tard : réessayez après un moment. Sécurité Windows, Contrôle des applications et du navigateur, indique si Smart App Control est activé. Il n'admet pas d'exception pour un seul programme : on ne le lève qu'en le désactivant pour tout le PC, ce qui réduit la protection du PC.</value></data>
   <data name="Exit.BlockedChanged" xml:space="preserve"><value>Vérifiez d'abord les fichiers du jeu dans Steam : ceux-ci ont été modifiés et Windows en bloque peut-être un : {0}</value></data>
   <data name="Exit.Denied" xml:space="preserve"><value>Windows ou un logiciel de sécurité a refusé le jeu lui-même (accès refusé).</value></data>

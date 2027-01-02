@@ -37,6 +37,7 @@ public static class MockServices
         .AddSingleton<INewsFeedService, MockNewsFeedService>()
         .AddSingleton<IHelpService, MockHelpService>()
         .AddSingleton<StartQuestion>()
+        .AddSingleton<StartRetry>()
         .AddSingleton<IServersService, MockServersService>()
         .AddSingleton<IPatchService, MockPatchService>()
         .AddSingleton<IGameSettingsService, MockGameSettingsService>()
