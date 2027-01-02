@@ -97,9 +97,9 @@ public class DirectStartTests
         /// <summary>How often the PC's WinHTTP setup was asked for (#1150); it answers with a fixed text.</summary>
         public int WinHttpCalls;
         public const string WinHttp = "proxy 64-bit none, 32-bit none; DefaultSecureProtocols 64-bit not set, 32-bit 2048";
-        public LauncherBridge Bridge(ProblemReporter? reports = null, TimeSpan? earlyWithin = null, InstallChecks? checks = null, ILogger? log = null, Func<GameProcess, TimeSpan, Task<bool>>? stopClient = null, TimeSpan? noWindowWithin = null, TimeSpan? routerWithin = null, Func<string?, TimeSpan, bool>? legacyDue = null, Func<bool, (bool, string?)>? display = null, Dxvk? dxvk = null) => new(() => new(dir.Path, Exe), Rest, _ => Listed().Count > 0,
+        public LauncherBridge Bridge(ProblemReporter? reports = null, TimeSpan? earlyWithin = null, InstallChecks? checks = null, ILogger? log = null, Func<GameProcess, TimeSpan, Task<bool>>? stopClient = null, TimeSpan? noWindowWithin = null, TimeSpan? routerWithin = null, Func<string?, TimeSpan, bool>? legacyDue = null, Func<bool, (bool, string?)>? display = null, Dxvk? dxvk = null, Prefs? prefs = null) => new(() => new(dir.Path, Exe), Rest, _ => Listed().Count > 0,
             i => { Starts.Add("plain"); Args.Add(i.Arguments); return Listing(Exited(0)); }, LauncherFakes.Signed, null, poll: TimeSpan.FromMilliseconds(1), history: History, reports: reports, startWithSteam: () => Steam,
-            direct: Mode(), earlyWithin: earlyWithin, checks: checks, processes: _ => Listed(), log: log, connectEvery: TimeSpan.FromMilliseconds(1), winHttp: () => { WinHttpCalls++; return WinHttp; }, stopClient: stopClient, noWindowWithin: noWindowWithin, routerWithin: routerWithin, legacyDue: legacyDue, display: display, dxvk: dxvk,
+            direct: Mode(), earlyWithin: earlyWithin, checks: checks, processes: _ => Listed(), log: log, connectEvery: TimeSpan.FromMilliseconds(1), winHttp: () => { WinHttpCalls++; return WinHttp; }, stopClient: stopClient, noWindowWithin: noWindowWithin, routerWithin: routerWithin, legacyDue: legacyDue, display: display, dxvk: dxvk, prefs: prefs, lostCardAfter: TimeSpan.Zero,
             startDirect: (i, host, _, _) => { Starts.Add("direct:" + host); Args.Add(i.Arguments); DxvkLogs.Add(i.Environment.TryGetValue("DXVK_LOG_PATH", out var logPath) ? logPath : null); var s = Direct(); return s.Game is { } game ? s with { Game = Listing(game) } : s; })
         { CleanFiles = CleanFiles };
 
@@ -395,6 +395,49 @@ public class DirectStartTests
         ended = false;
         Assert.True(b.StartGame("srv://x").Ok);
         Assert.NotSame(first, b.WhenGameExitsAsync());
+    }
+
+    // #2734: the game is closed only for both: DXVK's log of this start says the card is lost, and the window does not respond
+    [Theory]
+    [InlineData("err:   DxvkSubmissionQueue: Command submission failed: VK_ERROR_DEVICE_LOST", true, true, true)]
+    [InlineData("err:   DxvkSubmissionQueue: Timeout occured, GPU likely hung.", true, true, true)]
+    [InlineData("err:   DxvkSubmissionQueue: Command submission failed: VK_ERROR_DEVICE_LOST", false, true, false)] // it still answers
+    [InlineData("info:  DXVK: 3.2.1", true, true, false)] // hung, the log says nothing of the card
+    [InlineData("err:   DxvkSubmissionQueue: Command submission failed: VK_ERROR_DEVICE_LOST", true, false, false)] // an earlier start's log
+    public async Task TheGameIsClosedOnlyWhenTheCardIsLostAndItDoesNotRespond(string line, bool hung, bool thisStart, bool closed)
+    {
+        using var pc = new Pc();
+        var dxvk = DxvkTests.Make(pc.Prefs, pc.Folder);
+        var (stops, looks, ended) = (0, 0, false);
+        pc.Direct = () =>
+        {
+            Directory.CreateDirectory(dxvk.Logs);
+            var log = Path.Combine(dxvk.Logs, "client_d3d9.log");
+            File.WriteAllText(log, line + "\r\n");
+            File.SetLastWriteTimeUtc(log, new DateTime(thisStart ? 2100 : 2000, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+            // the game ends by itself after a few looks when the launcher leaves it alone
+            return new(new GameProcess(() => true, () => ended ? 1 : ++looks > 40 ? 0 : null) { Hung = () => hung });
+        };
+        var b = pc.Bridge(earlyWithin: TimeSpan.Zero, dxvk: dxvk, prefs: pc.Prefs, stopClient: (_, _) => { stops++; ended = true; return Task.FromResult(false); });
+        Assert.True(b.StartGame("srv://x").Ok);
+        var exit = (await b.WhenGameExitsAsync())!;
+        Assert.Equal((closed ? 1 : 0, closed ? "cardlost" : null, closed), (stops, exit.Cause, b.RendererOfferDue()));
+        // nothing is switched by itself
+        Assert.True(pc.Prefs.Dxvk);
+        Assert.False(exit.DxvkOff);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheRendererOfferComesOnceAndOnlyTheAnswerTurnsItOff(bool off)
+    {
+        using var pc = new Pc();
+        pc.Prefs.CardLost = true;
+        var b = pc.Bridge(prefs: pc.Prefs);
+        Assert.True(b.RendererOfferDue());
+        b.AnswerRendererOffer(off);
+        Assert.Equal((false, !off), (b.RendererOfferDue(), pc.Prefs.Dxvk));
     }
 
     // #1217 with #1215: a game the watch ended for showing no window exits 1 too, in the netlog's network start-up: it is told as nowindow, never as a router close

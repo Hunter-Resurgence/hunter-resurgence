@@ -453,7 +453,7 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
         return ["Launcher settings:",
             $"  language: {Text(p.Language)}", $"  game_language: {Text(p.GameLanguage)}", $"  host_language: {Text(p.HostLanguage)}",
             $"  start_with_steam: {Flag(p.StartWithSteam)}", $"  minimize_while_running: {Flag(p.MinimizeWhileRunning)}",
-            $"  dxvk_opt_in: {Flag(p.Dxvk)}", $"  dxvk_fallback: {Text(p.DxvkFallback)}", $"  dxvk_written: {(p.DxvkWritten is null ? "not set" : "set")}",
+            $"  dxvk_opt_in: {Flag(p.Dxvk)}", $"  dxvk_fallback: {Text(p.DxvkFallback)}", $"  dxvk_written: {(p.DxvkWritten is null ? "not set" : "set")}", $"  card_lost: {Flag(p.CardLost)}",
             $"  display_mode: {Text(p.DisplayModeText)}", $"  disable_gpu: {Flag(p.DisableGpu)}", $"  compression: {Flag(p.Compression)}", $"  skip_patches: {Text(string.Join(", ", p.SkipPatches))}",
             $"  game_settings_saved: {Flag(p.GameSettingsSaved)}", $"  report_consent: {Text(p.ReportConsent)}", $"  report_text: {p.ReportText}", $"  report_without_dump: {Flag(p.ReportWithoutDump)}",
             $"  mods_answer: {Text(p.ModsAnswer)}", $"  mods_ignored: {Text(p.ModsIgnored)}",

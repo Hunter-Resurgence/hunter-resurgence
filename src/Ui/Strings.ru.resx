@@ -1900,6 +1900,11 @@
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Установить компоненты игры</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Игра закрылась сама до начала охоты.</value></data>
   <data name="Exit.DxvkOff" xml:space="preserve"><value>Игра закрылась при запуске с производительным отрисовщиком, поэтому он отключён на этом ПК. Включить его снова можно в Настройках игры.</value></data>
+  <data name="Exit.CardLost" xml:space="preserve"><value>Видеокарта перестала отвечать, и игра зависла, поэтому лаунчер её закрыл.</value></data>
+  <data name="Exit.CardLostBorderless" xml:space="preserve"><value>Совет: в настройках игры выберите режим «Без рамки» вместо полного экрана.</value></data>
+  <data name="CardLost.Offer" xml:space="preserve"><value>В прошлый раз видеокарта перестала отвечать, и лаунчер закрыл зависшую игру. Отключить производительный отрисовщик? Тогда игра будет использовать собственный. Включить его снова можно в Настройках игры.</value></data>
+  <data name="CardLost.TurnOff" xml:space="preserve"><value>Отключить</value></data>
+  <data name="CardLost.Keep" xml:space="preserve"><value>Оставить</value></data>
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Отправьте отчёт о проблеме, чтобы мы могли разобраться.</value></data>
   <data name="Exit.ClockAhead" xml:space="preserve"><value>Часы вашего ПК спешат на {0}: включите автоматическое обновление времени.</value></data>
   <data name="Exit.ClockBehind" xml:space="preserve"><value>Часы вашего ПК отстают на {0}: включите автоматическое обновление времени.</value></data>

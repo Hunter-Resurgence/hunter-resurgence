@@ -25,6 +25,8 @@ public sealed class Prefs
     public bool Dxvk { get; set; }
     /// <summary>Why the launcher turned <see cref="Dxvk"/> off by itself: the exit of the start that closed while DXVK was on. Cleared when the player checks the box again; null: the player's own choice.</summary>
     public string? DxvkFallback { get; set; }
+    /// <summary>The launcher closed a game whose graphics card was lost on <see cref="Dxvk"/> (<see cref="Launcher.Dxvk.CardLost"/>): the next start offers to turn it off, and the answer clears this.</summary>
+    public bool CardLost { get; set; }
     /// <summary>The files the launcher wrote into the game folder for DXVK, by SHA-256 (<see cref="Launcher.Dxvk"/>): only a file that still matches is removed. Null: none written.</summary>
     public DxvkWritten? DxvkWritten { get; set; }
     /// <summary>The extra files of the game folder the player chose "Don't ask again" for at Play (#1342): <see cref="GameFolderMods.Key"/>; the same names with other sizes ask again. Null: none.</summary>

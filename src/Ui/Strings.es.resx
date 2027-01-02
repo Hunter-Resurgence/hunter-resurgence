@@ -1900,6 +1900,11 @@
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Instalar los componentes del juego</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>El juego se cerró solo antes de que empezara la caza.</value></data>
   <data name="Exit.DxvkOff" xml:space="preserve"><value>El juego se cerró al iniciarse con el renderizador de rendimiento, así que se desactivó en este PC. Puedes volver a activarlo en Configuración del juego.</value></data>
+  <data name="Exit.CardLost" xml:space="preserve"><value>Tu tarjeta gráfica dejó de responder y el juego se congeló, así que el launcher lo cerró.</value></data>
+  <data name="Exit.CardLostBorderless" xml:space="preserve"><value>Consejo: en Configuración del juego, elige Sin bordes en lugar de pantalla completa.</value></data>
+  <data name="CardLost.Offer" xml:space="preserve"><value>La última vez tu tarjeta gráfica dejó de responder y el launcher cerró el juego congelado. ¿Desactivar el renderizador de rendimiento? El juego usará entonces su propio renderizador. Puedes volver a activarlo en Configuración del juego.</value></data>
+  <data name="CardLost.TurnOff" xml:space="preserve"><value>Desactivarlo</value></data>
+  <data name="CardLost.Keep" xml:space="preserve"><value>Dejarlo activado</value></data>
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Envía un informe del problema para que podamos echarle un vistazo.</value></data>
   <data name="Exit.ClockAhead" xml:space="preserve"><value>El reloj de tu PC va {0} adelantado: configúralo para que se actualice automáticamente.</value></data>
   <data name="Exit.ClockBehind" xml:space="preserve"><value>El reloj de tu PC va {0} atrasado: configúralo para que se actualice automáticamente.</value></data>

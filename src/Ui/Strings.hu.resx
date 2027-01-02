@@ -1900,6 +1900,11 @@
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>A játék összetevőinek telepítése</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>A játék magától bezárult, mielőtt a vadászat elkezdődött.</value></data>
   <data name="Exit.DxvkOff" xml:space="preserve"><value>A játék bezárult, amikor a teljesítmény-megjelenítővel indult, ezért ezen a gépen kikapcsoltuk. A Játékbeállításokban újra bekapcsolhatod.</value></data>
+  <data name="Exit.CardLost" xml:space="preserve"><value>A videokártyád nem válaszolt többé, és a játék lefagyott, ezért az indító bezárta.</value></data>
+  <data name="Exit.CardLostBorderless" xml:space="preserve"><value>Tipp: a Játékbeállításokban a teljes képernyő helyett válaszd a Keret nélküli módot.</value></data>
+  <data name="CardLost.Offer" xml:space="preserve"><value>Legutóbb a videokártyád nem válaszolt többé, és az indító bezárta a lefagyott játékot. Kikapcsolod a teljesítmény-megjelenítőt? A játék ekkor a saját megjelenítőjét használja. A Játékbeállításokban újra bekapcsolhatod.</value></data>
+  <data name="CardLost.TurnOff" xml:space="preserve"><value>Kikapcsolom</value></data>
+  <data name="CardLost.Keep" xml:space="preserve"><value>Bekapcsolva hagyom</value></data>
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Küldj hibajelentést, hogy megnézhessük.</value></data>
   <data name="Exit.ClockAhead" xml:space="preserve"><value>A számítógéped órája siet (eltérés: {0}): állítsd automatikus frissítésre.</value></data>
   <data name="Exit.ClockBehind" xml:space="preserve"><value>A számítógéped órája késik (eltérés: {0}): állítsd automatikus frissítésre.</value></data>

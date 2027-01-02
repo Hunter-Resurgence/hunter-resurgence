@@ -1900,6 +1900,11 @@
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Instalați componentele jocului</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Jocul s-a închis de la sine înainte de începerea vânătorii.</value></data>
   <data name="Exit.DxvkOff" xml:space="preserve"><value>Jocul s-a închis la pornire cu randarea pentru performanță, așa că a fost dezactivată pentru acest PC. O puteți activa din nou în Setările de joc.</value></data>
+  <data name="Exit.CardLost" xml:space="preserve"><value>Placa video nu a mai răspuns și jocul s-a blocat, așa că launcherul l-a închis.</value></data>
+  <data name="Exit.CardLostBorderless" xml:space="preserve"><value>Sfat: în Setările de joc, alegeți Fără margini în loc de ecran complet.</value></data>
+  <data name="CardLost.Offer" xml:space="preserve"><value>Data trecută placa video nu a mai răspuns și launcherul a închis jocul blocat. Dezactivați randarea pentru performanță? Jocul va folosi atunci propria randare. O puteți activa din nou în Setările de joc.</value></data>
+  <data name="CardLost.TurnOff" xml:space="preserve"><value>Dezactivează</value></data>
+  <data name="CardLost.Keep" xml:space="preserve"><value>Păstrează activă</value></data>
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Trimiteți un raport de problemă ca să putem analiza.</value></data>
   <data name="Exit.ClockAhead" xml:space="preserve"><value>Ceasul PC-ului este cu {0} înainte: setați-l să se actualizeze automat.</value></data>
   <data name="Exit.ClockBehind" xml:space="preserve"><value>Ceasul PC-ului este cu {0} în urmă: setați-l să se actualizeze automat.</value></data>

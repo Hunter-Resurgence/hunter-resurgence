@@ -82,7 +82,7 @@
     MovedFiles? moved;
 
     string icon => Exit.Router ? "triangle-exclamation" : Exit.Cause switch { "blocked" or "denied" => "shield-halved", "runtime" => "download", "closed" => Exit.ClockAhead is null ? "bug" : "clock", "crash" => "bug", _ => "triangle-exclamation" };
-    string message => Exit.Router ? "Exit.Router" : Exit.Cause switch { "steam" => "Exit.Steam", "blocked" => "Exit.Blocked", "denied" => "Exit.Denied", "runtime" => "Exit.Runtime", "dll" => "Exit.Dll", "closed" => "Exit.Closed", "session" => "Exit.Session", "connect" => "Exit.Connect", "launch" => "Exit.Launch", "running" => "Exit.Running", "settings" => "Exit.Settings", "graphics" => "Exit.Graphics", "nowindow" => "Exit.NoWindow", _ => "Exit.Crash" };
+    string message => Exit.Router ? "Exit.Router" : Exit.Cause switch { "steam" => "Exit.Steam", "blocked" => "Exit.Blocked", "denied" => "Exit.Denied", "runtime" => "Exit.Runtime", "dll" => "Exit.Dll", "closed" => "Exit.Closed", "session" => "Exit.Session", "connect" => "Exit.Connect", "launch" => "Exit.Launch", "running" => "Exit.Running", "settings" => "Exit.Settings", "graphics" => "Exit.Graphics", "nowindow" => "Exit.NoWindow", "cardlost" => "Exit.CardLost", _ => "Exit.Crash" };
     // the message: the display warning, the mod files or the file the cause is about where there is one, else the cause's text
     string text => Exit.Display is { } warned ? L.Text(warned) : Exit.Mods is { } mods ? L["Exit.Mods", mods.Named].Value : Exit.Cause switch
     {
@@ -98,6 +98,7 @@
         "denied" => L[Exit.File is null ? "Exit.DeniedSteps" : Exit.FileKind switch { RefusedFileKind.Outside => "Exit.DeniedSystem", RefusedFileKind.Mod => "Exit.DeniedMod", _ => "Exit.DeniedGame" }].Value,
         "closed" when Exit.ClockAhead is { } off => L[off > TimeSpan.Zero ? "Exit.ClockAhead" : "Exit.ClockBehind", Difference(off.Duration())].Value,
         "closed" => L["Exit.ClosedReport"].Value,
+        "cardlost" when Exit.Fullscreen => L["Exit.CardLostBorderless"].Value,
         _ => null,
     });
 

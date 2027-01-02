@@ -61,6 +61,10 @@ public interface ILauncherBridge
     MovedFiles? MovedFiles => null;
     /// <summary>Before a start (#1707): the install check's `disk` warning when the system drive has under 1 GB free (the game is likely to crash at start; the "Start anyway" dialog shows it); null otherwise.</summary>
     InstallCheck? LowSystemDisk() => null;
+    /// <summary>Before a start: the launcher closed an earlier game because the graphics card was lost on the Performance renderer, the renderer is still on and the player has not answered the offer to turn it off; false on the website.</summary>
+    bool RendererOfferDue() => false;
+    /// <summary>The player's answer to that offer, which is then not made again: <paramref name="off"/> turns the Performance renderer off.</summary>
+    void AnswerRendererOffer(bool off) { }
     /// <summary>Before a start (#1342): the extra files of the game folder the "Extra files" dialog names (<see cref="ModFiles.Extra"/>, as <see cref="MoveModFiles"/> judges them); null when there are none, or the player chose "Don't ask again" for exactly these (same names and sizes).</summary>
     ModFiles? ModsAtPlay() => null;
     /// <summary>The player's answer to the "Extra files" dialog: <paramref name="moved"/> (they were moved, then the game starts) or started anyway, then <paramref name="dontAsk"/> for these files. Logged in launcher.log and named in the problem report.</summary>
