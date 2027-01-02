@@ -256,7 +256,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
     /// <summary>The last <see cref="ReportStartResultAsync"/>; tests wait for it.</summary>
     internal Task StartReport { get; private set; } = Task.CompletedTask;
 
-    /// <summary>The report of <see cref="ServerLaunchApi.SpeciesContent"/> that follows a start, sent once and without holding it. <paramref name="fields"/> name the start (<c>session</c>, <c>ok</c> and what was mounted, the same as the species report's, so the server takes it as that answer again; empty: the start says nothing) and <c>part</c>, whether its optional part ran (<see cref="ILauncherBridge.TakeStartPart"/>).
+    /// <summary>The report of <see cref="ServerLaunchApi.SpeciesContent"/> that follows a start, sent once and without holding it. <paramref name="fields"/> name the start (<c>session</c>, <c>ok</c> and what was mounted, the same as the species report's, so the server takes it as that answer again; empty: the start says nothing) and <c>part</c>, whether its optional part ran (<see cref="Result.Part"/>).
     /// <paramref name="closed"/> (<see cref="ILauncherBridge.TakeClosedReport"/>) is only counted by the server; without a good answer it is not done (<see cref="ILauncherBridge.ClosedReportAnswered"/>). Nothing else changes.</summary>
     async Task ReportStartResultAsync(string userSession, (string, string)[] fields, ClosedDayReport? closed)
     {
