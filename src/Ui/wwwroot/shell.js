@@ -219,13 +219,37 @@ export function showOpened(el) {
     if (el?.open) el.scrollIntoView({ block: 'start' });
 }
 
-// Saves a file made in the app through the browser (a stream from the server side).
-export async function save(name, stream) {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([await stream.arrayBuffer()]));
-    a.download = name;
-    a.click();
-    URL.revokeObjectURL(a.href);
+// Takes a file made in the app (a stream from the server side) into the browser; returns the address `save` saves it from.
+let last = {};
+export async function receive(stream, number) {
+    const mine = last = { number, outcome: null };
+    try {
+        // a Blob as it arrives: one block of the whole file and a copy of that would take twice its size, and end at about 2 GB
+        return mine.outcome = URL.createObjectURL(await new Response(await stream.stream()).blob());
+    } catch (e) {
+        mine.outcome = '';
+        throw e;
+    }
+}
+
+// What came of the `receive` of that number: null while it works (or when it never got here), '' when it failed, else the file's address.
+// A lost connection takes the answer with it, so the app asks.
+export const received = number => last.number === number ? last.outcome : null;
+
+// Gives `element` the focus when nothing has it (what had it was removed).
+export function refocus(element) {
+    if (document.activeElement === document.body) element?.focus({ preventScroll: true });
+}
+
+// Saves what `receive` took as `name` and lets go of it; with no name (only part of the file came) it only lets go.
+export function save(url, name) {
+    if (name) {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        a.click();
+    }
+    URL.revokeObjectURL(url);
 }
 
 // Closes the popover with the given id (the friends list after "Send message").

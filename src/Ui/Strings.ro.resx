@@ -1250,10 +1250,20 @@
   <data name="Prof.DogsEmpty" xml:space="preserve"><value>Acest vânător nu are câini.</value></data>
   <data name="Prof.FriendsEmpty" xml:space="preserve"><value>Niciun prieten de afișat.</value></data>
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Descărcați galeria</value></data>
-  <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Se generează galeria pentru descărcare</value></data>
-  <data name="Prof.GalleryReady" xml:space="preserve"><value>Galeria dvs. este gata de descărcat!</value></data>
-  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Descărcarea galeriei dvs. este încă în pregătire sau serverul este ocupat. Încercați din nou peste un minut.</value></data>
-  <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Nu închideți fereastra</value></data>
+  <data name="Prof.GalleryTitle" xml:space="preserve"><value>Galeria dvs.</value></data>
+  <data name="Prof.GalleryAll" xml:space="preserve"><value>Toate imaginile ({0}) într-un singur fișier zip</value></data>
+  <data name="Prof.GalleryOne" xml:space="preserve"><value>1 imagine într-un singur fișier zip</value></data>
+  <data name="Prof.GalleryWait" xml:space="preserve"><value>Poate dura câteva minute. Lăsați această pagină deschisă.</value></data>
+  <data name="Prof.GalleryDownloading" xml:space="preserve"><value>Se descarcă galeria dvs.</value></data>
+  <data name="Prof.GallerySoFar" xml:space="preserve"><value>{0} până acum</value></data>
+  <data name="Prof.GallerySaved" xml:space="preserve"><value>Descărcare finalizată</value></data>
+  <data name="Prof.GalleryInDownloads" xml:space="preserve"><value>în descărcările dvs.</value></data>
+  <data name="Prof.GalleryAgain" xml:space="preserve"><value>Descărcați din nou</value></data>
+  <data name="Prof.GalleryFailed" xml:space="preserve"><value>Descărcarea a eșuat</value></data>
+  <data name="Prof.GalleryNotSaved" xml:space="preserve"><value>Nu s-a salvat nimic.</value></data>
+  <data name="Prof.GalleryNotReady" xml:space="preserve"><value>Încă nu este gata</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Încercați din nou peste câteva minute.</value></data>
+  <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Se pregătește galeria dvs.</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Sigur doriți să ștergeți această imagine? Acțiunea nu poate fi anulată!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Doborât de {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Fișă de scor</value></data>

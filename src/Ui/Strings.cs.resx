@@ -1250,10 +1250,20 @@
   <data name="Prof.DogsEmpty" xml:space="preserve"><value>Tento lovec nemá žádné psy.</value></data>
   <data name="Prof.FriendsEmpty" xml:space="preserve"><value>Žádní přátelé k zobrazení.</value></data>
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Stáhnout galerii</value></data>
-  <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Připravuje se galerie ke stažení</value></data>
-  <data name="Prof.GalleryReady" xml:space="preserve"><value>Vaše galerie je připravena ke stažení!</value></data>
-  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Vaše galerie se ještě připravuje ke stažení, nebo je server zaneprázdněn. Zkuste to znovu za minutu.</value></data>
-  <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Nezavírejte prosím okno</value></data>
+  <data name="Prof.GalleryTitle" xml:space="preserve"><value>Vaše galerie</value></data>
+  <data name="Prof.GalleryAll" xml:space="preserve"><value>Všechny obrázky ({0}) v jednom souboru zip</value></data>
+  <data name="Prof.GalleryOne" xml:space="preserve"><value>1 obrázek v jednom souboru zip</value></data>
+  <data name="Prof.GalleryWait" xml:space="preserve"><value>Může to trvat několik minut. Nechte tuto stránku otevřenou.</value></data>
+  <data name="Prof.GalleryDownloading" xml:space="preserve"><value>Stahování galerie</value></data>
+  <data name="Prof.GallerySoFar" xml:space="preserve"><value>zatím {0}</value></data>
+  <data name="Prof.GallerySaved" xml:space="preserve"><value>Stahování dokončeno</value></data>
+  <data name="Prof.GalleryInDownloads" xml:space="preserve"><value>ve stažených souborech</value></data>
+  <data name="Prof.GalleryAgain" xml:space="preserve"><value>Stáhnout znovu</value></data>
+  <data name="Prof.GalleryFailed" xml:space="preserve"><value>Stahování se nezdařilo</value></data>
+  <data name="Prof.GalleryNotSaved" xml:space="preserve"><value>Nic se neuložilo.</value></data>
+  <data name="Prof.GalleryNotReady" xml:space="preserve"><value>Ještě to není připraveno</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Zkuste to znovu za několik minut.</value></data>
+  <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Připravuje se vaše galerie</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Opravdu chcete tento obrázek smazat? Tuto akci nelze vrátit zpět!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Úlovek hráče {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Bodovací list</value></data>

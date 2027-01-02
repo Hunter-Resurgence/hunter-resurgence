@@ -17,7 +17,7 @@ public class ServerServicesWithoutAnswerTests
     static (HttpStatusCode, string) NoRoute() => throw new HttpRequestException("no route");
 
     static ServerProfileService Profile(HttpClient http) =>
-        new(http, Cookie(), new MockSessionService(), new MockProfileService(), NullLogger<ServerProfileService>.Instance);
+        new(http, http, Cookie(), new MockSessionService(), new MockProfileService(), NullLogger<ServerProfileService>.Instance);
 
     static ServerServersService Servers(HttpClient http) =>
         new(http, Cookie(), new ServerCache<ServerLaunchCatalogue>(), new MockLauncherBridge(NullLogger<MockLauncherBridge>.Instance), new MockGameSettingsService(NullLogger<MockGameSettingsService>.Instance), new MockAddonsService(), NullLogger<ServerServersService>.Instance);
@@ -29,7 +29,7 @@ public class ServerServicesWithoutAnswerTests
 
         Assert.Equal(Result.Fail("Mis.Failed"), await profile.DeleteGalleryImageAsync(5));
         Assert.Equal(Result<TaxidermyDone>.Fail("Taxidermy.Failed"), await profile.TaxidermizeAsync(1107254527, "taxidermy", "ems"));
-        Assert.Equal(Result<byte[]>.Fail("Mis.Failed"), await profile.GalleryZipAsync("Hunter01"));
+        Assert.Equal(Result<Stream>.Fail("Prof.GalleryFailed"), await profile.GalleryZipAsync("Hunter01"));
     }
 
     [Fact]

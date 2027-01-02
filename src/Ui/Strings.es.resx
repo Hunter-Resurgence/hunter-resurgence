@@ -1250,10 +1250,20 @@
   <data name="Prof.DogsEmpty" xml:space="preserve"><value>Este cazador no tiene ningún perro.</value></data>
   <data name="Prof.FriendsEmpty" xml:space="preserve"><value>No hay amigos que mostrar.</value></data>
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Descargar galería</value></data>
-  <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Generando la galería para descargar</value></data>
-  <data name="Prof.GalleryReady" xml:space="preserve"><value>¡Tu galería está lista para descargar!</value></data>
-  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Tu descarga de la galería aún se está preparando, o el servidor está ocupado. Inténtalo de nuevo en un minuto.</value></data>
-  <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>No cierres la ventana, por favor</value></data>
+  <data name="Prof.GalleryTitle" xml:space="preserve"><value>Tu galería</value></data>
+  <data name="Prof.GalleryAll" xml:space="preserve"><value>Tus {0} imágenes en un solo archivo zip</value></data>
+  <data name="Prof.GalleryOne" xml:space="preserve"><value>1 imagen en un solo archivo zip</value></data>
+  <data name="Prof.GalleryWait" xml:space="preserve"><value>Esto puede tardar unos minutos. Mantén esta página abierta.</value></data>
+  <data name="Prof.GalleryDownloading" xml:space="preserve"><value>Descargando tu galería</value></data>
+  <data name="Prof.GallerySoFar" xml:space="preserve"><value>{0} hasta ahora</value></data>
+  <data name="Prof.GallerySaved" xml:space="preserve"><value>Descarga terminada</value></data>
+  <data name="Prof.GalleryInDownloads" xml:space="preserve"><value>en tus descargas</value></data>
+  <data name="Prof.GalleryAgain" xml:space="preserve"><value>Descargar de nuevo</value></data>
+  <data name="Prof.GalleryFailed" xml:space="preserve"><value>La descarga ha fallado</value></data>
+  <data name="Prof.GalleryNotSaved" xml:space="preserve"><value>No se ha guardado nada.</value></data>
+  <data name="Prof.GalleryNotReady" xml:space="preserve"><value>Todavía no está lista</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Vuelve a intentarlo en unos minutos.</value></data>
+  <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Preparando tu galería</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>¿Seguro que quieres eliminar esta imagen? ¡Esta acción no se puede deshacer!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Abatido por {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Hoja de puntuación</value></data>

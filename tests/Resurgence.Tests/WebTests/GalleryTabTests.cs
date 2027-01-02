@@ -1,8 +1,10 @@
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.JSInterop;
 using Resurgence.Services;
 using Resurgence.Services.Mocks;
+using Resurgence.Ui;
 using Resurgence.Ui.Components;
 using Resurgence.Ui.Modals;
 
@@ -28,7 +30,8 @@ public sealed class GalleryTabTests : UiPageContext
         var tiles = cut.FindAll("ul.grid > li");
         Assert.Equal(24, tiles.Count);
         Assert.Empty(cut.FindAll("input"));  // no switch of any kind on the page
-        Assert.Equal("/profile/Hunter01/gallery/download", cut.Find("p.dl a").GetAttribute("href"));
+        Assert.Equal(T("Prof.GalleryAll", "30"), cut.Find("section.zip .more").TextContent.Trim());  // all the pictures, not the page's
+        Assert.Equal(T("Prof.DownloadGallery"), cut.Find("section.zip button").TextContent);
         Assert.Equal(23, cut.FindAll("button.share").Count); // the other member's trophy shot is his: nobody shares it but him
         Assert.Equal(23, cut.FindAll("button.del").Count);
         Assert.Empty(tiles[1].QuerySelectorAll("button"));
@@ -43,7 +46,7 @@ public sealed class GalleryTabTests : UiPageContext
         Profile();
         var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter02"));
         Assert.Equal(24, cut.FindAll("ul.grid > li").Count);
-        Assert.Empty(cut.FindAll("p.dl, button.share, button.del"));
+        Assert.Empty(cut.FindAll("section.zip, button.share, button.del"));
     }
 
     [Fact]
@@ -52,7 +55,16 @@ public sealed class GalleryTabTests : UiPageContext
         Services.AddSingleton<IProfileService>(sp => new MockProfileService(null, sp.GetRequiredService<IFriendsService>(), sp.GetRequiredService<MockWalletState>()));
         var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true));
         Assert.Equal(T("Prof.GalleryEmpty"), cut.Find("p.empty").TextContent);
-        Assert.Empty(cut.FindAll("p.dl"));
+        Assert.Empty(cut.FindAll("section.zip"));
+    }
+
+    [Fact]
+    public void AGalleryOfOnePictureCountsItAsOne()
+    {
+        Profile();
+        spy!.Replace[nameof(IProfileService.GalleryAsync)] = _ => Task.FromResult(new Page<Photo>([new(7, "Test Deer", 12.5, "https://example.test/full7.jpg")], 1, 1, 1));
+        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true));
+        Assert.Equal(T("Prof.GalleryOne"), cut.Find("section.zip .more").TextContent.Trim());
     }
 
     [Fact]
@@ -254,44 +266,380 @@ public sealed class GalleryTabTests : UiPageContext
         cut.WaitForAssertion(() => Assert.EndsWith("/profile/Hunter01/gallery/1", Nav.Uri), Wait);
     }
 
+    // the shell's two calls: `receive` takes the file and stays pending until the test answers it, `save` is recorded
+    BunitJSModuleInterop Shell(out JSRuntimeInvocationHandler<string> receive)
+    {
+        var shell = JSInterop.SetupModule("./_content/Resurgence.Ui/shell.js");
+        receive = shell.Setup<string>("receive", _ => true);
+        shell.SetupVoid("save", _ => true).SetVoidResult();
+        return shell;
+    }
+
+    // what the real runtime does and bUnit's does not: a call whose token is cancelled ends (as soon as the pending one is there)
+    void EndsWhenCancelled(IRenderedComponent<GalleryTab> cut, JSRuntimeInvocationHandler<string> receive)
+    {
+        cut.WaitForAssertion(() => Assert.Single(receive.Invocations), Wait);
+        receive.Invocations.Single().CancellationToken!.Value.Register(() => receive.SetCanceled());
+    }
+
+    IRenderedComponent<GalleryTab> Pressed()
+    {
+        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true));
+        Click(cut, "section.zip button");
+        return cut;
+    }
+
+    void Answers(Func<Result<Stream>> zip) => spy!.Replace[nameof(IProfileService.GalleryZipAsync)] = _ => Task.FromResult(zip());
+
+    static async Task<int> BrowserReads(JSRuntimeInvocationHandler<string> receive, int bytes) =>
+        await ((DotNetStreamReference)receive.Invocations.Single().Arguments[0]!).Stream.ReadAsync(new byte[bytes], Xunit.TestContext.Current.CancellationToken);
+
     [Fact]
-    public void TheDownloadTabCountsUpThenOffersTheFile()
+    public void WhileTheFileIsMadeTheBlockSaysSoAndOffersNoSecondPressThenItNamesTheSavedFile()
     {
         Profile();
-        var shell = JSInterop.SetupModule("./_content/Resurgence.Ui/shell.js");
-        shell.SetupVoid("save", _ => true).SetVoidResult();
+        var made = new TaskCompletionSource<Result<Stream>>();
+        spy!.Replace[nameof(IProfileService.GalleryZipAsync)] = _ => made.Task;
+        var shell = Shell(out var receive);
+        receive.SetResult("blob:gallery");
 
-        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true).Add(g => g.Sub, "download"));
+        var cut = Pressed();
 
-        Assert.Contains(T("Prof.GalleryGenerating"), cut.Find("div.empty p").TextContent);
-        Assert.Equal(T("Prof.GalleryKeepOpen"), cut.Find("p.small").TextContent);
-        cut.WaitForAssertion(() => Assert.Equal(T("Prof.GalleryReady"), cut.Find("div.empty p").TextContent), Wait);
+        Assert.Equal(T("Prof.GalleryGenerating"), cut.Find(".zip .what").TextContent);
+        Assert.Contains(T("Prof.GalleryWait"), cut.Find(".zip .more").TextContent);
+        Assert.Matches("^" + T("Prof.GallerySoFar", @"0:0\d") + "$", cut.Find(".zip .act .amount").TextContent);  // how long so far: nothing has arrived
+        Assert.Empty(cut.FindAll(".zip button"));
 
-        Click(cut, "div.empty button");
+        made.SetResult(Result<Stream>.Success(new MemoryStream()));
 
-        cut.WaitForAssertion(() => Assert.Equal("Hunter01-gallery.zip", shell.VerifyInvoke("save").Arguments[0]), Wait);
-        Assert.Contains("GalleryZipAsync(Hunter01)", spy!.Calls);
+        cut.WaitForAssertion(() => Assert.Equal(T("Prof.GallerySaved"), cut.Find(".zip .what").TextContent), Wait);
+        Assert.Equal(["blob:gallery", "Hunter01-gallery.zip"], shell.VerifyInvoke("save").Arguments);
+        Assert.Equal(["Hunter01-gallery.zip", T("Fmt.Bytes", 0), T("Prof.GalleryInDownloads")], cut.FindAll(".zip .more .name, .zip .more .size, .zip .more .where").Select(e => e.TextContent));
+        Assert.Equal(T("Prof.GalleryAgain"), cut.Find(".zip button").TextContent);
+        Assert.Equal(24, cut.FindAll("ul.grid > li").Count); // the pictures stay on the page
+    }
+
+    [Fact]
+    public async Task OnceTheFileArrivesTheBlockShowsHowMuchOfItThereIs()
+    {
+        Profile();
+        Answers(() => Result<Stream>.Success(new MemoryStream(new byte[4 << 20])));
+        Shell(out var receive);
+        var cut = Pressed();
+        cut.WaitForAssertion(() => Assert.Single(receive.Invocations), Wait);
+
+        Assert.Equal(2 << 20, await BrowserReads(receive, 2 << 20));
+
+        cut.WaitForAssertion(() => Assert.Equal(T("Prof.GallerySoFar", T("Fmt.Mb", 2)), cut.Find(".zip .act .amount").TextContent), Wait);
+        Assert.Equal(T("Prof.GalleryDownloading"), cut.Find(".zip .what").TextContent);
+        Assert.Equal(T("Prof.GalleryWait"), cut.Find(".zip .more").TextContent.Trim());
+        receive.SetResult("blob:gallery");
+    }
+
+    // a stream that throws would close the website's connection to the page, and the page could say nothing
+    [Fact]
+    public async Task AFileThatStopsArrivingEndsItsStreamAndSavesNothing()
+    {
+        Profile();
+        Answers(() => Result<Stream>.Success(new Dropped()));
+        var shell = Shell(out var receive);
+        var cut = Pressed();
+        cut.WaitForAssertion(() => Assert.Single(receive.Invocations), Wait);
+
+        Assert.Equal(0, await BrowserReads(receive, 16));
+        receive.SetResult("blob:part");
+
+        cut.WaitForAssertion(() => Assert.Equal(T("Board.Retry"), cut.Find(".zip button").TextContent), Wait);
+        Assert.Equal(T("Prof.GalleryFailed"), cut.Find(".zip .what").TextContent);
+        Assert.Equal(T("Prof.GalleryNotSaved"), cut.Find(".zip .more").TextContent.Trim());
+        Assert.Equal(["blob:part", null], shell.VerifyInvoke("save").Arguments);
+    }
+
+    [Fact]
+    public async Task ASlowFileIsTakenWholeAndOneThatStopsComingIsGivenUp()
+    {
+        var idle = TimeSpan.FromSeconds(60);
+        var clock = new Clock();
+        var source = new Slow();
+        await using var file = new EndsOnErrorStream(source, idle, clock);
+        var buffer = new byte[16];
+        for (var i = 0; i < 3; i++)
+        {
+            var read = file.ReadAsync(buffer, Xunit.TestContext.Current.CancellationToken).AsTask();
+            clock.Advance(TimeSpan.FromSeconds(40));
+            source.Arrive(buffer.Length);
+            Assert.Equal(buffer.Length, await read);
+        }
+        Assert.Equal((false, 3L * 16, false), (file.Failed, file.Bytes, file.Unread.IsCancellationRequested));  // 2 min in all: only a pause counts
+
+        var stuck = file.ReadAsync(buffer, Xunit.TestContext.Current.CancellationToken).AsTask();
+        clock.Advance(idle);
+        Assert.Equal(0, await stuck);
+        Assert.True(file.Failed);
+        clock.Advance(idle);  // nor does anybody read on: the wait for the browser ends as well
+        Assert.True(file.Unread.IsCancellationRequested);
+    }
+
+    // a page that lost its connection or was closed reads no further, and its answer to `receive` may never come
+    [Fact]
+    public void ABrowserThatNeitherReadsNorAnswersIsGivenUpAfterAMinute()
+    {
+        Profile();
+        Answers(() => Result<Stream>.Success(new MemoryStream()));
+        Shell(out var receive);
+        var clock = new Clock();
+        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true).Add(g => g.Clock, clock));
+        Click(cut, "section.zip button");
+        EndsWhenCancelled(cut, receive);
+
+        clock.Advance(TimeSpan.FromSeconds(60));
+
+        cut.WaitForAssertion(() => Assert.Equal(T("Prof.GalleryFailed"), cut.Find(".zip .what").TextContent), Wait);
+        Assert.Equal(T("Board.Retry"), cut.Find(".zip button").TextContent);
+    }
+
+    // after a reconnect: the browser's reading failed with the connection, and only asking tells
+    [Fact]
+    public void ABrowserThatSaysItGaveTheFileUpIsNotWaitedFor()
+    {
+        Profile();
+        Answers(() => Result<Stream>.Success(new MemoryStream()));
+        var shell = Shell(out _);
+        shell.Setup<string?>("received", _ => true).SetResult("");
+
+        var cut = Pressed();
+
+        cut.WaitForAssertion(() => Assert.Equal(T("Prof.GalleryFailed"), cut.Find(".zip .what").TextContent), Wait);
+        Assert.Equal(T("Board.Retry"), cut.Find(".zip button").TextContent);
+    }
+
+    // the connection drops after the last read, while the browser builds the file: the stream is closed and the answer lost
+    [Theory]
+    [InlineData("blob:gallery", "Prof.GallerySaved")]
+    [InlineData("", "Prof.GalleryFailed")]
+    public async Task AnOutcomeWhoseAnswerWasLostIsAskedForOnceTheStreamIsClosed(string outcome, string title)
+    {
+        Profile();
+        Answers(() => Result<Stream>.Success(new MemoryStream(new byte[16])));
+        var shell = Shell(out var receive);
+        var asked = shell.Setup<string?>("received", _ => true);  // no answer yet
+        var cut = Pressed();
+        cut.WaitForAssertion(() => Assert.Single(receive.Invocations), Wait);
+        await ReadToTheEndAndClose(receive);
+
+        asked.SetResult(outcome);
+
+        cut.WaitForAssertion(() => Assert.Equal(T(title), cut.Find(".zip .what").TextContent), Wait);
+        Assert.Equal(receive.Invocations.Single().Arguments[1], asked.Invocations.First().Arguments[0]);  // this download's outcome, not an earlier one's
+        if (outcome == "") Assert.Empty(shell.Invocations["save"]);
+        else Assert.Equal([outcome, "Hunter01-gallery.zip"], shell.VerifyInvoke("save").Arguments);
+    }
+
+    // the launcher after a language change: the page that was asked is gone and nothing answers, not even with the stream closed and its watch off
+    [Fact]
+    public async Task APageThatIsGoneAndStaysSilentIsGivenUpAfterAMinute()
+    {
+        Profile();
+        Answers(() => Result<Stream>.Success(new MemoryStream(new byte[16])));
+        var shell = Shell(out var receive);
+        var asked = shell.Setup<string?>("received", _ => true);
+        asked.SetException(new TaskCanceledException());
+        var clock = new Clock();
+        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true).Add(g => g.Clock, clock));
+        Click(cut, "section.zip button");
+        cut.WaitForAssertion(() => Assert.Single(receive.Invocations), Wait);
+        await ReadToTheEndAndClose(receive);
+        cut.Instance.Dispose();
+        await AskedAgain(clock, asked);
+
+        clock.Advance(TimeSpan.FromSeconds(61));
+
+        await Until(() => AlertText is not null);
+    }
+
+    // on a slow line a question waits behind the file's bytes and times out, while the file still moves
+    [Fact]
+    public async Task APlayerWhoLeftTheTabKeepsADownloadThatMovesThoughNoQuestionIsAnswered()
+    {
+        Profile();
+        Answers(() => Result<Stream>.Success(new MemoryStream(new byte[48])));
+        var shell = Shell(out var receive);
+        var asked = shell.Setup<string?>("received", _ => true);
+        asked.SetException(new TaskCanceledException());
+        var clock = new Clock();
+        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true).Add(g => g.Clock, clock));
+        Click(cut, "section.zip button");
+        cut.WaitForAssertion(() => Assert.Single(receive.Invocations), Wait);
+        cut.Instance.Dispose();
+        var stream = ((DotNetStreamReference)receive.Invocations.Single().Arguments[0]!).Stream;
+        var buffer = new byte[16];
+
+        for (var i = 0; i < 3; i++)  // 2 minutes in all
+        {
+            Assert.Equal(buffer.Length, await stream.ReadAsync(buffer, Xunit.TestContext.Current.CancellationToken));
+            await AskedAgain(clock, asked);
+            clock.Advance(TimeSpan.FromSeconds(40));
+            await AskedAgain(clock, asked);
+        }
+        await ReadToTheEndAndClose(receive);
+        receive.SetResult("blob:gallery");
+
+        await Until(() => shell.Invocations["save"].Count > 0);
+        Assert.Equal(["blob:gallery", "Hunter01-gallery.zip"], shell.VerifyInvoke("save").Arguments);
+        Assert.Null(AlertText);
+    }
+
+    // two questions more, answered or not, so that the component has looked at the clock and the file since; its waits between them are the test clock's
+    // (bUnit fails a call left pending for a second, so no test can wait for them in real time)
+    static async Task AskedAgain(Clock clock, JSRuntimeInvocationHandler<string?> asked)
+    {
+        var before = asked.Invocations.Count;
+        await Until(() =>
+        {
+            clock.Advance(TimeSpan.FromMilliseconds(500));
+            return asked.Invocations.Count > before + 1;
+        });
+    }
+
+    // a component that is gone renders no more, which is all that bUnit's own waiting looks at
+    static async Task Until(Func<bool> done)
+    {
+        var since = System.Diagnostics.Stopwatch.StartNew();
+        while (!done())
+        {
+            Assert.True(since.Elapsed < Wait, "not in time");
+            await Task.Delay(20, Xunit.TestContext.Current.CancellationToken);
+        }
+    }
+
+    // as the framework does with the stream it sends to the browser
+    static async Task ReadToTheEndAndClose(JSRuntimeInvocationHandler<string> receive)
+    {
+        var stream = ((DotNetStreamReference)receive.Invocations.Single().Arguments[0]!).Stream;
+        var buffer = new byte[64];
+        while (await stream.ReadAsync(buffer, Xunit.TestContext.Current.CancellationToken) > 0) { }
+        await stream.DisposeAsync();
     }
 
     [Theory]
-    [InlineData("Mis.Failed")]
-    [InlineData("Prof.GalleryBusy")]
-    public void AZipThatFailsOpensItsAlertAndSavesNothing(string error)
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]  // someone else's gallery
+    public void TheOldDownloadAddressShowsTheGalleryItself(bool own, int blocks)
     {
         Profile();
-        spy!.Replace[nameof(IProfileService.GalleryZipAsync)] = _ => Task.FromResult(Result<byte[]>.Fail(error));
-        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true).Add(g => g.Sub, "download"));
-        cut.WaitForElement("div.empty button", Wait);
-        Click(cut, "div.empty button");
-        cut.WaitForAssertion(() => Assert.Equal(T(error), AlertText), Wait);
+        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, own).Add(g => g.Sub, "download"));
+
+        Assert.Equal(24, cut.FindAll("ul.grid > li").Count);
+        Assert.Equal(blocks, cut.FindAll("section.zip").Count);
+    }
+
+    /// <summary>A file of which each read waits until the test lets its bytes arrive.</summary>
+    sealed class Slow : MemoryStream
+    {
+        TaskCompletionSource<int> next = new();
+        public void Arrive(int bytes) => next.SetResult(bytes);
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancel = default)
+        {
+            var bytes = await next.Task.WaitAsync(cancel);
+            next = new();
+            return bytes;
+        }
+    }
+
+    /// <summary>A clock that moves only when the test moves it.</summary>
+    sealed class Clock : TimeProvider
+    {
+        readonly List<Due> timers = [];
+        TimeSpan now;
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => now.Ticks;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = new Due(this, () => callback(state));
+            timer.Change(dueTime, period);
+            lock (timers) timers.Add(timer);
+            return timer;
+        }
+
+        public void Advance(TimeSpan by)
+        {
+            now += by;
+            Due[] set;
+            lock (timers) set = [.. timers];
+            foreach (var timer in set) timer.Fire();
+        }
+
+        sealed class Due(Clock clock, Action fire) : ITimer
+        {
+            TimeSpan? at;
+            public bool Change(TimeSpan dueTime, TimeSpan period)
+            {
+                at = dueTime == Timeout.InfiniteTimeSpan ? null : clock.now + dueTime;
+                return true;
+            }
+            public void Fire()
+            {
+                if (at is null || at > clock.now) return;
+                at = null;
+                fire();
+            }
+            public void Dispose() => at = null;
+            public ValueTask DisposeAsync() { Dispose(); return default; }
+        }
+    }
+
+    /// <summary>A file whose server drops the connection: every read fails.</summary>
+    sealed class Dropped : MemoryStream
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancel = default) => throw new IOException("The response ended prematurely.");
     }
 
     [Fact]
-    public void SomeoneElsesDownloadAddressGoesBackToTheGallery()
+    public void ABrowserThatCannotTakeTheFileGetsTheErrorAndARetry()
     {
         Profile();
-        Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter02").Add(g => g.Sub, "download"));
-        Assert.EndsWith("/profile/Hunter02/gallery", Nav.Uri);
+        Shell(out var receive);
+        receive.SetException(new JSException("out of memory"));
+
+        var cut = Pressed();
+
+        cut.WaitForAssertion(() => Assert.Equal(T("Prof.GalleryFailed"), cut.Find(".zip .what").TextContent), Wait);
+        Assert.Equal(T("Board.Retry"), cut.Find(".zip button").TextContent);
+    }
+
+    [Theory]
+    [InlineData("Prof.GalleryFailed", "Prof.GalleryFailed", "Prof.GalleryNotSaved")]
+    [InlineData("Prof.GalleryBusy", "Prof.GalleryNotReady", "Prof.GalleryBusy")]  // a busy server is no failure
+    public void AZipThatIsNotGivenIsSaidInTheBlockNotInAnAlertAndRetryAsksAgain(string error, string title, string line)
+    {
+        Profile();
+        Answers(() => Result<Stream>.Fail(error));
+
+        var cut = Pressed();
+
+        cut.WaitForAssertion(() => Assert.Equal(T(title), cut.Find(".zip .what").TextContent), Wait);
+        Assert.Equal(T(line), cut.Find(".zip .more").TextContent.Trim());
+        Assert.Null(Modal.Type);
+        Click(cut, ".zip button");
+        cut.WaitForAssertion(() => Assert.Equal(2, spy!.Calls.Count(c => c.StartsWith(nameof(IProfileService.GalleryZipAsync)))), Wait);
+    }
+
+    [Theory]
+    [InlineData("Prof.GalleryFailed", "Prof.GalleryFailed", "Prof.GalleryNotSaved")]
+    [InlineData("Prof.GalleryBusy", "Prof.GalleryNotReady", "Prof.GalleryBusy")]
+    public async Task APlayerWhoLeftTheTabIsToldByAnAlert(string error, string title, string line)
+    {
+        Profile();
+        var made = new TaskCompletionSource<Result<Stream>>();
+        spy!.Replace[nameof(IProfileService.GalleryZipAsync)] = _ => made.Task;
+        var cut = Pressed();
+
+        await DisposeComponentsAsync();
+        made.SetResult(Result<Stream>.Fail(error));
+
+        cut.WaitForState(() => AlertText == $"{T(title)}. {T(line)}", Wait);
     }
 
     [Fact]

@@ -1249,11 +1249,21 @@
   <data name="Prof.ChallengesEmpty" xml:space="preserve"><value>Gösterilecek zorluk yok.</value></data>
   <data name="Prof.DogsEmpty" xml:space="preserve"><value>Bu avcının hiç köpeği yok.</value></data>
   <data name="Prof.FriendsEmpty" xml:space="preserve"><value>Gösterilecek arkadaş yok.</value></data>
-  <data name="Prof.DownloadGallery" xml:space="preserve"><value>Galeriyi İndir</value></data>
-  <data name="Prof.GalleryGenerating" xml:space="preserve"><value>İndirilecek galeri oluşturuluyor</value></data>
-  <data name="Prof.GalleryReady" xml:space="preserve"><value>Galeriniz indirmeye hazır!</value></data>
-  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Galeri indirmeniz hâlâ hazırlanıyor veya sunucu meşgul. Bir dakika sonra tekrar deneyin.</value></data>
-  <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Lütfen pencereyi kapatmayın</value></data>
+  <data name="Prof.DownloadGallery" xml:space="preserve"><value>Galeriyi indir</value></data>
+  <data name="Prof.GalleryTitle" xml:space="preserve"><value>Galeriniz</value></data>
+  <data name="Prof.GalleryAll" xml:space="preserve"><value>{0} resmin tümü tek bir zip dosyasında</value></data>
+  <data name="Prof.GalleryOne" xml:space="preserve"><value>Tek bir zip dosyasında 1 resim</value></data>
+  <data name="Prof.GalleryWait" xml:space="preserve"><value>Bu birkaç dakika sürebilir. Bu sayfayı açık tutun.</value></data>
+  <data name="Prof.GalleryDownloading" xml:space="preserve"><value>Galeriniz indiriliyor</value></data>
+  <data name="Prof.GallerySoFar" xml:space="preserve"><value>şu ana kadar {0}</value></data>
+  <data name="Prof.GallerySaved" xml:space="preserve"><value>İndirme tamamlandı</value></data>
+  <data name="Prof.GalleryInDownloads" xml:space="preserve"><value>indirilenlerde</value></data>
+  <data name="Prof.GalleryAgain" xml:space="preserve"><value>Tekrar indir</value></data>
+  <data name="Prof.GalleryFailed" xml:space="preserve"><value>İndirme başarısız oldu</value></data>
+  <data name="Prof.GalleryNotSaved" xml:space="preserve"><value>Hiçbir şey kaydedilmedi.</value></data>
+  <data name="Prof.GalleryNotReady" xml:space="preserve"><value>Henüz hazır değil</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Birkaç dakika sonra tekrar deneyin.</value></data>
+  <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Galeriniz hazırlanıyor</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Bu görseli silmek istediğinizden emin misiniz? Bu işlem geri alınamaz!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Avlayan: {0}</value></data>
   <data name="Prof.GalleryScoreSheet" xml:space="preserve"><value>Skor kartı</value></data>

@@ -183,9 +183,7 @@ public sealed class LiveSiteTests : UiContext
     {
         const string header = """{"handle":"Fox","hunterscore":5,"rank":3,"membership":"Hunter","avatar":"https://web.test/media/avatar/256/1000000.png","background":"exploration_3.png","ribbon":"elk.png"}""";
         const string skills = """{"species":[{"name":"Red Fox","spotting":2.5,"tracking":1.007}],"weapons":[]}""";
-        var real = new ServerProfileService(new HttpClient(new Server(header, skills)) { BaseAddress = new Uri("http://server.test") },
-            new ServerCookie(), new MockSessionService(() => null), new MockProfileService(), NullLogger<ServerProfileService>.Instance);
-        Services.AddSingleton<IProfileService>(real);
+        Services.AddSingleton<IProfileService>(ProfilesOf(new Server(header, skills)));
         Live(true);
         var cut = Render<HunterProfile>(p => p.Add(h => h.Handle, "Fox").Add(h => h.Tab, "skills"));
         cut.WaitForAssertion(() => Assert.Equal("Fox", cut.Find("h1").TextContent));
@@ -202,8 +200,7 @@ public sealed class LiveSiteTests : UiContext
     [Fact]
     public void AProfileTheServerRefusedForTooManyReadsSaysToWaitInsteadOfNotFound()
     {
-        Services.AddSingleton<IProfileService>(new ServerProfileService(new HttpClient(new Answer(HttpStatusCode.TooManyRequests, """{"status":"rate_limited"}""")) { BaseAddress = new Uri("http://server.test") },
-            new ServerCookie(), new MockSessionService(() => null), new MockProfileService(), NullLogger<ServerProfileService>.Instance));
+        Services.AddSingleton<IProfileService>(ProfilesOf(new Answer(HttpStatusCode.TooManyRequests, """{"status":"rate_limited"}""")));
         Live(true);
         var cut = Render<HunterProfile>(p => p.Add(h => h.Handle, "Fox").Add(h => h.Tab, "skills"));
         cut.WaitForAssertion(() => Assert.Equal("Too many pages were read in a short time. Wait a little, then reload the page.", cut.Find("#read-wait").TextContent.Trim()));
@@ -238,8 +235,7 @@ public sealed class LiveSiteTests : UiContext
             {"weapons":[{"weapon":"Fox Rifle","ammo":"Fox Bullet","shots":4,"accuracy":75.0,"kills":1,"killsPerHit":33.3,"longest":123.0}],
              "animals":[{"name":"Fox Deer","spotted":3,"tracked":2,"harvested":1}],"collectables":[],"distanceKm":5.0,"huntSeconds":7200}
             """;
-        Services.AddSingleton<IProfileService>(new ServerProfileService(new HttpClient(new Server(header, "{}", statistics)) { BaseAddress = new Uri("http://server.test") },
-            new ServerCookie(), new MockSessionService(() => null), new MockProfileService(), NullLogger<ServerProfileService>.Instance));
+        Services.AddSingleton<IProfileService>(ProfilesOf(new Server(header, "{}", statistics)));
         Live(true);
         var cut = Render<HunterProfile>(p => p.Add(h => h.Handle, "Fox").Add(h => h.Tab, "statistics"));
         cut.WaitForAssertion(() => Assert.Contains("Fox Rifle", cut.Markup));
@@ -252,8 +248,7 @@ public sealed class LiveSiteTests : UiContext
     {
         const string header = """{"handle":"Fox","hunterscore":5,"rank":3,"membership":"Hunter","avatar":null}""";
         const string best = """{"rows":[{"species":"Fox Deer","score":50.5,"range":60.25,"weapon":"Fox Rifle","ts":1700000500,"kill":9}]}""";
-        Services.AddSingleton<IProfileService>(new ServerProfileService(new HttpClient(new Server(header, "{}", best: best)) { BaseAddress = new Uri("http://server.test") },
-            new ServerCookie(), new MockSessionService(() => null), new MockProfileService(), NullLogger<ServerProfileService>.Instance));
+        Services.AddSingleton<IProfileService>(ProfilesOf(new Server(header, "{}", best: best)));
         Live(true);
         var cut = Render<HunterProfile>(p => p.Add(h => h.Handle, "Fox").Add(h => h.Tab, "statistics").Add(h => h.Sub, "best"));
         cut.WaitForAssertion(() => Assert.Contains("Fox Rifle", cut.Markup));
@@ -264,8 +259,14 @@ public sealed class LiveSiteTests : UiContext
 
     const string Hunter = """{"handle":"Fox","hunterscore":5,"rank":3}""";
 
-    ServerProfileService Real(Server server) => new(new HttpClient(server) { BaseAddress = new Uri("http://server.test") },
-        new ServerCookie(), new MockSessionService(() => null), new MockProfileService(), NullLogger<ServerProfileService>.Instance);
+    ServerProfileService Real(Server server) => ProfilesOf(server);
+
+    // the profile service of a visitor without a session, on that server
+    static ServerProfileService ProfilesOf(HttpMessageHandler server)
+    {
+        var http = new HttpClient(server) { BaseAddress = new Uri("http://server.test") };
+        return new(http, http, new ServerCookie(), new MockSessionService(() => null), new MockProfileService(), NullLogger<ServerProfileService>.Instance);
+    }
 
     [Fact]
     public void TheHistoryTabListsTheServersHuntsAndLinksEachToItsPage()
@@ -326,8 +327,7 @@ public sealed class LiveSiteTests : UiContext
     {
         const string header = """{"handle":"Fox","hunterscore":5,"rank":3}""";
         const string dogs = """{"dogs":[{"id":503,"name":"Rex","type":"Test Hound","variation":"Chocolate","level":2,"percent":25,"skills":[{"skill":"LOYALTY_STAMINA","title":"Loyalty Stamina","type":"loyalty","level":2},{"skill":"RETRIEVE_SOFT_MOUTH","title":"Retrieve Soft Mouth","type":"retrieving","level":1}],"ribbons":9}]}""";
-        Services.AddSingleton<IProfileService>(new ServerProfileService(new HttpClient(new Server(header, "{}", dogs: dogs)) { BaseAddress = new Uri("http://server.test") },
-            new ServerCookie(), new MockSessionService(() => null), new MockProfileService(), NullLogger<ServerProfileService>.Instance));
+        Services.AddSingleton<IProfileService>(ProfilesOf(new Server(header, "{}", dogs: dogs)));
         Live(true);
         var cut = Render<DogsTab>(p => p.Add(d => d.Handle, "Fox"));
         cut.WaitForAssertion(() => Assert.Equal("Rex", cut.Find("ul.dogs li h2").TextContent));
@@ -343,8 +343,7 @@ public sealed class LiveSiteTests : UiContext
          "milestones":[]}
         """;
 
-    ServerProfileService RealRanks() => new(new HttpClient(new Server("""{"handle":"Fox","hunterscore":5,"rank":3}""", "{}", ranks: Ranks)) { BaseAddress = new Uri("http://server.test") },
-        new ServerCookie(), new MockSessionService(() => null), new MockProfileService(), NullLogger<ServerProfileService>.Instance);
+    ServerProfileService RealRanks() => ProfilesOf(new Server("""{"handle":"Fox","hunterscore":5,"rank":3}""", "{}", ranks: Ranks));
 
     /// <summary>Pinned (with the UI culture, which picks the labels) to en-US, so the English labels and plain integers do not depend on the machine's culture.</summary>
     static void InEnglish(Action check)
@@ -423,8 +422,7 @@ public sealed class LiveSiteTests : UiContext
             const string achievements = """{"categories":[{"name":"Animals","level":1,"done":4,"total":5}],"unlocked":4,"recent":[{"title":"25 Mule Deer","description":"25 Mule Deer harvested.","date":"2023-11-15"}]}""";
             const string ranks = """{"cap":1000,"ranks":[],"milestones":[{"category":"weapons","title":"Test Rifle","stepTitle":"%d Test Rifle","stepText":"%d Test Rifle harvests in the reserve.","icon":"1/82_90","steps":[1,25],"value":3}]}""";
             const string challenges = """{"rows":[{"id":15,"title":"Assassin","description":"Kill three animals within 5 minutes.","done":true,"date":"2024-05-16"},{"id":17,"title":"Truffle Pig","description":"Find five mushrooms in one hunt.","done":false,"date":null},{"id":25,"title":"Lucky Luke","description":"Kill an albino.","done":true,"date":null}]}""";
-            Services.AddSingleton<IProfileService>(new ServerProfileService(new HttpClient(new Server(header, "{}", ranks: ranks, achievements: achievements, challenges: challenges)) { BaseAddress = new Uri("http://server.test") },
-                new ServerCookie(), new MockSessionService(() => null), new MockProfileService(), NullLogger<ServerProfileService>.Instance));
+            Services.AddSingleton<IProfileService>(ProfilesOf(new Server(header, "{}", ranks: ranks, achievements: achievements, challenges: challenges)));
             Live(true);
             var cut = Render<AchievementsTab>(p => p.Add(a => a.Handle, "Fox").Add(a => a.Sub, "challenges"));  // the server's list: title and description, the day of a completed one that has it
             cut.WaitForAssertion(() => Assert.Equal(["Assassin", "Truffle Pig", "Lucky Luke"], cut.FindAll("div.item .text b").Select(b => b.TextContent)));
@@ -470,8 +468,7 @@ public sealed class LiveSiteTests : UiContext
     [InlineData("<html>")]
     public void TheChallengesPageWithNoListOrAFailedAnswerIsTheEmptyStateNotTheMocks(string challenges)
     {
-        Services.AddSingleton<IProfileService>(new ServerProfileService(new HttpClient(new Server("""{"handle":"Fox","hunterscore":5,"rank":3}""", "{}", challenges: challenges)) { BaseAddress = new Uri("http://server.test") },
-            new ServerCookie(), new MockSessionService(() => null), new MockProfileService(), NullLogger<ServerProfileService>.Instance));
+        Services.AddSingleton<IProfileService>(ProfilesOf(new Server("""{"handle":"Fox","hunterscore":5,"rank":3}""", "{}", challenges: challenges)));
         Live(true);
         var cut = Render<AchievementsTab>(p => p.Add(a => a.Handle, "Fox").Add(a => a.Sub, "challenges"));
         cut.WaitForAssertion(() => Assert.Equal("No challenges to display.", cut.Find("p.empty").TextContent));
@@ -656,8 +653,7 @@ public sealed class LiveSiteTests : UiContext
     public void TheFriendsTabShowsTheServersFriendsWithTheirMessageButtons()
     {
         var server = new FriendsServer();
-        Services.AddSingleton<IProfileService>(new ServerProfileService(new HttpClient(server) { BaseAddress = new Uri("http://server.test") },
-            new ServerCookie(), new MockSessionService(() => null), new MockProfileService(), NullLogger<ServerProfileService>.Instance));
+        Services.AddSingleton<IProfileService>(ProfilesOf(server));
         Services.AddSingleton<IFriendsService>(FriendsOf(server));
         Live(true);
         var cut = Render<FriendsTab>(p => p.Add(t => t.Handle, "Fox").Add(t => t.Own, true));
@@ -674,15 +670,14 @@ public sealed class LiveSiteTests : UiContext
     public void TheGalleryTabShowsTheServersPicturesAndTheOwnerDeletesSharesAndDownloads(bool own, int deletes, int downloads)
     {
         const string page = """{"page":1,"pages":1,"total":2,"rows":[{"id":7,"animal":"Red Deer","label":"88.5","kill":1107254527,"url":"https://game.test/a.jpg","thumbnail":"https://game.test/a-thumb.jpg"},{"id":6,"animal":"","label":"","url":"https://game.test/b.jpg","thumbnail":"https://game.test/b.jpg"}]}""";
-        Services.AddSingleton<IProfileService>(new ServerProfileService(new HttpClient(new Answer(HttpStatusCode.OK, page)) { BaseAddress = new Uri("http://server.test") },
-            new ServerCookie(), new MockSessionService(() => null), new MockProfileService(), NullLogger<ServerProfileService>.Instance));
+        Services.AddSingleton<IProfileService>(ProfilesOf(new Answer(HttpStatusCode.OK, page)));
         Live(true);
         var cut = Render<GalleryTab>(p => p.Add(t => t.Handle, "Fox").Add(t => t.Own, own));
         cut.WaitForAssertion(() => Assert.Equal(["https://game.test/a-thumb.jpg", "https://game.test/b.jpg"], cut.FindAll("ul.grid img").Select(i => i.GetAttribute("src"))));
         Assert.StartsWith("Red Deer", cut.FindAll("ul.grid li > span")[0].TextContent);
         Assert.Equal("", cut.FindAll("ul.grid li > span")[1].TextContent);  // no kill, no score
         Assert.Equal(["/profile/Fox/score/1107254527"], cut.FindAll("ul.grid li > span a").Select(x => x.GetAttribute("href")));  // the kill whose score sheet the server has is linked
-        Assert.Equal((deletes, deletes, downloads), (cut.FindAll("button.del").Count, cut.FindAll("button.share").Count, cut.FindAll("p.dl a").Count));
+        Assert.Equal((deletes, deletes, downloads), (cut.FindAll("button.del").Count, cut.FindAll("button.share").Count, cut.FindAll("section.zip button").Count));
     }
 
     // a trophy shot the player took of another member's kill (#1041) is his: the caption links his kill's sheet and names him, and it has no Share or delete button on the player's own gallery
@@ -690,24 +685,13 @@ public sealed class LiveSiteTests : UiContext
     public void TheGalleryTabLinksATrophyShotOfAnotherMembersKillToHisKill()
     {
         const string page = """{"page":1,"pages":1,"total":1,"rows":[{"id":7,"animal":"Red Deer","label":"88.5","kill":31,"hunter":"Birch","url":"https://game.test/a.jpg","thumbnail":"https://game.test/a.jpg"}]}""";
-        Services.AddSingleton<IProfileService>(new ServerProfileService(new HttpClient(new Answer(HttpStatusCode.OK, page)) { BaseAddress = new Uri("http://server.test") },
-            new ServerCookie(), new MockSessionService(() => null), new MockProfileService(), NullLogger<ServerProfileService>.Instance));
+        Services.AddSingleton<IProfileService>(ProfilesOf(new Answer(HttpStatusCode.OK, page)));
         Live(true);
         var cut = Render<GalleryTab>(p => p.Add(t => t.Handle, "Fox").Add(t => t.Own, true));
         cut.WaitForAssertion(() => Assert.Equal(["/profile/Birch/score/31"], cut.FindAll("ul.grid li > span a").Select(x => x.GetAttribute("href"))));
         Assert.StartsWith("Red Deer", cut.Find("ul.grid li > span a").TextContent);
         Assert.Equal("Kill by Birch", cut.Find("ul.grid li > span small.by").TextContent);
         Assert.Equal((0, 0), (cut.FindAll("button.del").Count, cut.FindAll("button.share").Count));
-    }
-
-    // only your own gallery can be downloaded: another player's download page goes back to his gallery
-    [Fact]
-    public void AnotherPlayersGalleryDownloadPageGoesBackToTheGallery()
-    {
-        Services.AddSingleton<IProfileService>(new MockProfileService());
-        var cut = Render<GalleryTab>(p => p.Add(t => t.Handle, "Fox").Add(t => t.Own, false).Add(t => t.Sub, "download"));
-        Assert.EndsWith("/profile/Fox/gallery", Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().Uri);
-        Assert.Empty(cut.FindAll("button.btn-primary"));
     }
 
     [Fact]

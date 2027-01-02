@@ -1284,7 +1284,7 @@ public partial class SignInFlowTests : StateTestBase, IAsyncLifetime
         var row = Assert.Single((await boards.RowsAsync("hunterscore", 0, 1, 0)).Rows);
         Assert.Equal(new Resurgence.Services.Ranked(1, "Hunter_One", served, Avatar: "avatar-1000000"), row);
 
-        var profiles = new Resurgence.Services.ServerProfileService(http, browser, sessions, new Resurgence.Services.Mocks.MockProfileService(),
+        var profiles = new Resurgence.Services.ServerProfileService(http, http, browser, sessions, new Resurgence.Services.Mocks.MockProfileService(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<Resurgence.Services.ServerProfileService>.Instance);
         var profile = await profiles.ProfileAsync("Hunter_One");
         Assert.True(profile!.Own);

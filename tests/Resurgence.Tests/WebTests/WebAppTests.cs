@@ -156,6 +156,7 @@ public class WebAppTests(WebSite site) : IClassFixture<WebSite>
     [InlineData("server")]
     [InlineData("server-boards")]
     [InlineData("server-upload")]
+    [InlineData("server-gallery")]
     public async Task ARedirectToAnotherHostGetsNoCookie(string name)
     {
         using var server = new ServicesTests.Redirecting();
@@ -169,6 +170,39 @@ public class WebAppTests(WebSite site) : IClassFixture<WebSite>
         Assert.Empty(server.Elsewhere);
         Assert.Equal(HttpStatusCode.Found, answer.StatusCode);
         Assert.Equal([$"{ServerSessionApi.Cookie}=abc"], server.Asked);
+    }
+
+    /// <summary>A server that takes 6 s over every answer: longer than the 5 s the pages wait. A real zip can take 20 s and more; the client's own limit is asserted for that.</summary>
+    sealed class Slow : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(6), ct);
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([1, 2, 3]) };
+        }
+    }
+
+    [Fact]
+    public async Task TheWebsiteWaitsForASlowGalleryZipAndStillGivesUpOnOtherCallsAfterFiveSeconds()
+    {
+        using var withServer = site.WithWebHostBuilder(b => b.UseSetting("SERVER_URL", "http://server.test").ConfigureTestServices(s =>
+        {
+            s.AddHttpClient("server").ConfigurePrimaryHttpMessageHandler(() => new Slow());
+            s.AddHttpClient("server-gallery").ConfigurePrimaryHttpMessageHandler(() => new Slow());
+        }));
+        using var scope = withServer.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<ServerCookie>().Value = "abc";
+        var profile = scope.ServiceProvider.GetRequiredService<IProfileService>();
+        Assert.True(withServer.Services.GetRequiredService<IHttpClientFactory>().CreateClient("server-gallery").Timeout > TimeSpan.FromSeconds(30));  // the server's wait for its turn to read a picture
+
+        var zip = profile.GalleryZipAsync("Fox");
+        var other = profile.DeleteGalleryImageAsync(1);
+
+        Assert.False((await other).Ok);
+        using var file = (await zip).Value!;
+        var taken = new MemoryStream();
+        await file.CopyToAsync(taken, TestContext.Current.CancellationToken);
+        Assert.Equal([1, 2, 3], taken.ToArray());
     }
 
     /// <summary>Answers every request with <paramref name="body"/>; with <paramref name="path"/> a signed-in player's server: <c>/auth/me</c> names the player, that path answers
