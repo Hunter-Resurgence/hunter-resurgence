@@ -8,10 +8,9 @@ namespace Resurgence.Launcher;
 /// </summary>
 static class DpiCompat
 {
-    const string Path = @"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers";
     static readonly string[] Scaling = ["HIGHDPIAWARE", "DPIUNAWARE", "GDIDPISCALING"];
 
-    static bool Chooses(object? flags) => (flags as string ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Any(f => Scaling.Contains(f, StringComparer.OrdinalIgnoreCase));
+    static bool Chooses(object? flags) => CompatFlags.Split(flags).Any(f => Scaling.Contains(f, StringComparer.OrdinalIgnoreCase));
 
     /// <summary>
     /// Appends <c>HIGHDPIAWARE</c> to the flags of <paramref name="exe"/> (<c>~ HIGHDPIAWARE</c> when it has none), keeping the text already there. A scaling choice of the player's (<c>HIGHDPIAWARE</c>, <c>DPIUNAWARE</c>, <c>GDIDPISCALING</c>),
@@ -24,8 +23,8 @@ static class DpiCompat
     {
         try
         {
-            using (var m = machine.OpenSubKey(Path)) if (Chooses(m?.GetValue(exe))) return null;
-            using var k = user.CreateSubKey(Path);
+            if (Chooses(CompatFlags.Value(machine, exe))) return null;
+            using var k = user.CreateSubKey(CompatFlags.Layers);
             var had = k.GetValue(exe) as string;
             if (Chooses(had)) return null;
             k.SetValue(exe, string.IsNullOrWhiteSpace(had) ? "~ HIGHDPIAWARE" : had.TrimEnd() + " HIGHDPIAWARE");
@@ -44,11 +43,7 @@ static class DpiCompat
     {
         try
         {
-            var all = new[] { machine, user }.SelectMany(root =>
-            {
-                using var k = root.OpenSubKey(Path);
-                return (k?.GetValue(exe) as string ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            }).ToList();
+            var all = new[] { machine, user }.SelectMany(root => CompatFlags.Split(CompatFlags.Value(root, exe))).ToList();
             return all.Contains("HIGHDPIAWARE", StringComparer.OrdinalIgnoreCase) && !all.Any(f => Unaware.Contains(f, StringComparer.OrdinalIgnoreCase));
         }
         catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return false; }

@@ -9,7 +9,7 @@ using Resurgence.Services;
 namespace Resurgence.Launcher;
 
 /// <summary>
-/// The install check (#631, docs/launcher.md#the-install-check): fourteen checks of the game's install and of the launcher's own files, one <see cref="InstallCheck"/> each, in the order game, version, files, exe, path, steam,
+/// The install check (#631, docs/launcher.md#the-install-check): fifteen checks of the game's install and of the launcher's own files, one <see cref="InstallCheck"/> each, in the order game, version, files, exe, compat, path, steam,
 /// windows, disk, display, running, dlls, runtime, content, launcher. Nothing is ever written into the game folder (the one fix, <see cref="FixDisplay"/>, writes the graphics file in %APPDATA%). A check whose probe fails (no rights, a vanished file, no network) reports ok: a probe never blocks a start.
 /// The probes after <paramref name="isRunning"/> are what this PC says; a test passes fakes.
 /// </summary>

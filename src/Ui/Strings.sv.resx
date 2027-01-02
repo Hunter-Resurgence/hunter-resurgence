@@ -299,7 +299,7 @@
   <data name="Launch.ContentCheck" xml:space="preserve"><value>Kontrollerar spelinnehållet…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Spelet hittades inte. Kontrollera dess mapp i inställningarna.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Spelet kunde inte startas.</value></data>
-  <data name="Launch.StartElevation" xml:space="preserve"><value>Spelet kunde inte startas: Windows kräver administratörsrättigheter för det. Öppna Egenskaper för spelets programfil, fliken Kompatibilitet, avmarkera "Kör det här programmet som administratör" (även under "Ändra inställningar för alla användare") och starta igen.</value></data>
+  <data name="Launch.StartElevation" xml:space="preserve"><value>Spelet kunde inte startas: Windows kräver administratörsrättigheter för det. Öppna Egenskaper för spelets programfil, fliken Kompatibilitet, avmarkera "Kör det här programmet som en administratör" (även under "Ändra för alla användare") och starta igen.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Launchern kunde inte ansluta den här kopian av spelet till communityservern, så den startade inte. Försök igen; om det fortsätter att misslyckas kan ett säkerhetsprogram blockera launchern.</value></data>
   <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Spelkorrigeringarna för den här jaktens innehåll kunde inte tillämpas, så spelet startade inte. Försök igen.</value></data>
   <data name="Launch.SpeciesPart" xml:space="preserve"><value>Den här jakten har särskilda djur, och den del av startprogrammet som läser in dem fungerar inte på den här datorn. Du kan gå med i andra jakter. Tillåt startprogrammets mapp i ditt antivirusprogram eller installera startprogrammet igen.</value></data>
@@ -1769,7 +1769,7 @@
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>Spelet behöver en komponent som den här datorn inte har: {0} ({1} saknas).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Händelsens innehåll kunde inte läsas in: ditt Windows-användarnamn har bokstäver som spelet inte kan läsa.</value></data>
   <data name="Check.Launcher.Part" xml:space="preserve"><value>En del av startprogrammet saknas eller är blockerad (du kan fortfarande spela, men vissa rättningar saknas): tillåt startprogrammets mapp i ditt antivirusprogram eller installera startprogrammet igen.</value></data>
-  <data name="Check.Compat.On" xml:space="preserve"><value>Spelets programfil har kompatibilitetsinställningar påslagna som kan hindra spelet från att starta. Öppna spelets mapp, högerklicka på {0}, välj Egenskaper och sedan fliken Kompatibilitet. Avmarkera "Kör det här programmet som administratör" och "Kör det här programmet i kompatibilitetsläge för", även under "Ändra inställningar för alla användare", och klicka på OK.</value></data>
+  <data name="Check.Compat.On" xml:space="preserve"><value>Spelets programfil har kompatibilitetsinställningar påslagna som kan hindra spelet från att starta. Öppna spelets mapp, högerklicka på {0}, välj Egenskaper och sedan fliken Kompatibilitet. Avmarkera "Kör det här programmet som en administratör" och "Kör det här programmet i kompatibilitetsläge för", även under "Ändra för alla användare", och klicka på OK.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Öppna Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Visa alla</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Spelkontroll</value></data>

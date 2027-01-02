@@ -1,3 +1,5 @@
+using System.Security.AccessControl;
+using System.Security.Principal;
 using Microsoft.Win32;
 using Resurgence.Launcher;
 
@@ -28,9 +30,23 @@ public class CompatFlagsTests
         {
             user.CreateSubKey(Layers).SetValue(Exe, "~ RUNASADMIN");
             user.CreateSubKey(Layers).SetValue(@"C:\other.exe", "~ WIN95");
+            machine.CreateSubKey(Layers).SetValue(Exe, "~ WIN7RTM");
             machine32.CreateSubKey(Layers).SetValue(Exe, "$ WIN8RTM");
 
-            Assert.Equal(["~ RUNASADMIN", "$ WIN8RTM"], CompatFlags.Read(user, machine, machine32, Exe));
+            Assert.Equal(["~ RUNASADMIN", "~ WIN7RTM", "$ WIN8RTM"], CompatFlags.Read(user, machine, machine32, Exe));
+
+            // a key that cannot be read gives nothing and the others still count
+            using var closed = machine.OpenSubKey(Layers, RegistryKeyPermissionCheck.ReadWriteSubTree, RegistryRights.ChangePermissions | RegistryRights.ReadPermissions)!;
+            var deny = new RegistryAccessRule(WindowsIdentity.GetCurrent().User!, RegistryRights.QueryValues, AccessControlType.Deny);
+            var rights = closed.GetAccessControl();
+            rights.AddAccessRule(deny);
+            closed.SetAccessControl(rights);
+            try { Assert.Equal(["~ RUNASADMIN", "$ WIN8RTM"], CompatFlags.Read(user, machine, machine32, Exe)); }
+            finally
+            {
+                rights.RemoveAccessRule(deny);
+                closed.SetAccessControl(rights);
+            }
         }
         finally { foreach (var key in (string[])[u, m, w]) Registry.CurrentUser.DeleteSubKeyTree(key, false); }
     }
