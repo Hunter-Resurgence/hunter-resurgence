@@ -7,8 +7,9 @@
 <div class="steam-install">
     <p class="licence" id="steam-licence">@L[TextKey]@if (State == SteamGameState.NotOwned) { @(" ")<a href="/help#steam-licence" id="steam-faq" @onclick="Modal.Close">@L["SteamInstall.Faq"]</a> }</p>
     <div class="actions">
+        @ChildContent
         @if (State == SteamGameState.Downloading) { <button type="button" class="btn btn-inverse" id="steam-downloads" @onclick='() => Bridge.OpenExternal("steam://open/downloads")'>@L["SteamInstall.Downloads"]</button> }
-        else { <button type="button" class="btn btn-inverse" id="steam-install" @onclick="Install">@L[Bridge.SteamInstalled ? "SteamInstall.Button" : "SteamInstall.NoSteam"]</button> }
+        else if (State != SteamGameState.NotOwned) { <button type="button" class="btn btn-inverse" id="steam-install" @onclick="Install">@L[Bridge.SteamInstalled ? "SteamInstall.Button" : "SteamInstall.NoSteam"]</button> }
         @if (OnCheckAgain.HasDelegate) { <button type="button" class="btn btn-inverse" id="steam-again" @onclick="Again">@L["SteamInstall.Again"]</button> }
     </div>
 </div>
@@ -17,11 +18,17 @@
     /// <summary>"Check again" is offered, and called once the game is there; without it (the failed start's dialog) the dialog closes then.</summary>
     [Parameter] public EventCallback OnCheckAgain { get; set; }
 
+    /// <summary>The caller's own buttons, first in the row.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Told which case it is, each time that changes; Unknown until then.</summary>
+    [Parameter] public EventCallback<SteamGameState> OnState { get; set; }
+
     /// <summary>How often it looks again.</summary>
     [Parameter] public TimeSpan Every { get; set; } = TimeSpan.FromSeconds(5);
 
     readonly CancellationTokenSource gone = new();
-    SteamGameState local;
+    SteamGameState local, told;
     string? server;
 
     // "doesn't have it" needs both: this PC's Steam files and the server's answer; "has it" needs one of them, and the files win
@@ -39,6 +46,13 @@
         local = Bridge.ReadSteamGame();
         _ = Watch();
         server = (await Sessions.CurrentAsync())?.SteamLicence;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (State == told) return;
+        told = State;
+        await OnState.InvokeAsync(told);
     }
 
     async Task Watch()

@@ -68,7 +68,20 @@ public sealed class SteamInstallTests : UiContext
 
         cut.WaitForAssertion(() => Assert.Equal(text, cut.Find("#steam-licence").TextContent));
         Assert.Equal(faq ? "/help#steam-licence" : null, cut.FindAll("#steam-faq").SingleOrDefault()?.GetAttribute("href"));
-        Assert.NotEmpty(cut.FindAll("#steam-install"));
+        Assert.Equal(!faq, cut.FindAll("#steam-install").Count == 1);  // an account without the game gets no button that contradicts the sentence
+    }
+
+    [Theory]
+    [InlineData("licence:owned", "The game was not found.")]
+    [InlineData("licence:not_owned", "The game was not found.")]
+    [InlineData("licence:downloading", "The game was not found.")]
+    [InlineData("licence:unknown", "The game was not found. Check its folder in the settings.")]
+    public void TheFailedStartPointsToTheFolderOnlyWhenTheCaseIsNotKnown(string state, string heading)
+    {
+        Use(state);
+        var cut = Render<StartFailedDialog>(p => p.Add(a => a.Error, "Launch.NoGame"));
+
+        cut.WaitForAssertion(() => Assert.Equal(heading, cut.Find(".alert-panel > p").TextContent));
     }
 
     [Fact]

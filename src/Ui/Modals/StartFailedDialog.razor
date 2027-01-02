@@ -2,8 +2,8 @@
 @inject ILauncherBridge Bridge
 
 @* a refused start (docs/website.md#the-game-check): the text of the error key, with the values and the fix button of the install check that holds it *@
-<AlertDialog Text="@text" FixLabel="@(GameCheckText.FixLabel(fix) is { } label ? L[label].Value : null)" Fix="() => Modal.FixAsync(fix!, Bridge, Closed)">
-    @if (Error is "Launch.NoGame" or "Check.Game.NotFound") { <SteamInstall /> }
+<AlertDialog Text="@Heading" FixLabel="@(GameCheckText.FixLabel(fix) is { } label ? L[label].Value : null)" Fix="() => Modal.FixAsync(fix!, Bridge, Closed)">
+    @if (Error is "Launch.NoGame" or "Check.Game.NotFound") { <SteamInstall OnState="s => state = s" /> }
     @* a launcher below the server's minimum (docs/launcher.md#the-minimum-launcher): the website's Download page *@
     @if (Error == "Launch.TooOld") { <LauncherUpdateNotice Report="ReportLink" /> }
     @if (Error == "Launch.TooOld" && Link is not null) { <p><a href="@Link" target="_blank" rel="noopener" id="failed-download">@L["Download.Click"]</a></p> }
@@ -20,6 +20,10 @@
 
     string text = "";
     string? fix;
+    SteamGameState state;
+
+    // "check its folder" only where Steam's case is not known: a download, an account with or without the game say what to do below
+    string Heading => Error == "Launch.NoGame" && state != SteamGameState.Unknown ? L["Check.Game.NotFound"] : text;
 
     protected override async Task OnInitializedAsync()
     {
