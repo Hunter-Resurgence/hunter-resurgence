@@ -30,7 +30,7 @@ The launcher starts the supported game exe paused, sets it up to load `hr_core.d
 
 ## The fixes
 
-Each module in `native/hr_core/src/patches/` is one fix, named by its id. A player can leave fixes out with [`skip_patches`](launcher.md#skip_patches), except the one that points the game at the community server. Two fixes must never write where the other checks or writes; a test holds that for the fixes in this folder and for those of [the closed part](#the-closed-part), whose places `native/hr_core/tests_data/closed_places.json` lists.
+Each module in `native/hr_core/src/patches/` is one fix, named by its id. A player can leave fixes out with [`skip_patches`](launcher.md#skip_patches), except the one that points the game at the community server. Two fixes must never write where the other checks or writes; a test holds that for the fixes in this folder. The build of [the closed part](#the-closed-part) holds it between them and its own.
 
 ## The payload
 
