@@ -64,5 +64,8 @@ public sealed class LauncherGalleryZipTests : IDisposable
         var taken = new MemoryStream();
         await file.CopyToAsync(taken, TestContext.Current.CancellationToken);
         Assert.Equal([1, 2, 3], taken.ToArray());
+        // 6 s would pass with any limit above it: a real zip can take 20 s and more to start
+        using var client = Resurgence.Launcher.LauncherServices.GalleryClient(new Uri(root));
+        Assert.True(client.Timeout > TimeSpan.FromSeconds(30));
     }
 }

@@ -55,7 +55,7 @@ if (builder.Configuration["SERVER_URL"] is { Length: > 0 } serverUrl)
         .AddHttpMessageHandler(sp => new ReadPauseHandler(sp.GetRequiredService<ReadPause>()))
         .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false });
     builder.Services.AddScoped<ISessionService>(sp => new ServerSessionService(sp.GetRequiredService<IHttpClientFactory>().CreateClient("server"), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerSessionService>>()));
-    // the gallery zip: the server makes the whole file before it answers, which takes longer than the 5 s of the others
+    // the gallery zip: the server's answer can take much longer to start than the 5 s of the others
     builder.Services.AddHttpClient("server-gallery", c => { c.BaseAddress = new Uri(serverUrl); c.Timeout = ServerProfileService.ZipTimeout; })
         .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false });
     // the player's backup and data: one part of an upload (up to 90 MiB, streamed from the browser) takes longer than the sign-in's 5 s

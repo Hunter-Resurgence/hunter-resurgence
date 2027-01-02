@@ -42,7 +42,7 @@
                     @if (saving) { <span class="amount">@amount</span> }
                     else
                     {
-                        <button type="button" class="btn btn-tall @(saved is not null && failed is null ? "btn-inverse" : "btn-primary")" @onclick="Save">@L[failed is not null ? "Board.Retry" : saved is not null ? "Prof.GalleryAgain" : "Prof.DownloadGallery"]</button>
+                        <button @ref="button" type="button" class="btn btn-tall @(saved is not null && failed is null ? "btn-inverse" : "btn-primary")" @onclick="Save">@L[failed is not null ? "Board.Retry" : saved is not null ? "Prof.GalleryAgain" : "Prof.DownloadGallery"]</button>
                     }
                 </div>
             </section>
@@ -75,16 +75,19 @@
     long? saved;
     long since;
     EndsOnErrorStream? arriving;
+    ElementReference button;
+    bool refocus;
     string FileName => $"{Handle}-gallery.zip";
-    // how long the server may send nothing before the download is given up; the whole of it has no limit, so a slow line gets its file too
+    // how long nothing may move, the server sending or the browser taking, before the download is given up; the whole of it has no limit, so a slow line gets its file too
     static readonly TimeSpan IdleLimit = TimeSpan.FromSeconds(60);
-    // how often the time and the amount that has arrived are shown anew
-    static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(500);
+    // how often the time and the amount that has arrived are shown anew, and how long the browser may take to answer a question
+    static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(500), AskLimit = TimeSpan.FromSeconds(5);
 
     [Parameter, EditorRequired] public string Handle { get; set; } = "";
     [Parameter] public bool Own { get; set; }
     [Parameter] public string? Sub { get; set; }
     [Parameter] public int? Arg { get; set; }
+    [Parameter] public TimeProvider Clock { get; set; } = TimeProvider.System;  // of the 60 s above (tests move it)
 
     protected override async Task OnParametersSetAsync() => photos = await Service.GalleryAsync(Handle, int.TryParse(Sub, out var n) ? n : 1);
 
@@ -131,9 +134,17 @@
         if (saving) return;  // a second press sent before the button was gone
         (saving, failed, saved, since) = (true, null, null, Stopwatch.GetTimestamp());
         var fetch = Fetch();
-        while (await Task.WhenAny(fetch, Task.Delay(Tick)) != fetch) StateHasChanged();
-        (saving, arriving) = (false, null);
+        while (!gone && await Task.WhenAny(fetch, Task.Delay(Tick)) != fetch) StateHasChanged();
         await fetch;
+        (saving, arriving, refocus) = (false, null, true);
+    }
+
+    // the pressed button was taken away while it worked; the one in its place gets the focus back, unless the player has moved on
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!refocus || saving) return;
+        refocus = false;
+        await JS.ShellAsync(shell => shell.InvokeVoidAsync("refocus", button));
     }
 
     // the file goes on to the browser as it arrives from the server, never held whole here
@@ -144,18 +155,31 @@
         {
             var zip = await Service.GalleryZipAsync(Handle);
             if (!zip.Ok) { Fail(zip.Error!); return; }
-            using var file = arriving = new EndsOnErrorStream(zip.Value!, IdleLimit);
+            using var file = arriving = new EndsOnErrorStream(zip.Value!, IdleLimit, Clock);
             using var stream = new DotNetStreamReference(file);
             await JS.ShellAsync(async shell =>
             {
-                var url = await shell.InvokeAsync<string>("receive", Timeout.InfiniteTimeSpan, stream);
+                // the browser has as long as the file needs; the wait ends when it stops reading, or says that it gave the file up
+                using var end = CancellationTokenSource.CreateLinkedTokenSource(file.Unread);
+                var receive = shell.InvokeAsync<string>("receive", end.Token, stream).AsTask();
+                while (await Task.WhenAny(receive, Task.Delay(Tick)) != receive)
+                    if (await GivenUp(shell)) end.Cancel();
+                var url = await receive;
                 if (file.Failed) Fail("Prof.GalleryFailed");
                 await shell.InvokeVoidAsync("save", url, file.Failed ? null : name);
                 if (!file.Failed) saved = file.Bytes;
             });
         }
-        // the browser could not take the file
-        catch (Exception e) when (e is JSException or OperationCanceledException) { Fail("Prof.GalleryFailed"); }
+        // the browser could not take the file, or the page had no connection to it
+        catch (Exception e) when (e is JSException or OperationCanceledException or InvalidOperationException) { Fail("Prof.GalleryFailed"); }
+    }
+
+    // A lost connection ends the browser's reading at once, but its answer is lost with it: after a reconnect only asking tells.
+    async Task<bool> GivenUp(IJSObjectReference shell)
+    {
+        try { return await shell.InvokeAsync<bool>("lost", AskLimit); }
+        catch (Exception e) when (e is JSDisconnectedException or JSException) { return true; }  // the page was closed or loaded anew
+        catch (Exception e) when (e is OperationCanceledException or InvalidOperationException) { return false; }  // no connection just now
     }
 
     // the block says why; a player who has left the tab meanwhile is told by an alert, else nobody would

@@ -220,8 +220,24 @@ export function showOpened(el) {
 }
 
 // Takes a file made in the app (a stream from the server side) into the browser; returns the address `save` saves it from.
+let gaveUp = false;
 export async function receive(stream) {
-    return URL.createObjectURL(new Blob([await stream.arrayBuffer()]));
+    gaveUp = false;
+    try {
+        // a Blob as it arrives: one block of the whole file and a copy of that would take twice its size, and end at about 2 GB
+        return URL.createObjectURL(await new Response(await stream.stream()).blob());
+    } catch (e) {
+        gaveUp = true;
+        throw e;
+    }
+}
+
+// Whether the last `receive` failed: a lost connection takes that answer with it, so the app asks.
+export const lost = () => gaveUp;
+
+// Gives `element` the focus when nothing has it (what had it was removed).
+export function refocus(element) {
+    if (document.activeElement === document.body) element?.focus({ preventScroll: true });
 }
 
 // Saves what `receive` took as `name` and lets go of it; with no name (only part of the file came) it only lets go.

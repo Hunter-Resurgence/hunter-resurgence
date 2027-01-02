@@ -275,6 +275,13 @@ public sealed class GalleryTabTests : UiPageContext
         return shell;
     }
 
+    // what the real runtime does and bUnit's does not: a call whose token is cancelled ends (as soon as the pending one is there)
+    void EndsWhenCancelled(IRenderedComponent<GalleryTab> cut, JSRuntimeInvocationHandler<string> receive)
+    {
+        cut.WaitForAssertion(() => Assert.Single(receive.Invocations), Wait);
+        receive.Invocations.Single().CancellationToken!.Value.Register(() => receive.SetCanceled());
+    }
+
     IRenderedComponent<GalleryTab> Pressed()
     {
         var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true));
@@ -351,26 +358,123 @@ public sealed class GalleryTabTests : UiPageContext
     [Fact]
     public async Task ASlowFileIsTakenWholeAndOneThatStopsComingIsGivenUp()
     {
-        var idle = TimeSpan.FromMilliseconds(500);
-        using var slow = new EndsOnErrorStream(new Slow(chunks: 6, TimeSpan.FromMilliseconds(100)), idle);
+        var idle = TimeSpan.FromSeconds(60);
+        var clock = new Clock();
+        var source = new Slow();
+        await using var file = new EndsOnErrorStream(source, idle, clock);
         var buffer = new byte[16];
-        while (await slow.ReadAsync(buffer, Xunit.TestContext.Current.CancellationToken) > 0) { }
-        Assert.Equal((false, 6L * 16), (slow.Failed, slow.Bytes));  // longer in all than the limit: only a pause counts
+        for (var i = 0; i < 3; i++)
+        {
+            var read = file.ReadAsync(buffer, Xunit.TestContext.Current.CancellationToken).AsTask();
+            clock.Advance(TimeSpan.FromSeconds(40));
+            source.Arrive(buffer.Length);
+            Assert.Equal(buffer.Length, await read);
+        }
+        Assert.Equal((false, 3L * 16, false), (file.Failed, file.Bytes, file.Unread.IsCancellationRequested));  // 2 min in all: only a pause counts
 
-        using var stuck = new EndsOnErrorStream(new Slow(chunks: 1, Timeout.InfiniteTimeSpan), idle);
-        Assert.Equal(0, await stuck.ReadAsync(buffer, Xunit.TestContext.Current.CancellationToken));
-        Assert.True(stuck.Failed);
+        var stuck = file.ReadAsync(buffer, Xunit.TestContext.Current.CancellationToken).AsTask();
+        clock.Advance(idle);
+        Assert.Equal(0, await stuck);
+        Assert.True(file.Failed);
+        clock.Advance(idle);  // nor does anybody read on: the wait for the browser ends as well
+        Assert.True(file.Unread.IsCancellationRequested);
     }
 
-    /// <summary>A file that arrives in <c>chunks</c> reads, each after <c>pause</c>.</summary>
-    sealed class Slow(int chunks, TimeSpan pause) : MemoryStream
+    // a page that lost its connection or was closed reads no further, and its answer to `receive` may never come
+    [Fact]
+    public void ABrowserThatNeitherReadsNorAnswersIsGivenUpAfterAMinute()
     {
+        Profile();
+        Answers(() => Result<Stream>.Success(new MemoryStream()));
+        Shell(out var receive);
+        var clock = new Clock();
+        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true).Add(g => g.Clock, clock));
+        Click(cut, "section.zip button");
+        EndsWhenCancelled(cut, receive);
+
+        clock.Advance(TimeSpan.FromSeconds(60));
+
+        cut.WaitForAssertion(() => Assert.Equal(T("Prof.GalleryFailed"), cut.Find(".zip .what").TextContent), Wait);
+        Assert.Equal(T("Board.Retry"), cut.Find(".zip button").TextContent);
+    }
+
+    // after a reconnect: the browser's reading failed with the connection, and only asking tells
+    [Fact]
+    public void ABrowserThatSaysItGaveTheFileUpIsNotWaitedFor()
+    {
+        Profile();
+        Answers(() => Result<Stream>.Success(new MemoryStream()));
+        var shell = Shell(out var receive);
+        shell.Setup<bool>("lost", _ => true).SetResult(true);
+
+        var cut = Pressed();
+        EndsWhenCancelled(cut, receive);
+
+        cut.WaitForAssertion(() => Assert.Equal(T("Prof.GalleryFailed"), cut.Find(".zip .what").TextContent), Wait);
+        Assert.Equal(T("Board.Retry"), cut.Find(".zip button").TextContent);
+    }
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]  // someone else's gallery
+    public void TheOldDownloadAddressShowsTheGalleryItself(bool own, int blocks)
+    {
+        Profile();
+        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, own).Add(g => g.Sub, "download"));
+
+        Assert.Equal(24, cut.FindAll("ul.grid > li").Count);
+        Assert.Equal(blocks, cut.FindAll("section.zip").Count);
+    }
+
+    /// <summary>A file of which each read waits until the test lets its bytes arrive.</summary>
+    sealed class Slow : MemoryStream
+    {
+        TaskCompletionSource<int> next = new();
+        public void Arrive(int bytes) => next.SetResult(bytes);
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancel = default)
         {
-            if (chunks == 0) return 0;
-            await Task.Delay(pause, cancel);
-            chunks--;
-            return buffer.Length;
+            var bytes = await next.Task.WaitAsync(cancel);
+            next = new();
+            return bytes;
+        }
+    }
+
+    /// <summary>A clock that moves only when the test moves it.</summary>
+    sealed class Clock : TimeProvider
+    {
+        readonly List<Due> timers = [];
+        TimeSpan now;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = new Due(this, () => callback(state));
+            timer.Change(dueTime, period);
+            timers.Add(timer);
+            return timer;
+        }
+
+        public void Advance(TimeSpan by)
+        {
+            now += by;
+            foreach (var timer in timers.ToList()) timer.Fire();
+        }
+
+        sealed class Due(Clock clock, Action fire) : ITimer
+        {
+            TimeSpan? at;
+            public bool Change(TimeSpan dueTime, TimeSpan period)
+            {
+                at = dueTime == Timeout.InfiniteTimeSpan ? null : clock.now + dueTime;
+                return true;
+            }
+            public void Fire()
+            {
+                if (at is null || at > clock.now) return;
+                at = null;
+                fire();
+            }
+            public void Dispose() => at = null;
+            public ValueTask DisposeAsync() { Dispose(); return default; }
         }
     }
 
