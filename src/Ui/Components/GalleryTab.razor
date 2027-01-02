@@ -75,6 +75,7 @@
     long? saved;
     long since;
     EndsOnErrorStream? arriving;
+    static int downloads;  // numbers them, for every tab and player alike
     ElementReference button;
     bool refocus;
     string FileName => $"{Handle}-gallery.zip";
@@ -87,7 +88,7 @@
     [Parameter] public bool Own { get; set; }
     [Parameter] public string? Sub { get; set; }
     [Parameter] public int? Arg { get; set; }
-    [Parameter] public TimeProvider Clock { get; set; } = TimeProvider.System;  // of the 60 s above (tests move it)
+    [Parameter] public TimeProvider Clock { get; set; } = TimeProvider.System;  // of the waits for the browser (tests move it)
 
     protected override async Task OnParametersSetAsync() => photos = await Service.GalleryAsync(Handle, int.TryParse(Sub, out var n) ? n : 1);
 
@@ -161,7 +162,7 @@
             {
                 string url;
                 // closed here, not after the script is let go: a page loaded anew never answers that, and the server's request would stay open
-                try { url = await Receive(shell, stream, file.Unread); }
+                try { url = await Receive(shell, stream, file); }
                 finally { file.Dispose(); }
                 var whole = url != "" && !file.Failed;
                 if (!whole) Fail("Prof.GalleryFailed");
@@ -175,22 +176,27 @@
 
     // The address of the file the browser made of the stream, or "" when it will not make one. It has as long as the file needs; the wait ends when it stops reading.
     // A lost connection takes the browser's answer with it, also once all of the file was read, so it is asked what came of the file as well.
-    async Task<string> Receive(IJSObjectReference shell, DotNetStreamReference stream, CancellationToken unread)
+    async Task<string> Receive(IJSObjectReference shell, DotNetStreamReference stream, EndsOnErrorStream file)
     {
-        using var end = CancellationTokenSource.CreateLinkedTokenSource(unread);
-        var receive = shell.InvokeAsync<string>("receive", end.Token, stream).AsTask();
-        var answered = Clock.GetTimestamp();
-        while (await Task.WhenAny(receive, Task.Delay(Tick)) != receive)
+        var number = Interlocked.Increment(ref downloads);  // the browser keeps the outcome of the last file only: this one's is asked for
+        using var end = CancellationTokenSource.CreateLinkedTokenSource(file.Unread);
+        var receive = shell.InvokeAsync<string>("receive", end.Token, stream, number).AsTask();
+        var (alive, read) = (Clock.GetTimestamp(), 0L);  // the last sign of life: an answer, or the file moving on
+        while (await Task.WhenAny(receive, Task.Delay(Tick, Clock)) != receive)
         {
             string? outcome;
             try
             {
-                outcome = await shell.InvokeAsync<string?>("received", AskLimit);
-                answered = Clock.GetTimestamp();
+                outcome = await shell.InvokeAsync<string?>("received", AskLimit, number);
+                alive = Clock.GetTimestamp();
             }
             catch (Exception e) when (e is JSDisconnectedException or JSException) { outcome = ""; }  // the page was closed or loaded anew
-            // no connection just now; a page that was loaded anew may also just never answer
-            catch (Exception e) when (e is OperationCanceledException or InvalidOperationException) { outcome = gone && Clock.GetElapsedTime(answered) > IdleLimit ? "" : null; }
+            // No answer: no connection just now, or the question waits behind the file's bytes on a slow line, or the page was loaded anew and never will.
+            catch (Exception e) when (e is OperationCanceledException or InvalidOperationException)
+            {
+                if (file.Bytes != read) (alive, read) = (Clock.GetTimestamp(), file.Bytes);
+                outcome = gone && Clock.GetElapsedTime(alive) > IdleLimit ? "" : null;
+            }
             if (outcome is null) continue;
             end.Cancel();  // `receive` is not waited for any more
             return outcome;

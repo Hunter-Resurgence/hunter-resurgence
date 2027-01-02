@@ -430,6 +430,7 @@ public sealed class GalleryTabTests : UiPageContext
         asked.SetResult(outcome);
 
         cut.WaitForAssertion(() => Assert.Equal(T(title), cut.Find(".zip .what").TextContent), Wait);
+        Assert.Equal(receive.Invocations.Single().Arguments[1], asked.Invocations.First().Arguments[0]);  // this download's outcome, not an earlier one's
         if (outcome == "") Assert.Empty(shell.Invocations["save"]);
         else Assert.Equal([outcome, "Hunter01-gallery.zip"], shell.VerifyInvoke("save").Arguments);
     }
@@ -441,17 +442,74 @@ public sealed class GalleryTabTests : UiPageContext
         Profile();
         Answers(() => Result<Stream>.Success(new MemoryStream(new byte[16])));
         var shell = Shell(out var receive);
-        shell.Setup<string?>("received", _ => true).SetException(new TaskCanceledException());
+        var asked = shell.Setup<string?>("received", _ => true);
+        asked.SetException(new TaskCanceledException());
         var clock = new Clock();
         var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true).Add(g => g.Clock, clock));
         Click(cut, "section.zip button");
         cut.WaitForAssertion(() => Assert.Single(receive.Invocations), Wait);
         await ReadToTheEndAndClose(receive);
         cut.Instance.Dispose();
+        await AskedAgain(clock, asked);
 
         clock.Advance(TimeSpan.FromSeconds(61));
 
-        cut.WaitForAssertion(() => Assert.NotNull(AlertText), Wait);
+        await Until(() => AlertText is not null);
+    }
+
+    // on a slow line a question waits behind the file's bytes and times out, while the file still moves
+    [Fact]
+    public async Task APlayerWhoLeftTheTabKeepsADownloadThatMovesThoughNoQuestionIsAnswered()
+    {
+        Profile();
+        Answers(() => Result<Stream>.Success(new MemoryStream(new byte[48])));
+        var shell = Shell(out var receive);
+        var asked = shell.Setup<string?>("received", _ => true);
+        asked.SetException(new TaskCanceledException());
+        var clock = new Clock();
+        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true).Add(g => g.Clock, clock));
+        Click(cut, "section.zip button");
+        cut.WaitForAssertion(() => Assert.Single(receive.Invocations), Wait);
+        cut.Instance.Dispose();
+        var stream = ((DotNetStreamReference)receive.Invocations.Single().Arguments[0]!).Stream;
+        var buffer = new byte[16];
+
+        for (var i = 0; i < 3; i++)  // 2 minutes in all
+        {
+            Assert.Equal(buffer.Length, await stream.ReadAsync(buffer, Xunit.TestContext.Current.CancellationToken));
+            await AskedAgain(clock, asked);
+            clock.Advance(TimeSpan.FromSeconds(40));
+            await AskedAgain(clock, asked);
+        }
+        await ReadToTheEndAndClose(receive);
+        receive.SetResult("blob:gallery");
+
+        await Until(() => shell.Invocations["save"].Count > 0);
+        Assert.Equal(["blob:gallery", "Hunter01-gallery.zip"], shell.VerifyInvoke("save").Arguments);
+        Assert.Null(AlertText);
+    }
+
+    // two questions more, answered or not, so that the component has looked at the clock and the file since; its waits between them are the test clock's
+    // (bUnit fails a call left pending for a second, so no test can wait for them in real time)
+    static async Task AskedAgain(Clock clock, JSRuntimeInvocationHandler<string?> asked)
+    {
+        var before = asked.Invocations.Count;
+        await Until(() =>
+        {
+            clock.Advance(TimeSpan.FromMilliseconds(500));
+            return asked.Invocations.Count > before + 1;
+        });
+    }
+
+    // a component that is gone renders no more, which is all that bUnit's own waiting looks at
+    static async Task Until(Func<bool> done)
+    {
+        var since = System.Diagnostics.Stopwatch.StartNew();
+        while (!done())
+        {
+            Assert.True(since.Elapsed < Wait, "not in time");
+            await Task.Delay(20, Xunit.TestContext.Current.CancellationToken);
+        }
     }
 
     // as the framework does with the stream it sends to the browser
@@ -501,14 +559,16 @@ public sealed class GalleryTabTests : UiPageContext
         {
             var timer = new Due(this, () => callback(state));
             timer.Change(dueTime, period);
-            timers.Add(timer);
+            lock (timers) timers.Add(timer);
             return timer;
         }
 
         public void Advance(TimeSpan by)
         {
             now += by;
-            foreach (var timer in timers.ToList()) timer.Fire();
+            Due[] set;
+            lock (timers) set = [.. timers];
+            foreach (var timer in set) timer.Fire();
         }
 
         sealed class Due(Clock clock, Action fire) : ITimer

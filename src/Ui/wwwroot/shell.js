@@ -220,20 +220,21 @@ export function showOpened(el) {
 }
 
 // Takes a file made in the app (a stream from the server side) into the browser; returns the address `save` saves it from.
-let outcome = null;
-export async function receive(stream) {
-    outcome = null;
+let last = {};
+export async function receive(stream, number) {
+    const mine = last = { number, outcome: null };
     try {
         // a Blob as it arrives: one block of the whole file and a copy of that would take twice its size, and end at about 2 GB
-        return outcome = URL.createObjectURL(await new Response(await stream.stream()).blob());
+        return mine.outcome = URL.createObjectURL(await new Response(await stream.stream()).blob());
     } catch (e) {
-        outcome = '';
+        mine.outcome = '';
         throw e;
     }
 }
 
-// What came of the last `receive`: null while it works, '' when it failed, else the file's address. A lost connection takes the answer with it, so the app asks.
-export const received = () => outcome;
+// What came of the `receive` of that number: null while it works (or when it never got here), '' when it failed, else the file's address.
+// A lost connection takes the answer with it, so the app asks.
+export const received = number => last.number === number ? last.outcome : null;
 
 // Gives `element` the focus when nothing has it (what had it was removed).
 export function refocus(element) {
