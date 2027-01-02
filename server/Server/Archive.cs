@@ -38,6 +38,17 @@ public sealed class Archive(string path)
         return cmd.ExecuteScalar() as long?;
     }
 
+    /// <summary>The handle of the player with this user id, without reading the profile; null when none, or when there is no archive.</summary>
+    public string? HandleOf(long uid)
+    {
+        if (!Enabled) return null;
+        using var con = Open();
+        using var cmd = con.CreateCommand();
+        cmd.CommandText = "SELECT handle FROM player WHERE uid = $u";
+        cmd.Parameters.AddWithValue("$u", uid);
+        return cmd.ExecuteScalar() as string;
+    }
+
     /// <summary>The player with this user id (the operator's way in); null when none.</summary>
     public ArchivedPlayer? Find(long uid) => Enabled ? One("uid = $k", uid) : null;
 

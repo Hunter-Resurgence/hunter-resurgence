@@ -1,0 +1,195 @@
+using Resurgence.Server;
+using static Resurgence.Server.Tests.Fixtures;
+
+namespace Resurgence.Server.Tests;
+
+/// <summary>A ban holds the banned account's archived profiles, and its unban releases exactly those.</summary>
+public class BanHoldTests : StateTestBase
+{
+    int accounts;
+    readonly List<string> alerts = [];
+    readonly Claims claims;
+
+    public BanHoldTests()
+    {
+        state = new State(Db, Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false);
+        HoldArchive.Make(Path.Combine(tmp, "archive.db"));
+        state.OldProfiles = new Archive(Path.Combine(tmp, "archive.db"));
+        claims = new Claims(state, state.OldProfiles, tmp) { Alert = alerts.Add };
+    }
+
+    (long Id, string Steam) Account(string handle, long? id = null)
+    {
+        var number = id ?? state.Store.NextServerId();
+        var steam = "7656119000000300" + accounts++;
+        state.CreateAccount(number, handle, steam);
+        return (number, steam);
+    }
+
+    AdminApi.BanResult Ban(long account) => AdminApi.Ban(state, account.ToString(), "reason").Done!;
+
+    AdminApi.BanResult Unban(string steam) => AdminApi.Unban(state, steam).Done!;
+
+    static long[] Uids(List<Holds.Profile>? list) => [.. (list ?? []).Select(p => p.Uid)];
+
+    long[] Held()
+    {
+        using var con = state.Store.Open();
+        return [.. con.Rows("SELECT archived_uid FROM held_profiles ORDER BY archived_uid").Select(r => (long)r[0])];
+    }
+
+    void Sql(string sql, params object[] args)
+    {
+        using var con = state.Store.Open();
+        con.Exec(sql, args);
+    }
+
+    [Fact]
+    public void AnAccountWithNothingInTheArchiveIsBannedWithoutAHold()
+    {
+        var (id, steam) = Account("nobody");
+        var done = Ban(id);
+        Assert.Equal((id, null, null, null), (done.Account, done.Held, done.NameOnly, done.HoldError));
+        Assert.Empty(Held());
+        Assert.Null(Unban(steam).Released);
+    }
+
+    [Fact]
+    public void AnUnreadableArchiveStillBansAndHoldsTheClaimedProfile()
+    {
+        var (id, steam) = Account("nobody");
+        Assert.Equal("restored", claims.Claim(id, "alpha", false, false).Kind);
+        File.WriteAllText(Path.Combine(tmp, "broken.db"), "not a database, long enough to be refused as one by sqlite when it is read");
+        state.OldProfiles = new Archive(Path.Combine(tmp, "broken.db"));
+        var done = Ban(id);
+        Assert.NotNull(done.HoldError);
+        Assert.True(state.Store.IsBanned(steam));
+        Assert.Equal([3001], Held());
+    }
+
+    [Fact]
+    public void TheRestoredProfileIsHeldAndOneThatOnlyHasTheNameIsListed()
+    {
+        var (id, steam) = Account("delta");
+        Assert.Equal("restored", claims.Claim(id, "alpha", false, false).Kind);
+        var done = Ban(id);
+        Assert.Equal([3001], Uids(done.Held));
+        Assert.Equal([3004], Uids(done.NameOnly));
+        Assert.Equal([3001], Held());
+        Assert.Equal([3001], Uids(Unban(steam).Released));
+        Assert.Empty(Held());
+    }
+
+    [Fact]
+    public void TheProfileOfTheAccountsNumberAndOfARestoredZipAreHeld()
+    {
+        var (id, _) = Account("nobody", 3004);
+        Sql("INSERT INTO restored_ids (user_id, account_id, ts) VALUES (3001, ?, 0)", id);
+        Assert.Equal([3001, 3004], Uids(Ban(id).Held));
+    }
+
+    [Fact]
+    public void AClaimOfABannedAccountsProfileWaitsAndNamesItToTheOperatorOnly()
+    {
+        var (cheat, _) = Account("cheat");
+        Assert.Equal("restored", claims.Claim(cheat, "alpha", false, false).Kind);
+        Ban(cheat);
+        var (other, _) = Account("other");
+        var outcome = claims.Claim(other, "alpha", false, false);
+        Assert.Equal("review", outcome.Kind);
+        Assert.DoesNotContain(cheat.ToString(), outcome.Message);
+        Assert.Equal(cheat, Assert.Single(claims.Waiting()).BannedOwner);
+        Assert.Contains($"the profile belongs to banned account {cheat}", Assert.Single(alerts));
+    }
+
+    [Fact]
+    public void AnOpenClaimIsHeldAndBanningAndUnbanningTwiceDoesNoHarm()
+    {
+        var (id, steam) = Account("nobody");
+        Assert.Equal("review", claims.Claim(id, "bravo", false, false).Kind);
+        Assert.Equal([3002], Uids(Ban(id).Held));
+        var again = Ban(id);
+        Assert.Equal((null, 3002L), (again.Held, Assert.Single(again.AlreadyHeld!).Uid));
+        Assert.Equal([3002], Uids(Unban(steam).Released));
+        Assert.Equal(404, AdminApi.Unban(state, steam).Status);
+        Assert.Empty(Held());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheOperatorsOwnHoldStaysWhetherSetBeforeOrAfterTheBan(bool before)
+    {
+        var (id, steam) = Account("nobody");
+        claims.Claim(id, "alpha", false, false);
+        if (before) claims.HoldProfile("alpha", "mine");
+        Ban(id);
+        if (!before) claims.HoldProfile("alpha", "mine");
+        Assert.Null(Unban(steam).Released);
+        Assert.Equal([3001], Held());
+    }
+
+    [Fact]
+    public void UnbanAfterTheOperatorReleasedTheHoldByHandReleasesNothing()
+    {
+        var (id, steam) = Account("nobody");
+        claims.Claim(id, "alpha", false, false);
+        Ban(id);
+        state.Store.UnholdProfile("alpha");
+        Assert.Null(Unban(steam).Released);
+    }
+
+    [Fact]
+    public void UnbanReleasesTheHandWrittenHoldOfThatAccountOnly()
+    {
+        var (id, steam) = Account("nobody");
+        Ban(id);
+        claims.HoldProfile("alpha", $"banned account {id} nobody");
+        claims.HoldProfile("bravo", $"banned account {id}9 someone");
+        claims.HoldProfile("delta", $"banned account {id} and his friend");
+        Assert.Equal([3001], Uids(Unban(steam).Released));
+        Assert.Equal([3002, 3004], Held());
+    }
+
+    [Fact]
+    public void ADeletedAccountsHoldStaysUntilTheUnban()
+    {
+        var (id, steam) = Account("nobody");
+        claims.Claim(id, "alpha", false, false);
+        Ban(id);
+        state.Store.DeleteAccount(id);
+        Assert.Equal([3001], Held());
+        Assert.Equal(id, state.Store.BannedOwner(3001));
+        Assert.Equal([3001], Uids(Unban(steam).Released));
+    }
+
+    [Fact]
+    public void AProfileOfTwoBannedAccountsStaysHeldUntilBothAreUnbanned()
+    {
+        var (first, firstSteam) = Account("first");
+        var (second, secondSteam) = Account("second");
+        claims.Claim(first, "alpha", false, false);
+        claims.Claim(second, "alpha", false, false);  // waits: another claimed it
+        Ban(first);
+        Ban(second);
+        Assert.Null(Unban(firstSteam).Released);
+        Assert.Equal(second, state.Store.BannedOwner(3001));
+        Assert.Equal([3001], Uids(Unban(secondSteam).Released));
+    }
+
+    [Fact]
+    public void APcBanHoldsTheProfilesOfEveryAccountItBans()
+    {
+        var (a, _) = Account("one");
+        var (b, _) = Account("two");
+        var (c, _) = Account("three", 3004);
+        claims.Claim(a, "alpha", false, false);
+        claims.Claim(b, "bravo", false, false);
+        foreach (var account in new[] { a, b, c }) Sql("INSERT INTO devices (account_id, key_jkt, key_kind, first_ts, last_ts) VALUES (?, 'sharedkey0000', 'tpm', 1, 1)", account);
+        var code = DeviceBans.CheckCode(state.Store.DeviceBanList(a).List!.Keys);
+        using var output = new StringWriter();
+        Assert.Equal(0, DeviceBans.Command.Parse(["ban-device", a.ToString(), "--apply", "--expect", code])!.Run(state, output, output));
+        Assert.Equal([3001, 3002, 3004], Held());
+        Assert.Contains($"account {b}: held archived profile 3002 (Bravo)", output.ToString());
+    }
+}

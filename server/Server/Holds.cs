@@ -1,6 +1,8 @@
 // The operator's holds (docs/server.md#operator-holds): a held archived profile has every claim wait for the operator; a held account (by its Steam id, like a ban) has its claims, renames and uploads wait
 // and posts an alert for each sign-in, start, claim lookup and hunt (HoldReport.cs). A hold watches and delays, it never refuses or bans. Set by `admin hold-profile` / `hold-account`, listed by `review list` and `admin hold --list`.
+// A ban also holds the banned account's archived profiles, and its unban releases exactly those.
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace Resurgence.Server;
 
@@ -44,6 +46,109 @@ public static class Holds
             INSERT OR IGNORE INTO held_profiles (archived_uid, handle, ts, reason) SELECT archived_uid, handle, ts, COALESCE(NULLIF(note, ''), 'placeholder claim') FROM claims WHERE state = 'held';
             DELETE FROM claims WHERE state = 'held';
             """);
+    }
+
+    public sealed record Profile(long Uid, string Handle);
+
+    /// <summary>What a ban did about the banned account's archived profiles. NameOnly: an archived profile of the account's name that nothing else ties to it, left to the operator. Error: why profiles may be missing from the lists.</summary>
+    public sealed record BanHeld(List<Profile> Held, List<Profile> AlreadyHeld, List<Profile> NameOnly, string? Error = null);
+
+    // the reason of a ban's hold, which is how `unban` knows it: the Steam id still names it after the account was deleted. The operator's hand-written form, `banned account <id> <name>`, is lifted as well.
+    static string BanReason(long account, string steam) => $"banned account {account} (Steam {steam})";
+
+    /// <summary>Inside the ban's transaction: hold the archived profiles that belong to the banned account — its restored or waiting claim's, the one of its own user id, and those of backup zips restored onto it. A profile held already
+    /// keeps its reason. A failure leaves the ban as it is and is told in <see cref="BanHeld.Error"/>.</summary>
+    public static BanHeld HoldForBan(Db con, Archive? archive, long account, string steam, long at)
+    {
+        var done = new BanHeld([], [], []);
+        var found = new SortedDictionary<long, string>();
+        string? unread = null;
+        Profile? named = null;
+        try
+        {
+            foreach (var r in con.Rows("SELECT archived_uid, handle FROM claims WHERE account_id = ? AND state IN ('restored', 'waiting')", account)) found[(long)r[0]] = (string)r[1];
+            if (archive is { Enabled: true })
+            {
+                foreach (var uid in con.Rows("SELECT ?1 UNION SELECT user_id FROM restored_ids WHERE account_id = ?1", account).Select(r => (long)r[0]))
+                    if (!found.ContainsKey(uid) && archive.HandleOf(uid) is { } handle) found[uid] = handle;
+                if (con.Scalar("SELECT handle FROM accounts WHERE id = ?", account) is string name && archive.UidOf(name) is { } same && !found.ContainsKey(same)
+                    && con.Scalar("SELECT 1 FROM held_profiles WHERE archived_uid = ?", same) is null)
+                    named = new(same, archive.HandleOf(same)!);
+            }
+        }
+        catch (Exception e)  // what was found before it is still held
+        {
+            Console.WriteLine($"holds: finding the profiles of banned account {account} failed: {e.Message}");
+            unread = e.Message;
+        }
+        var unwritten = Guarded(con, $"holding the profiles of banned account {account}", () =>
+        {
+            foreach (var (uid, handle) in found)
+            {
+                var added = con.Exec("INSERT OR IGNORE INTO held_profiles (archived_uid, handle, ts, reason) VALUES (?, ?, ?, ?)", uid, handle, at, BanReason(account, steam)) > 0;
+                (added ? done.Held : done.AlreadyHeld).Add(new(uid, handle));
+            }
+        });
+        if (unwritten is not null) return new([], [], [], unwritten);
+        if (named is not null) done.NameOnly.Add(named);
+        return done with { Error = unread };
+    }
+
+    /// <summary>Inside the unban's transaction, after the ban is lifted: release the holds the ban of this Steam id set, and the hand-written ones of its account. A profile that another banned account's claim, user id or
+    /// restored zip ties to it stays held under that account. Returns the released profiles and why some may be left.</summary>
+    public static (List<Profile> Released, string? Error) ReleaseForUnban(Db con, string steam, long? account)
+    {
+        List<Profile> released = [];
+        var failed = Guarded(con, "releasing the profiles of an unbanned account", () =>
+        {
+            var ban = new Regex($@"\Abanned account \d+ \(Steam {steam}\)\z");
+            var hand = account is { } id ? new Regex($@"\Abanned account {id} [A-Za-z0-9_-]+\z") : null;
+            foreach (var r in con.Rows("SELECT archived_uid, handle, reason FROM held_profiles ORDER BY archived_uid"))
+            {
+                var (uid, reason) = ((long)r[0], (string)r[2]);
+                if (!ban.IsMatch(reason) && hand?.IsMatch(reason) != true) continue;
+                if (BannedLink(con, uid) is var (other, otherSteam)) con.Exec("UPDATE held_profiles SET reason = ?2 WHERE archived_uid = ?1", uid, BanReason(other, otherSteam));
+                else
+                {
+                    con.Exec("DELETE FROM held_profiles WHERE archived_uid = ?", uid);
+                    released.Add(new(uid, (string)r[1]));
+                }
+            }
+        });
+        return failed is null ? (released, null) : ([], failed);
+    }
+
+    /// <summary>The banned account an archived profile belongs to, for the operator's eyes only; null for none. A deleted account is known by the reason of the hold its ban set.</summary>
+    public static long? BannedOwner(this Store store, long uid)
+    {
+        using var con = store.Open();
+        if (BannedLink(con, uid) is var (account, _)) return account;
+        return con.Scalar("SELECT reason FROM held_profiles WHERE archived_uid = ?", uid) is string reason && Regex.Match(reason, @"\Abanned account (\d{1,18}) ") is { Success: true } held
+            ? long.Parse(held.Groups[1].Value, CultureInfo.InvariantCulture) : null;
+    }
+
+    static (long Account, string Steam)? BannedLink(Db con, long uid) =>
+        con.Rows("SELECT a.id, a.steam_id64 FROM accounts a JOIN banned_steam b ON b.steam_id64 = a.steam_id64 AND b.lifted_ts IS NULL WHERE a.id = ?1 OR a.id IN"
+                 + " (SELECT account_id FROM claims WHERE archived_uid = ?1 AND state IN ('restored', 'waiting') UNION SELECT account_id FROM restored_ids WHERE user_id = ?1) ORDER BY a.id LIMIT 1", uid)
+            .Select(r => ((long Account, string Steam)?)((long)r[0], (string)r[1])).FirstOrDefault();
+
+    // a hold never stops a ban or its lift: a failure undoes only its own writes and is told
+    static string? Guarded(Db con, string what, Action work)
+    {
+        con.Exec("SAVEPOINT ban_holds");
+        try
+        {
+            work();
+            con.Exec("RELEASE ban_holds");
+            return null;
+        }
+        catch (Exception e)
+        {
+            con.Exec("ROLLBACK TO ban_holds");
+            con.Exec("RELEASE ban_holds");
+            Console.WriteLine($"holds: {what} failed: {e.Message}");
+            return e.Message;
+        }
     }
 
     public static bool ProfileHeld(this Store store, long uid)
@@ -128,6 +233,16 @@ public static class Holds
         if (AdminApi.IsSteamId(who)) return (who, 200, null);
         if (who == "" || AdminApi.ResolveAccount(state, who) is not { } id) return (null, 404, $"no account {who}");
         return state.Store.SteamId64(id) is { } steam ? (steam, 200, null) : (null, 409, $"account {who} has no Steam id: nothing to {what}");
+    }
+
+    /// <summary>The lines `admin ban` and `admin ban-device` print about the profiles.</summary>
+    public static IEnumerable<string> Lines(this BanHeld done)
+    {
+        static string Name(Profile p) => $"archived profile {p.Uid} ({State.Printable(p.Handle, int.MaxValue, '?')})";
+        foreach (var p in done.Held) yield return $"held {Name(p)}: its claims wait for you";
+        foreach (var p in done.AlreadyHeld) yield return $"{Name(p)} was held already and keeps its reason";
+        foreach (var p in done.NameOnly) yield return $"NOT held, only the name matches: {Name(p)} (`admin hold-profile {p.Uid} <reason>` holds it)";
+        if (done.Error is { } why) yield return $"profiles may be missing from these holds ({why}): use `admin hold-profile`";
     }
 
     /// <summary>The holds as the lines `review list` and `admin hold --list` print: kind, target, time and reason, then an account's newest note, tab separated; profiles first, then accounts, each oldest first.</summary>

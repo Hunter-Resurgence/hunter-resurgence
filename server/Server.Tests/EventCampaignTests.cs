@@ -669,7 +669,7 @@ public class EventCampaignTests : StateTestBase
         Assert.Equal(12L, Community());
         using (var con = state.Store.Open())
             Assert.Equal(0L, con.Scalar("SELECT COUNT(*) FROM event_counts WHERE account_id = 70"));
-        Assert.True(state.Store.Unban(steam, Start.ToUnixTimeSeconds() + 1));
+        Assert.True(state.Store.Unban(steam, Start.ToUnixTimeSeconds() + 1).Lifted);
         Same("unbanned");
         Assert.Equal(18L, Community());
         // a multiplayer harvest moved to its shooter (State.MoveMpHarvests moves the rows and makes both accounts' rows again)

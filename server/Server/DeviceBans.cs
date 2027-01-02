@@ -105,8 +105,8 @@ public static class DeviceBans
     }
 
     /// <summary>Bans the keys of the list and their accounts, as `admin ban` bans an account, in one transaction; nothing changes unless <paramref name="check"/> is still the list's <see cref="CheckCode"/>. A key or an account banned before
-    /// keeps its time and reason; an account without a Steam id cannot be banned. Returns the list as it was before the ban.</summary>
-    public static (BanList? List, string? Error) BanDevices(this Store store, long account, string? only, bool withLinked, string check, string reason, long at)
+    /// keeps its time and reason; an account without a Steam id cannot be banned. Returns the list as it was before the ban; `held` takes what the ban of each account held (<see cref="Holds.HoldForBan"/>).</summary>
+    public static (BanList? List, string? Error) BanDevices(this Store store, long account, string? only, bool withLinked, string check, string reason, long at, Archive? archive = null, List<(long Account, Holds.BanHeld Holds)>? held = null)
     {
         using var con = store.Open();
         con.Begin();  // disposed without a commit: rolled back
@@ -115,7 +115,8 @@ public static class DeviceBans
         if (!string.Equals(CheckCode(list.Keys), check, StringComparison.OrdinalIgnoreCase))
             return (null, $"the check code {check} does not fit what these switches would ban now: nothing was changed; run the preview again");
         foreach (var key in list.Keys.Where(k => !k.Banned)) con.Exec("INSERT INTO banned_devices (key_jkt, key_kind, ts, reason) VALUES (?, ?, ?, ?)", key.Jkt, key.Kind, at, reason);
-        foreach (var user in Accounts(list.Keys).Where(u => u.ToBan)) Store.Ban(con, user.Steam!, reason, at);
+        foreach (var user in Accounts(list.Keys).Where(u => u.ToBan))
+            if (Store.Ban(con, user.Steam!, reason, at, archive).Holds is { } holds) held?.Add((user.Account, holds));
         con.Commit();
         return (list, null);
     }
@@ -203,7 +204,8 @@ public static class DeviceBans
             }
             if (AdminApi.ResolveAccountOrSteam(state, Account) is not { } account) return Fail($"no account {Account}");
             if (Apply && Expect is null) return Fail("--apply needs --expect <check code>, as the preview prints it: nothing was changed");
-            var (list, refused) = Apply ? store.BanDevices(account, OnlyKey, WithLinked, Expect!, AdminApi.Reason(Reason), (long)state.Clock()) : store.DeviceBanList(account, OnlyKey, WithLinked);
+            List<(long Account, Holds.BanHeld Holds)> held = [];
+            var (list, refused) = Apply ? store.BanDevices(account, OnlyKey, WithLinked, Expect!, AdminApi.Reason(Reason), (long)state.Clock(), state.OldProfiles, held) : store.DeviceBanList(account, OnlyKey, WithLinked);
             if (list is null) return Fail(refused!);
             var (keys, linked) = list;
             var accounts = Accounts(keys);
@@ -231,6 +233,8 @@ public static class DeviceBans
             output.WriteLine($"banned now: {keys.Count(k => !k.Banned)} device key(s) and {accounts.Count(u => u.ToBan)} account(s); lift with `admin unban-device <key>` and `admin unban <Steam id>` for each account");
             var before = keys.Where(k => k.Banned).Select(k => $"key {Short(k.Jkt)}").Concat(accounts.Where(u => u.Banned).Select(u => $"account {u.Account} {Name(u)}")).ToList();
             if (before.Count > 0) output.WriteLine($"banned before and left as it was: {string.Join(", ", before)}");
+            foreach (var (banned, holds) in held)
+                foreach (var line in holds.Lines()) output.WriteLine($"account {banned}: {line}");
             return 0;
 
             void Print(Key key)

@@ -205,7 +205,8 @@ public sealed class Claims(State state, Archive archive, string dataDir)
         // the archive's own text: Alerts.Handle keeps only plain name characters
         Alert(Alerts.Text("\U0001F4DC", "Claim waiting for review", "review list", ("claim", $"c{id}"), ("handle", Alerts.Handle(p.Handle)), ("account", account),
             ("archived id", p.Uid), ("hunterscore", p.Hunterscore), ("steam", Alerts.Steam(Store.SteamId64(account))), ("backup restored", BackupRestored(account) ? "yes, the claim adds only what the backup lacks" : null), ("earlier ban", EarlierBan(account)),
-            ("held", string.Join(" and ", new[] { Store.ProfileHeld(p.Uid) ? "profile" : null, Store.AccountHeld(account) ? "account" : null }.OfType<string>()) is { Length: > 0 } held ? held : null)));
+            ("held", string.Join(" and ", new[] { Store.ProfileHeld(p.Uid) ? "profile" : null, Store.AccountHeld(account) ? "account" : null }.OfType<string>()) is { Length: > 0 } held ? held : null),
+            ("BANNED", Store.BannedOwner(p.Uid) is { } banned ? $"the profile belongs to banned account {banned}" : null)));
         return new(200, "review", "Received. An operator will check it. Nothing was restored yet.");
     }
 
@@ -286,15 +287,16 @@ public sealed class Claims(State state, Archive archive, string dataDir)
         return new(200, "restored", Text(null));
     }
 
-    /// <summary>A claim waiting for the operator. BackupRestored: the account has a restore of its own backup. EarlierBan: when the claiming Steam id was banned before and the ban was lifted (null: never).</summary>
-    public sealed record Pending(long Id, long Account, long Uid, string Handle, long Hunterscore, long Ts, string Note, bool KeepHandle, bool BackupRestored, string? EarlierBan = null);
+    /// <summary>A claim waiting for the operator. BackupRestored: the account has a restore of its own backup. EarlierBan: when the claiming Steam id was banned before and the ban was lifted (null: never).
+    /// BannedOwner: the banned account the claimed profile belongs to (<see cref="Holds.BannedOwner"/>).</summary>
+    public sealed record Pending(long Id, long Account, long Uid, string Handle, long Hunterscore, long Ts, string Note, bool KeepHandle, bool BackupRestored, string? EarlierBan = null, long? BannedOwner = null);
 
     /// <summary>The waiting claims, oldest first (one when `id` is given). BackupRestored: the account has a restore of its own backup, which the claim will not replace.</summary>
     public List<Pending> Waiting(long? id = null)
     {
         using var con = Store.Open();
         var rows = con.Rows("SELECT id, account_id, archived_uid, handle, hunterscore, ts, note, keep_handle FROM claims WHERE state = 'waiting' AND (?1 IS NULL OR id = ?1) ORDER BY id", id);
-        return rows.Select(r => new Pending((long)r[0], (long)r[1], (long)r[2], (string)r[3], (long)r[4], (long)r[5], (string)r[6], (long)r[7] != 0, BackupRestored((long)r[1]), EarlierBan((long)r[1]))).ToList();
+        return rows.Select(r => new Pending((long)r[0], (long)r[1], (long)r[2], (string)r[3], (long)r[4], (long)r[5], (string)r[6], (long)r[7] != 0, BackupRestored((long)r[1]), EarlierBan((long)r[1]), Store.BannedOwner((long)r[2]))).ToList();
     }
 
     /// <summary>The operator's approve of a waiting claim: the same restore as an automatic one. `keepHandle`: the account keeps its own name whatever the player chose. Status 404: no such waiting claim.</summary>
