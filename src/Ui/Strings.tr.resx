@@ -301,7 +301,7 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>Oyun başlatılamadı.</value></data>
   <data name="Launch.StartFile" xml:space="preserve"><value>Oyunun başlatılması için gereken bir dosya indirilemedi. Bağlantınızı kontrol edip yeniden deneyin.</value></data>
   <data name="StartPart.Text" xml:space="preserve"><value>Oyun başlatma işleminin bir bölümü çalışmadı. Lütfen oyunu yeniden başlatın.</value></data>
-  <data name="StartPart.Help" xml:space="preserve"><value>Yine çalışmadı. Genellikle şunlar işe yarar: launcher’a antivirüs programınızda veya güvenlik duvarınızda izin verin ve VPN’inizi kapatın, kapalıysa açın.</value></data>
+  <data name="StartPart.Help" xml:space="preserve"><value>Bu kez de çalışmadı. Genellikle şunlar işe yarar: launcher’a antivirüs programınızda veya güvenlik duvarınızda izin verin ve VPN’inizi kapatın, kapalıysa açın.</value></data>
   <data name="StartPart.Again" xml:space="preserve"><value>Yeniden başlat</value></data>
   <data name="StartPart.Anyway" xml:space="preserve"><value>Yine de oyna</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Oyun başlatılamadı: Windows bunun için yönetici hakları istiyor. Oyunun program dosyasının Özellikler penceresini, Uyumluluk sekmesini açın, "Bu programı yönetici olarak çalıştır" seçeneğinin işaretini kaldırın (ayrıca "Tüm kullanıcılar için ayarları değiştir" altında) ve yeniden başlatın.</value></data>

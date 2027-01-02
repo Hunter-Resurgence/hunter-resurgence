@@ -50,6 +50,8 @@ public partial class MainWindow : Window
         gameWindow = new(running, () => env.Prefs.MinimizeWhileRunning, () => WindowState, s => WindowState = s, () => Activate(), WindowState == WindowState.Maximized, () => SigningIn);
         StateChanged += (_, _) => gameWindow.Changed();
         running.Changed += () => GameWindow.OnUi(Dispatcher, () => { gameWindow.Sync(); RedrawSoon(); });
+        var startQuestion = services.GetRequiredService<StartQuestion>();
+        startQuestion.Changed += () => Dispatcher.InvokeAsync(() => Notice(startQuestion.Open is not null));
         // #1171: the page control (WebView2CompositionControl) keeps drawing a minimized window's page and copying every frame; hidden, the browser stops drawing it (document.hidden) until the window is shown again.
         // A control built before the window is shown or while it is minimized (a start minimized, the busy-start retry, the browser-process recovery) waits collapsed until the window is shown (PageVisibility, #1831)
         Loaded += (_, _) => ShowPage();
@@ -81,7 +83,7 @@ public partial class MainWindow : Window
         };
         Closing += (_, e) =>
         {
-            // a start waiting on its question (docs/launcher.md#start-again) is given up, as if Play had not been pressed; the window closes once its game is ended and the server told
+            // a start waiting on its question (docs/launcher.md#start-again) is given up; the window closes once its game is ended and the server told that the hunt is over
             if (services.GetRequiredService<StartQuestion>() is { Open: not null } question)
             {
                 e.Cancel = true;
@@ -326,6 +328,16 @@ public partial class MainWindow : Window
 
     // #2056: a way to send the problem report that does not need the page (it can be black): the window's system menu (Alt+Space, the title bar's icon)
     const int ReportCommand = 0x8F00, WmSysCommand = 0x112, WmInitMenuPopup = 0x117, MfString = 0, MfSeparator = 0x800;
+    /// <summary>A start waits for the player's answer: a minimized window comes back and one that is not in front flashes in the taskbar, neither takes the focus.</summary>
+    void Notice(bool waiting)
+    {
+        var window = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        if (waiting && WindowState == WindowState.Minimized) ShowWindow(window, 4); // SW_SHOWNOACTIVATE
+        Program.Flash(window, waiting && !IsActive);
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool ShowWindow(nint window, int command);
+
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern nint GetSystemMenu(nint window, bool revert);
     [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern bool AppendMenuW(nint menu, uint flags, nuint id, string text);
     [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern bool ModifyMenuW(nint menu, uint command, uint flags, nuint id, string text);

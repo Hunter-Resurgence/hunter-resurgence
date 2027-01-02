@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Resurgence.Services;
 
 /// <summary>
@@ -8,8 +10,13 @@ public sealed class StartQuestion
 {
     public enum Answer { PlayAnyway, StartAgain, Cancel }
 
-    /// <summary>How long a question waits. hr_core ends its game after 120 s without the launcher's word, so well under that.</summary>
+    /// <summary>How long a question waits for an answer; the time it is held (<see cref="Hold"/>) does not count.</summary>
     public TimeSpan Wait { get; init; } = TimeSpan.FromSeconds(60);
+
+    /// <summary>The longest a question waits, held or not. hr_core ends its game after 120 s without the launcher's word, so well under that.</summary>
+    public TimeSpan Longest { get; init; } = TimeSpan.FromSeconds(100);
+
+    volatile bool held;
 
     public event Action? Changed;
 
@@ -27,12 +34,16 @@ public sealed class StartQuestion
     public Answer Ask(bool secondTime)
     {
         var mine = new TaskCompletionSource<Answer>(TaskCreationOptions.RunContinuationsAsynchronously);
+        held = false;
         lock (gate) (waiting, again, cleared) = (mine, secondTime, null);
         Changed?.Invoke();
         if (!mine.Task.Wait(Wait)) mine.TrySetResult(Answer.PlayAnyway);
         Changed?.Invoke();
         return mine.Task.Result;
     }
+
+    /// <summary>The player is busy with something the question led to (the report form): the waiting time stands still until released.</summary>
+    public void Hold(bool hold) => held = hold;
 
     public void Give(Answer answer)
     {

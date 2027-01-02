@@ -301,7 +301,7 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>Het spel kon niet worden gestart.</value></data>
   <data name="Launch.StartFile" xml:space="preserve"><value>Een bestand voor het starten van het spel kon niet worden gedownload. Controleer je verbinding en probeer het opnieuw.</value></data>
   <data name="StartPart.Text" xml:space="preserve"><value>Een deel van de spelstart is niet uitgevoerd. Start het spel opnieuw.</value></data>
-  <data name="StartPart.Help" xml:space="preserve"><value>Het is weer niet uitgevoerd. Meestal helpt het om de launcher toe te staan in je virusscanner of firewall, en je VPN uit te zetten, of juist aan als die uit stond.</value></data>
+  <data name="StartPart.Help" xml:space="preserve"><value>Ook deze keer is het niet uitgevoerd. Meestal helpt het om de launcher toe te staan in je virusscanner of firewall, en je VPN uit te zetten, of juist aan als die uit stond.</value></data>
   <data name="StartPart.Again" xml:space="preserve"><value>Opnieuw starten</value></data>
   <data name="StartPart.Anyway" xml:space="preserve"><value>Toch spelen</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Het spel kon niet worden gestart: Windows vereist er beheerdersrechten voor. Open de Eigenschappen van het programmabestand van het spel, tabblad Compatibiliteit, schakel "Dit programma als beheerder uitvoeren" uit (ook onder "Instellingen voor alle gebruikers wijzigen") en start opnieuw.</value></data>

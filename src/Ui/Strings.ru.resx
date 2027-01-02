@@ -301,7 +301,7 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>Не удалось запустить игру.</value></data>
   <data name="Launch.StartFile" xml:space="preserve"><value>Не удалось скачать файл, нужный для запуска игры. Проверьте подключение и попробуйте ещё раз.</value></data>
   <data name="StartPart.Text" xml:space="preserve"><value>Часть запуска игры не выполнилась. Запустите игру ещё раз.</value></data>
-  <data name="StartPart.Help" xml:space="preserve"><value>Она снова не выполнилась. Обычно помогает разрешить лаунчер в антивирусе или брандмауэре и выключить VPN или включить его, если он был выключен.</value></data>
+  <data name="StartPart.Help" xml:space="preserve"><value>И на этот раз она не выполнилась. Обычно помогает разрешить лаунчер в антивирусе или брандмауэре и выключить VPN или включить его, если он был выключен.</value></data>
   <data name="StartPart.Again" xml:space="preserve"><value>Запустить заново</value></data>
   <data name="StartPart.Anyway" xml:space="preserve"><value>Всё равно играть</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Игру не удалось запустить: Windows требует для неё права администратора. Откройте Свойства файла программы игры, вкладку Совместимость, снимите флажок "Выполнять эту программу от имени администратора" (также в "Изменить параметры для всех пользователей") и запустите игру снова.</value></data>

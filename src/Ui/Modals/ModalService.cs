@@ -39,11 +39,13 @@ public sealed class ModalService : IDisposable
     public void ReportDuringQuestion()
     {
         Show<ReportModal>();
+        question?.Hold(true);
         var report = Serial;
         void Back()
         {
             if (Type is not null && Serial == report) return;
             Changed -= Back;
+            question?.Hold(false);
             if (Type is null) ShowQuestion();
         }
         Changed += Back;

@@ -301,7 +301,7 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>Não foi possível iniciar o jogo.</value></data>
   <data name="Launch.StartFile" xml:space="preserve"><value>Não foi possível transferir um ficheiro necessário para iniciar o jogo. Verifique a sua ligação e tente novamente.</value></data>
   <data name="StartPart.Text" xml:space="preserve"><value>Uma parte do arranque do jogo não foi executada. Inicie o jogo novamente.</value></data>
-  <data name="StartPart.Help" xml:space="preserve"><value>Voltou a não ser executada. Normalmente ajuda permitir o launcher no antivírus ou na firewall e desligar a VPN, ou ligá-la se estava desligada.</value></data>
+  <data name="StartPart.Help" xml:space="preserve"><value>Também desta vez não foi executada. Normalmente ajuda permitir o launcher no antivírus ou na firewall e desligar a VPN, ou ligá-la se estava desligada.</value></data>
   <data name="StartPart.Again" xml:space="preserve"><value>Iniciar novamente</value></data>
   <data name="StartPart.Anyway" xml:space="preserve"><value>Jogar mesmo assim</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Não foi possível iniciar o jogo: o Windows exige direitos de administrador para o mesmo. Abra as Propriedades do ficheiro de programa do jogo, separador Compatibilidade, desmarque "Executar este programa como administrador" (também em "Alterar definições para todos os utilizadores") e inicie de novo.</value></data>

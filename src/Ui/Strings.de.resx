@@ -301,7 +301,7 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>Das Spiel konnte nicht gestartet werden.</value></data>
   <data name="Launch.StartFile" xml:space="preserve"><value>Eine Datei für den Spielstart konnte nicht heruntergeladen werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.</value></data>
   <data name="StartPart.Text" xml:space="preserve"><value>Ein Teil des Spielstarts wurde nicht ausgeführt. Bitte starten Sie das Spiel erneut.</value></data>
-  <data name="StartPart.Help" xml:space="preserve"><value>Er wurde wieder nicht ausgeführt. Meist hilft es, den Launcher im Virenschutz oder in der Firewall zuzulassen und das VPN auszuschalten – oder einzuschalten, falls es aus war.</value></data>
+  <data name="StartPart.Help" xml:space="preserve"><value>Auch diesmal wurde er nicht ausgeführt. Meist hilft es, den Launcher im Virenschutz oder in der Firewall zuzulassen und das VPN auszuschalten – oder einzuschalten, falls es aus war.</value></data>
   <data name="StartPart.Again" xml:space="preserve"><value>Neu starten</value></data>
   <data name="StartPart.Anyway" xml:space="preserve"><value>Trotzdem spielen</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Das Spiel konnte nicht gestartet werden: Windows verlangt dafür Administratorrechte. Öffnen Sie die Eigenschaften der Programmdatei des Spiels, Registerkarte Kompatibilität, entfernen Sie das Häkchen bei "Programm als Administrator ausführen" (auch unter "Einstellungen für alle Benutzer ändern") und starten Sie erneut.</value></data>

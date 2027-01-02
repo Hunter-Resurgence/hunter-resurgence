@@ -406,10 +406,10 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
                 if (fields.Length > 0 || closed is not null) StartReport = ReportStartResultAsync(session, fields, closed);
                 if (part is not (null or "started")) partFailures++;
                 else if (started.Ok) partFailures = 0;
+                // the launcher ended this game itself, so its hunt is ended at once: the next start may fail and then nothing else would
+                if (asked.Answer is StartQuestion.Answer.StartAgain or StartQuestion.Answer.Cancel && launchSession is not null) await EndHuntAsync(session, launchSession);
                 if (asked.Answer == StartQuestion.Answer.Cancel)
                 {
-                    // as if Play had not been pressed: nothing stays open at the server
-                    if (launchSession is not null) await EndHuntAsync(session, launchSession);
                     question!.Cancelled();
                     return Result.Fail(Result.Declined);
                 }

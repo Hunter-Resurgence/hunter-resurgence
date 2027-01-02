@@ -301,7 +301,7 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>Hru se nepodařilo spustit.</value></data>
   <data name="Launch.StartFile" xml:space="preserve"><value>Soubor potřebný ke spuštění hry se nepodařilo stáhnout. Zkontrolujte připojení a zkuste to znovu.</value></data>
   <data name="StartPart.Text" xml:space="preserve"><value>Část spuštění hry neproběhla. Spusťte prosím hru znovu.</value></data>
-  <data name="StartPart.Help" xml:space="preserve"><value>Opět neproběhla. Obvykle pomůže: povolte launcher v antiviru nebo firewallu a vypněte VPN, nebo ji zapněte, pokud byla vypnutá.</value></data>
+  <data name="StartPart.Help" xml:space="preserve"><value>Ani tentokrát neproběhla. Obvykle pomůže: povolte launcher v antiviru nebo firewallu a vypněte VPN, nebo ji zapněte, pokud byla vypnutá.</value></data>
   <data name="StartPart.Again" xml:space="preserve"><value>Spustit znovu</value></data>
   <data name="StartPart.Anyway" xml:space="preserve"><value>Přesto hrát</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Hru se nepodařilo spustit: Windows pro ni vyžaduje práva správce. Otevřete Vlastnosti programového souboru hry, kartu Kompatibilita, zrušte zaškrtnutí "Spustit tento program jako správce" (také v části "Změnit nastavení pro všechny uživatele") a spusťte hru znovu.</value></data>

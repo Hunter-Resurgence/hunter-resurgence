@@ -1721,6 +1721,23 @@ public class LauncherBridgeTests
         Assert.True(question.CancelAsync().IsCompletedSuccessfully);
     }
 
+    // #2781: the time stands still while the report form is open, but never past the longest wait
+    [Fact]
+    public async Task AHeldQuestionWaitsUntilReleasedButNotForEver()
+    {
+        var question = new Resurgence.Services.StartQuestion { Wait = TimeSpan.FromMilliseconds(100), Longest = TimeSpan.FromSeconds(60) };
+        question.Changed += () => { if (question.Open is not null) question.Hold(true); };
+        var asking = Task.Run(() => question.Ask(false));
+        await Task.Delay(TimeSpan.FromMilliseconds(400));
+        Assert.False(asking.IsCompleted);
+        question.Hold(false);
+        Assert.Equal(Resurgence.Services.StartQuestion.Answer.PlayAnyway, await asking.WaitAsync(TimeSpan.FromSeconds(10)));
+
+        var held = new Resurgence.Services.StartQuestion { Wait = TimeSpan.FromMinutes(1), Longest = TimeSpan.FromMilliseconds(100) };
+        held.Changed += () => held.Hold(true);
+        Assert.Equal(Resurgence.Services.StartQuestion.Answer.PlayAnyway, await Task.Run(() => held.Ask(false)).WaitAsync(TimeSpan.FromSeconds(10)));
+    }
+
     // #2781: with no answer to the install check the start's own answer is what the clock is measured by; a measured one stands
     [Theory]
     [InlineData(40)]

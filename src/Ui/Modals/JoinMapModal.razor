@@ -123,7 +123,7 @@
             if (!await Modal.SetUpFirst(GameSettings) || !await Modal.ModsFirst(Bridge) || !await Modal.LowDiskFirst(Bridge, L) || !await Modal.ClockFirst(Bridge, L) || !await Modal.MaintenanceFirst(Maintenance, L)) return;
             if (picker is not null) await picker.FirstRead;  // the preview's pick may be deleted by now; the map does not wait for this
             var result = await Servers.JoinAsync(Server.Id, marker.Id, pass, loadout);
-            // the map stays until the "Done hunting" window replaces it, as in the old app
+            // the map stays until the "Done hunting" window replaces it, as in the old app (or the start's question, StartQuestion)
             if (result.Ok) { await PickLoadout(0); Modal.GameStarted(Bridge); } else Modal.StartFailed(result);
         }
         finally { joining = false; }

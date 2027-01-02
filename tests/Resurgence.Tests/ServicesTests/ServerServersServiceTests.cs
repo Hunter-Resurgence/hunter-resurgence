@@ -433,7 +433,8 @@ public class ServerServersServiceTests
         Assert.Equal(2, launches.Count);
         Assert.Equal(launches[0], launches[1]);
         Assert.Equal([false, true], asked);
-        Assert.DoesNotContain(fake.Seen, s => s.Path == ServerAccountApi.HuntEnd);
+        var calls = fake.Seen.Select(s => s.Path).Where(p => p == ServerLaunchApi.Launch || p == ServerAccountApi.HuntEnd);
+        Assert.Equal([ServerLaunchApi.Launch, ServerAccountApi.HuntEnd, ServerLaunchApi.Launch], calls);  // the ended game's hunt is ended before the next one is asked for
 
         var closing = new Fake(Answer);
         var question = new StartQuestion();
