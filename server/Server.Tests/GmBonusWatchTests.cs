@@ -104,7 +104,7 @@ public class GmBonusWatchTests : StateTestBase
     [Fact]
     public void AnUnchangedFileOrAnEditOfAnotherSettingIsNotReadAgain()
     {
-        var watch = Start(T("2026-11-27T15:00:00Z"), offline: false);
+        var watch = Start(T("2026-11-27T15:00:00Z"));
         Write($$"""{"harvest_gm_bonus": [{{Weekend}}]}""");
         watch.Check();
         Assert.Single(log);
