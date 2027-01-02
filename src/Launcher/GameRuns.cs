@@ -140,6 +140,9 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     /// <summary>How the closed part did in the last <see cref="Patch"/> on this thread; null when it was not to be loaded. Cleared by each <see cref="Patch"/>.</summary>
     [ThreadStatic] internal static HrCore.ClosedOutcome? Closed;
 
+    /// <summary>The <see cref="HrCore.Outcome.Part"/> of the last <see cref="Patch"/> on this thread; cleared by each <see cref="Patch"/>.</summary>
+    [ThreadStatic] internal static string? Part;
+
     /// <summary>Whether the last <see cref="Patch"/> on this thread was ended by the payload because it found the game's memory changed (<see cref="HrCore.Status.Tampered"/>); cleared by each <see cref="Patch"/>.</summary>
     [ThreadStatic] internal static bool Tampered;
 
@@ -160,10 +163,10 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     internal static HrCore.Outcome Patch(ISuspendedGame game, (string Canonical, string Host)? direct, ILogger? log, bool reporterOff = false, bool dllsClean = false, bool compression = true,
         GameLaunch? launch = null, long now = 0, string? dll = null, IReadOnlyList<string>? skip = null)
     {
-        (LodgePatches, Tampered, Closed) = (false, false, null);
+        (LodgePatches, Tampered, Closed, Part) = (false, false, null, null);
         var flags = Flags(direct is not null, Frameless, compression, reporterOff, dllsClean, launch?.NoDayEnd == true, LauncherProfile.Current, LoadClosed);
         var outcome = HrCore.Start(game, new(flags, direct?.Canonical, direct?.Host, launch, now, skip), log, dll);
-        (LodgePatches, Tampered, Closed) = (outcome.LodgePatches, outcome.Tampered, outcome.Closed);
+        (LodgePatches, Tampered, Closed, Part) = (outcome.LodgePatches, outcome.Tampered, outcome.Closed, outcome.Part);
         return outcome;
     }
 

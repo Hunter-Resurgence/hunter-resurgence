@@ -124,6 +124,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     public bool HasContentFolder => HrCore.HasContent(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), LauncherProfile.Current);
     public bool AcceptsPayload => HrCore.AcceptsPayload();
 
+    string? startPart; // of the start under way; only the StartGame that holds `starting` touches it
     public ClosedDayReport? TakeClosedReport() => closed?.TakeReport(DateTimeOffset.UtcNow);
     public void ClosedReportAnswered(ClosedDayReport report, bool counted) => closed?.ReportAnswered(report, counted);
     volatile bool lodges;
@@ -395,7 +396,12 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     {
         // a second press while this launcher is still starting (a double click while it waits for Steam) is no other launcher's start
         if (Interlocked.Exchange(ref starting, 1) == 1) return Result.Fail("Launch.AlreadyStarting");
-        try { return StartOne(launch); }
+        try
+        {
+            startPart = null;
+            var result = StartOne(launch);
+            return result with { Part = startPart };
+        }
         finally { Volatile.Write(ref starting, 0); }
     }
 
@@ -1176,7 +1182,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         // the closed part's file is checked here and held open until the game has loaded it
         using var part = withClosed ? closed?.Open() : null;
         GameProcess.LoadClosed = part is not null;
-        GameProcess.Closed = null;
+        (GameProcess.Closed, GameProcess.Part) = (null, null);
         try
         {
             if (host is null) game = start(info);
@@ -1194,6 +1200,8 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
             }
         }
         finally { GameProcess.Frameless = GameProcess.LoadClosed = false; }
+        // a start that is tried again (without Steam, without the closed part) keeps the last answer hr_core gave
+        if (GameProcess.Part is { } ran) startPart = ran;
         part?.Ended(GameProcess.Closed);
         // off: -nosentry in the arguments; redirected: the call that starts the reporter was retargeted at the launcher's routine as well
         var reporter = redirected ? "redirected" : "off";

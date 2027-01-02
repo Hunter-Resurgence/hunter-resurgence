@@ -634,7 +634,7 @@ public class HrCoreTests
             "The game's frameless start patch is applied", "The game's end of day patch is applied", "The game's key binding patch is applied", "The game's decompression patch is applied", "The game's crash reporter is redirected to " + Host, "The game's species slots patch is applied", "The game's species kin patch is applied", "The game's antler location patch is applied", "The game's content folder patch is applied", "The game's own texts patch is applied", "The game's guest clock patch is applied", "The game's guest calls patch is applied", "The game's unknown caller patch is applied", "The game's late answer patch is applied", "The game's missed reconnect patch is applied", "The game's lost device patch is applied", "The game's sound device patch is applied", "The game's wide view patch is applied", "The game's host answer patch is applied", "The game's flock landing patch is applied", "The game's flock air patch is applied", "The game's goose flocks patch is applied", "The game's reindeer herds patch is applied", "The game's empty ammo patch is applied", "The game's screen ratio patch is applied", "The game's scope shape patch is applied", "The game's scope frame patch is applied", "The game's blind seat patch is applied", "The game's log lock is applied",
             "The game's payload is started"], applied);
         Assert.All(levels, l => Assert.Equal(LogLevel.Information, l));
-        Assert.Equal(new HrCore.Outcome(true, null, true, true), outcome);
+        Assert.Equal(new HrCore.Outcome(true, null, true, true, Part: "started"), outcome);
 
         var (refused, refusedLevels, refusedOutcome) = Logged(string.Concat(Fixes.Select(id => $"{id}\tn\tno {id}\n")));
         const string Without = ", the game starts without it: ";
@@ -732,6 +732,31 @@ public class HrCoreTests
         Assert.Equal(new HrCore.Outcome(false, HrCore.SpeciesUnconfirmed), outcome);
         Assert.NotEqual(HrCore.SpeciesRefused, HrCore.SpeciesUnconfirmed);
         Assert.DoesNotContain(game.Writes, w => w.Address == game.Block + HrCore.GoAt);
+    }
+
+    // the server's optional part of a start, as the report to the server names it (#2780): from hr_core's own words for it
+    [Theory]
+    [InlineData("payload\ta\t\n", "started")]
+    [InlineData("payload\tn\tbad signature\n", "signature")]
+    [InlineData("payload\tn\texpired\n", "expired")]
+    [InlineData("payload\tn\tfor another exe\n", "other_exe")]
+    [InlineData("payload\tn\tthe payload could not be mapped\n", "no_memory")]
+    [InlineData("payload\tn\tthe payload did not start (code 4294967295)\n", "4294967295")]
+    [InlineData("payload\tn\tnot a payload\n", null)]
+    [InlineData("lodge_join\ta\t\n", null)] // none handed over
+    public void TheStartSaysHowTheServersOptionalPartDid(string report, string? part) => Assert.Equal(part, Logged(report).Outcome.Part);
+
+    // the mapping hangs on hr_core's sentences: one that is reworded there must fail here, not silently lose the value
+    [Theory]
+    [InlineData("\"bad signature\"", "bad signature", "signature")]
+    [InlineData("\"expired\"", "expired", "expired")]
+    [InlineData("\"for another exe\"", "for another exe", "other_exe")]
+    [InlineData("\"the payload could not be mapped\"", "the payload could not be mapped", "no_memory")]
+    [InlineData("\"the payload did not start (code {code})\"", "the payload did not start (code 7)", "7")]
+    public void TheSentencesTheLauncherReadsAreTheOnesHrCoreWrites(string inSource, string why, string part)
+    {
+        Assert.Contains(inSource, File.ReadAllText(Repo.Path("native", "hr_core", "src", "payload.rs")), StringComparison.Ordinal);
+        Assert.Equal(part, HrCore.PartOf('n', why));
     }
 
     // a payload that finds the game changed ends the start with the text of a copy the launcher does not know, logged and recorded without blame and without a report; the start hands its launch and the server's time down
