@@ -809,13 +809,15 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     /// opens a multiplayer session (<see cref="State.HostGame"/>: `name`, `description`, `language`, `public_game`, `free_players`, `hs_min`, `hs_max`, `password`, `max_players`); with `mp=join`
     /// and `network_id` (no `reserve`, no `time`) it joins one (<see cref="State.JoinGame"/>, `password`), refused with 400 `{"error": "password" | "full" | "not_allowed" | "own_game" | "banned" | "host_not_ready" | "host_network" | "bad_start" | "gone" | "content_missing"}` (`bad_start`: `host_tent` 1 with a `tent` that is not a tent of the game's host on its reserve; `content_missing`: `species_content` is not 1 and the host's game got the content of an event, or `content_version` is below what the host's add-ons need, see <see cref="State.JoinGame"/>; the join form's `content_version` and `addons` are read like the launcher's report of <see cref="SpeciesContent"/>, and a bad one is a 400), and answers `{url, host_content}` (`host_content`: the host's game got that content); with `host_tent` 1 the `tent` is one of the host's;
     /// a form with `tutorial` opens that tutorial's session instead, one with `range` a range session (docs/server.md#range-session; 400 while it is not offered, 400 `{"error": "hunt_running"}` while a hunt or a hosted game of the player runs); 400 for anything else, and for a tent that is not the player's or not in that reserve. Any of them may carry `lang`, one of
-    /// <see cref="GameTokens.GameLanguages"/>, the language the game starts in (the launch URL's `lang` segment; en_US when missing or unknown).</summary>
+    /// <see cref="GameTokens.GameLanguages"/>, the language the game starts in (the launch URL's `lang` segment; en_US when missing or unknown).
+    /// While settings.json `closed_value_file` is set (docs/server.md#closed-part), a form without `closed_value=1` is refused as `launcher_too_old`, and the answer carries `closed`, the value for the closed part in base64, left out while there is none; a join without one counts as without content.</summary>
     public async Task<Reply> LaunchAsync(Req r, GameTokens tokens)
     {
         var launched = new Launched();
         var reply = LaunchReply(r, tokens, launched);
         if (reply.Status != 200 || Account(r) is not { } account)
             return reply;
+        if (launched.WithoutValue) ClosedCounts.AddNoValue(state);  // a start that passed every check, the join's too
         claims?.Watch(account, "start game", r.Ip);  // a start that passed its checks, not a refused one (docs/server.md#operator-holds)
         // the anti-cheat service hears of the launch once its reply is built, outside the join's lock, and may add fields to it
         if (state.Seam is { } seam && launched.Body is { } body
@@ -835,6 +837,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         public JsonObject? Body;
         public string? Id;
         public string Kind = "hunt";
+        public bool WithoutValue;  // the setting is set and there was no value for the closed part
     }
 
     Reply LaunchReply(Req r, GameTokens tokens, Launched launched)
@@ -844,9 +847,13 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         if (Account(r) is not { } account)
             return CookieOf(r, SessionCookie) is { } cookie && Store.EndLockedSession(cookie) ? Json(403, new JsonObject { ["error"] = "locked" }) : Json(401, new JsonObject { ["error"] = "signed out" });
         if (!StatsApi.LauncherAtLeast(r.Header("User-Agent"), state.MinLauncher)) return Json(400, new JsonObject { ["error"] = "launcher_too_old" });  // no version counts as too old: launchers before 0.41.1 send none; up to v0.67.0 they show this answer as a generic failed start (docs/server.md#the-minimum-launcher)
-        state.Ips.Seen(account, r.Ip);
         var form = Py.ParseQs(Encoding.UTF8.GetString(r.Body));
         string F(string key) => form.TryGetValue(key, out var v) ? v[0] : "";
+        var takesValue = state.ClosedValue.Source is not null;
+        if (takesValue && F("closed_value") != "1") return Json(400, new JsonObject { ["error"] = "launcher_too_old" });  // a launcher that cannot take the value
+        state.Ips.Seen(account, r.Ip);
+        var value = takesValue ? state.ClosedValue.Current : null;  // read once: one launch decides and answers with the same
+        launched.WithoutValue = takesValue && value is null;
         // every token of the launch is issued under this cookie session (Sign out everywhere ends it and every token of the account in one step: a launch that loses the race gets the 401 and keeps nothing)
         var under = Store.Credential.OfCookie(CookieOf(r, SessionCookie)!);
         var signedOut = Json(401, new JsonObject { ["error"] = "signed out" });
@@ -864,6 +871,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
             var reply = hostContent is { } content ? new JsonObject { ["url"] = url, ["host_content"] = content } : new JsonObject { ["url"] = url };
             if (evening) reply["day_end"] = false;  // the launcher has the game's end of day moved past midnight
             if (!state.StartPartMessage) reply["start_part_message"] = false;  // left out while on
+            if (value is not null) reply["closed"] = value.Text;
             (launched.Body, launched.Id) = (reply, launch);
             return Json(200, reply);
         }
@@ -906,8 +914,9 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
             fields.Add(("reserve", reserve));
             return Url(then: _ => state.NoteLaunch(account, Encoding.UTF8.GetBytes(string.Join("&", fields.Select(f => $"{f.Item1}={Uri.EscapeDataString(f.Item2)}"))), r), evening: evening);
         }
+        var noContent = join && takesValue && value is null;  // the joiner counts as without content, whatever his form says
         foreach (var key in join ? new[] { "network_id", "password", "host_tent", "species_content", "content_version", "addons" } : ["reserve", "name", "description", "language", "public_game", "free_players", "hs_min", "hs_max", "password", "max_players"])
-            fields.Add((key, F(key)));
+            fields.Add((key, noContent && key is "species_content" or "content_version" ? "0" : F(key)));
         var body = Encoding.UTF8.GetBytes(string.Join("&", fields.Select(f => $"{f.Item1}={Uri.EscapeDataString(f.Item2)}")));
         if (!join)
             return Store.CreateTokenUnder(under, account, Lifetimes.Session) is { } session ? Url(session, s => state.HostGame(account, s, body, r), evening: evening) : signedOut;

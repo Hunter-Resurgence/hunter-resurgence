@@ -17,6 +17,8 @@ const string AdminUsage = """
     admin migrate, with the server stopped, brings the database to this server's schema and starts nothing else: the other commands refuse one that is behind (docs/deploy.md#backups). It does not check that the server is stopped; beside a running one it can clear the mark of the competition counts and leave them behind until a restart fills them again.
     admin content-counts (#2442) prints how the content packages were read, one JSON line per UTC day, newest first, the last 90 days: {"day", "lists": {"signedIn", "stale", "none"}, "files": {...}}:
     reads of the list and file downloads with a valid session, with a session cookie that is none and without one (docs/server.md#content-packages). The running server writes them once a minute. Reads only.
+    admin closed-value asks the running server, through its admin listener, about the value for the closed part it holds: {"set", "bytes", "sha256", "missing": [{"day", "launches"}]}; `missing`: the game starts per UTC day that got none,
+    newest first, the last 90 days (docs/server.md#closed-part).
     admin closed-counts prints the launchers' reports of the closed part, one JSON line per UTC day and launcher version, newest day first, the last 90 days: {"day", "launcher", "ran", "missing", "failed"}
     (docs/server.md#closed-part). Reads only.
     admin player-ref --hash <ref> | --account <id> | --handle <name> | --hunt <id> tells which account a value of the anti-cheat service's calls is, and back: one JSON line {"ref", "account", "handle"}, with "hunt" (the hunt's value) for --hunt (docs/server.md#anti-cheat-service). Reads only.
@@ -400,9 +402,16 @@ void Admin(string[] a)
             Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(day, System.Text.Json.JsonSerializerOptions.Web));
         return;
     }
+    if (a.Length > 0 && a[0] == "closed-value")
+    {
+        if (a.Length != 1) { Die(AdminUsage); return; }
+        var asked = CommandRelay.ReadAsync(settings.Listeners, "closed-value", Console.Out, Console.Error).GetAwaiter().GetResult();  // the command line is synchronous
+        if (asked != 0) CliHooks.Exit(asked);
+        return;
+    }
     if (a.Length > 0 && a[0] == "player-ref")
     {
-        // which account a value of the anti-cheat service's calls is, and back (docs/server.md#anti-cheat-service): the deployed server has no admin listener, so this is the operator's way
+        // which account a value of the anti-cheat service's calls is, and back (docs/server.md#anti-cheat-service): read from the database, no admin listener needed
         if (a[1..] is not [var option and ("--hash" or "--account" or "--handle" or "--hunt"), var value]) { Die(AdminUsage); return; }
         var path = Path.Combine(settings.DataDir, "state.db");
         if (!File.Exists(path)) Die($"no database at {path}: the server has not run here yet");
@@ -424,7 +433,7 @@ void Admin(string[] a)
     }
     if (a.Length > 0 && a[0] is "brought-harvests" or "restore-brought")
     {
-        // the harvests one player's game brought to others (docs/server.md#anti-cheat-service), by his value in the service's calls; the deployed server has no admin listener
+        // the harvests one player's game brought to others (docs/server.md#anti-cheat-service), by his value in the service's calls; read from the database
         if (a[1..] is not [var bringer]) { Die(AdminUsage); return; }
         var path = Path.Combine(settings.DataDir, "state.db");
         if (!File.Exists(path)) Die($"no database at {path}: the server has not run here yet");
@@ -1823,6 +1832,7 @@ async Task Serve()
             // LiveReferrals stays off until the start passes have decided and run
             state.SettingsStart = settings.Raw!.ToJsonString();  // with the bonuses in force at a decision, the settings version a kill records
             var bonuses = new GmBonusWatch(state, settingsFile, settings, game) { Alert = text => Alerts.Review(game.Cfg, text) };  // every setting again within 5 s of a change of the file (docs/server.md#settings-reload)
+            state.ClosedValue.Look(bonuses.Log, bonuses.Alert);  // before the first launch is answered
             loops.Start(stop => bonuses.Run(stop));
         }
         loops.Start(stop => { Replay.CheckMirror(settings.MirrorDir, stop); return Task.CompletedTask; });  // the mirror's pictures are looked at beside the serving (docs/server.md#mirror-pictures)

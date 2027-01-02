@@ -1056,6 +1056,8 @@ The launcher's game core can load a closed file of fixes beside it. A launcher m
 
 The counts are in the table `closed_days`, made at a start; the database schema number is unchanged, so an older server runs on the same database, and ignores the table and `closed`.
 
+`closed_value_file` of `settings.json` names a file with a value for the closed part: at most 1 MiB, outside `data_dir` and the folders the server serves (a relative path counts from the settings file's folder). Replace it by renaming a new file over it; the running server takes it within 10 seconds. While the setting is set, `POST /auth/launch` gives a form with `closed_value=1` the value as `closed` (base64), and answers a launcher without that field with `launcher_too_old`. While there is no value, a start goes on without one, a join counts as without content, and the server raises one alert. Removing the setting takes all of this back within 5 seconds. `admin closed-value` asks the running server, through its [admin listener](deploy.md#admin-listener), for the size and SHA-256 of the value it holds and the starts without one per day (table `closed_value_days`, kept 90 days; an older server ignores it).
+
 ## Operator holds
 
 A hold delays and watches; it never refuses or bans.

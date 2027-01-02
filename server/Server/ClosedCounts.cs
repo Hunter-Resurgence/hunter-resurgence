@@ -6,6 +6,9 @@ namespace Resurgence.Server;
 
 public sealed record ClosedDay(string Day, string Launcher, long Ran, long Missing, long Failed);
 
+/// <summary>A UTC day's game starts that got no value for the closed part.</summary>
+public sealed record ClosedValueDay(string Day, long Launches);
+
 public static class ClosedCounts
 {
     /// <summary>Days of `closed_days` that are kept; a write drops the older ones.</summary>
@@ -15,7 +18,33 @@ public static class ClosedCounts
 
     const string Table = "CREATE TABLE IF NOT EXISTS closed_days (day INTEGER NOT NULL, launcher TEXT NOT NULL, ran INTEGER NOT NULL, missing INTEGER NOT NULL, failed INTEGER NOT NULL, PRIMARY KEY (day, launcher)) WITHOUT ROWID";
 
-    public static void Migrate(Db con) => con.Script(Table);
+    const string NoValueTable = "CREATE TABLE IF NOT EXISTS closed_value_days (day INTEGER PRIMARY KEY, missing INTEGER NOT NULL)";
+
+    public static void Migrate(Db con)
+    {
+        con.Script(Table);
+        con.Script(NoValueTable);
+    }
+
+    /// <summary>Counts one game start that got no value for the closed part (ClosedValue.cs): the number only, without the account.</summary>
+    public static void AddNoValue(State state)
+    {
+        var day = (long)state.Clock() / 86400;
+        using var con = state.Store.Open();
+        con.Begin();
+        con.Exec("INSERT INTO closed_value_days VALUES (?, 1) ON CONFLICT (day) DO UPDATE SET missing = missing + 1", day);
+        con.Exec("DELETE FROM closed_value_days WHERE day <= ?", day - KeepDays);
+        con.Commit();
+    }
+
+    /// <summary>The rows of `closed_value_days`, newest first.</summary>
+    public static List<ClosedValueDay> NoValueDays(Store store)
+    {
+        using var con = store.Open();
+        return [.. con.Rows("SELECT day, missing FROM closed_value_days ORDER BY day DESC").Select(r => new ClosedValueDay(Date((long)r[0]!), (long)r[1]!))];
+    }
+
+    static string Date(long day) => DateTimeOffset.FromUnixTimeSeconds(day * 86400).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     /// <summary>Counts one report of a launcher of this version; a value other than `ran`, `missing` and `failed` is ignored.</summary>
     public static void Add(State state, string launcher, string value)
@@ -38,6 +67,6 @@ public static class ClosedCounts
         using var con = store.Open();
         if (con.Scalar("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'closed_days'") is null) return [];
         return [.. con.Rows("SELECT * FROM closed_days ORDER BY day DESC, launcher").Select(r => new ClosedDay(
-            DateTimeOffset.FromUnixTimeSeconds((long)r[0]! * 86400).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), (string)r[1]!, (long)r[2]!, (long)r[3]!, (long)r[4]!))];
+            Date((long)r[0]!), (string)r[1]!, (long)r[2]!, (long)r[3]!, (long)r[4]!))];
     }
 }

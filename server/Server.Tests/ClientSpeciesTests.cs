@@ -989,6 +989,32 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
             Encoding.UTF8.GetBytes($"mp=join&network_id={Host(Camp, reported: hostReported, launch: hostReported ? null : L2)}&lodge=500&loadout=0{extra}")).Result;
     }
 
+    /// <summary>settings.json `closed_value_file` (ClosedValueTests): with no value for the closed part a joining player counts as without content before the join is decided.</summary>
+    [Fact]
+    public void AJoinWithoutAValueForTheClosedPartCountsAsWithoutContent()
+    {
+        var file = Path.Combine(tmp, "closed.bin");
+        state.ClosedValue.Source = file;
+        const string Declares = "&species_content=1&content_version=20&closed_value=1";
+
+        var refused = PageJoinReply(Declares);
+        Assert.Equal((400, "content_missing"), (refused.Status, (string)JsonNode.Parse(refused.Body)!["error"]!));
+        Assert.Empty(ClosedCounts.NoValueDays(state.Store));  // a refused join is not counted
+        Disconnect(ACC);
+        var without = PageJoinReply(Declares, hostReported: false);  // a host whose game has no content takes him
+        Assert.Equal(200, without.Status);
+        Assert.Null(JsonNode.Parse(without.Body)!["closed"]);
+        Assert.Equal(1, Assert.Single(ClosedCounts.NoValueDays(state.Store)).Launches);
+        Disconnect(ACC);
+        Disconnect(MATE);
+
+        File.WriteAllBytes(file, System.Security.Cryptography.RandomNumberGenerator.GetBytes(1000));
+        state.ClosedValue.Look(_ => { }, null);
+        var joined = PageJoinReply(Declares);
+        Assert.Equal(200, joined.Status);
+        Assert.NotNull(JsonNode.Parse(joined.Body)!["closed"]);
+    }
+
     /// <summary>The page's join with `species_content` 1, then, with `report`, the launcher's report of the session; the session token of the reply.</summary>
     string PageJoin(string? report)
     {
